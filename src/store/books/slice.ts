@@ -38,6 +38,7 @@ export const bookSlice = createSlice({
     },
     clearBookFilter: (state) => {
       state.allBooksPage.bookFilter = defaultFilter;
+      state.allBooksPage.pageNumber = 1;
     },
     updateBookTotalCount: (state, action: PayloadAction<number>) => {
       state.allBooksPage.totalBookCount = action.payload;

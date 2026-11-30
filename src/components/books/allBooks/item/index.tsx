@@ -50,7 +50,7 @@ const BookOfList: React.FC<GetBooksItem> = (book) => {
           <div className={styles.footer}>
             {bookState.isActiveBook ? (
               <Button shape="round" type="primary" icon={React.createElement(CheckOutlined)}>
-                Is active
+                In your books
               </Button>
             ) : (
               <AddActiveBook

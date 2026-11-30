@@ -1,21 +1,38 @@
 import React, { useEffect, useState } from 'react';
-import { Divider } from 'antd';
+import { Button, Divider } from 'antd';
 import ReadingCalendarStatistic from './ReadingCalendarStatistic';
 import { activeBooksStatisticApi, ActiveBooksStatistic as ActiveBooksStatisticModel } from 'api';
 import { CustomSpin } from 'commonComponents';
 
 const ActiveBooksStatistic: React.FC = () => {
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [statistic, setStatistic] = useState<ActiveBooksStatisticModel>();
 
   useEffect(() => {
-    activeBooksStatisticApi.getActiveBooksStatistic().then((result) => {
-      setStatistic(result.data);
-      setLoading(false);
-    });
-  }, []);
+    setLoading(true);
+    setError(false);
+    activeBooksStatisticApi
+      .getActiveBooksStatistic()
+      .then((result) => {
+        setStatistic(result.data);
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoading(false);
+        setError(true);
+      });
+  }, [attempt]);
 
   if (loading) return <CustomSpin loading={loading} />;
+  if (error || !statistic)
+    return (
+      <div>
+        Could not load statistics.{' '}
+        <Button onClick={() => setAttempt(attempt + 1)}>Try again</Button>
+      </div>
+    );
 
   return (
     <>
@@ -30,7 +47,7 @@ const ActiveBooksStatistic: React.FC = () => {
       <div style={{ textAlign: 'center', marginTop: '50px' }}>
         <h3>Average number of pages read per day: {statistic?.averagePagesReadPerDay}</h3>
         <h3>Average number of pages read per week: {statistic?.averagePagesReadPerWeek}</h3>
-        <h3>Average number of pages read per mouth: {statistic?.averagePagesReadPerMouth}</h3>
+        <h3>Average number of pages read per month: {statistic?.averagePagesReadPerMouth}</h3>
       </div>
     </>
   );

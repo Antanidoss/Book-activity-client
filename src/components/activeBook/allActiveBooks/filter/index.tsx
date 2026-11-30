@@ -1,7 +1,13 @@
 import { Badge, Button, Checkbox, Col, Form, Input, Row, Select, Space, Typography } from 'antd';
 import React, { useState } from 'react';
 import { FilterOutlined } from '@ant-design/icons';
-import { clearActiveBookFilter, updateActiveBookFilter, activeBookSelectors, useAppDispatch, useAppSelector } from 'store';
+import {
+  clearActiveBookFilter,
+  updateActiveBookFilter,
+  activeBookSelectors,
+  useAppDispatch,
+  useAppSelector,
+} from 'store';
 import { ActiveBookFilterType, isActiveBookDefaultFilter } from 'common';
 import { CustomDrawer } from 'commonComponents';
 import { ACTIVE_BOOK_FILTER_FIELD_NAMES } from './constants';
@@ -50,7 +56,13 @@ const ActiveBookFilter: React.FC = () => {
   return (
     <>
       <Badge dot={!isActiveBookDefaultFilter(activeBookFilter)}>
-        <Button onClick={showDrawer} shape="round" type="primary" size="large" icon={<FilterOutlined />}>
+        <Button
+          onClick={showDrawer}
+          shape="round"
+          type="primary"
+          size="large"
+          icon={<FilterOutlined />}
+        >
           Filter active books
         </Button>
       </Badge>
@@ -76,19 +88,33 @@ const ActiveBookFilter: React.FC = () => {
                 Focus your current reads
               </Title>
               <Paragraph>
-                Sort recent activity, filter by title, and include fully finished reads only when needed.
+                Sort recent activity, filter by title, and include fully finished reads only when
+                needed.
               </Paragraph>
             </div>
 
-            <Form.Item name={ACTIVE_BOOK_FILTER_FIELD_NAMES.BOOK_TITLE} style={{ marginBottom: 0 }}>
+            <Form.Item
+              label="Book title"
+              name={ACTIVE_BOOK_FILTER_FIELD_NAMES.BOOK_TITLE}
+              style={{ marginBottom: 0 }}
+            >
               <Search placeholder="Input book title" />
             </Form.Item>
 
-            <Form.Item label="Sort by" name={ACTIVE_BOOK_FILTER_FIELD_NAMES.SORT_BY} style={{ marginBottom: 0 }}>
+            <Form.Item
+              label="Sort by"
+              name={ACTIVE_BOOK_FILTER_FIELD_NAMES.SORT_BY}
+              style={{ marginBottom: 0 }}
+            >
               <Select options={sortByOptions} />
             </Form.Item>
 
-            <Form.Item label="With full read" valuePropName="checked" name={ACTIVE_BOOK_FILTER_FIELD_NAMES.WITH_FULL_READ} style={{ marginBottom: 0 }}>
+            <Form.Item
+              label="With full read"
+              valuePropName="checked"
+              name={ACTIVE_BOOK_FILTER_FIELD_NAMES.WITH_FULL_READ}
+              style={{ marginBottom: 0 }}
+            >
               <Checkbox />
             </Form.Item>
 
@@ -99,7 +125,14 @@ const ActiveBookFilter: React.FC = () => {
                 </Button>
               </Col>
               <Col xs={12}>
-                <Button type="default" shape="round" htmlType="button" onClick={onClearFilter} block size="large">
+                <Button
+                  type="default"
+                  shape="round"
+                  htmlType="button"
+                  onClick={onClearFilter}
+                  block
+                  size="large"
+                >
                   Clear
                 </Button>
               </Col>

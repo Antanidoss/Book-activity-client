@@ -4,7 +4,13 @@ import { Badge, Button, Col, Form, Input, InputNumber, Row, Space, Typography } 
 import { CustomDrawer } from 'commonComponents';
 import { BookFilterType, isBookDefaultFilter } from 'common';
 import { DebounceSelect, PropsType as SelectProps } from 'commonComponents/DebounceSelect';
-import { bookSelectors, clearBookFilter, updateBookFilter, useAppDispatch, useAppSelector } from 'store';
+import {
+  bookSelectors,
+  clearBookFilter,
+  updateBookFilter,
+  useAppDispatch,
+  useAppSelector,
+} from 'store';
 import { useLazyQuery } from '@apollo/client';
 import { GetCategoriesByTitle, GET_CATEGORIES_BY_TITLE, GetCategoriesByTitleItem } from 'query';
 import { BOOK_FILTER_FIELD_NAMES } from './constants';
@@ -68,18 +74,18 @@ const BookFilter: React.FC = () => {
   return (
     <>
       <Badge dot={!isBookDefaultFilter(bookFilter)}>
-        <Button onClick={showDrawer} shape="round" type="primary" size="large" icon={<FilterOutlined />}>
+        <Button
+          onClick={showDrawer}
+          shape="round"
+          type="primary"
+          size="large"
+          icon={<FilterOutlined />}
+        >
           Filter books
         </Button>
       </Badge>
 
-      <CustomDrawer
-        open={open}
-        direction="right"
-        onClose={onClose}
-        size={600}
-        title="Book filters"
-      >
+      <CustomDrawer open={open} direction="right" onClose={onClose} size={600} title="Book filters">
         <Form
           onFinish={onFinish}
           initialValues={{
@@ -99,11 +105,19 @@ const BookFilter: React.FC = () => {
               </Paragraph>
             </div>
 
-            <Form.Item name={BOOK_FILTER_FIELD_NAMES.BOOK_TITLE} style={{ marginBottom: 0 }}>
+            <Form.Item
+              label="Book title"
+              name={BOOK_FILTER_FIELD_NAMES.BOOK_TITLE}
+              style={{ marginBottom: 0 }}
+            >
               <Search placeholder="Input book title" />
             </Form.Item>
 
-            <Form.Item name={BOOK_FILTER_FIELD_NAMES.CATEGORIES} style={{ marginBottom: 0 }}>
+            <Form.Item
+              label="Categories"
+              name={BOOK_FILTER_FIELD_NAMES.CATEGORIES}
+              style={{ marginBottom: 0 }}
+            >
               <DebounceSelect {...selectCategoryProps} />
             </Form.Item>
 
@@ -131,7 +145,14 @@ const BookFilter: React.FC = () => {
                 </Button>
               </Col>
               <Col xs={12}>
-                <Button type="default" shape="round" htmlType="button" onClick={onClearFilter} block size="large">
+                <Button
+                  type="default"
+                  shape="round"
+                  htmlType="button"
+                  onClick={onClearFilter}
+                  block
+                  size="large"
+                >
                   Clear
                 </Button>
               </Col>

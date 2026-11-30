@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Button, Form, Modal, message, InputNumber } from 'antd';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { activeBookApi } from 'api';
 import { userSelectors, useAppSelector } from 'store';
 
@@ -18,11 +18,12 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
   const [disabled, setDisabled] = useState(false);
   const [addActiveBookButtonLoading, setAddActiveBookButtonLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
   const showModal = () => {
     if (!isAuthenticated) {
-      navigate('/login');
+      navigate('/login', { state: { returnTo: location.pathname + location.search } });
       return;
     }
 
@@ -85,7 +86,7 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
   return (
     <>
       <Button shape="round" type="primary" onClick={showModal}>
-        Make active
+        {isAuthenticated ? 'Add to my books' : 'Sign in to add'}
       </Button>
       <Modal
         forceRender

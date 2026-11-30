@@ -33,9 +33,11 @@ export const activeBookSlice = createSlice({
     },
     updateActiveBookFilter: (state, action: PayloadAction<ActiveBookFilterType>) => {
       state.allActiveBooksPage.activeBookFilter = action.payload;
+      state.allActiveBooksPage.pageNumber = 1;
     },
     clearActiveBookFilter: (state) => {
       state.allActiveBooksPage.activeBookFilter = defaultFiler;
+      state.allActiveBooksPage.pageNumber = 1;
     },
     updateActiveBookTotalCount: (state, action: PayloadAction<number>) => {
       state.allActiveBooksPage.totalCount = action.payload;

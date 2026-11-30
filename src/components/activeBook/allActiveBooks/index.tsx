@@ -1,4 +1,4 @@
-import { Empty, Row, Space, Typography } from 'antd';
+import { Button, Empty, Row, Space, Typography } from 'antd';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FrownOutlined } from '@ant-design/icons';
 import { GetActiveBooks, GetActiveBooksItem, GET_ACTIVE_BOOKS, Order } from 'query';
@@ -7,8 +7,15 @@ import ActiveBookPagination from './pagination';
 import ActiveBookFilter from './filter';
 import ActiveBookForList from './item';
 import { CustomSpin } from 'commonComponents';
-import { activeBookSelectors, updateActiveBookTotalCount, useAppDispatch, useAppSelector } from 'store';
-import { SortBy } from 'common';
+import {
+  activeBookSelectors,
+  updateActiveBookTotalCount,
+  useAppDispatch,
+  useAppSelector,
+} from 'store';
+import { isActiveBookDefaultFilter, ROUT_PAGE_NAME, SortBy } from 'common';
+import { Link } from 'react-router-dom';
+import { clearActiveBookFilter } from 'store';
 
 const { Paragraph, Title } = Typography;
 
@@ -18,6 +25,8 @@ const AllCurUserActiveBooks: React.FC = () => {
   const paginationSkip = useAppSelector(activeBookSelectors.paginationSkip);
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [activeBooks, setActiveBooks] = useState<GetActiveBooksItem[]>();
 
   const dispatch = useAppDispatch();
@@ -51,12 +60,20 @@ const AllCurUserActiveBooks: React.FC = () => {
   }, [activeBookFilter, pageSize, paginationSkip]);
 
   useEffect(() => {
-    getActiveBooks({ variables }).then((res) => {
-      setLoading(false);
-      setActiveBooks(res.data?.activeBooks.items);
-      dispatch(updateActiveBookTotalCount(res.data?.activeBooks.totalCount ?? 0));
-    });
-  }, [variables, getActiveBooks, dispatch]);
+    setLoading(true);
+    setError(false);
+    getActiveBooks({ variables })
+      .then((res) => {
+        if (res.error) throw res.error;
+        setLoading(false);
+        setActiveBooks(res.data?.activeBooks.items);
+        dispatch(updateActiveBookTotalCount(res.data?.activeBooks.totalCount ?? 0));
+      })
+      .catch(() => {
+        setError(true);
+        setLoading(false);
+      });
+  }, [variables, getActiveBooks, dispatch, attempt]);
 
   const onRemoveActiveBook = useCallback(
     (activeBookId: string) => {
@@ -74,13 +91,18 @@ const AllCurUserActiveBooks: React.FC = () => {
           Active reading flow
         </Title>
         <Paragraph style={{ marginBottom: 0 }}>
-          Stay close to what you are reading now, adjust filters quickly, and manage ongoing progress.
+          Stay close to what you are reading now, adjust filters quickly, and manage ongoing
+          progress.
         </Paragraph>
       </div>
 
       <ActiveBookFilter />
 
-      {activeBooks?.length ? (
+      {error ? (
+        <Empty description="Could not load your books.">
+          <Button onClick={() => setAttempt(attempt + 1)}>Try again</Button>
+        </Empty>
+      ) : activeBooks?.length ? (
         <>
           <Row gutter={[24, 24]}>
             {activeBooks.map((a) => (
@@ -95,10 +117,20 @@ const AllCurUserActiveBooks: React.FC = () => {
         </>
       ) : (
         <Empty
-          description="You don't have any active books"
+          description={
+            isActiveBookDefaultFilter(activeBookFilter)
+              ? 'You have no books yet'
+              : 'No books match your filters'
+          }
           image={React.createElement(FrownOutlined)}
           imageStyle={{ fontSize: '30px', display: 'inline' }}
-          />
+        >
+          {isActiveBookDefaultFilter(activeBookFilter) ? (
+            <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>Explore the library</Link>
+          ) : (
+            <Button onClick={() => dispatch(clearActiveBookFilter())}>Clear filters</Button>
+          )}
+        </Empty>
       )}
     </Space>
   );

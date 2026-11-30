@@ -1,6 +1,6 @@
 import { Form, Input, Checkbox, Button, Card, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'antd/es/form/Form';
 import { ROUT_PAGE_NAME } from 'common';
 import { userApi } from 'api';
@@ -12,6 +12,13 @@ const { Paragraph, Title } = Typography;
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo =
+    typeof location.state?.returnTo === 'string' &&
+    location.state.returnTo.startsWith('/') &&
+    !location.state.returnTo.startsWith('//')
+      ? location.state.returnTo
+      : ROUT_PAGE_NAME.ALL_BOOKS;
 
   const [form] = useForm();
 
@@ -24,9 +31,9 @@ const Login: React.FC = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      return navigate(ROUT_PAGE_NAME.ALL_BOOKS);
+      return navigate(returnTo, { replace: true });
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, navigate, returnTo]);
 
   type LoginDataType = {
     email: string;
@@ -37,22 +44,28 @@ const Login: React.FC = () => {
   const onFinish = (values: LoginDataType) => {
     setLoading(true);
 
-    userApi.auth(values.email, values.password, values.rememberMe).then((response) => {
-      if (response.success) {
-        dispatch(
-          setCurrentUser({
-            userName: response.result.userName,
-            id: response.result.userId,
-            avatarImage: response.result.avatarImage,
-            roles: response.result.roles,
-          }),
-        );
-        return navigate(ROUT_PAGE_NAME.ALL_BOOKS);
-      }
+    userApi
+      .auth(values.email, values.password, values.rememberMe)
+      .then((response) => {
+        if (response.success) {
+          dispatch(
+            setCurrentUser({
+              userName: response.result.userName,
+              id: response.result.userId,
+              avatarImage: response.result.avatarImage,
+              roles: response.result.roles,
+            }),
+          );
+          return navigate(ROUT_PAGE_NAME.ALL_BOOKS);
+        }
 
-      setFormError(response.errorMessage);
-      setLoading(false);
-    });
+        setFormError(response.errorMessage);
+        setLoading(false);
+      })
+      .catch(() => {
+        setFormError('Could not sign in. Please try again.');
+        setLoading(false);
+      });
   };
 
   return (
@@ -98,13 +111,22 @@ const Login: React.FC = () => {
           </Form.Item>
 
           <Form.Item style={{ marginBottom: 12 }}>
-            <Button type="primary" htmlType="submit" shape="round" loading={loading} block size="large">
+            <Button
+              type="primary"
+              htmlType="submit"
+              shape="round"
+              loading={loading}
+              block
+              size="large"
+            >
               Login
             </Button>
           </Form.Item>
 
           <Form.Item style={{ textAlign: 'center', marginBottom: 0 }}>
-            <Link to={ROUT_PAGE_NAME.USER_REGISTRATION}>Create an account</Link>
+            <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={{ returnTo }}>
+              Create an account
+            </Link>
           </Form.Item>
         </Form>
       </Card>

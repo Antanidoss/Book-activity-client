@@ -1,5 +1,5 @@
-import { Button, Card, Col, Dropdown, Progress, Space, Typography, message } from 'antd';
-import React, { useCallback, useMemo, useState } from 'react';
+import { Button, Card, Col, Dropdown, Modal, Progress, Space, Typography, message } from 'antd';
+import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CommentOutlined,
@@ -26,7 +26,7 @@ const ActiveBookForList: React.FC<{
   const [activeBookState, setActiveBook] = useState(activeBook);
 
   const onClickRemoveActiveBook = useCallback(() => {
-    activeBookApi.removeActiveBook(activeBookState.id).then((res) => {
+    return activeBookApi.removeActiveBook(activeBookState.id).then((res) => {
       if (isBadStatusCode(res.status)) {
         message.error('The active book could not be deleted, please try again', 6);
       } else {
@@ -57,32 +57,22 @@ const ActiveBookForList: React.FC<{
     (activeBookState.numberPagesRead / activeBookState.totalNumberPages) * 100,
   );
 
-  const updateActiveBookTrigger = useMemo(
-    () => (
-      <>
-        <EditOutlined /> Edit
-      </>
-    ),
-    [],
-  );
-
   const actionItems = [
     {
-      key: '1',
-      label: (
-        <UpdateActiveBook
-          trigger={updateActiveBookTrigger}
-          activeBook={activeBookState}
-          onUpdate={onUpdateNumberPagesRead}
-        />
-      ),
-    },
-    {
       key: '2',
+      onClick: () =>
+        Modal.confirm({
+          title: `Remove ${activeBookState.book.title}?`,
+          content:
+            'Your reading progress and its history will be removed. Notes may also be affected.',
+          okText: 'Remove',
+          okButtonProps: { danger: true },
+          onOk: onClickRemoveActiveBook,
+        }),
       label: (
-        <Col onClick={onClickRemoveActiveBook}>
+        <span>
           <DeleteOutlined /> Remove
-        </Col>
+        </span>
       ),
     },
     activeBookState.book.hasOpinion
@@ -92,7 +82,7 @@ const ActiveBookForList: React.FC<{
             <BookOpinionView
               trigger={
                 <>
-                  <CommentOutlined /> Look review
+                  <CommentOutlined /> View review
                 </>
               }
               bookId={activeBook.book.id}
@@ -155,10 +145,19 @@ const ActiveBookForList: React.FC<{
           <div className={styles.progressRow}>
             <Progress percent={progressPercent} style={{ flex: 1, marginBottom: 0 }} />
             <Dropdown menu={{ items: actionItems }} trigger={['click']}>
-              <Button icon={<EllipsisOutlined />} type="primary" />
+              <Button aria-label="More book actions" icon={<EllipsisOutlined />} />
             </Dropdown>
           </div>
 
+          <UpdateActiveBook
+            trigger={
+              <Button type="primary" icon={<EditOutlined />}>
+                Update progress
+              </Button>
+            }
+            activeBook={activeBookState}
+            onUpdate={onUpdateNumberPagesRead}
+          />
           <Text type="secondary">
             {activeBookState.numberPagesRead} of {activeBookState.totalNumberPages} pages read
           </Text>

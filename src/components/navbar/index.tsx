@@ -56,9 +56,24 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
 
   const items: MenuProps['items'] = [
     currentUser !== null
-      ? getItem('Profile', ROUT_PAGE_NAME.USER_PROFILE, React.createElement(UserOutlined), onClickMenuItem)
-      : getItem('Login', ROUT_PAGE_NAME.USER_LOGIN, React.createElement(LoginOutlined), onClickMenuItem),
-    getItem('Library', ROUT_PAGE_NAME.ALL_BOOKS, React.createElement(HomeOutlined), onClickMenuItem),
+      ? getItem(
+          'Profile',
+          ROUT_PAGE_NAME.USER_PROFILE,
+          React.createElement(UserOutlined),
+          onClickMenuItem,
+        )
+      : getItem(
+          'Login',
+          ROUT_PAGE_NAME.USER_LOGIN,
+          React.createElement(LoginOutlined),
+          onClickMenuItem,
+        ),
+    getItem(
+      'Library',
+      ROUT_PAGE_NAME.ALL_BOOKS,
+      React.createElement(HomeOutlined),
+      onClickMenuItem,
+    ),
     getItem(
       'Active Books',
       ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
@@ -127,10 +142,6 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         items={items}
         className={styles.menu}
       />
-
-      <div className={styles.footer}>
-        A calmer, cleaner frontend shell with faster navigation and stronger visual hierarchy.
-      </div>
     </div>
   );
 };

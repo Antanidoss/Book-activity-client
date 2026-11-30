@@ -8,7 +8,11 @@ export const CustomDrawer: React.FC<PropsType> = (props) => {
       onClose={props.onClose}
       placement={props.direction}
       styles={{ body: { padding: 24 }, header: { paddingInline: 24, paddingBlock: 20 } }}
-      width={props.direction === 'left' || props.direction === 'right' ? props.size : undefined}
+      width={
+        props.direction === 'left' || props.direction === 'right'
+          ? `min(${typeof props.size === 'number' ? `${props.size}px` : props.size}, 100vw)`
+          : undefined
+      }
       height={props.direction === 'top' || props.direction === 'bottom' ? props.size : undefined}
       className={props.className}
       style={props.style}

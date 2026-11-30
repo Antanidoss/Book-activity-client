@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { Button, Drawer, Grid, Layout } from 'antd';
 import { MenuOutlined, ReadOutlined } from '@ant-design/icons';
-import { Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import Navbar from 'components/navbar';
 import Notifications from 'components/notifications';
 import { CustomSpin } from 'commonComponents';
@@ -12,15 +12,19 @@ import {
   updateAppInitialized,
   useAppDispatch,
   useAppSelector,
+  userSelectors,
 } from 'store';
 import { userApi } from 'api';
 import { appRoutes } from './routes';
 import styles from './AppShell.module.css';
+import { ROUT_PAGE_NAME } from 'common';
 
 const { Sider, Header, Content } = Layout;
 
 export const AppShell: React.FC = () => {
   const initialized = useAppSelector(commonSelectors.initialized);
+  const authenticated = useAppSelector(userSelectors.isAuthenticated);
+  const location = useLocation();
   const dispatch = useAppDispatch();
   const screens = Grid.useBreakpoint();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -86,6 +90,7 @@ export const AppShell: React.FC = () => {
             {!isDesktop ? (
               <Button
                 type="text"
+                aria-label="Open navigation menu"
                 size="large"
                 className={styles.mobileMenuButton}
                 icon={<MenuOutlined />}
@@ -110,7 +115,30 @@ export const AppShell: React.FC = () => {
             <Suspense fallback={<CustomSpin loading />}>
               <Routes>
                 {appRoutes.map((route) => (
-                  <Route key={route.path} path={route.path} element={route.element} />
+                  <Route
+                    key={route.path}
+                    path={route.path}
+                    element={
+                      !authenticated &&
+                      [
+                        ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
+                        ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
+                      ].includes(route.path) ? (
+                        <div className="page-card" style={{ padding: 28 }}>
+                          <h2>Sign in to see your reading activity</h2>
+                          <p>Keep track of your books and reading statistics.</p>
+                          <Link
+                            to={ROUT_PAGE_NAME.USER_LOGIN}
+                            state={{ returnTo: location.pathname + location.search }}
+                          >
+                            Sign in
+                          </Link>
+                        </div>
+                      ) : (
+                        route.element
+                      )
+                    }
+                  />
                 ))}
               </Routes>
             </Suspense>

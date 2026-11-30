@@ -1,4 +1,4 @@
-import { Empty, Row, Space, Typography } from 'antd';
+import { Button, Empty, Input, Row, Space, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
@@ -6,8 +6,16 @@ import { FrownOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { GetBooks, GetBooksItem, GET_BOOKS } from 'query';
 import BookFilter from './filter';
-import { updateBookTotalCount, bookSelectors, useAppDispatch, useAppSelector } from 'store';
+import {
+  updateBookTotalCount,
+  updateBookFilter,
+  clearBookFilter,
+  bookSelectors,
+  useAppDispatch,
+  useAppSelector,
+} from 'store';
 import { CustomSpin } from 'commonComponents';
+import { isBookDefaultFilter } from 'common';
 
 const { Paragraph, Title } = Typography;
 
@@ -17,6 +25,8 @@ const AllBooks: React.FC = () => {
   const paginationSkip = useAppSelector(bookSelectors.paginationSkip);
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [books, setBooks] = useState<GetBooksItem[]>();
 
   const dispatch = useAppDispatch();
@@ -55,23 +65,20 @@ const AllBooks: React.FC = () => {
   );
 
   useEffect(() => {
-    getBooks({ variables }).then((res) => {
-      setBooks(res.data?.books.items);
-      setLoading(false);
-      dispatch(updateBookTotalCount(res.data?.books.totalCount ?? 0));
-    });
-  }, [getBooks, dispatch, variables]);
-
-  if (loading) return <CustomSpin loading={loading} />;
-
-  if (!books?.length)
-    return (
-      <Empty
-        description="Can't find books"
-        image={React.createElement(FrownOutlined)}
-        imageStyle={{ fontSize: '30px', display: 'inline' }}
-      />
-    );
+    setLoading(true);
+    setError(false);
+    getBooks({ variables })
+      .then((res) => {
+        if (res.error) throw res.error;
+        setBooks(res.data?.books.items);
+        setLoading(false);
+        dispatch(updateBookTotalCount(res.data?.books.totalCount ?? 0));
+      })
+      .catch(() => {
+        setError(true);
+        setLoading(false);
+      });
+  }, [getBooks, dispatch, variables, attempt]);
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -84,13 +91,48 @@ const AllBooks: React.FC = () => {
         </Paragraph>
       </div>
 
+      <Input.Search
+        aria-label="Search books by title"
+        placeholder="Search books by title"
+        defaultValue={bookFilter.bookTitle ?? undefined}
+        key={bookFilter.bookTitle ?? ''}
+        onSearch={(bookTitle) =>
+          dispatch(updateBookFilter({ ...bookFilter, bookTitle: bookTitle || undefined }))
+        }
+        allowClear
+        enterButton="Search"
+      />
       <BookFilter />
+      {!isBookDefaultFilter(bookFilter) && (
+        <Button onClick={() => dispatch(clearBookFilter())}>Clear filters</Button>
+      )}
 
-      <Row gutter={[24, 24]} align="stretch">
-        {books?.map((b) => <BookOfList key={b.id} {...b} />)}
-      </Row>
+      {loading ? (
+        <CustomSpin loading />
+      ) : error ? (
+        <Empty description="Could not load books.">
+          <Button onClick={() => setAttempt(attempt + 1)}>Try again</Button>
+        </Empty>
+      ) : books?.length ? (
+        <>
+          <Row gutter={[24, 24]} align="stretch">
+            {books?.map((b) => <BookOfList key={b.id} {...b} />)}
+          </Row>
 
-      <BookPagination />
+          <BookPagination />
+        </>
+      ) : (
+        <Empty
+          description={
+            isBookDefaultFilter(bookFilter) ? 'No books available' : 'No books match your filters'
+          }
+          image={React.createElement(FrownOutlined)}
+        >
+          {!isBookDefaultFilter(bookFilter) && (
+            <Button onClick={() => dispatch(clearBookFilter())}>Clear filters</Button>
+          )}
+        </Empty>
+      )}
     </Space>
   );
 };

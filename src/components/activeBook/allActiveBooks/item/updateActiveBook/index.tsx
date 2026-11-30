@@ -1,4 +1,4 @@
-import { Button, Col, Form, Input, message, Modal } from 'antd';
+import { Button, Form, Input, message, Modal } from 'antd';
 import React, { memo, ReactNode, useState } from 'react';
 import { GetActiveBooksItem } from 'query';
 import { isBadStatusCode, activeBookApi } from 'api';
@@ -57,7 +57,7 @@ const UpdateActiveBook: React.FC<Props> = memo((props) => {
       success = false;
     }
 
-    if (disabled && !success) {
+    if (disabled && success) {
       setDisabled(false);
     }
 
@@ -66,10 +66,10 @@ const UpdateActiveBook: React.FC<Props> = memo((props) => {
 
   return (
     <>
-      <Col onClick={showModal}>{props.trigger}</Col>
+      <span onClick={showModal}>{props.trigger}</span>
 
       <Modal
-        title="Add active book"
+        title="Update reading progress"
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
@@ -81,7 +81,6 @@ const UpdateActiveBook: React.FC<Props> = memo((props) => {
             onClick={() => {
               form.validateFields().then((value) => {
                 handleSubmit(value);
-                form.resetFields();
               });
             }}
           >
@@ -95,7 +94,9 @@ const UpdateActiveBook: React.FC<Props> = memo((props) => {
         <Form
           id="updateActiveBookForm"
           form={form}
-          initialValues={{ [UPDATE_ACTIVE_BOOK_FIELD_NAMES.NUMBER_PAGES_READ]: props.activeBook.numberPagesRead }}
+          initialValues={{
+            [UPDATE_ACTIVE_BOOK_FIELD_NAMES.NUMBER_PAGES_READ]: props.activeBook.numberPagesRead,
+          }}
           onFieldsChange={validateForm}
         >
           <Form.Item

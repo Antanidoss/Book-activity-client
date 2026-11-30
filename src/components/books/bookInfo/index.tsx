@@ -25,6 +25,8 @@ const BookInfo: React.FC = () => {
 
   const [bookInfo, setBookInfo] = useState<GetBookInfoItem>();
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const bookId = query.get('bookId');
 
@@ -36,14 +38,33 @@ const BookInfo: React.FC = () => {
   });
 
   useEffect(() => {
-    getBookInfo().then((res) => {
-      setLoading(false);
-      setBookInfo(res.data?.bookById[0]);
-    });
-  }, [getBookInfo]);
+    setLoading(true);
+    setError(false);
+    getBookInfo()
+      .then((res) => {
+        if (res.error) throw res.error;
+        setLoading(false);
+        setBookInfo(res.data?.bookById[0]);
+      })
+      .catch(() => {
+        setLoading(false);
+        setError(true);
+      });
+  }, [getBookInfo, attempt]);
 
   if (loading) return <CustomSpin loading={loading} />;
-  if (bookInfo === undefined) return null;
+  if (error)
+    return (
+      <div>
+        Could not load this book. <Button onClick={() => setAttempt(attempt + 1)}>Try again</Button>
+      </div>
+    );
+  if (bookInfo === undefined)
+    return (
+      <div>
+        Book not found. <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>Explore the library</Link>
+      </div>
+    );
 
   const onTagClick = (categoryId: string, categoryTitle: string) => {
     dispatch(
@@ -75,7 +96,7 @@ const BookInfo: React.FC = () => {
           <Space direction="vertical" size={14} style={{ width: '100%' }}>
             <div className={styles.metaTop}>
               <Rate value={bookInfo.averageRating} disabled allowHalf />
-              <Link to="#">{bookInfo.bookOpinionsCount} community ratings</Link>
+              <a href="#reviews">{bookInfo.bookOpinionsCount} community ratings</a>
             </div>
 
             <div>
@@ -83,7 +104,9 @@ const BookInfo: React.FC = () => {
                 {bookInfo.title}
               </Title>
               <Text className={styles.authors}>
-                {bookInfo.bookAuthors.map((a) => `${a.author.firstName} ${a.author.surname}`).join(', ')}
+                {bookInfo.bookAuthors
+                  .map((a) => `${a.author.firstName} ${a.author.surname}`)
+                  .join(', ')}
               </Text>
             </div>
 
@@ -91,6 +114,14 @@ const BookInfo: React.FC = () => {
               {bookInfo.bookCategories?.map((c) => (
                 <Tag
                   key={c.category.id}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onTagClick(c.category.id, c.category.title);
+                    }
+                  }}
                   onClick={() => onTagClick(c.category.id, c.category.title)}
                   style={{ cursor: 'pointer', padding: '8px 12px', borderRadius: 999 }}
                 >
@@ -102,7 +133,7 @@ const BookInfo: React.FC = () => {
             <div className={styles.actions}>
               {bookInfo.isActiveBook ? (
                 <Button shape="round" type="primary" icon={<CheckOutlined />}>
-                  Is active
+                  In your books
                 </Button>
               ) : (
                 <AddActiveBook
@@ -115,7 +146,7 @@ const BookInfo: React.FC = () => {
                 <BookOpinionView
                   trigger={
                     <Button shape="round" type="primary" icon={<CommentOutlined />}>
-                      Look review
+                      View review
                     </Button>
                   }
                   bookId={bookInfo.id}
@@ -140,7 +171,9 @@ const BookInfo: React.FC = () => {
           Description
         </Title>
         <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
-        <BookComments bookId={bookInfo.id} />
+        <div id="reviews">
+          <BookComments bookId={bookInfo.id} />
+        </div>
       </Card>
     </div>
   );

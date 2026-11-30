@@ -1,7 +1,7 @@
 import { Button, Card, Form, Input, Typography } from 'antd';
 import type { UploadChangeParam, UploadFile } from 'antd/es/upload';
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { UploadImage, FormErrorMessage } from 'commonComponents';
 import { userApi } from 'api';
 import { ROUT_PAGE_NAME } from 'common';
@@ -11,6 +11,13 @@ const { Paragraph, Title } = Typography;
 
 const Registration: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo =
+    typeof location.state?.returnTo === 'string' &&
+    location.state.returnTo.startsWith('/') &&
+    !location.state.returnTo.startsWith('//')
+      ? location.state.returnTo
+      : ROUT_PAGE_NAME.ALL_BOOKS;
   const dispatch = useAppDispatch();
 
   const [loading, setLoading] = useState(false);
@@ -30,15 +37,29 @@ const Registration: React.FC = () => {
       .addUser(values.userName, values.email, values.password, values.avatarImage)
       .then((response) => {
         if (response.success) {
-          userApi.getCurrentUser().then((res) => {
-            dispatch(setCurrentUser(res.result));
-          });
-
-          navigate(ROUT_PAGE_NAME.ALL_BOOKS);
+          userApi
+            .getCurrentUser()
+            .then((res) => {
+              if (res.success && res.result) {
+                dispatch(setCurrentUser(res.result));
+                navigate(returnTo, { replace: true });
+              } else {
+                setFormError('Please sign in to continue.');
+                setLoading(false);
+              }
+            })
+            .catch(() => {
+              setFormError('Please sign in to continue.');
+              setLoading(false);
+            });
           return;
         }
 
         setFormError(response.errorMessage);
+        setLoading(false);
+      })
+      .catch(() => {
+        setFormError('Could not register. Please try again.');
         setLoading(false);
       });
   };
@@ -59,7 +80,7 @@ const Registration: React.FC = () => {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1.4fr) minmax(220px, 0.8fr)',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
               gap: 24,
               alignItems: 'start',
             }}
@@ -101,13 +122,22 @@ const Registration: React.FC = () => {
           </div>
 
           <Form.Item style={{ marginBottom: 12 }}>
-            <Button type="primary" htmlType="submit" shape="round" loading={loading} block size="large">
+            <Button
+              type="primary"
+              htmlType="submit"
+              shape="round"
+              loading={loading}
+              block
+              size="large"
+            >
               Register
             </Button>
           </Form.Item>
 
           <Form.Item style={{ textAlign: 'center', marginBottom: 0 }}>
-            <Link to={ROUT_PAGE_NAME.USER_LOGIN}>I already have an account</Link>
+            <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={{ returnTo }}>
+              I already have an account
+            </Link>
           </Form.Item>
         </Form>
       </Card>
