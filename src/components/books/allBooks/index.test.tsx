@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ getBooks: vi.fn(), dispatch: vi.fn(), filter: { categories: [], averageRatingFrom: 0, averageRatingTo: 5, bookTitle: 'missing' } }));
+vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
+vi.mock('query', () => ({ GET_BOOKS: {} }));
+vi.mock('store', () => ({
+  bookSelectors: { filter: 'filter', pageSize: 'size', paginationSkip: 'skip' },
+  useAppSelector: (selector: string) => selector === 'filter' ? mocks.filter : selector === 'size' ? 10 : 0,
+  useAppDispatch: () => mocks.dispatch, updateBookTotalCount: (n: number) => n,
+  updateBookFilter: () => ({}), clearBookFilter: () => ({}),
+}));
+vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
+vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
+vi.mock('./filter', () => ({ default: () => <div>Book filter</div> }));
+vi.mock('./pagination', () => ({ default: () => null }));
+vi.mock('./item', () => ({ default: () => null }));
+vi.mock('@ant-design/icons', () => ({ FrownOutlined: () => null }));
+vi.mock('antd', () => {
+  const Box = ({ children }: any) => <div>{children}</div>;
+  const Button = ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>;
+  const Empty = ({ description, children }: any) => <div>{description}{children}</div>;
+  const Search = () => <input aria-label="Search books by title" />;
+  return { Button, Empty, Input: { Search }, Row: Box, Space: Box, Typography: { Paragraph: Box, Title: Box } };
+});
+import AllBooks from './index';
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it('keeps the filter available when no books match', async () => {
+  mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
+  render(<AllBooks />);
+  await screen.findByText('No books match your filters');
+  expect(screen.getByText('Book filter')).toBeTruthy();
+  expect(screen.getByLabelText('Search books by title')).toBeTruthy();
+});
+
+it('ignores a response from an older filter', async () => {
+  let resolveOld!: (result: unknown) => void;
+  mocks.getBooks.mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve; }));
+  const { rerender } = render(<AllBooks />);
+  mocks.filter = { ...mocks.filter, bookTitle: 'new' };
+  mocks.getBooks.mockResolvedValueOnce({ data: { books: { items: [], totalCount: 0 } } });
+  rerender(<AllBooks />);
+  await screen.findByText('No books match your filters');
+  resolveOld({ data: { books: { items: [], totalCount: 42 } } });
+  await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledTimes(1));
+});

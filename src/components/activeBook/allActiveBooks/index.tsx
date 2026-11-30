@@ -60,19 +60,23 @@ const AllCurUserActiveBooks: React.FC = () => {
   }, [activeBookFilter, pageSize, paginationSkip]);
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
     setError(false);
     getActiveBooks({ variables })
       .then((res) => {
+        if (!active) return;
         if (res.error) throw res.error;
         setLoading(false);
         setActiveBooks(res.data?.activeBooks.items);
         dispatch(updateActiveBookTotalCount(res.data?.activeBooks.totalCount ?? 0));
       })
       .catch(() => {
+        if (!active) return;
         setError(true);
         setLoading(false);
       });
+    return () => { active = false; };
   }, [variables, getActiveBooks, dispatch, attempt]);
 
   const onRemoveActiveBook = useCallback(

@@ -10,33 +10,31 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
   const subscribeToUser = (userId: string) => {
-    setSubUnsubButtonLoading(true);
-
     if (!isAuthenticated) {
       return navigate(ROUT_PAGE_NAME.USER_LOGIN);
     }
 
+    setSubUnsubButtonLoading(true);
     props.subscribeToUser(userId).then((isSuccess) => {
       isSuccess
         ? message.success('You have successfully subscribed', 6)
         : message.error('Failed to subscribe', 6);
-      setSubUnsubButtonLoading(false);
-    });
+    }).catch(() => message.error('Failed to subscribe', 6))
+      .finally(() => setSubUnsubButtonLoading(false));
   };
 
   const unsubscribeUser = (userId: string) => {
-    setSubUnsubButtonLoading(true);
-
     if (!isAuthenticated) {
       return navigate(ROUT_PAGE_NAME.USER_LOGIN);
     }
 
+    setSubUnsubButtonLoading(true);
     props.unsubscribeUser(userId).then((isSuccess) => {
       isSuccess
         ? message.success('You have successfully unsubscribed', 6)
         : message.error('Failed to unsubscribed', 6);
-      setSubUnsubButtonLoading(false);
-    });
+    }).catch(() => message.error('Failed to unsubscribe', 6))
+      .finally(() => setSubUnsubButtonLoading(false));
   };
 
   return props.isSubscription ? (

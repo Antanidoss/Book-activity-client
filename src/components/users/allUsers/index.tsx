@@ -1,4 +1,4 @@
-import { Empty, Typography } from 'antd';
+import { Button, Empty, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOutlined, CommentOutlined } from '@ant-design/icons';
@@ -15,6 +15,8 @@ const { Paragraph, Title } = Typography;
 const AllUser: React.FC = () => {
   const [users, setUsers] = useState<GetUsersItem[]>();
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const currentUserId = useAppSelector(userSelectors.userId);
 
   const [getUsers] = useLazyQuery<GetUsers>(GET_USERS, {
@@ -22,13 +24,22 @@ const AllUser: React.FC = () => {
   });
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(false);
     getUsers().then((res) => {
+      if (!active) return;
+      if (res.error) throw res.error;
       setUsers(res.data?.users.items);
       setLoading(false);
+    }).catch(() => {
+      if (active) { setError(true); setLoading(false); }
     });
-  }, [getUsers]);
+    return () => { active = false; };
+  }, [getUsers, attempt]);
 
   if (loading) return <CustomSpin loading={loading} />;
+  if (error) return <div>Could not load readers. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div>;
 
   const visibleUsers =
     currentUserId !== undefined ? users?.filter((u) => u.id !== currentUserId) : users;

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Form, Select, Spin } from 'antd';
 import type { Rule } from 'antd/es/form';
 import type { DefaultOptionType } from 'antd/es/select';
@@ -13,38 +13,30 @@ export type PropsType<T> = {
   placeholder?: string;
 };
 
-export const DebounceSelect: React.FC<PropsType<any>> = (props) => {
+export const DebounceSelect = <T,>(props: PropsType<T>) => {
   const [fetching, setFetching] = useState(false);
+  const [error, setError] = useState(false);
   const [options, setOptions] = useState(Array<DefaultOptionType>);
   const fetchRef = useRef(0);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
-  const debounceFetcher = useMemo(() => {
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-
-    const loadOptions = (value: string) => {
-      fetchRef.current += 1;
-      const fetchId = fetchRef.current;
-      setOptions([]);
-      setFetching(true);
-      props.fetchOptions(value).then((newOptions) => {
-        if (fetchId !== fetchRef.current) {
-          return;
-        }
-
-        const optionList = props.transformToOptions(newOptions);
-        setOptions(optionList);
-        setFetching(false);
+  useEffect(() => () => { clearTimeout(timeoutRef.current); fetchRef.current += 1; }, []);
+  const debounceFetcher = (value: string) => {
+    clearTimeout(timeoutRef.current);
+    const fetchId = ++fetchRef.current;
+    setOptions([]);
+    setFetching(true);
+    setError(false);
+    timeoutRef.current = setTimeout(() => {
+      props.fetchOptions(value).then((items) => {
+        if (fetchId === fetchRef.current) setOptions(props.transformToOptions(items));
+      }).catch(() => {
+        if (fetchId === fetchRef.current) setError(true);
+      }).finally(() => {
+        if (fetchId === fetchRef.current) setFetching(false);
       });
-    };
-
-    return (value: string) => {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-
-      timeoutId = setTimeout(() => loadOptions(value), props.debounceTimeout);
-    };
-  }, [props]);
+    }, props.debounceTimeout);
+  };
 
   return (
     <Form.Item name={props.fieldName} rules={props.rules} label={props.fieldLabel}>
@@ -53,7 +45,7 @@ export const DebounceSelect: React.FC<PropsType<any>> = (props) => {
         labelInValue
         filterOption={false}
         onSearch={debounceFetcher}
-        notFoundContent={fetching ? <Spin size="small" /> : null}
+        notFoundContent={fetching ? <Spin size="small" /> : error ? 'Could not load options. Search again.' : null}
         options={options}
         mode="multiple"
       />

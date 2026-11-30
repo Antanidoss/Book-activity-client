@@ -18,10 +18,15 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
 
   const [bookOpinions, setBookOpinions] = useState<GetBookOpinionsItem[]>();
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const [getBookOpinions] = useLazyQuery<GetBookOpinions>(GET_BOOK_OPINIONS);
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(false);
     getBookOpinions({
       variables: {
         bookId: bookId,
@@ -29,10 +34,15 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
         take: 8,
       },
     }).then((res) => {
+      if (!active) return;
+      if (res.error) throw res.error;
       setBookOpinions(res.data?.bookOpinions.items);
       setLoading(false);
+    }).catch(() => {
+      if (active) { setError(true); setLoading(false); }
     });
-  }, [getBookOpinions, bookId]);
+    return () => { active = false; };
+  }, [getBookOpinions, bookId, attempt]);
 
   const checkIsAuthenticated = () => {
     if (!isAuthenticated) {
@@ -139,6 +149,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
   );
 
   if (loading) return <CustomSpin loading={loading} />;
+  if (error) return <div>Could not load reviews. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div>;
 
   if (!bookOpinions?.length) return null;
 

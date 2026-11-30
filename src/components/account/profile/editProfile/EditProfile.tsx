@@ -43,8 +43,9 @@ const EditProfile: React.FC<{
         message.error('The profile could not be changed', 6);
       }
 
-      setLoading(false);
-    });
+    }).catch(() => {
+      message.error('The profile could not be changed', 6);
+    }).finally(() => setLoading(false));
   };
 
   return (

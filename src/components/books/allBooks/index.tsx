@@ -53,7 +53,7 @@ const AllBooks: React.FC = () => {
               : {
                   some: {
                     category: {
-                      or: bookFilter.categories.map((c: any) => ({ id: { eq: c.value } })),
+                      or: bookFilter.categories.map((c) => ({ id: { eq: c.value } })),
                     },
                   },
                 },
@@ -65,19 +65,23 @@ const AllBooks: React.FC = () => {
   );
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
     setError(false);
     getBooks({ variables })
       .then((res) => {
+        if (!active) return;
         if (res.error) throw res.error;
         setBooks(res.data?.books.items);
         setLoading(false);
         dispatch(updateBookTotalCount(res.data?.books.totalCount ?? 0));
       })
       .catch(() => {
+        if (!active) return;
         setError(true);
         setLoading(false);
       });
+    return () => { active = false; };
   }, [getBooks, dispatch, variables, attempt]);
 
   return (

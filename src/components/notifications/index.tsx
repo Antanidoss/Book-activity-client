@@ -12,7 +12,7 @@ import {
   notification,
 } from 'antd';
 import { BellOutlined, CloseOutlined } from '@ant-design/icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { notificationApi, isBadStatusCode } from 'api';
 import { GetNotifications, GetNotificationsItem, GET_NOTIFICATIONS } from 'query';
 import { useLazyQuery } from '@apollo/client';
@@ -20,7 +20,6 @@ import { commonSelectors, userSelectors, useAppSelector } from 'store';
 import { SignalRNotification, signalRUtil } from 'common';
 
 const Notifications: React.FC = () => {
-  const [notificationsBeingListened, setNotificationsBeingListened] = useState(false);
   const [notifications, setNotifications] = useState<GetNotificationsItem[]>([]);
 
   const currentUserId = useAppSelector(userSelectors.userId);
@@ -28,16 +27,18 @@ const Notifications: React.FC = () => {
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
   const [getNotifications] = useLazyQuery<GetNotifications>(GET_NOTIFICATIONS);
-  const navigate = useNavigate();
 
   useEffect(() => {
-    if (!appInitialized || !isAuthenticated || notificationsBeingListened) {
+    if (!appInitialized || !isAuthenticated || !currentUserId) {
+      setNotifications([]);
       return;
     }
 
+    let active = true;
     const onNotificationReceived = (data: SignalRNotification) => {
+      if (!active) return;
       setNotifications((prev) =>
-        prev.concat([
+        prev.some((item) => item.id === data.NotificationId) ? prev : prev.concat([
           {
             id: data.NotificationId,
             description: data.MessageNotification,
@@ -55,12 +56,17 @@ const Notifications: React.FC = () => {
       });
     };
 
-    signalRUtil.connectToUserNotificationHub(currentUserId as string, onNotificationReceived);
-
-    getNotifications().then((res) => setNotifications(res.data?.notifications.items ?? []));
-
-    setNotificationsBeingListened(true);
-  }, [appInitialized, currentUserId, getNotifications, isAuthenticated, navigate, notificationsBeingListened]);
+    setNotifications([]);
+    const disconnect = signalRUtil.connectToUserNotificationHub(currentUserId, onNotificationReceived);
+    getNotifications().then((res) => {
+      if (!active) return;
+      setNotifications((received) => {
+        const ids = new Set(received.map((item) => item.id));
+        return [...(res.data?.notifications.items ?? []).filter((item) => !ids.has(item.id)), ...received];
+      });
+    }).catch(() => {});
+    return () => { active = false; disconnect(); };
+  }, [appInitialized, currentUserId, getNotifications, isAuthenticated]);
 
   const removeNotification = (notificationId: string) => {
     notificationApi.removeNotification(notificationId).then((res) => {

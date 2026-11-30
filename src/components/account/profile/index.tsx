@@ -1,4 +1,4 @@
-import { Avatar, Card, Image, Space, Typography } from 'antd';
+import { Avatar, Button, Card, Image, Space, Typography } from 'antd';
 import React, { useCallback, useEffect, useState } from 'react';
 import { TeamOutlined, UserOutlined } from '@ant-design/icons';
 import BookNotes from './bookNotes/BookNotes';
@@ -21,6 +21,8 @@ const Profile: React.FC = () => {
   const currentUser = useAppSelector(userSelectors.curUser);
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [activeBooksStatistic, setActiveBooksStatistic] = useState<ActiveBooksStatistic>();
   const [userProfile, setUserProfile] = useState<GetUserProfile>();
   const [bookNotes, setBookNotes] = useState<GetLastBookNotesType>();
@@ -29,19 +31,34 @@ const Profile: React.FC = () => {
   const [getBookNotes] = useLazyQuery<GetLastBookNotesType>(GET_LAST_BOOK_NOTES);
 
   useEffect(() => {
-    const userId = query.get('userId') ?? currentUser!.id;
+    const userId = query.get('userId') ?? currentUser?.id;
+    if (!userId) {
+      setLoading(false);
+      setError(true);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(false);
 
     Promise.all([
       activeBooksStatisticApi.getActiveBooksStatistic(userId),
       getUserProfile({ variables: { userId }, fetchPolicy: 'network-only' }),
       getBookNotes({ variables: { userId, take: 4 }, fetchPolicy: 'network-only' }),
     ]).then(([resGetActiveBooksStatistic, resGetUserProfile, resGetBookNotes]) => {
+      if (!active) return;
+      if (resGetUserProfile.error || resGetBookNotes.error || !resGetUserProfile.data?.userById || !resGetBookNotes.data) {
+        throw new Error('Profile unavailable');
+      }
       setActiveBooksStatistic(resGetActiveBooksStatistic.data);
       setUserProfile(resGetUserProfile.data);
       setBookNotes(resGetBookNotes.data);
       setLoading(false);
+    }).catch(() => {
+      if (active) { setError(true); setLoading(false); }
     });
-  }, [currentUser, getBookNotes, getUserProfile, query]);
+    return () => { active = false; };
+  }, [currentUser?.id, getBookNotes, getUserProfile, query, attempt]);
 
   const unsubscribeUser = (userId: string) => {
     return userApi.unsubscribeUser(userId).then((res) => !isBadStatusCode(res.status));
@@ -66,6 +83,7 @@ const Profile: React.FC = () => {
   );
 
   if (loading) return <CustomSpin loading={loading} />;
+  if (error) return <div>Could not load profile. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div>;
 
   const profile = userProfile?.userById;
 

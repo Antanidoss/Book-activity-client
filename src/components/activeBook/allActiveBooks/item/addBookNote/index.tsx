@@ -37,15 +37,15 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
     bookNoteApi
       .addBookNote(activeBookId, addBookNote.note, selectedColor, selectedTextColor)
       .then((isSuccess) => {
-        if (isSuccess) {
+        if (isSuccess.status >= 200 && isSuccess.status < 300 && isSuccess.data?.success !== false) {
           setIsModalVisible(false);
+          form.resetFields();
           message.success('Book note has been successfully added', 6);
         } else {
-          message.success('Failed to add note. Try again', 6);
+          message.error('Failed to add note. Try again', 6);
         }
-
-        setAddNoteButtonLoading(false);
-      });
+      }).catch(() => message.error('Failed to add note. Try again', 6))
+      .finally(() => setAddNoteButtonLoading(false));
   };
 
   const onSelectColor = (color: Color) => {
@@ -81,7 +81,6 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
             onClick={() => {
               form.validateFields().then((value) => {
                 handleSubmit(value);
-                form.resetFields();
               });
             }}
           >

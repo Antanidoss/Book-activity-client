@@ -1,0 +1,24 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+const mocks = vi.hoisted(() => ({ add: vi.fn(), reset: vi.fn(), validate: vi.fn().mockResolvedValue({ note: 'My note' }) }));
+vi.mock('api', () => ({ bookNoteApi: { addBookNote: mocks.add }, ocrApi: {} }));
+vi.mock('commonComponents', () => ({ UploadImage: () => null }));
+vi.mock('antd/es/input/TextArea', () => ({ default: () => <textarea defaultValue="My note" /> }));
+vi.mock('antd', () => {
+ const Box = ({ children }: any) => <div>{children}</div>;
+ const Form = Object.assign(Box, { useForm: () => [{ validateFields: mocks.validate, resetFields: mocks.reset }], Item: Box });
+ return { Form, Button: ({ children, onClick, loading }: any) => <button disabled={loading} onClick={onClick}>{children}</button>, Modal: ({ children, footer, open }: any) => open ? <div>{children}{footer}</div> : null, ColorPicker: () => null, Row: Box, Typography: { Paragraph: Box }, message: { success: vi.fn(), error: vi.fn() } };
+});
+import AddBookNote from './index';
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+it('preserves note text when saving fails', async () => {
+ mocks.add.mockResolvedValueOnce(false);
+ render(<AddBookNote activeBookId="book" trigger="Add note" />);
+ fireEvent.click(screen.getByText('Add note'));
+ fireEvent.click(screen.getByText('Submit'));
+ await waitFor(() => expect(mocks.add).toHaveBeenCalledOnce());
+ expect(mocks.reset).not.toHaveBeenCalled();
+ expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('My note');
+});
