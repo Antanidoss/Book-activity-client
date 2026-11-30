@@ -31,4 +31,18 @@ describe('REST errors', () => {
     await instanceAxios.get('/test', { adapter });
     expect(showError).not.toHaveBeenCalled();
   });
+
+  it('ends the session on 401 but keeps it on 403', async () => {
+    const target = new EventTarget();
+    vi.stubGlobal('window', target);
+    const ended = vi.fn();
+    target.addEventListener('session-ended', ended);
+    const { instanceAxios } = await import('./instanceAxios');
+    const denied: AxiosAdapter = async () => { throw { response: { status: 403 } }; };
+    await expect(instanceAxios.get('/private', { adapter: denied })).rejects.toBeDefined();
+    expect(ended).not.toHaveBeenCalled();
+    const expired: AxiosAdapter = async () => { throw { response: { status: 401 } }; };
+    await expect(instanceAxios.get('/private', { adapter: expired })).rejects.toBeDefined();
+    expect(ended).toHaveBeenCalledOnce();
+  });
 });

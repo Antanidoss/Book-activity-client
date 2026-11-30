@@ -5,7 +5,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { UploadImage, FormErrorMessage } from 'commonComponents';
 import { userApi } from 'api';
 import { ROUT_PAGE_NAME } from 'common';
-import { setCurrentUser, useAppDispatch } from 'store';
 
 const { Paragraph, Title } = Typography;
 
@@ -18,7 +17,6 @@ const Registration: React.FC = () => {
     !location.state.returnTo.startsWith('//')
       ? location.state.returnTo
       : ROUT_PAGE_NAME.ALL_BOOKS;
-  const dispatch = useAppDispatch();
 
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState('');
@@ -37,21 +35,7 @@ const Registration: React.FC = () => {
       .addUser(values.userName, values.email, values.password, values.avatarImage)
       .then((response) => {
         if (response.success) {
-          userApi
-            .getCurrentUser()
-            .then((res) => {
-              if (res.success && res.result) {
-                dispatch(setCurrentUser(res.result));
-                navigate(returnTo, { replace: true });
-              } else {
-                setFormError('Please sign in to continue.');
-                setLoading(false);
-              }
-            })
-            .catch(() => {
-              setFormError('Please sign in to continue.');
-              setLoading(false);
-            });
+          navigate(ROUT_PAGE_NAME.USER_LOGIN, { replace: true, state: { returnTo, registered: true } });
           return;
         }
 
@@ -105,7 +89,7 @@ const Registration: React.FC = () => {
               <Form.Item
                 label="Password"
                 name="password"
-                rules={[{ required: true, message: 'Please input your password!' }]}
+                rules={[{ required: true, message: 'Please input your password!' }, { min: 12, message: 'Use at least 12 characters.' }]}
               >
                 <Input.Password size="large" />
               </Form.Item>

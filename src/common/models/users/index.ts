@@ -4,7 +4,7 @@ export type UserFilterType = {
 
 export type CurrentUserType = {
   id: string;
-  avatarImage: ArrayBuffer | null;
+  avatarImage: string | null;
   userName: string;
   roles: string[];
 };

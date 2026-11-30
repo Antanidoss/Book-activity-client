@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { gql } from '@apollo/client';
+import users, { setCurrentUser } from '../store/users/slice';
+import common, { updateAppInitialized } from '../store/common/slice';
+import { apolloClient } from '../query/apolloClient';
+import { endSession } from '../session';
+
+const mocks = vi.hoisted(() => ({ current: vi.fn() }));
+vi.mock('api', () => ({ userApi: { getCurrentUser: mocks.current } }));
+vi.mock('components/navbar', () => ({ default: () => null }));
+vi.mock('components/notifications', () => ({ default: () => null }));
+vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
+vi.mock('./routes', () => ({ appRoutes: [{ path: '/activeBooks', element: <div>Private activity</div> }] }));
+vi.mock('antd', () => {
+  const Box = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
+  return { Button: Box, Drawer: Box, Grid: { useBreakpoint: () => ({ lg: true }) }, Layout: Object.assign(Box, { Sider: Box, Header: Box, Content: Box }), message: { error: vi.fn() } };
+});
+import { AppShell } from './AppShell';
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+const user = { id: 'reader', userName: 'Reader', roles: [], avatarImage: null };
+const query = gql`query CachedPrivate { privateNote }`;
+
+it('clears user state and cached private data when the session ends', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(setCurrentUser(user));
+  store.dispatch(updateAppInitialized(true));
+  apolloClient.writeQuery({ query, data: { privateNote: 'secret' } });
+  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
+  await act(async () => { endSession(); });
+  expect(store.getState().users.isAuthenticated).toBe(false);
+  expect(apolloClient.readQuery({ query })).toBeNull();
+});
+
+it('does not restore an old in-flight session after logout', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  let resolve!: (value: object) => void;
+  mocks.current.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  mocks.current.mockResolvedValue({ success: false, result: null });
+  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
+  await act(async () => { endSession(); });
+  await act(async () => { resolve({ success: true, result: user }); });
+  expect(store.getState().users.isAuthenticated).toBe(false);
+});

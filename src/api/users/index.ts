@@ -1,29 +1,29 @@
 import type { UploadChangeParam, UploadFile } from 'antd/es/upload';
-import { instanceAxios, setAuthorizationToken, ResponseType } from 'api';
+import { instanceAxios, ResponseType } from '../instanceAxios';
+import { apolloClient } from '../../query/apolloClient';
+import { endSession, notifyOtherTabs } from '../../session';
 import { AuthUser, GetCurrentUser } from './models';
 
 export const userApi = {
   auth(email: string, password: string, rememberMe: boolean) {
     return instanceAxios
       .post<ResponseType<AuthUser>>('/user/authentication', { email, password, rememberMe })
-      .then((r) => {
-        if (r.data.result != null) {
-          localStorage.setItem('Authorization', r.data.result.token);
-          setAuthorizationToken(r.data.result.token);
+      .then(async (r) => {
+        if (r.data.success && r.data.result) {
+          await apolloClient.clearStore();
+          notifyOtherTabs();
         }
 
         return r.data;
       });
   },
   getCurrentUser() {
-    return instanceAxios.get<ResponseType<GetCurrentUser>>('/user/getCurrentUser').then((r) => {
-      if (r.data.result !== null) {
-        localStorage.setItem('Authorization', r.data.result.token);
-        setAuthorizationToken(r.data.result.token);
-      }
-
-      return r.data;
-    });
+    return instanceAxios.get<ResponseType<GetCurrentUser>>('/user/getCurrentUser').then((r) => r.data);
+  },
+  async logout() {
+    await instanceAxios.post('/user/logout');
+    endSession();
+    notifyOtherTabs();
   },
   addUser(
     userName: string,

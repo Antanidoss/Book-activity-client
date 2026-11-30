@@ -21,7 +21,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 it('keeps live notifications received before the initial list and disconnects on unmount', async () => {
   let received!: (item: object) => void;
   let resolve!: (value: object) => void;
-  mocks.connect.mockImplementation((_id, callback) => { received = callback; return mocks.disconnect; });
+  mocks.connect.mockImplementation((callback) => { received = callback; return mocks.disconnect; });
   mocks.get.mockReturnValue(new Promise((done) => { resolve = done; }));
   const { unmount } = render(<Notifications />);
   act(() => received({ NotificationId: '1', MessageNotification: 'Live event' }));

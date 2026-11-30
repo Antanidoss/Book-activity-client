@@ -57,7 +57,7 @@ const Notifications: React.FC = () => {
     };
 
     setNotifications([]);
-    const disconnect = signalRUtil.connectToUserNotificationHub(currentUserId, onNotificationReceived);
+    const disconnect = signalRUtil.connectToUserNotificationHub(onNotificationReceived);
     getNotifications().then((res) => {
       if (!active) return;
       setNotifications((received) => {

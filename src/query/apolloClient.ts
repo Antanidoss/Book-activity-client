@@ -1,6 +1,7 @@
 import { ApolloClient, HttpLink, InMemoryCache } from '@apollo/client';
 import { onError } from '@apollo/client/link/error';
 import { message } from 'antd';
+import { endSession } from '../session';
 
 export const Order = {
   ASC: 'ASC',
@@ -9,7 +10,10 @@ export const Order = {
 
 export const apolloClient = new ApolloClient({
   link: onError(({ graphQLErrors, networkError }) => {
-    if (graphQLErrors?.length || networkError) {
+    if (graphQLErrors?.some((error) => error.extensions?.code === 'UNAUTHENTICATED') ||
+        (networkError && 'statusCode' in networkError && networkError.statusCode === 401)) {
+      endSession();
+    } else if (graphQLErrors?.length || networkError) {
       message.error('Something went wrong. Please try again.');
     }
   }).concat(new HttpLink({

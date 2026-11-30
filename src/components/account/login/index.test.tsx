@@ -7,7 +7,7 @@ vi.mock('api', () => ({ userApi: { auth: mocks.auth } }));
 vi.mock('store', () => ({ setCurrentUser: vi.fn(), userSelectors: { isAuthenticated: 'auth' }, useAppDispatch: () => mocks.dispatch, useAppSelector: () => false }));
 vi.mock('common', () => ({ ROUT_PAGE_NAME: { ALL_BOOKS: '/books', USER_REGISTRATION: '/registration' } }));
 vi.mock('commonComponents', () => ({ FormErrorMessage: ({ errorMessage }: any) => <div>{errorMessage}</div> }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate, useLocation: () => ({}), Link: ({ children }: any) => <div>{children}</div> }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate, useLocation: () => ({ state: { returnTo: '/activity' } }), Link: ({ children }: any) => <div>{children}</div> }));
 vi.mock('antd/es/form/Form', () => ({ useForm: () => [{}] }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
@@ -17,6 +17,12 @@ vi.mock('antd', () => {
   Input.Password = Input;
   const Button = ({ children, loading }: any) => <button type="submit" disabled={loading}>{children}</button>;
   return { Form, Input, Checkbox: Box, Button, Card: Box, Typography: { Paragraph: Box, Title: Box } };
+});
+it('returns to the requested page after login', async () => {
+  mocks.auth.mockResolvedValueOnce({ success: true, result: { userName: 'Reader', userId: 'id', roles: [] } });
+  render(<Login />);
+  fireEvent.submit(screen.getByText('Login').closest('form')!);
+  await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/activity', { replace: true }));
 });
 import Login from './index';
 afterEach(() => { cleanup(); vi.clearAllMocks(); });

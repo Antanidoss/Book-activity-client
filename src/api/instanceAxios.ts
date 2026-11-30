@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { message } from 'antd';
-import { apolloClient } from 'query';
+import { endSession } from '../session';
 
 export const SERVER_ADDRESS = import.meta.env.VITE_SERVER_ADDRESS;
 export const instanceAxios = axios.create({
@@ -16,14 +16,18 @@ instanceAxios.interceptors.response.use(
     return response;
   },
   (error) => {
-    message.error('Something went wrong. Please try again.');
+    if (error.response?.status === 401) {
+      if (error.config?.url !== '/user/getCurrentUser') endSession();
+    } else if (error.response?.status === 403) {
+      message.error('You do not have permission to perform this action.');
+    } else if (error.response?.status === 429) {
+      message.error('Too many attempts. Please try again later.');
+    } else {
+      message.error('Something went wrong. Please try again.');
+    }
     return Promise.reject(error);
   },
 );
-
-instanceAxios.defaults.headers.common['Authorization'] = localStorage.getItem(
-  'Authorization',
-) as string;
 
 export type ResponseType<D = {}> = {
   result: D;
@@ -33,15 +37,4 @@ export type ResponseType<D = {}> = {
 
 export const isBadStatusCode = (status: number) => {
   return status > 204;
-};
-
-export const setConnectionId = (connectionId: string) => {
-  instanceAxios.defaults.headers.common['ConnectionId'] = connectionId;
-};
-
-export const setAuthorizationToken = (token: string) => {
-  instanceAxios.defaults.headers.common['Authorization'] = token;
-  apolloClient.defaultContext.headers = {
-    Authorization: token,
-  };
 };

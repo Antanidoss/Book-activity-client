@@ -56,7 +56,7 @@ const Login: React.FC = () => {
               roles: response.result.roles,
             }),
           );
-          return navigate(ROUT_PAGE_NAME.ALL_BOOKS);
+          return navigate(returnTo, { replace: true });
         }
 
         setFormError(response.errorMessage);
@@ -75,7 +75,7 @@ const Login: React.FC = () => {
           Welcome back
         </Title>
         <Paragraph style={{ marginBottom: 28 }}>
-          Sign in to keep your shelves, notes, subscriptions, and reading statistics in sync.
+          {location.state?.registered ? 'Account created. Sign in to continue.' : 'Sign in to keep your shelves, notes, subscriptions, and reading statistics in sync.'}
         </Paragraph>
 
         <Form

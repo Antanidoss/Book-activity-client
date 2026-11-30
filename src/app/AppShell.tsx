@@ -18,6 +18,8 @@ import { userApi } from 'api';
 import { appRoutes } from './routes';
 import styles from './AppShell.module.css';
 import { ROUT_PAGE_NAME } from 'common';
+import { apolloClient } from 'query/apolloClient';
+import { SESSION_CHANGED, SESSION_ENDED } from '../session';
 
 const { Sider, Header, Content } = Layout;
 
@@ -28,16 +30,41 @@ export const AppShell: React.FC = () => {
   const dispatch = useAppDispatch();
   const screens = Grid.useBreakpoint();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sessionVersion, setSessionVersion] = useState(0);
   const isDesktop = Boolean(screens.lg);
+
+  useEffect(() => {
+    try { localStorage.removeItem('Authorization'); } catch { /* Storage may be disabled; cookie sessions still work. */ }
+    const clearSession = () => {
+      dispatch(clearCurrentUser());
+      setSessionVersion((version) => version + 1);
+      void apolloClient.clearStore();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SESSION_CHANGED) {
+        clearSession();
+        dispatch(updateAppInitialized(false));
+      }
+    };
+    window.addEventListener(SESSION_ENDED, clearSession);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(SESSION_ENDED, clearSession);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [dispatch]);
 
   useEffect(() => {
     if (initialized) {
       return;
     }
 
+    let active = true;
+
     userApi
       .getCurrentUser()
       .then((res) => {
+        if (!active) return;
         if (res.success && res.result) {
           dispatch(setCurrentUser(res.result));
           return;
@@ -46,12 +73,13 @@ export const AppShell: React.FC = () => {
         dispatch(clearCurrentUser());
       })
       .catch(() => {
-        dispatch(clearCurrentUser());
+        if (active) dispatch(clearCurrentUser());
       })
       .finally(() => {
-        dispatch(updateAppInitialized(true));
+        if (active) dispatch(updateAppInitialized(true));
       });
-  }, [dispatch, initialized]);
+    return () => { active = false; };
+  }, [dispatch, initialized, sessionVersion]);
 
   useEffect(() => {
     if (isDesktop) {
@@ -113,7 +141,7 @@ export const AppShell: React.FC = () => {
         <Content className={styles.pageContent}>
           <div className={styles.pageInner}>
             <Suspense fallback={<CustomSpin loading />}>
-              <Routes>
+              <Routes key={sessionVersion}>
                 {appRoutes.map((route) => (
                   <Route
                     key={route.path}

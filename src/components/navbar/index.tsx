@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Avatar, Menu, Image, MenuProps } from 'antd';
+import { Avatar, Button, Menu, Image, MenuProps } from 'antd';
+import { userApi } from 'api';
 import { MenuClickEventHandler, MenuInfo } from 'rc-menu/lib/interface';
 import {
   UserOutlined,
@@ -24,6 +25,16 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   const navigate = useNavigate();
 
   const currentUser = useAppSelector(userSelectors.curUser);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const logout = async () => {
+    setLoggingOut(true);
+    try {
+      await userApi.logout();
+      navigate(ROUT_PAGE_NAME.USER_LOGIN);
+      onNavigate?.();
+    } catch { /* The API displays the error; keep the session available for retry. */ }
+    finally { setLoggingOut(false); }
+  };
 
   type MenuItem = Required<MenuProps>['items'][number];
 
@@ -142,6 +153,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         items={items}
         className={styles.menu}
       />
+      {currentUser && <Button onClick={logout} loading={loggingOut}>Sign out on all devices</Button>}
     </div>
   );
 };

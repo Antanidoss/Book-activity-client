@@ -18,19 +18,16 @@ import { signalRUtil } from './signalRUtil';
 
 beforeEach(() => { vi.clearAllMocks(); mocks.connection.connectionId = 'first'; });
 
-it('registers the user again after reconnection and stops on cleanup', async () => {
-  const disconnect = signalRUtil.connectToUserNotificationHub('user', vi.fn());
-  await vi.waitFor(() => expect(mocks.connection.send).toHaveBeenCalledOnce());
-  mocks.connection.connectionId = 'second';
-  mocks.connection.onreconnected.mock.calls[0][0]();
-  await vi.waitFor(() => expect(mocks.setConnectionId).toHaveBeenLastCalledWith('second'));
-  expect(mocks.connection.send).toHaveBeenCalledTimes(2);
+it('uses the cookie session without sending a client-selected identity and stops on cleanup', async () => {
+  const disconnect = signalRUtil.connectToUserNotificationHub(vi.fn());
+  await vi.waitFor(() => expect(mocks.connection.start).toHaveBeenCalledOnce());
+  expect(mocks.connection.send).not.toHaveBeenCalled();
   disconnect();
   await vi.waitFor(() => expect(mocks.connection.stop).toHaveBeenCalledOnce());
 });
 
 it('reports an initial connection failure', async () => {
   mocks.connection.start.mockRejectedValueOnce(new Error('offline'));
-  signalRUtil.connectToUserNotificationHub('user', vi.fn());
+  signalRUtil.connectToUserNotificationHub(vi.fn());
   await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
 });

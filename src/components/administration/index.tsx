@@ -2,10 +2,16 @@ import { Card, Tabs, Typography } from 'antd';
 import React from 'react';
 import AddBook from './addBook';
 import AddAuthor from './addAuthor';
+import { useAppSelector, userSelectors } from 'store';
+import { ROLE_NAME } from 'common';
 
 const { Paragraph, Title } = Typography;
 
 const AdministrationMain: React.FC = () => {
+  const user = useAppSelector(userSelectors.curUser);
+  if (!user?.roles?.includes(ROLE_NAME.ADMIN)) {
+    return <Card><Title level={2}>Access denied</Title><Paragraph>This page requires an administrator account.</Paragraph></Card>;
+  }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <Card className="page-card" style={{ padding: 16 }}>

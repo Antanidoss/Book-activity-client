@@ -2,8 +2,8 @@ export type GetCurrentUser = {
   id: string;
   userName: string;
   email: string;
-  token: string;
-  avatarImage: ArrayBuffer;
+
+  avatarImage: string | null;
   roles: string[];
 };
 
@@ -11,7 +11,7 @@ export type AuthUser = {
   userId: string;
   userName: string;
   email: string;
-  token: string;
-  avatarImage: ArrayBuffer;
+
+  avatarImage: string | null;
   roles: string[];
 };
