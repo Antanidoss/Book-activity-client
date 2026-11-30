@@ -49,7 +49,8 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
           message.error('Failed to make the book active', 6);
           setAddActiveBookButtonLoading(false);
         }
-      });
+      })
+      .catch(() => setAddActiveBookButtonLoading(false));
   };
 
   const handleCancel = () => {

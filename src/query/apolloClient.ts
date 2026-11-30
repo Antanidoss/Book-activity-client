@@ -1,4 +1,6 @@
 import { ApolloClient, HttpLink, InMemoryCache } from '@apollo/client';
+import { onError } from '@apollo/client/link/error';
+import { message } from 'antd';
 
 export const Order = {
   ASC: 'ASC',
@@ -6,9 +8,13 @@ export const Order = {
 };
 
 export const apolloClient = new ApolloClient({
-  link: new HttpLink({
+  link: onError(({ graphQLErrors, networkError }) => {
+    if (graphQLErrors?.length || networkError) {
+      message.error('Something went wrong. Please try again.');
+    }
+  }).concat(new HttpLink({
     uri: `${import.meta.env.VITE_SERVER_ADDRESS}/graphql`,
     credentials: 'include',
-  }),
+  })),
   cache: new InMemoryCache(),
 });
