@@ -39,10 +39,12 @@ services:
         - "27017:27017"
    client:
       image: anton11/book-activity-client
+      build:
+        context: .
+        args:
+          VITE_SERVER_ADDRESS: ${VITE_SERVER_ADDRESS:-https://localhost:5001}
       ports:
         - 5001:3000
-      environment:
-        - REACT_APP_SERVER_ADDRESS=http://localhost
 volumes:
    postgres-data:
    mongodbdata:

@@ -1,4 +1,4 @@
-import { Badge, Button, Checkbox, Col, Form, Input, Row, Select, Space, Typography } from 'antd';
+import { Badge, Button, Col, Form, Input, Row, Select, Space, Typography } from 'antd';
 import React, { useState } from 'react';
 import { FilterOutlined } from '@ant-design/icons';
 import {
@@ -29,7 +29,7 @@ const ActiveBookFilter: React.FC = () => {
   };
 
   const onFinish = (activeBookFilterModel: ActiveBookFilterType) => {
-    dispatch(updateActiveBookFilter(activeBookFilterModel));
+    dispatch(updateActiveBookFilter({ ...activeBookFilterModel, withFullRead: true }));
     onClose();
   };
 
@@ -87,10 +87,7 @@ const ActiveBookFilter: React.FC = () => {
               <Title level={3} style={{ marginTop: 0 }}>
                 Focus your current reads
               </Title>
-              <Paragraph>
-                Sort recent activity, filter by title, and include fully finished reads only when
-                needed.
-              </Paragraph>
+              <Paragraph>Sort and filter your books by title.</Paragraph>
             </div>
 
             <Form.Item
@@ -107,15 +104,6 @@ const ActiveBookFilter: React.FC = () => {
               style={{ marginBottom: 0 }}
             >
               <Select options={sortByOptions} />
-            </Form.Item>
-
-            <Form.Item
-              label="With full read"
-              valuePropName="checked"
-              name={ACTIVE_BOOK_FILTER_FIELD_NAMES.WITH_FULL_READ}
-              style={{ marginBottom: 0 }}
-            >
-              <Checkbox />
             </Form.Item>
 
             <Row gutter={12}>

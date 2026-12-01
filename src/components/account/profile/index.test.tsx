@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+const mocks = vi.hoisted(() => ({
+  profile: vi.fn(),
+  notes: vi.fn(),
+  subscribe: vi.fn(),
+  unsubscribe: vi.fn(),
+}));
+vi.mock('@apollo/client', () => ({
+  useLazyQuery: (query: string) => [query === 'profile' ? mocks.profile : mocks.notes],
+}));
+vi.mock('query', () => ({ GET_USER_PROFILE: 'profile', GET_LAST_BOOK_NOTES: 'notes' }));
+vi.mock('store', () => ({
+  userSelectors: { curUser: 'user', isAuthenticated: 'auth' },
+  useAppSelector: (key: string) => (key === 'user' ? { id: 'me' } : true),
+}));
+vi.mock('api', () => ({
+  activeBooksStatisticApi: { getActiveBooksStatistic: async () => ({ data: {} }) },
+  userApi: { subscribeToUser: mocks.subscribe, unsubscribeUser: mocks.unsubscribe },
+  isBadStatusCode: (status: number) => status > 204,
+}));
+vi.mock('commonComponents', async () => ({
+  CustomSpin: () => <div>Loading</div>,
+  SubUnsubButton: (await import('../../common/SubUnsubButton')).SubUnsubButton,
+}));
+vi.mock('../../activeBooksStatistic/ReadingCalendarStatistic', () => ({ default: () => null }));
+vi.mock('./editProfile/EditProfile', () => ({ default: () => null }));
+vi.mock('antd', () => {
+  const Box = ({ children }: any) => <div>{children}</div>;
+  return {
+    Avatar: Box,
+    Image: Box,
+    Card: Box,
+    Space: Box,
+    Empty: Box,
+    Button: ({ children, onClick, loading }: any) => (
+      <button disabled={loading} onClick={onClick}>
+        {children}
+      </button>
+    ),
+    Typography: { Paragraph: Box, Title: Box },
+    message: { success: vi.fn(), error: vi.fn() },
+  };
+});
+import Profile from './index';
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+it('updates subscription state and follower count after successful writes only', async () => {
+  mocks.profile.mockResolvedValue({
+    data: {
+      userById: {
+        id: 'other',
+        userName: 'Reader',
+        description: '',
+        subscribersCount: 3,
+        subscriptionsCount: 0,
+        isSubscribed: false,
+      },
+    },
+  });
+  mocks.notes.mockResolvedValue({ data: { bookNotes: { items: [] } } });
+  mocks.subscribe.mockResolvedValue({ status: 200 });
+  mocks.unsubscribe
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ status: 200 });
+  render(
+    <MemoryRouter initialEntries={['/profile?userId=other']}>
+      <Profile />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByText('Subscribe'));
+  fireEvent.click(await screen.findByText('Unsubscribe'));
+  expect(screen.getByText(/4 followers/)).toBeTruthy();
+  await vi.waitFor(() =>
+    expect((screen.getByText('Unsubscribe') as HTMLButtonElement).disabled).toBe(false),
+  );
+  expect(screen.getByText(/4 followers/)).toBeTruthy();
+  fireEvent.click(screen.getByText('Unsubscribe'));
+  await screen.findByText('Subscribe');
+  expect(screen.getByText(/3 followers/)).toBeTruthy();
+});

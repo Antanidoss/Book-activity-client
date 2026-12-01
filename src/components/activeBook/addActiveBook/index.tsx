@@ -37,6 +37,7 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
       return;
     }
 
+    if (addActiveBookButtonLoading) return;
     setAddActiveBookButtonLoading(true);
 
     activeBookApi
@@ -45,13 +46,14 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
         if (result.success) {
           message.success('The book has been successfully added to active', 6);
           setIsModalVisible(false);
+          form.resetFields();
           onAddActiveBookSuccess?.();
         } else {
           message.error('Failed to make the book active', 6);
-          setAddActiveBookButtonLoading(false);
         }
       })
-      .catch(() => setAddActiveBookButtonLoading(false));
+      .catch(() => message.error('Failed to make the book active', 6))
+      .finally(() => setAddActiveBookButtonLoading(false));
   };
 
   const handleCancel = () => {
@@ -103,7 +105,6 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
             onClick={() => {
               form.validateFields().then((value) => {
                 handleSubmit(value);
-                form.resetFields();
               });
             }}
           >
@@ -118,16 +119,22 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
           <Form.Item
             label="Total number pages"
             name="totalNumberPages"
-            rules={[{ required: true, message: 'Please input total number pages!' }]}
+            rules={[
+              { required: true, type: 'number', min: 1, message: 'Enter at least one page.' },
+              { type: 'integer', message: 'Enter a whole number.' },
+            ]}
           >
-            <InputNumber min={0} />
+            <InputNumber min={1} precision={0} />
           </Form.Item>
           <Form.Item
             label="Number pages read"
             name="numberPagesRead"
-            rules={[{ required: true, message: 'Please input number pages read!' }]}
+            rules={[
+              { required: true, type: 'number', min: 0, message: 'Enter pages read.' },
+              { type: 'integer', message: 'Enter a whole number.' },
+            ]}
           >
-            <InputNumber min={0} />
+            <InputNumber min={0} precision={0} />
           </Form.Item>
         </Form>
       </Modal>

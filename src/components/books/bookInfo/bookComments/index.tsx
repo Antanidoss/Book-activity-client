@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Image, List, Rate, Space, Typography } from 'antd';
+import React, { useEffect, useState } from 'react';
+import { Button, Image, List, Pagination, Rate, Space, Typography } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
 import { LikeTwoTone, DislikeTwoTone, LikeOutlined, DislikeOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
@@ -20,8 +20,13 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [pending, setPending] = useState<string[]>([]);
 
-  const [getBookOpinions] = useLazyQuery<GetBookOpinions>(GET_BOOK_OPINIONS);
+  const [getBookOpinions] = useLazyQuery<GetBookOpinions>(GET_BOOK_OPINIONS, {
+    fetchPolicy: 'network-only',
+  });
 
   useEffect(() => {
     let active = true;
@@ -30,126 +35,74 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
     getBookOpinions({
       variables: {
         bookId: bookId,
-        skip: 0,
+        skip: (page - 1) * 8,
         take: 8,
       },
-    }).then((res) => {
-      if (!active) return;
-      if (res.error) throw res.error;
-      setBookOpinions(res.data?.bookOpinions.items);
-      setLoading(false);
-    }).catch(() => {
-      if (active) { setError(true); setLoading(false); }
-    });
-    return () => { active = false; };
-  }, [getBookOpinions, bookId, attempt]);
+    })
+      .then((res) => {
+        if (!active) return;
+        if (res.error) throw res.error;
+        setBookOpinions(res.data?.bookOpinions.items);
+        setTotalCount(res.data?.bookOpinions.totalCount ?? 0);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) {
+          setError(true);
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [getBookOpinions, bookId, attempt, page]);
 
-  const checkIsAuthenticated = () => {
+  const changeReaction = async (userId: string, reaction: 'like' | 'dislike', remove: boolean) => {
     if (!isAuthenticated) {
       navigate(ROUT_PAGE_NAME.USER_LOGIN);
+      return;
+    }
+    if (pending.includes(userId)) return;
+    setPending((previous) => [...previous, userId]);
+    try {
+      const request =
+        reaction === 'like'
+          ? remove
+            ? bookOpinionApi.removeLike
+            : bookOpinionApi.addLike
+          : remove
+            ? bookOpinionApi.removeDislike
+            : bookOpinionApi.addDislike;
+      const res = await request(bookId, userId);
+      if (isBadStatusCode(res.status)) return;
+      setBookOpinions((previous) =>
+        previous?.map((opinion) => {
+          if (opinion.user.id !== userId) return opinion;
+          const hasLike = reaction === 'like' ? !remove : remove && opinion.hasLike;
+          const hasDislike = reaction === 'dislike' ? !remove : remove && opinion.hasDislike;
+          return {
+            ...opinion,
+            hasLike,
+            hasDislike,
+            likesCount: opinion.likesCount + Number(hasLike) - Number(opinion.hasLike),
+            dislikesCount: opinion.dislikesCount + Number(hasDislike) - Number(opinion.hasDislike),
+          };
+        }),
+      );
+    } catch {
+      // The API interceptor reports failures; retain the previous reaction for retry.
+    } finally {
+      setPending((previous) => previous.filter((id) => id !== userId));
     }
   };
 
-  const removeBookOpinionLike = useCallback(
-    (userId: string) => {
-      bookOpinionApi.removeLike(bookId, userId).then((res) => {
-        if (isBadStatusCode(res.status)) return;
-
-        setBookOpinions(
-          [...(bookOpinions ?? [])].map((o) => {
-            const opinion = { ...o };
-            if (opinion.user.id === userId) {
-              opinion.likesCount--;
-              opinion.hasLike = false;
-            }
-
-            return opinion;
-          }),
-        );
-      });
-    },
-    [bookOpinions, bookId],
-  );
-
-  const addBookOpinionLike = useCallback(
-    (userId: string, hasDislike: boolean) => {
-      checkIsAuthenticated();
-
-      bookOpinionApi.addLike(bookId, userId).then((res) => {
-        if (isBadStatusCode(res.status)) return;
-
-        setBookOpinions(
-          bookOpinions?.map((o) => {
-            const opinion = { ...o };
-            if (opinion.user.id === userId) {
-              if (hasDislike) {
-                opinion.dislikesCount--;
-                opinion.hasDislike = false;
-              }
-
-              opinion.hasLike = true;
-              opinion.likesCount++;
-            }
-
-            return opinion;
-          }),
-        );
-      });
-    },
-    [bookOpinions, bookId, checkIsAuthenticated],
-  );
-
-  const removeBookOpinionDislike = useCallback(
-    (userId: string) => {
-      bookOpinionApi.removeDislike(bookId, userId).then((res) => {
-        if (isBadStatusCode(res.status)) return;
-
-        setBookOpinions(
-          [...(bookOpinions ?? [])].map((o) => {
-            const opinion = { ...o };
-            if (opinion.user.id === userId) {
-              opinion.dislikesCount--;
-              opinion.hasDislike = false;
-            }
-
-            return opinion;
-          }),
-        );
-      });
-    },
-    [bookOpinions, bookId],
-  );
-
-  const addBookOpinionDislike = useCallback(
-    (userId: string, hasLike: boolean) => {
-      checkIsAuthenticated();
-
-      bookOpinionApi.addDislike(bookId, userId).then((res) => {
-        if (isBadStatusCode(res.status)) return;
-
-        setBookOpinions(
-          [...(bookOpinions ?? [])].map((o) => {
-            const opinion = { ...o };
-            if (opinion.user.id === userId) {
-              if (hasLike) {
-                opinion.likesCount--;
-                opinion.hasLike = false;
-              }
-
-              opinion.hasDislike = true;
-              opinion.dislikesCount++;
-            }
-
-            return opinion;
-          }),
-        );
-      });
-    },
-    [bookOpinions, bookId, checkIsAuthenticated],
-  );
-
   if (loading) return <CustomSpin loading={loading} />;
-  if (error) return <div>Could not load reviews. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div>;
+  if (error)
+    return (
+      <div>
+        Could not load reviews. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+      </div>
+    );
 
   if (!bookOpinions?.length) return null;
 
@@ -168,20 +121,32 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
     description: o.description,
     grade: <Rate value={o.grade} disabled />,
     likes: o.hasLike ? (
-      <Button onClick={() => removeBookOpinionLike(o.user.id)}>
+      <Button
+        disabled={pending.includes(o.user.id)}
+        onClick={() => changeReaction(o.user.id, 'like', true)}
+      >
         <LikeTwoTone /> {o.likesCount}
       </Button>
     ) : (
-      <Button onClick={() => addBookOpinionLike(o.user.id, o.hasDislike)}>
+      <Button
+        disabled={pending.includes(o.user.id)}
+        onClick={() => changeReaction(o.user.id, 'like', false)}
+      >
         <LikeOutlined /> {o.likesCount}
       </Button>
     ),
     dislikes: o.hasDislike ? (
-      <Button onClick={() => removeBookOpinionDislike(o.user.id)}>
+      <Button
+        disabled={pending.includes(o.user.id)}
+        onClick={() => changeReaction(o.user.id, 'dislike', true)}
+      >
         <DislikeTwoTone /> {o.dislikesCount}
       </Button>
     ) : (
-      <Button onClick={() => addBookOpinionDislike(o.user.id, o.hasLike)}>
+      <Button
+        disabled={pending.includes(o.user.id)}
+        onClick={() => changeReaction(o.user.id, 'dislike', false)}
+      >
         <DislikeOutlined /> {o.dislikesCount}
       </Button>
     ),
@@ -205,6 +170,13 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
             </Space>
           </List.Item>
         )}
+      />
+      <Pagination
+        current={page}
+        pageSize={8}
+        total={totalCount}
+        onChange={setPage}
+        showSizeChanger={false}
       />
     </div>
   );

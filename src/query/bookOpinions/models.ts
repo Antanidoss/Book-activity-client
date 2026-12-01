@@ -1,5 +1,6 @@
 export type GetBookOpinions = {
   bookOpinions: {
+    totalCount: number;
     items: GetBookOpinionsItem[];
   };
 };

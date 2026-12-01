@@ -14,6 +14,7 @@ import UpdateActiveBook from './updateActiveBook';
 import AddBookOpinion from '../../../bookOpinion/addBookOpinion';
 import BookOpinionView from '../../../bookOpinion/bookOpinionView';
 import AddBookNote from './addBookNote';
+import BookNotes from './BookNotes';
 import { ROUT_PAGE_NAME } from 'common';
 import styles from './index.module.css';
 
@@ -22,7 +23,8 @@ const { Text, Title } = Typography;
 const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
   onRemoveActiveBook: (activeBookId: string) => void;
-}> = ({ activeBook, onRemoveActiveBook }) => {
+  onUpdateActiveBook: () => void;
+}> = ({ activeBook, onRemoveActiveBook, onUpdateActiveBook }) => {
   const [activeBookState, setActiveBook] = useState(activeBook);
 
   const onClickRemoveActiveBook = useCallback(() => {
@@ -49,8 +51,9 @@ const ActiveBookForList: React.FC<{
   const onUpdateNumberPagesRead = useCallback(
     (numberPagesRead: number) => {
       setActiveBook({ ...activeBookState, numberPagesRead });
+      onUpdateActiveBook();
     },
-    [activeBookState],
+    [activeBookState, onUpdateActiveBook],
   );
 
   const progressPercent = Math.round(
@@ -158,6 +161,7 @@ const ActiveBookForList: React.FC<{
             activeBook={activeBookState}
             onUpdate={onUpdateNumberPagesRead}
           />
+          <BookNotes activeBookId={activeBookState.id} />
           <Text type="secondary">
             {activeBookState.numberPagesRead} of {activeBookState.totalNumberPages} pages read
           </Text>

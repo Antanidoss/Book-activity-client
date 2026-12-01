@@ -11,15 +11,31 @@ const StatisticsPerDay: React.FC<{
   onClose: () => void;
 }> = (props) => {
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [activeBookStatisticsByDay, setActiveBookStatisticByDay] =
     useState<ActiveBookStatisticByDay[]>();
 
   useEffect(() => {
-    if (props.show && activeBookStatisticsByDay === undefined) {
-      activeBooksStatisticApi.getActiveBooksStatisticByDay(props.day, props.userId).then((res) => {
-        setActiveBookStatisticByDay(res.data.result);
-        setLoading(false);
-      });
+    if (props.show) {
+      let active = true;
+      setActiveBookStatisticByDay(undefined);
+      setLoading(true);
+      setError(false);
+      activeBooksStatisticApi
+        .getActiveBooksStatisticByDay(props.day, props.userId)
+        .then((res) => {
+          if (!active) return;
+          setActiveBookStatisticByDay(res.data.result);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (!active) return;
+          setLoading(false);
+          setError(true);
+        });
+      return () => {
+        active = false;
+      };
     }
   }, [props.show, props.day, props.userId]);
 
@@ -27,7 +43,10 @@ const StatisticsPerDay: React.FC<{
     activeBookStatisticsByDay !== undefined && activeBookStatisticsByDay.length !== 0
       ? activeBookStatisticsByDay.map((statistics) => {
           return (
-            <Col style={{ fontSize: '15px', textAlign: 'center', marginBottom: '25px' }}>
+            <Col
+              key={statistics.bookId}
+              style={{ fontSize: '15px', textAlign: 'center', marginBottom: '25px' }}
+            >
               <Link to={`/book?bookId=${statistics.bookId}`}>{statistics.bookTitle}</Link>:{' '}
               {statistics.countPagesRead} pages read
             </Col>
@@ -39,6 +58,8 @@ const StatisticsPerDay: React.FC<{
     <CustomDrawer onClose={props.onClose} open={props.show} direction="right" size={600}>
       {loading ? (
         <CustomSpin loading={loading} />
+      ) : error ? (
+        <div>Could not load this day's statistics. Close and try again.</div>
       ) : (
         <Col style={{ fontSize: '15px' }}>
           <Divider>{new Date(props.day).toDateString()}</Divider>

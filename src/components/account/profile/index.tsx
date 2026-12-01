@@ -45,27 +45,55 @@ const Profile: React.FC = () => {
       activeBooksStatisticApi.getActiveBooksStatistic(userId),
       getUserProfile({ variables: { userId }, fetchPolicy: 'network-only' }),
       getBookNotes({ variables: { userId, take: 4 }, fetchPolicy: 'network-only' }),
-    ]).then(([resGetActiveBooksStatistic, resGetUserProfile, resGetBookNotes]) => {
-      if (!active) return;
-      if (resGetUserProfile.error || resGetBookNotes.error || !resGetUserProfile.data?.userById || !resGetBookNotes.data) {
-        throw new Error('Profile unavailable');
-      }
-      setActiveBooksStatistic(resGetActiveBooksStatistic.data);
-      setUserProfile(resGetUserProfile.data);
-      setBookNotes(resGetBookNotes.data);
-      setLoading(false);
-    }).catch(() => {
-      if (active) { setError(true); setLoading(false); }
-    });
-    return () => { active = false; };
+    ])
+      .then(([resGetActiveBooksStatistic, resGetUserProfile, resGetBookNotes]) => {
+        if (!active) return;
+        if (
+          resGetUserProfile.error ||
+          resGetBookNotes.error ||
+          !resGetUserProfile.data?.userById ||
+          !resGetBookNotes.data
+        ) {
+          throw new Error('Profile unavailable');
+        }
+        setActiveBooksStatistic(resGetActiveBooksStatistic.data);
+        setUserProfile(resGetUserProfile.data);
+        setBookNotes(resGetBookNotes.data);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) {
+          setError(true);
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [currentUser?.id, getBookNotes, getUserProfile, query, attempt]);
 
-  const unsubscribeUser = (userId: string) => {
-    return userApi.unsubscribeUser(userId).then((res) => !isBadStatusCode(res.status));
-  };
-
-  const subscribeToUser = (userId: string) => {
-    return userApi.subscribeToUser(userId).then((res) => !isBadStatusCode(res.status));
+  const changeSubscription = async (userId: string, isSubscribed: boolean) => {
+    const res = await (isSubscribed
+      ? userApi.subscribeToUser(userId)
+      : userApi.unsubscribeUser(userId));
+    if (isBadStatusCode(res.status)) return false;
+    setUserProfile((previous) => {
+      if (
+        !previous ||
+        previous.userById.id !== userId ||
+        previous.userById.isSubscribed === isSubscribed
+      )
+        return previous;
+      return {
+        ...previous,
+        userById: {
+          ...previous.userById,
+          isSubscribed,
+          subscribersCount: previous.userById.subscribersCount + (isSubscribed ? 1 : -1),
+        },
+      };
+    });
+    return true;
   };
 
   const onEditProfile = useCallback(
@@ -83,7 +111,12 @@ const Profile: React.FC = () => {
   );
 
   if (loading) return <CustomSpin loading={loading} />;
-  if (error) return <div>Could not load profile. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div>;
+  if (error)
+    return (
+      <div>
+        Could not load profile. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+      </div>
+    );
 
   const profile = userProfile?.userById;
 
@@ -95,7 +128,9 @@ const Profile: React.FC = () => {
             <Avatar
               size={170}
               className={styles.avatar}
-              src={<Image preview={false} src={`data:image/png;base64,${profile.avatarDataBase64}`} />}
+              src={
+                <Image preview={false} src={`data:image/png;base64,${profile.avatarDataBase64}`} />
+              }
             />
           ) : (
             <Avatar size={170} icon={<UserOutlined />} className={styles.avatar} />
@@ -123,8 +158,8 @@ const Profile: React.FC = () => {
             ) : (
               <SubUnsubButton
                 userId={profile!.id}
-                unsubscribeUser={unsubscribeUser}
-                subscribeToUser={subscribeToUser}
+                unsubscribeUser={(userId) => changeSubscription(userId, false)}
+                subscribeToUser={(userId) => changeSubscription(userId, true)}
                 isSubscription={profile!.isSubscribed}
               />
             )}

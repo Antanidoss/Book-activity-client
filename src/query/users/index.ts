@@ -2,7 +2,7 @@ import { gql } from '@apollo/client';
 
 export const GET_USERS = gql`
   query ($skip: Int, $take: Int, $filter: AppUserFilterInput) {
-    users(skip: $skip, take: $take, where: $filter) {
+    users(skip: $skip, take: $take, where: $filter, order: { id: ASC }) {
       items {
         id
         userName

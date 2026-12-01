@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { store } from 'store/redux-store';
+import { clearActiveBookFilter, updateActiveBookPageNumber } from 'store';
+const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('api', () => ({ SERVER_ADDRESS: '' }));
+vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
+vi.mock('query', () => ({ GET_ACTIVE_BOOKS: {}, Order: { ASC: 'ASC', DESC: 'DESC' } }));
+vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
+vi.mock('./filter', () => ({ default: () => null }));
+vi.mock('./pagination', () => ({ default: () => null }));
+vi.mock('./item', () => ({
+  default: ({ activeBook, onRemoveActiveBook, onUpdateActiveBook }: any) => (
+    <><button onClick={() => onRemoveActiveBook(activeBook.id)}>Remove {activeBook.id}</button>
+    <button onClick={() => onUpdateActiveBook?.()}>Finish {activeBook.id}</button></>
+  ),
+}));
+vi.mock('antd', () => {
+  const Box = ({ children }: any) => <div>{children}</div>;
+  return {
+    Row: Box,
+    Space: Box,
+    Segmented: ({ onChange }: any) => <button onClick={() => onChange('Reading')}>Reading</button>,
+    Empty: ({ description }: any) => <div>{description}</div>,
+    Button: Box,
+    Typography: { Title: Box, Paragraph: Box },
+  };
+});
+it('refreshes the reading filter after a book is finished', async () => {
+  mocks.get.mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } } })
+    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } } })
+    .mockResolvedValueOnce({ data: { activeBooks: { items: [], totalCount: 0 } } });
+  render(<Provider store={store}><MemoryRouter><AllActiveBooks /></MemoryRouter></Provider>);
+  await screen.findByText('Finish book');
+  fireEvent.click(screen.getByText('Reading'));
+  fireEvent.click(await screen.findByText('Finish book'));
+  expect(await screen.findByText('No books match your filters')).toBeTruthy();
+  expect(mocks.get.mock.calls.at(-1)?.[0].variables.withFullRead).toBe(false);
+  expect(store.getState().activeBooks.allActiveBooksPage.totalCount).toBe(0);
+});
+import AllActiveBooks from './index';
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  store.dispatch(clearActiveBookFilter());
+});
+
+it('returns to the last existing page after deleting its final book', async () => {
+  store.dispatch(updateActiveBookPageNumber(2));
+  mocks.get
+    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'last' }], totalCount: 11 } } })
+    .mockResolvedValueOnce({ data: { activeBooks: { items: [], totalCount: 10 } } })
+    .mockResolvedValueOnce({
+      data: { activeBooks: { items: [{ id: 'remaining' }], totalCount: 10 } },
+    });
+  render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <AllActiveBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  fireEvent.click(await screen.findByText('Remove last'));
+  expect(await screen.findByText('Remove remaining')).toBeTruthy();
+  expect(store.getState().activeBooks.allActiveBooksPage.pageNumber).toBe(1);
+  expect(store.getState().activeBooks.allActiveBooksPage.totalCount).toBe(10);
+  expect(mocks.get.mock.calls.at(-1)?.[0].variables.skip).toBe(0);
+});

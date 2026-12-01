@@ -47,3 +47,15 @@ it('ignores a response from an older filter', async () => {
   resolveOld({ data: { books: { items: [], totalCount: 42 } } });
   await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledTimes(1));
 });
+
+it('searches both book titles and author names', async () => {
+  mocks.filter = { ...mocks.filter, bookTitle: 'missing' };
+  mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
+  render(<AllBooks />);
+  await screen.findByText('No books match your filters');
+  expect(mocks.getBooks.mock.calls[0][0].variables.filter.and[0].or).toEqual([
+    { title: { contains: 'missing' } },
+    { bookAuthors: { some: { author: { firstName: { contains: 'missing' } } } } },
+    { bookAuthors: { some: { author: { surname: { contains: 'missing' } } } } },
+  ]);
+});

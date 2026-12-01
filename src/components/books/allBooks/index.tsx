@@ -44,8 +44,21 @@ const AllBooks: React.FC = () => {
       filter: {
         and: [
           {
-            title:
-              bookFilter.bookTitle === undefined ? undefined : { contains: bookFilter.bookTitle },
+            or: !bookFilter.bookTitle
+              ? undefined
+              : [
+                  { title: { contains: bookFilter.bookTitle } },
+                  {
+                    bookAuthors: {
+                      some: { author: { firstName: { contains: bookFilter.bookTitle } } },
+                    },
+                  },
+                  {
+                    bookAuthors: {
+                      some: { author: { surname: { contains: bookFilter.bookTitle } } },
+                    },
+                  },
+                ],
           },
           {
             bookCategories: !bookFilter.categories.length
@@ -81,7 +94,9 @@ const AllBooks: React.FC = () => {
         setError(true);
         setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [getBooks, dispatch, variables, attempt]);
 
   return (
@@ -96,8 +111,8 @@ const AllBooks: React.FC = () => {
       </div>
 
       <Input.Search
-        aria-label="Search books by title"
-        placeholder="Search books by title"
+        aria-label="Search books by title or author"
+        placeholder="Search books by title or author"
         defaultValue={bookFilter.bookTitle ?? undefined}
         key={bookFilter.bookTitle ?? ''}
         onSearch={(bookTitle) =>

@@ -21,7 +21,7 @@ export const UploadImage: React.FC<PropsType> = (props) => {
       message.error('You can only upload JPG/PNG file!');
     }
 
-    return isJpgOrPng;
+    return isJpgOrPng || Upload.LIST_IGNORE;
   };
 
   const handleChange = (info: UploadChangeParam<UploadFile>) => {
@@ -35,9 +35,9 @@ export const UploadImage: React.FC<PropsType> = (props) => {
         setLoading(false);
         setImageUrl(url as string);
       }, info.file.originFileObj);
+      props.onChange?.(info);
     }
 
-    props.onChange?.(info);
   };
 
   const uploadButton = (

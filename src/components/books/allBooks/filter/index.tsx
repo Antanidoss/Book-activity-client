@@ -101,16 +101,16 @@ const BookFilter: React.FC = () => {
                 Tune the catalogue
               </Title>
               <Paragraph>
-                Search by title, category, or rating range to zero in on the books you want.
+                Search by title, author, category, or rating range to zero in on the books you want.
               </Paragraph>
             </div>
 
             <Form.Item
-              label="Book title"
+              label="Book title or author"
               name={BOOK_FILTER_FIELD_NAMES.BOOK_TITLE}
               style={{ marginBottom: 0 }}
             >
-              <Search placeholder="Input book title" />
+              <Search placeholder="Enter title or author" />
             </Form.Item>
 
             <Form.Item

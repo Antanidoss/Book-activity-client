@@ -1,5 +1,6 @@
 export type GetNotifications = {
   notifications: {
+    totalCount: number;
     items: GetNotificationsItem[];
   };
 };

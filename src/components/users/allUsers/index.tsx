@@ -1,4 +1,4 @@
-import { Button, Empty, Typography } from 'antd';
+import { Button, Empty, Pagination, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOutlined, CommentOutlined } from '@ant-design/icons';
@@ -17,6 +17,8 @@ const AllUser: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const currentUserId = useAppSelector(userSelectors.userId);
 
   const [getUsers] = useLazyQuery<GetUsers>(GET_USERS, {
@@ -27,19 +29,38 @@ const AllUser: React.FC = () => {
     let active = true;
     setLoading(true);
     setError(false);
-    getUsers().then((res) => {
-      if (!active) return;
-      if (res.error) throw res.error;
-      setUsers(res.data?.users.items);
-      setLoading(false);
-    }).catch(() => {
-      if (active) { setError(true); setLoading(false); }
-    });
-    return () => { active = false; };
-  }, [getUsers, attempt]);
+    getUsers({
+      variables: {
+        skip: (page - 1) * 20,
+        take: 20,
+        filter: currentUserId ? { id: { neq: currentUserId } } : undefined,
+      },
+    })
+      .then((res) => {
+        if (!active) return;
+        if (res.error) throw res.error;
+        setUsers(res.data?.users.items);
+        setTotalCount(res.data?.users.totalCount ?? 0);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) {
+          setError(true);
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [getUsers, attempt, page, currentUserId]);
 
   if (loading) return <CustomSpin loading={loading} />;
-  if (error) return <div>Could not load readers. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div>;
+  if (error)
+    return (
+      <div>
+        Could not load readers. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+      </div>
+    );
 
   const visibleUsers =
     currentUserId !== undefined ? users?.filter((u) => u.id !== currentUserId) : users;
@@ -51,8 +72,8 @@ const AllUser: React.FC = () => {
       const success = !isBadStatusCode(res.status);
 
       if (success) {
-        setUsers(
-          users?.map((u) => {
+        setUsers((previous) =>
+          previous?.map((u) => {
             if (u.id === userId) {
               return { ...u, isSubscription };
             }
@@ -73,7 +94,8 @@ const AllUser: React.FC = () => {
           Meet other readers
         </Title>
         <Paragraph style={{ marginBottom: 0 }}>
-          Browse the community, jump into profiles, and follow readers whose activity you want to keep up with.
+          Browse the community, jump into profiles, and follow readers whose activity you want to
+          keep up with.
         </Paragraph>
       </div>
 
@@ -121,6 +143,13 @@ const AllUser: React.FC = () => {
           <Empty description="No readers found" />
         </div>
       )}
+      <Pagination
+        current={page}
+        pageSize={20}
+        total={totalCount}
+        onChange={setPage}
+        showSizeChanger={false}
+      />
     </div>
   );
 };

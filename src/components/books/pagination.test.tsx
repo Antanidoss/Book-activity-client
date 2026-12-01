@@ -1,0 +1,18 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, expect, it } from 'vitest';
+import { Provider } from 'react-redux';
+import { store } from 'store/redux-store';
+import { updateBookTotalCount, updateActiveBookTotalCount } from 'store';
+import BookPagination from './allBooks/pagination';
+import ActiveBookPagination from '../activeBook/allActiveBooks/pagination';
+beforeAll(() => { Object.defineProperty(window, 'matchMedia', { writable: true, value: () => ({ matches: false, addListener() {}, removeListener() {} }) }); });
+afterEach(cleanup);
+it.each([BookPagination, ActiveBookPagination])('does not offer a page size that the API will ignore', Component => {
+  store.dispatch(updateBookTotalCount(100));
+  store.dispatch(updateActiveBookTotalCount(100));
+  render(<Provider store={store}><Component /></Provider>);
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.getByTitle('10')).toBeTruthy();
+});

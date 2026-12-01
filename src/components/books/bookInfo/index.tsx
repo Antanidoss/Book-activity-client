@@ -31,26 +31,29 @@ const BookInfo: React.FC = () => {
   const bookId = query.get('bookId');
 
   const [getBookInfo] = useLazyQuery<GetBookInfo>(GET_BOOK_INFO, {
-    fetchPolicy: 'cache-first',
-    variables: {
-      bookId,
-    },
+    fetchPolicy: 'network-only',
   });
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
     setError(false);
-    getBookInfo()
+    getBookInfo({ variables: { bookId } })
       .then((res) => {
+        if (!active) return;
         if (res.error) throw res.error;
         setLoading(false);
         setBookInfo(res.data?.bookById[0]);
       })
       .catch(() => {
+        if (!active) return;
         setLoading(false);
         setError(true);
       });
-  }, [getBookInfo, attempt]);
+    return () => {
+      active = false;
+    };
+  }, [getBookInfo, attempt, bookId]);
 
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
@@ -78,7 +81,7 @@ const BookInfo: React.FC = () => {
   };
 
   const onAddActiveBookSuccess = () => {
-    setBookInfo({ ...bookInfo, isActiveBook: true });
+    setAttempt((value) => value + 1);
   };
 
   return (
@@ -153,6 +156,7 @@ const BookInfo: React.FC = () => {
                 />
               ) : (
                 <AddBookOpinion
+                  onAddBookOpinion={() => setAttempt((value) => value + 1)}
                   trigger={
                     <Button shape="round" type="primary" icon={<CommentOutlined />}>
                       Add review
@@ -172,7 +176,7 @@ const BookInfo: React.FC = () => {
         </Title>
         <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
         <div id="reviews">
-          <BookComments bookId={bookInfo.id} />
+          <BookComments key={bookInfo.id} bookId={bookInfo.id} />
         </div>
       </Card>
     </div>

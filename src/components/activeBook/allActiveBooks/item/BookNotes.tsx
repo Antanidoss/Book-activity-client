@@ -1,0 +1,103 @@
+import React, { useState } from 'react';
+import { Button, Empty, Input, Modal, Pagination, Spin, Typography } from 'antd';
+import { gql, useQuery } from '@apollo/client';
+
+const NOTES = gql`
+  query BookNotesForActiveBook($skip: Int!, $take: Int!, $filter: BookNoteFilterInput) {
+    bookNotes(skip: $skip, take: $take, where: $filter, order: { timeOfCreation: DESC }) {
+      totalCount
+      items {
+        id
+        note
+        noteColor
+        noteTextColor
+      }
+    }
+  }
+`;
+
+type Note = { id: string; note: string; noteColor: string; noteTextColor: string };
+
+const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const { data, loading, error, refetch } = useQuery<{
+    bookNotes: { totalCount: number; items: Note[] };
+  }>(NOTES, {
+    variables: {
+      skip: (page - 1) * 20,
+      take: 20,
+      filter: {
+        activeBookId: { eq: activeBookId },
+        ...(search ? { note: { contains: search } } : {}),
+      },
+    },
+    fetchPolicy: 'network-only',
+  });
+  return (
+    <>
+      <Input.Search
+        aria-label="Search notes"
+        placeholder="Search notes"
+        allowClear
+        enterButton="Search"
+        onSearch={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
+      />
+      {loading ? (
+        <Spin />
+      ) : error ? (
+        <div>
+          Could not load notes. <Button onClick={() => refetch()}>Try again</Button>
+        </div>
+      ) : data?.bookNotes.items.length ? (
+        <>
+          {data.bookNotes.items.map((note) => (
+            <Typography.Paragraph
+              key={note.id}
+              style={{
+                whiteSpace: 'pre-wrap',
+                background: note.noteColor,
+                color: note.noteTextColor,
+                padding: 16,
+                marginTop: 16,
+              }}
+            >
+              {note.note}
+            </Typography.Paragraph>
+          ))}
+          <Pagination
+            current={page}
+            pageSize={20}
+            total={data.bookNotes.totalCount}
+            onChange={setPage}
+            showSizeChanger={false}
+          />
+        </>
+      ) : (
+        <Empty description={search ? 'No notes match your search' : 'No notes yet'} />
+      )}
+    </>
+  );
+};
+
+const BookNotes: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>View notes</Button>
+      <Modal
+        title="Book notes"
+        open={open}
+        onCancel={() => setOpen(false)}
+        footer={null}
+        destroyOnHidden
+      >
+        {open && <NotesContent activeBookId={activeBookId} />}
+      </Modal>
+    </>
+  );
+};
+export default BookNotes;

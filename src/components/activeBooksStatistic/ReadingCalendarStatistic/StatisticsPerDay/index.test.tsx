@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('api', () => ({ activeBooksStatisticApi: { getActiveBooksStatisticByDay: mocks.get } }));
+vi.mock('commonComponents', () => ({
+  CustomDrawer: ({ children, open }: any) => (open ? <div>{children}</div> : null),
+  CustomSpin: () => <div>Loading</div>,
+}));
+vi.mock('antd', () => ({
+  Col: ({ children }: any) => <div>{children}</div>,
+  Divider: ({ children }: any) => <div>{children}</div>,
+}));
+import StatisticsPerDay from './index';
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+const result = (title: string) => ({
+  data: { result: [{ bookId: title, bookTitle: title, countPagesRead: 10 }] },
+});
+const view = (day: string, show = true, userId = 'user') => (
+  <MemoryRouter>
+    <StatisticsPerDay day={day} show={show} userId={userId} onClose={() => {}} />
+  </MemoryRouter>
+);
+
+it('loads a different day after closing the previous day', async () => {
+  mocks.get.mockResolvedValueOnce(result('Monday')).mockResolvedValueOnce(result('Tuesday'));
+  const { rerender } = render(view('11.30.2026'));
+  await screen.findByText('Monday');
+  rerender(view('11.30.2026', false));
+  rerender(view('12.01.2026'));
+  expect(await screen.findByText('Tuesday')).toBeTruthy();
+  expect(screen.queryByText('Monday')).toBeNull();
+});
+
+it('ignores a late response for the previous day', async () => {
+  let resolve!: (value: object) => void;
+  mocks.get
+    .mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    )
+    .mockResolvedValueOnce(result('Tuesday'));
+  const { rerender } = render(view('11.30.2026'));
+  rerender(view('12.01.2026'));
+  await screen.findByText('Tuesday');
+  await act(async () => resolve(result('Monday')));
+  expect(screen.queryByText('Monday')).toBeNull();
+  expect(screen.getByText('Tuesday')).toBeTruthy();
+});
+
+it('clears an error when retrying and reloads for another user', async () => {
+  mocks.get
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(result('Recovered'))
+    .mockResolvedValueOnce(result('Other reader'));
+  const { rerender } = render(view('12.01.2026'));
+  await screen.findByText(/Could not load/);
+  rerender(view('12.01.2026', false));
+  rerender(view('12.01.2026'));
+  await screen.findByText('Recovered');
+  rerender(view('12.01.2026', true, 'other'));
+  expect(await screen.findByText('Other reader')).toBeTruthy();
+});

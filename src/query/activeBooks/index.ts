@@ -5,6 +5,7 @@ export const GET_ACTIVE_BOOKS = gql`
     $skip: Int!
     $take: Int!
     $withFullRead: Boolean!
+    $completed: Boolean
     $filter: ActiveBookFilterInput
     $order: [ActiveBookSortInput!]
   ) {
@@ -12,6 +13,7 @@ export const GET_ACTIVE_BOOKS = gql`
       skip: $skip
       take: $take
       withFullRead: $withFullRead
+      completed: $completed
       order: $order
       where: $filter
     ) {

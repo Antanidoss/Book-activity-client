@@ -16,7 +16,8 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
     const result: Array<JSX.Element> = [];
     const rowCount = 7;
 
-    const currentDate = new Date();
+    const now = new Date();
+    const currentDate = new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     for (let i = 0; i < rowCount; i++) {
       result.push(
         <tr key={i} style={{ height: '10px' }}>
@@ -74,11 +75,12 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   const createMonthsLabels = () => {
     const result: Array<JSX.Element> = [];
     let colSpan: number;
-    const currentDate = new Date();
+    const now = new Date();
+    const currentDate = new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     const monthsCount = 12;
 
     for (let i = monthsCount - 1; i >= 0; i--) {
-      colSpan = i % 2 === 0 ? 5 : 4;
+      colSpan = i < 4 ? 5 : 4;
 
       result.push(
         <td key={i} colSpan={colSpan} style={{ position: 'relative' }}>
@@ -96,46 +98,19 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
     setShowStatisticsPerDay(!showStatisticsPerDay);
   };
 
-  const getMonthStrByNumber = (monthNumber: number) => {
-    switch (monthNumber) {
-      case 0:
-        return 'Dec';
-      case 1:
-        return 'Jan';
-      case 2:
-        return 'Feb';
-      case 3:
-        return 'Mar';
-      case 4:
-        return 'Apr';
-      case 5:
-        return 'May';
-      case 6:
-        return 'Jun';
-      case 7:
-        return 'Jul';
-      case 8:
-        return 'Aug';
-      case 9:
-        return 'Sep';
-      case 10:
-        return 'Oct';
-      case 11:
-        return 'Nov';
-    }
-  };
+  const getMonthStrByNumber = (monthNumber: number) =>
+    ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][monthNumber];
 
   return (
     <>
       <Col style={{ marginTop: '100px', textAlign: 'center', overflowX: 'auto' }}>
-        <div style={{ display: 'inline-block' }}>
+        <div style={{ width: '100%', maxWidth: '1000px', margin: '0 auto' }}>
           <div style={{ textAlign: 'left', paddingBottom: '10px' }}>
-            {statistic.numberPagesReadPerYear} pages read per year
+            {statistic.numberPagesReadPerYear} pages read in the last 364 days
           </div>
           <table id="calendarStatistics-table">
             <thead>
               <tr style={{ height: '13px' }}>
-                <td key={0} style={{ width: '10px' }} />
                 {createMonthsLabels()}
               </tr>
             </thead>

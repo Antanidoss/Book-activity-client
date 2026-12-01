@@ -16,7 +16,6 @@ export const bookApi = {
       formData.append(`categoryIds[${index}]`, categoryId);
     });
 
-    instanceAxios.defaults.headers.post['Content-Type'] = 'multipart/form-data';
     return instanceAxios.post('/book/add', formData);
   },
 };

@@ -7,6 +7,8 @@ import {
   Image,
   List,
   Popover,
+  Pagination,
+  Spin,
   Space,
   Typography,
   notification,
@@ -21,96 +23,137 @@ import { SignalRNotification, signalRUtil } from 'common';
 
 const Notifications: React.FC = () => {
   const [notifications, setNotifications] = useState<GetNotificationsItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
 
   const currentUserId = useAppSelector(userSelectors.userId);
   const appInitialized = useAppSelector(commonSelectors.initialized);
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
-  const [getNotifications] = useLazyQuery<GetNotifications>(GET_NOTIFICATIONS);
+  const [getNotifications] = useLazyQuery<GetNotifications>(GET_NOTIFICATIONS, {
+    fetchPolicy: 'network-only',
+  });
 
   useEffect(() => {
-    if (!appInitialized || !isAuthenticated || !currentUserId) {
-      setNotifications([]);
-      return;
-    }
-
-    let active = true;
-    const onNotificationReceived = (data: SignalRNotification) => {
-      if (!active) return;
-      setNotifications((prev) =>
-        prev.some((item) => item.id === data.NotificationId) ? prev : prev.concat([
-          {
-            id: data.NotificationId,
-            description: data.MessageNotification,
-            fromUser:
-              data.FromUserId !== undefined
-                ? { id: data.FromUserId, avatarDataBase64: data.FromUserAvatarDataBase64 }
-                : undefined,
-          },
-        ]),
-      );
-
-      notification.open({
-        message: 'New activity',
-        description: data.MessageNotification,
-      });
-    };
-
     setNotifications([]);
-    const disconnect = signalRUtil.connectToUserNotificationHub(onNotificationReceived);
-    getNotifications().then((res) => {
+    setTotalCount(0);
+    setPage(1);
+    setLoading(false);
+    setError(false);
+    if (!appInitialized || !isAuthenticated || !currentUserId) return;
+    let active = true;
+    const disconnect = signalRUtil.connectToUserNotificationHub((data: SignalRNotification) => {
       if (!active) return;
-      setNotifications((received) => {
-        const ids = new Set(received.map((item) => item.id));
-        return [...(res.data?.notifications.items ?? []).filter((item) => !ids.has(item.id)), ...received];
+      setAttempt((value) => value + 1);
+      notification.open({ message: 'New activity', description: data.MessageNotification });
+    });
+    return () => {
+      active = false;
+      disconnect();
+    };
+  }, [appInitialized, currentUserId, isAuthenticated]);
+
+  useEffect(() => {
+    if (!appInitialized || !isAuthenticated || !currentUserId) return;
+    let active = true;
+    setLoading(true);
+    setError(false);
+    getNotifications({
+      variables: { skip: (page - 1) * 20, take: 20 },
+      // A live event must not reuse a snapshot requested before that event.
+      context: { queryDeduplication: false },
+    })
+      .then((res) => {
+        if (!active) return;
+        if (res.error) throw res.error;
+        const total = res.data?.notifications.totalCount ?? 0;
+        setTotalCount(total);
+        const lastPage = Math.max(1, Math.ceil(total / 20));
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+        setNotifications(res.data?.notifications.items ?? []);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) {
+          setError(true);
+          setLoading(false);
+        }
       });
-    }).catch(() => {});
-    return () => { active = false; disconnect(); };
-  }, [appInitialized, currentUserId, getNotifications, isAuthenticated]);
+    return () => {
+      active = false;
+    };
+  }, [appInitialized, currentUserId, isAuthenticated, getNotifications, page, attempt]);
 
   const removeNotification = (notificationId: string) => {
-    notificationApi.removeNotification(notificationId).then((res) => {
-      if (!isBadStatusCode(res.status)) {
-        setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
-      }
-    });
+    notificationApi
+      .removeNotification(notificationId)
+      .then((res) => {
+        if (!isBadStatusCode(res.status)) setAttempt((value) => value + 1);
+      })
+      .catch(() => {
+        /* The API interceptor reports the failure. */
+      });
   };
 
-  const content = notifications.length ? (
-    <List
-      itemLayout="horizontal"
-      dataSource={notifications}
-      style={{ width: 360, maxHeight: 420, overflowY: 'auto' }}
-      renderItem={(item) => (
-        <List.Item
-          actions={[
-            <Button
-              key="close"
-              type="text"
-              size="small"
-              icon={<CloseOutlined />}
-              onClick={() => removeNotification(item.id)}
-            />,
-          ]}
-        >
-          <List.Item.Meta
-            avatar={
-              <Link to={`/profile?userId=${item.fromUser?.id}`}>
-                <Avatar>
-                  <Image
-                    preview={false}
-                    width={32}
-                    src={`data:image/png;base64,${item.fromUser?.avatarDataBase64}`}
-                  />
-                </Avatar>
-              </Link>
-            }
-            title={<Typography.Text strong>Reader update</Typography.Text>}
-            description={item.description}
-          />
-        </List.Item>
-      )}
-    />
+  const content = loading ? (
+    <Spin />
+  ) : error ? (
+    <div>
+      Could not load notifications.{' '}
+      <Button onClick={() => setAttempt((value) => value + 1)}>Try again</Button>
+    </div>
+  ) : notifications.length ? (
+    <>
+      <Pagination
+        current={page}
+        pageSize={20}
+        total={totalCount}
+        onChange={setPage}
+        showSizeChanger={false}
+        size="small"
+      />
+      <List
+        itemLayout="horizontal"
+        dataSource={notifications}
+        style={{ width: 360, maxHeight: 420, overflowY: 'auto' }}
+        renderItem={(item) => (
+          <List.Item
+            actions={[
+              <Button
+                key="close"
+                aria-label="Remove notification"
+                type="text"
+                size="small"
+                icon={<CloseOutlined />}
+                onClick={() => removeNotification(item.id)}
+              />,
+            ]}
+          >
+            <List.Item.Meta
+              avatar={
+                <Link to={`/profile?userId=${item.fromUser?.id}`}>
+                  <Avatar>
+                    <Image
+                      preview={false}
+                      width={32}
+                      src={`data:image/png;base64,${item.fromUser?.avatarDataBase64}`}
+                    />
+                  </Avatar>
+                </Link>
+              }
+              title={<Typography.Text strong>Reader update</Typography.Text>}
+              description={item.description}
+            />
+          </List.Item>
+        )}
+      />
+    </>
   ) : (
     <div style={{ width: 320, padding: 12 }}>
       <Empty description="No notifications yet" />
@@ -118,8 +161,13 @@ const Notifications: React.FC = () => {
   );
 
   return (
-    <Popover trigger="click" placement="bottomRight" content={content} overlayInnerStyle={{ padding: 8 }}>
-      <Badge count={notifications.length} size="small">
+    <Popover
+      trigger="click"
+      placement="bottomRight"
+      content={content}
+      styles={{ body: { padding: 8 } }}
+    >
+      <Badge count={totalCount} size="small">
         <Button shape="round" size="large" type="text">
           <Space size={8}>
             <BellOutlined />

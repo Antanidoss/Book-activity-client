@@ -17,6 +17,7 @@ type Props = {
 const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
@@ -26,15 +27,22 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
   };
 
   const handleSubmit = (addOpinion: AddOpinionType) => {
-    bookOpinionApi.update(bookId, addOpinion.grade, addOpinion.description).then((res) => {
-      if (!isBadStatusCode(res.status)) {
-        message.success('The review was added successfully');
-        onAddBookOpinion?.(addOpinion.grade, addOpinion.description);
-        setIsModalVisible(false);
-      } else {
-        message.error("Couldn't add a review, try again");
-      }
-    });
+    if (saving) return;
+    setSaving(true);
+    bookOpinionApi
+      .update(bookId, addOpinion.grade, addOpinion.description)
+      .then((res) => {
+        if (!isBadStatusCode(res.status) && res.data?.success !== false) {
+          message.success('The review was added successfully');
+          onAddBookOpinion?.(addOpinion.grade, addOpinion.description);
+          setIsModalVisible(false);
+          form.resetFields();
+        } else {
+          message.error("Couldn't add a review, try again");
+        }
+      })
+      .catch(() => message.error("Couldn't add a review, try again"))
+      .finally(() => setSaving(false));
   };
 
   const handleCancel = () => {
@@ -63,10 +71,10 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
             key="submit"
             type="primary"
             htmlType="submit"
+            loading={saving}
             onClick={() => {
               form.validateFields().then((value) => {
                 handleSubmit(value);
-                form.resetFields();
               });
             }}
           >
@@ -79,11 +87,12 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
       >
         <Form id="addBookOpinionForm" form={form}>
           <Paragraph>
-            Leave a short review so other readers can quickly understand what you thought about the book.
+            Leave a short review so other readers can quickly understand what you thought about the
+            book.
           </Paragraph>
           <Form.Item
             name="description"
-            rules={[{ required: true, message: 'Please input number pages read!' }]}
+            rules={[{ required: true, message: 'Please enter your review.' }]}
           >
             <TextArea placeholder="Description" rows={10} autoSize style={{ maxHeight: '700px' }} />
           </Form.Item>

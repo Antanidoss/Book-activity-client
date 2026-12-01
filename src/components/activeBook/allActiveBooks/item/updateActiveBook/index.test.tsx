@@ -20,3 +20,14 @@ it('updates displayed progress after the server saves it', async () => {
  await waitFor(() => expect(onUpdate).toHaveBeenCalledWith(20));
  expect(mocks.update).toHaveBeenCalledWith('book', 20);
 });
+
+it('keeps the progress form open when saving fails', async () => {
+ mocks.update.mockRejectedValueOnce(new Error('offline'));
+ const onUpdate = vi.fn();
+ render(<UpdateActiveBook activeBook={{ id: 'book', numberPagesRead: 10, totalNumberPages: 100 } as any} onUpdate={onUpdate} trigger="Edit" />);
+ fireEvent.click(screen.getByText('Edit'));
+ fireEvent.click(screen.getByText('Submit'));
+ await waitFor(() => expect(mocks.update).toHaveBeenCalled());
+ expect(screen.getByText('Submit')).toBeTruthy();
+ expect(onUpdate).not.toHaveBeenCalled();
+});

@@ -17,7 +17,8 @@ const ActiveBookPagination: React.FC = () => {
       style={{ display: 'flex', justifyContent: 'center', marginTop: '8px', marginBottom: '12px' }}
       current={currentPage}
       total={totalBookCount}
-      defaultPageSize={pageSize}
+      pageSize={pageSize}
+      showSizeChanger={false}
       onChange={onPaginationChange}
     />
   );

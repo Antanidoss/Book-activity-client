@@ -1,4 +1,4 @@
-import React, { ReactNode, useState } from 'react';
+import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { Button, ColorPicker, Form, Modal, Row, Typography, UploadFile, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import { Color } from 'antd/es/color-picker';
@@ -18,12 +18,15 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
   const [selectedTextColor, setSelectedTextColor] = useState('#000000');
   const [form] = Form.useForm();
   const [addNoteButtonLoading, setAddNoteButtonLoading] = useState(false);
+  const ocrVersion = useRef(0);
+  useEffect(() => () => { ocrVersion.current++; }, []);
 
   const showModal = () => {
     setIsModalVisible(true);
   };
 
   const handleCancel = () => {
+    ocrVersion.current++;
     setIsModalVisible(false);
   };
 
@@ -32,6 +35,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
   };
 
   const handleSubmit = (addBookNote: AddBookNoteType) => {
+    ocrVersion.current++;
     setAddNoteButtonLoading(true);
 
     bookNoteApi
@@ -57,11 +61,12 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
   };
 
   const onSelectImage = (fileInfo: UploadChangeParam<UploadFile>) => {
+    const version = ++ocrVersion.current;
     ocrApi.getTextOnImage(fileInfo).then((d) => {
-      if (d.success) {
+      if (d.success && version === ocrVersion.current) {
         form.setFieldValue('note', d.result);
       }
-    });
+    }).catch(() => { /* The API interceptor reports the failure; keep the draft. */ });
   };
 
   return (
@@ -118,6 +123,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
           </Row>
           <Form.Item label="Note" name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
             <TextArea
+              onChange={() => { ocrVersion.current++; }}
               style={{
                 backgroundColor: selectedColor,
                 color: selectedTextColor,
