@@ -1,4 +1,4 @@
-import { Button, Empty, Input, Row, Space, Typography } from 'antd';
+import { Button, Empty, Input, Space, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
@@ -16,6 +16,7 @@ import {
 } from 'store';
 import { CustomSpin } from 'commonComponents';
 import { isBookDefaultFilter } from 'common';
+import styles from './index.module.css';
 
 const { Paragraph, Title } = Typography;
 
@@ -134,9 +135,9 @@ const AllBooks: React.FC = () => {
         </Empty>
       ) : books?.length ? (
         <>
-          <Row gutter={[24, 24]} align="stretch">
+          <div className={styles.shelf}>
             {books?.map((b) => <BookOfList key={b.id} {...b} />)}
-          </Row>
+          </div>
 
           <BookPagination />
         </>

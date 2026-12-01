@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { GetBooksItem } from 'query';
+
+vi.mock('../../../activeBook/addActiveBook', () => ({
+  default: ({ onAddActiveBookSuccess }: { onAddActiveBookSuccess: () => void }) => (
+    <button onClick={onAddActiveBookSuccess}>Add to my books</button>
+  ),
+}));
+vi.stubGlobal('matchMedia', () => ({
+  matches: false,
+  addListener: vi.fn(),
+  removeListener: vi.fn(),
+}));
+
+import BookOfList from './index';
+
+const book: GetBooksItem = {
+  id: 'book-1',
+  title: 'A very long book title that should remain available to readers',
+  description: '',
+  imageDataBase64: 'cover',
+  isActiveBook: false,
+  averageRating: 4.6,
+  bookOpinionsCount: 128,
+};
+const showBook = (overrides: Partial<GetBooksItem> = {}) =>
+  render(
+    <MemoryRouter>
+      <BookOfList {...book} {...overrides} />
+    </MemoryRouter>,
+  );
+
+afterEach(cleanup);
+
+it('keeps cover and full title linked to the book', () => {
+  showBook();
+  const links = screen.getAllByRole('link', { name: book.title });
+  expect(links).toHaveLength(2);
+  links.forEach((link) => expect(link.getAttribute('href')).toBe('/book?bookId=book-1'));
+  expect(screen.getByRole('img', { name: book.title }).getAttribute('src')).toBe(
+    'data:image/png;base64,cover',
+  );
+});
+
+it('shows one accessible numeric rating and the number of ratings', () => {
+  showBook();
+  expect(screen.getByLabelText('4.6 out of 5').textContent).toContain('4.6');
+  expect(screen.getByText('128 ratings')).toBeTruthy();
+  expect(screen.queryByText(/Avg\./)).toBeNull();
+});
+
+it('handles books without ratings', () => {
+  showBook({ averageRating: 0, bookOpinionsCount: 0 });
+  expect(screen.getByLabelText('0.0 out of 5')).toBeTruthy();
+  expect(screen.getByText('0 ratings')).toBeTruthy();
+});
+
+it('replaces the add action with membership status after successful addition', () => {
+  showBook();
+  fireEvent.click(screen.getByRole('button', { name: 'Add to my books' }));
+  expect(screen.getByRole('status').textContent).toContain('In your books');
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('shows existing membership without an add action', () => {
+  showBook({ isActiveBook: true });
+  expect(screen.getByRole('status').textContent).toContain('In your books');
+  expect(screen.queryByRole('button')).toBeNull();
+});
