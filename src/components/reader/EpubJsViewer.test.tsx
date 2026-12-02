@@ -96,3 +96,17 @@ test('control wheel inside an EPUB chapter changes its text size', async () => {
   expect(event.defaultPrevented).toBe(true);
   expect((screen.getByLabelText('Text size') as HTMLInputElement).value).toBe('19');
 });
+
+
+test('dismisses selection when pressing inside an EPUB chapter', async () => {
+  mocks.validate.mockResolvedValue(undefined);
+  mocks.generate.mockResolvedValue(undefined);
+  mocks.display.mockResolvedValue(undefined);
+  const onSelectionClear = vi.fn();
+  render(<EpubJsViewer data={new ArrayBuffer(1)} version="file" initialPosition={null} targetPosition={null} onLocation={vi.fn()} onSelectionClear={onSelectionClear} />);
+  await waitFor(() => expect(mocks.renditionContent).toHaveBeenCalledTimes(2));
+  const chapter = document.implementation.createHTMLDocument();
+  mocks.renditionContent.mock.calls[1][0]({ document: chapter });
+  act(() => chapter.dispatchEvent(new Event('pointerdown')));
+  expect(onSelectionClear).toHaveBeenCalledTimes(1);
+});

@@ -70,6 +70,12 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   }, []);
   const [selection, setSelection] = useState<{ text: string; x: number; y: number } | null>(null);
   const [selectionMenu, setSelectionMenu] = useState(false);
+  const selectionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => { if (!selectionRef.current?.contains(event.target as Node)) setSelection(null); };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, []);
   const showSelection = (selected: string, rect: DOMRect) => {
     if (!selected.trim()) { setSelection(null); return; }
     setSelection({ text: selected, x: Math.max(8, Math.min(window.innerWidth - 200, rect.left)), y: Math.max(8, rect.top - 44) });
@@ -94,6 +100,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   const noteSavingRef = useRef(false);
   const noteDraftVersion = useRef(0);
   const [current, setCurrent] = useState('page:1');
+  useEffect(() => { setSelection(null); }, [current]);
   const [targetPosition, setTargetPosition] = useState<{ position: string } | null>(null);
   const [targetPage, setTargetPage] = useState<{ page: number } | null>(null);
   const [status, setStatus] = useState('Loading…');
@@ -114,7 +121,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       bookExists = true;
       setNotes(noteList);
       const next = await readerApi.state(activeBookId);
-      if (!next) { setNoFile(true); setStatus(''); return; }
+      if (!next) { setNoFile(true); setNotesOpen(true); setStatus(''); return; }
       const bytes = await readerApi.file(activeBookId, next.version);
       stateRef.current = next; setState(next); setData(bytes); setNotes(noteList);
       setCurrent(next.position ?? (next.fileName.toLowerCase().endsWith('.pdf') ? 'page:1' : 'epub:0:0'));
@@ -193,7 +200,6 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       <Link to="/activeBooks">← Active books</Link>
       <label className="reader-hide-panels"><input type="checkbox" checked={!panelsVisible} onChange={event => setPanelsVisible(!event.target.checked)} /> Hide panels (Ctrl to show)</label>
       <strong className="reader-filename">{state?.fileName ?? 'Reader'}</strong>
-      {(state || noFile) && <Button onClick={() => setNotesOpen(value => !value)} aria-expanded={notesOpen} aria-controls="reader-notes">{notesOpen ? 'Close notes' : 'Notes'}</Button>}
     </header>
     {state && data && help && <div className="reader-help" role="dialog" aria-modal="true" aria-label="Reader controls">
       <div className="reader-help-card"><span className="reader-help-icon" aria-hidden="true">←　→</span><h2>Make reading your own</h2>
@@ -220,19 +226,22 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
         const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; if (!/\.(pdf|epub)$/i.test(file.name)) { setStatus('Choose a PDF or EPUB file.'); return; }
         void upload(file);
       }} /></label>
+      {!notesOpen && <Button type="link" onClick={() => setNotesOpen(true)}>View private notes</Button>}
     </div>}
     <div className="reader-content"><div className="reader-document" onMouseUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onKeyUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onTouchEnd={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }}>
-    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} onDocument={doc => controls.current(doc)} />)}
+    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} onSelectionClear={() => setSelection(null)} onDocument={doc => controls.current(doc)} />)}
     </div>
-    <div className="reader-selection" hidden={!selection} style={{ left: selection?.x, top: selection?.y }}>
+    <div ref={selectionRef} className="reader-selection" hidden={!selection} style={{ left: selection?.x, top: selection?.y }}>
       <Button aria-label="Selection actions" icon={<FileTextOutlined />} onClick={() => setSelectionMenu(value => !value)} aria-expanded={selectionMenu} />
       <div className="reader-selection-menu" hidden={!selectionMenu}>
         <Button onClick={() => { noteDraftVersion.current++; setText(value => value ? value + '\n\n' + (selection?.text ?? '') : selection?.text ?? ''); setNotesOpen(true); setSelection(null); }}>Add private note</Button>
+        <Button onClick={() => { setNotesOpen(true); setSelection(null); }}>View private notes</Button>
         <AddBookNote activeBookId={activeBookId} publicQuote initialText={selection?.text} trigger={<Button>Publish a quote</Button>} />
         <Button onClick={() => setSelection(null)}>Close</Button>
       </div>
     </div>
     <aside id="reader-notes" className="reader-notes" hidden={!notesOpen}>
+    <Button className="reader-notes-close" onClick={() => setNotesOpen(false)} aria-label="Close notes">×</Button>
     {state && <p><AddBookNote activeBookId={activeBookId} publicQuote trigger={<Button>Publish a quote</Button>} /></p>}
     {(state || noFile) && <section aria-label="Private notes"><Typography.Title level={3}>Private notes</Typography.Title>
       <Input.TextArea aria-label="Note text" value={text} maxLength={30000} onChange={e => { noteDraftVersion.current++; setText(e.target.value); }} rows={4} />

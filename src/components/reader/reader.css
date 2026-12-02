@@ -42,3 +42,20 @@
 .reader-help-card p { line-height: 1.5; }
 .reader-help-icon { display: block; color: #b17d3b; font-size: 40px; }
 @media (max-width: 700px) { .reader-hide-panels { display: none; } }
+
+.reader-selection > .ant-btn { width: 38px; height: 38px; color: #fffdf8; background: #102542; border: 1px solid #102542; box-shadow: 0 4px 12px #10254240; }
+.reader-selection > .ant-btn:hover, .reader-selection > .ant-btn:focus-visible { color: #fff; background: #1f6feb; border-color: #1f6feb; }
+.reader-selection-menu { gap: 8px; min-width: 190px; margin-top: 8px; padding: 12px; border: 1px solid #10254220; border-radius: 14px; box-shadow: 0 12px 32px #10254230; transform-origin: top left; animation: reader-menu-in 180ms ease-out; }
+.reader-selection-menu .ant-btn, .reader-notes .ant-btn { border-radius: 8px; border-color: #10254233; color: #102542; }
+.reader-selection-menu .ant-btn:hover, .reader-notes .ant-btn:hover { color: #1f6feb; border-color: #1f6feb; }
+.reader-selection-menu > button:first-child, .reader-notes section > .ant-space .ant-btn:first-child { background: #102542; border-color: #102542; color: #fffdf8; }
+.reader-selection-menu > button:first-child:hover, .reader-notes section > .ant-space .ant-btn:first-child:not(:disabled):hover { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+.reader-notes-close { float: right; }
+.reader-notes .ant-input { margin-bottom: 12px; }
+@keyframes reader-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .reader-selection-menu { animation: none; } }
+
+.reader-notes:not([hidden]) { animation: reader-notes-in 200ms ease-out; }
+@keyframes reader-notes-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .reader-notes:not([hidden]) { animation: none; } }
+.reader-notes section > .ant-space .ant-btn:first-child:disabled { color: #10254280; background: #10254212; border-color: #10254220; }
