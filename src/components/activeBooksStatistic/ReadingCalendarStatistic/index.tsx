@@ -106,7 +106,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
       <Col style={{ textAlign: 'center', overflowX: 'auto' }}>
         <div style={{ width: '100%', maxWidth: '1000px', margin: '0 auto' }}>
           <div style={{ textAlign: 'left', paddingBottom: '10px' }}>
-            {statistic.numberPagesReadPerYear} pages read in the last 364 days
+            {statistic.numberPagesReadPerYear} pages read in the last year
           </div>
           <table id="calendarStatistics-table">
             <thead>
