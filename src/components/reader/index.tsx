@@ -3,7 +3,7 @@ import { Button, Input, Modal, Space, Typography } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
 import PdfViewer from './PdfViewer';
-import EpubViewer from './EpubViewer';
+import EpubJsViewer from './EpubJsViewer';
 import './reader.css';
 import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 
@@ -186,7 +186,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     {noFile && <p>Upload a PDF or EPUB to get started.</p>}
     </details>
     <div className="reader-content"><div className="reader-document">
-    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubViewer key={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} />)}
+    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} />)}
     </div>
     <aside id="reader-notes" className="reader-notes" hidden={!notesOpen}>
     {state && <p><AddBookNote activeBookId={activeBookId} publicQuote trigger={<Button>Publish a quote</Button>} /></p>}

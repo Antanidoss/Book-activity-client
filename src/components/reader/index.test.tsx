@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ state: vi.fn(), file: vi.fn(), notes: vi.fn(), upload: vi.fn(), deleteFile: vi.fn(), position: vi.fn(), addNote: vi.fn(), updateNote: vi.fn(), deleteNote: vi.fn() }));
 vi.mock('./api', () => ({ readerApi: mocks }));
-vi.mock('./EpubViewer', () => ({ default: ({ onLocation }: { onLocation: (p: string, f: number) => void }) => <button onClick={() => onLocation('epub:1:3', .4)}>Read EPUB passage</button> }));
+vi.mock('./EpubJsViewer', () => ({ default: ({ onLocation }: { onLocation: (p: string, f: number) => void }) => <button onClick={() => onLocation('epub:1:3', .4)}>Read EPUB passage</button> }));
 vi.mock('./PdfViewer', () => ({ default: ({ onPage }: { onPage: (p: number, t: number) => void }) => <><button onClick={() => onPage(5, 10)}>Read page five</button><button onClick={() => onPage(2, 10)}>Return to page two</button></> }));
 import Reader from './index';
 
