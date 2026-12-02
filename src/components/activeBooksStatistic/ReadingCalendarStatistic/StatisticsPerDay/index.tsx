@@ -64,7 +64,7 @@ const StatisticsPerDay: React.FC<{
         <div>{translate("Could not load this day's statistics. Close and try again.")}</div>
       ) : (
         <Col style={{ fontSize: '15px' }}>
-          <Divider>{new Date(props.day).toLocaleDateString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US', { timeZone: 'UTC', weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</Divider>
+          <Divider>{new Date(props.day).toLocaleDateString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</Divider>
           {statistics}
         </Col>
       )}

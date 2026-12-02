@@ -114,7 +114,7 @@ export const AppShell: React.FC = () => {
                             to={ROUT_PAGE_NAME.USER_LOGIN}
                             state={{ returnTo: location.pathname + location.search }}
                           >
-                            Sign in
+                            {ru ? 'Войти' : 'Sign in'}
                           </Link>
                         </div>
                       ) : (

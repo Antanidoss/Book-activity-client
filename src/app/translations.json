@@ -301,5 +301,7 @@
   "Passwords must have at least one uppercase ('A'-'Z').": "Пароль должен содержать хотя бы одну заглавную букву.",
   "Passwords must have at least one lowercase ('a'-'z').": "Пароль должен содержать хотя бы одну строчную букву.",
   "Unable to safely display this chapter.": "Не удалось безопасно отобразить эту главу.",
-  "OK": "ОК"
+  "OK": "ОК",
+  "pages read in the last year": "страниц прочитано за последний год",
+  "pages read on": "страниц прочитано за"
 }
