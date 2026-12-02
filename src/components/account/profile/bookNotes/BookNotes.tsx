@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React from 'react';
 import { Card, Col, Empty, Row, Typography } from 'antd';
 import { Link } from 'react-router-dom';
@@ -6,23 +7,22 @@ import { GetLastBookNotesType } from 'query';
 const { Paragraph, Title } = Typography;
 
 const BookNotes: React.FC<{ getLastBookNotes: GetLastBookNotesType }> = (props) => {
+  useLanguage();
   const bookNotes = props.getLastBookNotes?.bookNotes?.items;
 
   if (bookNotes === undefined || bookNotes.length === 0) {
     return (
       <>
-        <Title level={3} style={{ marginTop: 0 }}>
-          Latest public posts
+        <Title level={3} style={{ marginTop: 0 }}>{translate("Latest public posts")}
         </Title>
-        <Empty description="No public posts yet" />
+        <Empty description={translate("No public posts yet")} />
       </>
     );
   }
 
   return (
     <>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Latest public posts
+      <Title level={3} style={{ marginTop: 0 }}>{translate("Latest public posts")}
       </Title>
       <Row gutter={[20, 20]}>
         {bookNotes.map((n) => (

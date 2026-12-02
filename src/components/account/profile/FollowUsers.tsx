@@ -5,12 +5,14 @@ import { UserOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
 import { GET_FOLLOW_USERS } from 'query';
+import { translate, useLanguage } from 'app/language';
 
 export default function FollowUsers({ userId, list, onClose }: {
   userId: string;
   list: 'followers' | 'following';
   onClose: () => void;
 }) {
+  useLanguage();
   const [page, setPage] = useState(1);
   const { data, loading, error, refetch } = useQuery<{
     followUsers: { items: { id: string; userName: string; avatarDataBase64: string | null }[]; totalCount: number };
@@ -20,9 +22,9 @@ export default function FollowUsers({ userId, list, onClose }: {
   });
 
   return (
-    <Modal open title={list === 'followers' ? 'Followers' : 'Following'} onCancel={onClose} footer={null}>
-      {loading ? <p>Loading readers...</p> : error || !data ? (
-        <p>Could not load readers. <Button onClick={() => refetch()}>Try again</Button></p>
+    <Modal open title={translate(list === 'followers' ? 'Followers' : 'Following')} onCancel={onClose} footer={null}>
+      {loading ? <p>{translate('Loading readers...')}</p> : error || !data ? (
+        <p>{translate('Could not load readers.')} <Button onClick={() => refetch()}>{translate('Try again')}</Button></p>
       ) : (
         <>
           {data.followUsers.items.length ? (
@@ -36,7 +38,7 @@ export default function FollowUsers({ userId, list, onClose }: {
               </Link>
             ))}
           </Space>
-          ) : <Empty description="No readers found" />}
+          ) : <Empty description={translate('No readers found')} />}
           {data.followUsers.totalCount > 0 && <Pagination current={page} pageSize={20} total={data.followUsers.totalCount} onChange={setPage} showSizeChanger={false} />}
         </>
       )}

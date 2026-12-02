@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Button, Col, Form, Input, Row, Space, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import React from 'react';
@@ -19,6 +20,7 @@ import {
 const { Paragraph, Title } = Typography;
 
 const AddBook: React.FC = () => {
+  useLanguage();
   const [getAuthorsByName] = useLazyQuery<GetAuthorsByName>(GET_AUTHORS_BY_NAME);
   const [getCategoriesByTitle] = useLazyQuery<GetCategoriesByTitle>(GET_CATEGORIES_BY_TITLE);
 
@@ -66,17 +68,17 @@ const AddBook: React.FC = () => {
       })
       .then((isSuccess) => {
         isSuccess
-          ? message.success('Book added', 6)
-          : message.error('Failed to add book. Try again', 6);
+          ? message.success(translate("Book added"), 6)
+          : message.error(translate("Failed to add book. Try again"), 6);
       });
   };
 
   const selectAuthrosProps: SelectProps<GetAuthorsByNameItem> = {
     fetchOptions: getAuthors,
     debounceTimeout: 800,
-    rules: [{ required: true, message: 'Please select authors!' }],
+    rules: [{ required: true, message: translate('Please select authors!') }],
     fieldName: 'authors',
-    fieldLabel: 'Authors',
+    fieldLabel: translate('Authors'),
     transformToOptions(items) {
       return items.map((a) => {
         return {
@@ -90,9 +92,9 @@ const AddBook: React.FC = () => {
   const selectCategoryProps: SelectProps<GetCategoriesByTitleItem> = {
     fetchOptions: getCategories,
     debounceTimeout: 800,
-    rules: [{ required: true, message: 'Please select categories!' }],
+    rules: [{ required: true, message: translate('Please select categories!') }],
     fieldName: 'categories',
-    fieldLabel: 'Categories',
+    fieldLabel: translate('Categories'),
     transformToOptions(items) {
       return items.map((c) => {
         return {
@@ -106,11 +108,9 @@ const AddBook: React.FC = () => {
   return (
     <Space direction="vertical" size={20} style={{ width: '100%' }}>
       <div>
-        <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
-          Add book
+        <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Add book")}
         </Title>
-        <Paragraph style={{ marginBottom: 0 }}>
-          Add a new book with authors, categories, cover image, and description.
+        <Paragraph style={{ marginBottom: 0 }}>{translate("Add a new book with authors, categories, cover image, and description.")}
         </Paragraph>
       </div>
 
@@ -118,18 +118,18 @@ const AddBook: React.FC = () => {
         <Row gutter={[24, 24]}>
           <Col xs={24} lg={10}>
             <Form.Item
-              label="Title"
+              label={translate("Title")}
               name="title"
-              rules={[{ required: true, message: 'Please input title!' }]}
+              rules={[{ required: true, message: translate("Please input title!") }]}
             >
               <Input size="large" />
             </Form.Item>
           </Col>
           <Col xs={24} lg={14}>
             <Form.Item
-              label="Description"
+              label={translate("Description")}
               name="description"
-              rules={[{ required: true, message: 'Please input description!' }]}
+              rules={[{ required: true, message: translate("Please input description!") }]}
             >
               <TextArea rows={5} />
             </Form.Item>
@@ -146,15 +146,14 @@ const AddBook: React.FC = () => {
         <Row gutter={[24, 24]} align="bottom">
           <Col xs={24} md={10}>
             <UploadImage
-              fieldLabel="Image"
+              fieldLabel={translate("Image")}
               fieldName="image"
-              rules={[{ required: true, message: 'Please upload image!' }]}
+              rules={[{ required: true, message: translate("Please upload image!") }]}
               uploadListType="picture-card"
             />
           </Col>
           <Col xs={24} md={8}>
-            <Button key="submit" type="primary" htmlType="submit" size="large" shape="round">
-              Submit
+            <Button key="submit" type="primary" htmlType="submit" size="large" shape="round">{translate("Submit")}
             </Button>
           </Col>
         </Row>

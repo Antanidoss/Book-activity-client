@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { Col, Tooltip } from 'antd';
 import date from 'date-and-time';
@@ -9,6 +10,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   statistic,
   userId,
 }) => {
+  useLanguage();
   const [curDaySelected, setCurDaySelected] = useState('');
   const [showStatisticsPerDay, setShowStatisticsPerDay] = useState(false);
 
@@ -40,14 +42,17 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
       formatDate = date.format(currentDate, 'DD-MM-YYYY');
       numberOfPagesReadPerDay = statistic.readingCalendar?.find((n) => n.date === formatDate);
 
+      const dayLabel = document.documentElement.lang === 'ru'
+        ? currentDate.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' })
+        : currentDate.toDateString();
       let tooltipTitle: string;
       let backgroundColor: string;
 
       if (numberOfPagesReadPerDay === undefined) {
-        tooltipTitle = `0 pages read on ${currentDate.toDateString()}`;
+        tooltipTitle = `0 ${translate('pages read on')} ${dayLabel}`;
         backgroundColor = '#ebedf0';
       } else {
-        tooltipTitle = `${numberOfPagesReadPerDay.countPagesRead} pages read on ${currentDate.toDateString()}`;
+        tooltipTitle = `${numberOfPagesReadPerDay.countPagesRead} ${translate('pages read on')} ${dayLabel}`;
         backgroundColor = '#4096ff';
       }
 
@@ -99,14 +104,14 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   };
 
   const getMonthStrByNumber = (monthNumber: number) =>
-    ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][monthNumber];
+    translate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][monthNumber]);
 
   return (
     <>
       <Col style={{ textAlign: 'center', overflowX: 'auto' }}>
         <div style={{ width: '100%', maxWidth: '1000px', margin: '0 auto' }}>
           <div style={{ textAlign: 'left', paddingBottom: '10px' }}>
-            {statistic.numberPagesReadPerYear} pages read in the last year
+            {statistic.numberPagesReadPerYear}{' '}{translate('pages read in the last year')}
           </div>
           <table id="calendarStatistics-table">
             <thead>

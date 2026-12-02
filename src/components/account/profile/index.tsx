@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Avatar, Button, Card, Image, Space, Typography } from 'antd';
 import React, { useCallback, useEffect, useState } from 'react';
 import { UserOutlined } from '@ant-design/icons';
@@ -18,6 +19,7 @@ import styles from './index.module.css';
 const { Paragraph, Title } = Typography;
 
 const Profile: React.FC = () => {
+  useLanguage();
   const query = useQuery();
   const currentUser = useAppSelector(userSelectors.curUser);
 
@@ -115,8 +117,7 @@ const Profile: React.FC = () => {
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
     return (
-      <div>
-        Could not load profile. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+      <div>{translate("Could not load profile.")} <Button onClick={() => setAttempt((n) => n + 1)}>{translate("Try again")}</Button>
       </div>
     );
 
@@ -141,14 +142,14 @@ const Profile: React.FC = () => {
           <Title level={2} style={{ marginBottom: 8 }}>
             {profile?.userName}
           </Title>
-          <Paragraph>{profile?.description || 'This reader has not added a bio yet.'}</Paragraph>
+          <Paragraph>{profile?.description || translate("This reader has not added a bio yet.")}</Paragraph>
 
           <div className={styles.stats}>
             <button className={styles.statChip} onClick={() => setFollowList('followers')}>
-              {profile?.subscribersCount} followers
+              {profile?.subscribersCount} {translate('followers')}
             </button>
             <button className={styles.statChip} onClick={() => setFollowList('following')}>
-              {profile?.subscriptionsCount} following
+              {profile?.subscriptionsCount} {translate('following')}
             </button>
           </div>
 
@@ -173,11 +174,9 @@ const Profile: React.FC = () => {
         <Card className={`page-card ${styles.calendarCard}`}>
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
             <div>
-              <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
-                Reading momentum
+              <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Reading momentum")}
               </Title>
-              <Paragraph style={{ marginBottom: 0 }}>
-                A quick snapshot of recent consistency and reading intensity.
+              <Paragraph style={{ marginBottom: 0 }}>{translate("A quick snapshot of recent consistency and reading intensity.")}
               </Paragraph>
             </div>
 

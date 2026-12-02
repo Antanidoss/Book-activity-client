@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -28,13 +29,15 @@ function writeSetting(key: string, value: string) {
 type OutlineItem = { title: string; dest: string | unknown[] | null; items: OutlineItem[] };
 
 function OutlineItems({ items, onNavigate }: { items: OutlineItem[]; onNavigate: (destination: string | unknown[]) => void }) {
+  useLanguage();
   return <ul>{items.map((item, index) => <li key={index}>
-    <button type="button" disabled={!item.dest} onClick={() => { if (item.dest) onNavigate(item.dest); }}>{item.title || 'Untitled'}</button>
+    <button type="button" disabled={!item.dest} onClick={() => { if (item.dest) onNavigate(item.dest); }}>{item.title || translate("Untitled")}</button>
     {item.items?.length > 0 && <OutlineItems items={item.items} onNavigate={onNavigate} />}
   </li>)}</ul>;
 }
 
 function PdfPage({ document, number, scale, onVisible }: { document: PDFDocumentProxy; number: number; scale: number; onVisible: (page: number) => void }) {
+  useLanguage();
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const textContainer = useRef<HTMLDivElement>(null);
@@ -79,16 +82,17 @@ function PdfPage({ document, number, scale, onVisible }: { document: PDFDocument
     }).catch(() => {});
     return () => { cancelled = true; task?.cancel(); textTask?.cancel(); textElement?.replaceChildren(); if (canvas.current) { canvas.current.width = 0; canvas.current.height = 0; } };
   }, [document, number, scale, visible]);
-  return <div ref={container} id={'pdf-page-' + number} data-reader-page={number} role="region" style={{ minHeight: 700, overflowX: 'auto', textAlign: 'center' }} aria-label={'Page ' + number}>
+  return <div ref={container} id={'pdf-page-' + number} data-reader-page={number} role="region" style={{ minHeight: 700, overflowX: 'auto', textAlign: 'center' }} aria-label={translate('Page') + ' ' + number}>
     <div style={{ display: 'inline-block', position: 'relative', width: dimensions?.width, height: dimensions?.height, '--total-scale-factor': dimensions?.totalScale ?? scale, '--scale-round-x': '1px', '--scale-round-y': '1px' } as React.CSSProperties}>
       <canvas ref={canvas} aria-hidden="true" style={{ display: 'block', maxWidth: 'none', height: 'auto' }} />
       <div ref={textContainer} className="reader-pdf-text" />
     </div>
-    {textMessage && <span className="reader-pdf-visually-hidden">{textMessage}</span>}
+    {textMessage && <span className="reader-pdf-visually-hidden">{translate(textMessage)}</span>}
   </div>;
 }
 
 export default function PdfViewer({ data, initialPage, targetPage, onPage }: { data: ArrayBuffer; initialPage: number; targetPage: { page: number } | null; onPage: (page: number, total: number) => void }) {
+  useLanguage();
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState(false);
   const [page, setPage] = useState(initialPage);
@@ -162,8 +166,8 @@ export default function PdfViewer({ data, initialPage, targetPage, onPage }: { d
   useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
   useEffect(() => { if (doc && scroll) document.getElementById(`pdf-page-${Math.min(pageRef.current, doc.numPages)}`)?.scrollIntoView(); }, [doc, scroll]);
   useEffect(() => { if (doc && targetPage != null) { outlineRequest.current++; const next = Math.max(1, Math.min(doc.numPages, targetPage.page)); setPage(next); onPage(next, doc.numPages); if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView(); } }, [doc, targetPage, onPage]);
-  if (error) return <p role="alert">Could not open this PDF.</p>;
-  if (!doc) return <p>Opening PDF…</p>;
+  if (error) return <p role="alert">{translate("Could not open this PDF.")}</p>;
+  if (!doc) return <p>{translate("Opening PDF…")}</p>;
   const go = (n: number) => { outlineRequest.current++; const next = Math.max(1, Math.min(doc.numPages, n)); setPage(next); onPage(next, doc.numPages); if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView(); };
   const navigateOutline = async (destination: string | unknown[]) => {
     const request = ++outlineRequest.current;
@@ -183,15 +187,15 @@ export default function PdfViewer({ data, initialPage, targetPage, onPage }: { d
   const updateScale = (next: number) => { const value = Math.round(Math.max(0.5, Math.min(3, next)) * 100) / 100; setScale(value); writeSetting('reader-pdf-scale', String(value)); };
   return <section ref={reader} className="reader-pdf">
     <style>{textLayerStyles}</style>
-    <div className="reader-viewer-toolbar"><label><input type="checkbox" checked={scroll} onChange={e => { setScroll(e.target.checked); writeSetting('reader-scroll', String(e.target.checked)); }} /> Scroll through pages</label>
-    <div><button type="button" onClick={() => go(page - 1)} disabled={page <= 1}>Previous</button> <span>Page {page} of {doc.numPages}</span> <button type="button" onClick={() => go(page + 1)} disabled={page >= doc.numPages}>Next</button></div>
+    <div className="reader-viewer-toolbar"><label><input type="checkbox" checked={scroll} onChange={e => { setScroll(e.target.checked); writeSetting('reader-scroll', String(e.target.checked)); }} />{translate("Scroll through pages")}</label>
+    <div><button type="button" onClick={() => go(page - 1)} disabled={page <= 1}>{translate("Previous")}</button> <span>{translate("Page")} {page} {translate('of')} {doc.numPages}</span> <button type="button" onClick={() => go(page + 1)} disabled={page >= doc.numPages}>{translate("Next")}</button></div>
     <form noValidate onSubmit={event => { event.preventDefault(); const value = Number(pageInput); if (!pageInput.trim() || !Number.isInteger(value) || value < 1 || value > doc.numPages) { setPageError(true); return; } setPageError(false); go(value); }}>
-      <label>Page number <input type="number" min={1} max={doc.numPages} step={1} value={pageInput} aria-invalid={pageError} onChange={event => { setPageInput(event.target.value); setPageError(false); }} /></label>
-      <button type="submit">Go to page</button>
-      {pageError && <span role="alert">Enter a page between 1 and {doc.numPages}.</span>}
+      <label>{translate("Page number")} <input type="number" min={1} max={doc.numPages} step={1} value={pageInput} aria-invalid={pageError} onChange={event => { setPageInput(event.target.value); setPageError(false); }} /></label>
+      <button type="submit">{translate("Go to page")}</button>
+      {pageError && <span role="alert">{translate("Enter a page between 1 and")} {doc.numPages}.</span>}
     </form>
-    <div><button type="button" aria-label="Zoom out" disabled={scale <= 0.5} onClick={() => updateScale(scale - 0.25)}>−</button> <span>{Math.round(scale * 100)}%</span> <button type="button" aria-label="Zoom in" disabled={scale >= 3} onClick={() => updateScale(scale + 0.25)}>+</button></div>
-    {outline.length > 0 && <details><summary>Contents</summary><OutlineItems items={outline} onNavigate={navigateOutline} />{outlineError && <p role="alert">Could not open this section.</p>}</details>}
+    <div><button type="button" aria-label={translate("Zoom out")} disabled={scale <= 0.5} onClick={() => updateScale(scale - 0.25)}>−</button> <span>{Math.round(scale * 100)}%</span> <button type="button" aria-label={translate("Zoom in")} disabled={scale >= 3} onClick={() => updateScale(scale + 0.25)}>+</button></div>
+    {outline.length > 0 && <details><summary>{translate("Contents")}</summary><OutlineItems items={outline} onNavigate={navigateOutline} />{outlineError && <p role="alert">{translate("Could not open this section.")}</p>}</details>}
     </div>
     <div className="reader-pdf-pages">{scroll ? Array.from({ length: doc.numPages }, (_, i) => <PdfPage key={i} document={doc} number={i + 1} scale={scale} onVisible={scheduleVisible} />) : <PdfPage key={page} document={doc} number={page} scale={scale} onVisible={scheduleVisible} />}</div>
   </section>;

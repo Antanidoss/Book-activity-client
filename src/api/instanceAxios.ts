@@ -1,3 +1,4 @@
+import { translate } from 'app/language';
 import axios from 'axios';
 import { message } from 'antd';
 import { endSession } from '../session';
@@ -11,7 +12,7 @@ export const instanceAxios = axios.create({
 instanceAxios.interceptors.response.use(
   (response) => {
     if (response.data?.success === false) {
-      message.error('Something went wrong. Please try again.');
+      message.error(translate("Something went wrong. Please try again."));
     }
     return response;
   },
@@ -19,11 +20,11 @@ instanceAxios.interceptors.response.use(
     if (error.response?.status === 401) {
       if (error.config?.url !== '/user/getCurrentUser') endSession();
     } else if (error.response?.status === 403) {
-      message.error('You do not have permission to perform this action.');
+      message.error(translate("You do not have permission to perform this action."));
     } else if (error.response?.status === 429) {
-      message.error('Too many attempts. Please try again later.');
+      message.error(translate("Too many attempts. Please try again later."));
     } else {
-      message.error('Something went wrong. Please try again.');
+      message.error(translate("Something went wrong. Please try again."));
     }
     return Promise.reject(error);
   },
