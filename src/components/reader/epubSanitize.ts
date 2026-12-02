@@ -34,10 +34,16 @@ function cleanCss(source: string): string {
 }
 
 export function sanitizeMarkup(source: string, html = false, neutralizeResources = false): string {
-  let invalid = false;
-  const parser = new InertDOMParser({ onError: level => { if (level !== 'warning') invalid = true; } });
-  const doc = parser.parseFromString(source, html ? 'text/html' : 'application/xml');
-  if (invalid || !doc.documentElement) throw new Error('Invalid EPUB document');
+  const parse = (type: 'application/xml' | 'text/html') => {
+    let invalid = false;
+    const parser = new InertDOMParser({ onError: level => { if (level !== 'warning') invalid = true; } });
+    const doc = parser.parseFromString(source, type);
+    if (invalid || !doc.documentElement) throw new Error('Invalid EPUB document');
+    return doc;
+  };
+  let doc;
+  try { doc = parse('application/xml'); }
+  catch (error) { if (!html) throw error; doc = parse('text/html'); }
   const remove = (node: any) => node.parentNode?.removeChild(node);
   const visit = (node: any) => {
     if (node.nodeType === 7 && node.target?.toLowerCase() !== 'xml') { remove(node); return; }
