@@ -314,3 +314,31 @@ test('keeps private notes accessible without a book file', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'View private notes' }));
   expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
 });
+
+
+test.each(['page', 'outside'])('dismisses the selection actions on %s', async (action) => {
+  open();
+  const passage = await screen.findByText('Selectable passage');
+  const selection = { rangeCount: 1, toString: () => 'Selected passage', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
+  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
+  fireEvent.mouseUp(passage);
+  expect(screen.getByRole('button', { name: 'Selection actions' })).toBeTruthy();
+  if (action === 'page') fireEvent.click(screen.getByText('Read page five'));
+  else fireEvent.pointerDown(screen.getByText('← Active books'));
+  expect(screen.queryByRole('button', { name: 'Selection actions' })).toBeNull();
+  mock.mockRestore();
+});
+
+
+test('keeps selection actions open when pressing the menu', async () => {
+  open();
+  const passage = await screen.findByText('Selectable passage');
+  const selection = { rangeCount: 1, toString: () => 'Text', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
+  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
+  fireEvent.mouseUp(passage);
+  const button = screen.getByRole('button', { name: 'Selection actions' });
+  fireEvent.pointerDown(button);
+  fireEvent.click(button);
+  expect(screen.getByRole('button', { name: 'Add private note' })).toBeTruthy();
+  mock.mockRestore();
+});

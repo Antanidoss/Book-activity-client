@@ -26,6 +26,12 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   const [notesOpen, setNotesOpen] = useState(false);
   const [selection, setSelection] = useState<{ text: string; x: number; y: number } | null>(null);
   const [selectionMenu, setSelectionMenu] = useState(false);
+  const selectionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => { if (!selectionRef.current?.contains(event.target as Node)) setSelection(null); };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, []);
   const showSelection = (selected: string, rect: DOMRect) => {
     if (!selected.trim()) { setSelection(null); return; }
     setSelection({ text: selected, x: Math.max(8, Math.min(window.innerWidth - 200, rect.left)), y: Math.max(8, rect.top - 44) });
@@ -50,6 +56,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   const noteSavingRef = useRef(false);
   const noteDraftVersion = useRef(0);
   const [current, setCurrent] = useState('page:1');
+  useEffect(() => { setSelection(null); }, [current]);
   const [targetPosition, setTargetPosition] = useState<{ position: string } | null>(null);
   const [targetPage, setTargetPage] = useState<{ page: number } | null>(null);
   const [status, setStatus] = useState('Loading…');
@@ -171,9 +178,9 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       {!notesOpen && <Button type="link" onClick={() => setNotesOpen(true)}>View private notes</Button>}
     </div>}
     <div className="reader-content"><div className="reader-document" onMouseUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onKeyUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onTouchEnd={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }}>
-    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} />)}
+    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} onSelectionClear={() => setSelection(null)} />)}
     </div>
-    <div className="reader-selection" hidden={!selection} style={{ left: selection?.x, top: selection?.y }}>
+    <div ref={selectionRef} className="reader-selection" hidden={!selection} style={{ left: selection?.x, top: selection?.y }}>
       <Button aria-label="Selection actions" icon={<FileTextOutlined />} onClick={() => setSelectionMenu(value => !value)} aria-expanded={selectionMenu} />
       <div className="reader-selection-menu" hidden={!selectionMenu}>
         <Button onClick={() => { noteDraftVersion.current++; setText(value => value ? value + '\n\n' + (selection?.text ?? '') : selection?.text ?? ''); setNotesOpen(true); setSelection(null); }}>Add private note</Button>

@@ -7,9 +7,10 @@ function read(key: string, fallback: string) { try { return localStorage.getItem
 function write(key: string, value: string) { try { localStorage.setItem(key, value); } catch { /* Settings still apply to this session. */ } }
 const blocked = '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>Unable to safely display this chapter.</body></html>';
 
-export default function EpubJsViewer({ data, version, initialPosition, targetPosition, onLocation, onSelection }: {
+export default function EpubJsViewer({ data, version, initialPosition, targetPosition, onLocation, onSelection, onSelectionClear }: {
   data: ArrayBuffer; version: string; initialPosition: string | null;
   onSelection?: (text: string, rect: DOMRect) => void;
+  onSelectionClear?: () => void;
   targetPosition: { position: string } | null; onLocation: (position: string, fraction: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -19,6 +20,7 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
   const seekTimer = useRef<ReturnType<typeof setTimeout>>();
   const callback = useRef(onLocation); callback.current = onLocation;
   const selectionCallback = useRef(onSelection); selectionCallback.current = onSelection;
+  const clearSelection = useRef(onSelectionClear); clearSelection.current = onSelectionClear;
   const [status, setStatus] = useState('Opening EPUB…');
   const [opened, setOpened] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -89,6 +91,7 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
             const offset = frame.getBoundingClientRect();
             selectionCallback.current?.(selection.toString(), new DOMRect(rect.left + offset.left, rect.top + offset.top, rect.width, rect.height));
           };
+          contents.document.addEventListener('pointerdown', () => clearSelection.current?.());
           contents.document.addEventListener('mouseup', select);
           contents.document.addEventListener('keyup', select);
           contents.document.addEventListener('touchend', select);
