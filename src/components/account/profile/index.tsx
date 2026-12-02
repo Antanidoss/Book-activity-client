@@ -1,6 +1,6 @@
 import { Avatar, Button, Card, Image, Space, Typography } from 'antd';
 import React, { useCallback, useEffect, useState } from 'react';
-import { TeamOutlined, UserOutlined } from '@ant-design/icons';
+import { UserOutlined } from '@ant-design/icons';
 import BookNotes from './bookNotes/BookNotes';
 import { useQuery } from '../../../hoc/useQuery';
 import { activeBooksStatisticApi, userApi, ActiveBooksStatistic, isBadStatusCode } from 'api';
@@ -12,6 +12,7 @@ import ReadingCalendarStatistic from '../../activeBooksStatistic/ReadingCalendar
 import { CustomSpin, SubUnsubButton } from 'commonComponents';
 import EditProfile from './editProfile/EditProfile';
 import AboutMe from './aboutMe/AboutMe';
+import FollowUsers from './FollowUsers';
 import styles from './index.module.css';
 
 const { Paragraph, Title } = Typography;
@@ -20,6 +21,7 @@ const Profile: React.FC = () => {
   const query = useQuery();
   const currentUser = useAppSelector(userSelectors.curUser);
 
+  const [followList, setFollowList] = useState<'followers' | 'following'>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -142,10 +144,12 @@ const Profile: React.FC = () => {
           <Paragraph>{profile?.description || 'This reader has not added a bio yet.'}</Paragraph>
 
           <div className={styles.stats}>
-            <div className={styles.statChip}>
-              <TeamOutlined /> {profile?.subscribersCount} followers
-            </div>
-            <div className={styles.statChip}>{profile?.subscriptionsCount} following</div>
+            <button className={styles.statChip} onClick={() => setFollowList('followers')}>
+              {profile?.subscribersCount} followers
+            </button>
+            <button className={styles.statChip} onClick={() => setFollowList('following')}>
+              {profile?.subscriptionsCount} following
+            </button>
           </div>
 
           <div style={{ marginTop: 20 }}>
@@ -184,6 +188,10 @@ const Profile: React.FC = () => {
           </Space>
         </Card>
       </div>
+
+      {followList && profile && (
+        <FollowUsers userId={profile.id} list={followList} onClose={() => setFollowList(undefined)} />
+      )}
 
       <Card className={`page-card ${styles.aboutCard}`}>
         <AboutMe aboutMe={profile?.description} />
