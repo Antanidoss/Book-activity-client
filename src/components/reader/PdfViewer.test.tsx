@@ -117,6 +117,8 @@ test('exposes selectable text on the PDF page', async () => {
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />);
   expect(await screen.findByText('Selectable PDF text')).toBeTruthy();
   expect(mocks.TextLayer).toHaveBeenCalled();
+  const rules = Array.from(document.styleSheets).flatMap(sheet => Array.from(sheet.cssRules));
+  expect(rules.some(rule => rule.cssText.includes('.reader-pdf-text br::selection') && rule.cssText.includes('background: transparent'))).toBe(true);
 });
 
 test('keeps scanned pages readable when no selectable text exists', async () => {
