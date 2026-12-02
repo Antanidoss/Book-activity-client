@@ -13,10 +13,11 @@ vi.mock('commonComponents', () => ({
   SubUnsubButton: () => null,
 }));
 vi.mock('react-router-dom', () => ({ Link: ({ children }: any) => <div>{children}</div> }));
-vi.mock('@ant-design/icons', () => ({ BookOutlined: () => null, CommentOutlined: () => null }));
+vi.mock('@ant-design/icons', () => ({ BookOutlined: () => null, CommentOutlined: () => null, UserOutlined: () => <span>Default avatar</span> }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   return {
+    Avatar: ({ src, icon, alt }: any) => src ? <img src={src} alt={alt} /> : icon,
     Empty: Box,
     Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>,
     Pagination: ({ current, total, pageSize, onChange }: any) => (
@@ -63,4 +64,14 @@ it('loads readers beyond the first page', async () => {
   await screen.findByText('First reader');
   fireEvent.click(screen.getByText('Next page'));
   expect(await screen.findByText('Later reader')).toBeTruthy();
+});
+
+it('shows reader images and a fallback for missing avatars', async () => {
+  mocks.get.mockResolvedValue({ data: { users: { totalCount: 2, items: [
+    { id: '1', userName: 'First', avatarDataBase64: 'AQID' },
+    { id: '2', userName: 'Second', avatarDataBase64: null },
+  ] } } });
+  render(<AllUsers />);
+  expect((await screen.findByRole('img', { name: 'First' }) as HTMLImageElement).src).toBe('data:image/png;base64,AQID');
+  expect(screen.getByText('Default avatar')).toBeTruthy();
 });

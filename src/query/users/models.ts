@@ -3,7 +3,7 @@ export type GetUserProfile = {
     id: string;
     userName: string;
     description: string;
-    avatarDataBase64: string;
+    avatarDataBase64: string | null;
     subscriptionsCount: number;
     subscribersCount: number;
     isSubscribed: boolean;
@@ -20,7 +20,7 @@ export type GetUsers = {
 export type GetUsersItem = {
   id: string;
   userName: string;
-  avatarDataBase64: string;
+  avatarDataBase64: string | null;
   isSubscriber: boolean;
   isSubscription: boolean;
   activeBookCount: number;

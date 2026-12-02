@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Image, List, Pagination, Rate, Space, Typography } from 'antd';
+import { Avatar, Button, List, Pagination, Rate, Space, Typography } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
-import { LikeTwoTone, DislikeTwoTone, LikeOutlined, DislikeOutlined } from '@ant-design/icons';
+import { LikeTwoTone, DislikeTwoTone, LikeOutlined, DislikeOutlined, UserOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { GetBookOpinions, GetBookOpinionsItem, GET_BOOK_OPINIONS } from 'query';
 import { userSelectors, useAppSelector } from 'store';
@@ -111,10 +111,10 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
     title: <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${o.user.id}`}>{o.user.userName}</Link>,
     avatar: (
       <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${o.user.id}`}>
-        <Image
-          preview={false}
-          style={{ width: '40px', maxHeight: '40px', borderRadius: '10px' }}
-          src={'data:image/png;base64,' + o.user.avatarDataBase64}
+        <Avatar
+          size={40}
+          src={o.user.avatarDataBase64 ? `data:image/png;base64,${o.user.avatarDataBase64}` : undefined}
+          icon={<UserOutlined />}
         />
       </Link>
     ),

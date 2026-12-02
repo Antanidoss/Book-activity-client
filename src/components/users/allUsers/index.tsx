@@ -1,7 +1,7 @@
-import { Button, Empty, Pagination, Typography } from 'antd';
+import { Avatar, Button, Empty, Pagination, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOutlined, CommentOutlined } from '@ant-design/icons';
+import { BookOutlined, CommentOutlined, UserOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { GetUsers, GetUsersItem, GET_USERS } from 'query';
 import { userSelectors, useAppSelector } from 'store';
@@ -105,9 +105,12 @@ const AllUser: React.FC = () => {
             <div className={styles.card} key={user.id}>
               <div className={styles.meta}>
                 <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${user.id}`}>
-                  <img
+                  <Avatar
                     className={styles.avatar}
-                    src={`data:image/png;base64,${user.avatarDataBase64}`}
+                    size={72}
+                    shape="square"
+                    src={user.avatarDataBase64 ? `data:image/png;base64,${user.avatarDataBase64}` : undefined}
+                    icon={<UserOutlined />}
                     alt={user.userName}
                   />
                 </Link>

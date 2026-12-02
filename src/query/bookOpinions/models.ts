@@ -8,7 +8,7 @@ export type GetBookOpinions = {
 export type GetBookOpinionsItem = {
   user: {
     id: string;
-    avatarDataBase64: string;
+    avatarDataBase64: string | null;
     userName: string;
   };
   hasLike: boolean;

@@ -28,6 +28,7 @@ vi.mock('react-router-dom', () => ({
   Link: ({ children }: any) => <span>{children}</span>,
 }));
 vi.mock('@ant-design/icons', () => ({
+  UserOutlined: () => <span>Default avatar</span>,
   LikeTwoTone: () => <span>Liked</span>,
   LikeOutlined: () => <span>Like</span>,
   DislikeTwoTone: () => <span>Disliked</span>,
@@ -37,11 +38,11 @@ vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   const List = Object.assign(
     ({ dataSource, renderItem }: any) => <div>{dataSource.map(renderItem)}</div>,
-    { Item: Object.assign(({ children }: any) => <article>{children}</article>, { Meta: Box }) },
+    { Item: Object.assign(({ children }: any) => <article>{children}</article>, { Meta: ({ avatar, title }: any) => <div>{avatar}{title}</div> }) },
   );
   return {
     List,
-    Image: () => null,
+    Avatar: ({ src, icon }: any) => src ? <img src={src} alt="avatar" /> : icon,
     Rate: () => null,
     Space: Box,
     Typography: { Title: Box },
@@ -152,4 +153,14 @@ it('switches and removes reactions without losing other readers counts', async (
   fireEvent.click(screen.getByRole('button', { name: 'Like 5' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Liked 6' }));
   expect(await screen.findByRole('button', { name: 'Like 5' })).toBeTruthy();
+});
+
+it('shows an image when present and a default avatar when absent', async () => {
+  const withAvatar = opinion('A');
+  withAvatar.user.avatarDataBase64 = 'AQID';
+  mocks.get.mockResolvedValue({ data: { bookOpinions: { items: [withAvatar, opinion('B')], totalCount: 2 } } });
+  render(<BookComments bookId="book" />);
+  await screen.findByText('Review A');
+  expect((screen.getByRole('img', { name: 'avatar' }) as HTMLImageElement).src).toBe('data:image/png;base64,AQID');
+  expect(screen.getByText('Default avatar')).toBeTruthy();
 });
