@@ -70,7 +70,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       bookExists = true;
       setNotes(noteList);
       const next = await readerApi.state(activeBookId);
-      if (!next) { setNoFile(true); setStatus(''); return; }
+      if (!next) { setNoFile(true); setNotesOpen(true); setStatus(''); return; }
       const bytes = await readerApi.file(activeBookId, next.version);
       stateRef.current = next; setState(next); setData(bytes); setNotes(noteList);
       setCurrent(next.position ?? (next.fileName.toLowerCase().endsWith('.pdf') ? 'page:1' : 'epub:0:0'));
@@ -148,7 +148,6 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     <header className="reader-header">
       <Link to="/activeBooks">← Active books</Link>
       <strong className="reader-filename">{state?.fileName ?? 'Reader'}</strong>
-      {(state || noFile) && <Button onClick={() => setNotesOpen(value => !value)} aria-expanded={notesOpen} aria-controls="reader-notes">{notesOpen ? 'Close notes' : 'Notes'}</Button>}
     </header>
     <div className="reader-status">
     <p role="status">{status} {status.includes('Retry') && <Button onClick={() => void save()}>Retry</Button>}{status === 'Could not load the reader.' && <Button onClick={() => void load()}>Retry loading</Button>}</p>
@@ -169,6 +168,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
         const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; if (!/\.(pdf|epub)$/i.test(file.name)) { setStatus('Choose a PDF or EPUB file.'); return; }
         void upload(file);
       }} /></label>
+      {!notesOpen && <Button type="link" onClick={() => setNotesOpen(true)}>View private notes</Button>}
     </div>}
     <div className="reader-content"><div className="reader-document" onMouseUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onKeyUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onTouchEnd={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }}>
     {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} />)}
@@ -177,11 +177,13 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       <Button aria-label="Selection actions" icon={<FileTextOutlined />} onClick={() => setSelectionMenu(value => !value)} aria-expanded={selectionMenu} />
       <div className="reader-selection-menu" hidden={!selectionMenu}>
         <Button onClick={() => { noteDraftVersion.current++; setText(value => value ? value + '\n\n' + (selection?.text ?? '') : selection?.text ?? ''); setNotesOpen(true); setSelection(null); }}>Add private note</Button>
+        <Button onClick={() => { setNotesOpen(true); setSelection(null); }}>View private notes</Button>
         <AddBookNote activeBookId={activeBookId} publicQuote initialText={selection?.text} trigger={<Button>Publish a quote</Button>} />
         <Button onClick={() => setSelection(null)}>Close</Button>
       </div>
     </div>
     <aside id="reader-notes" className="reader-notes" hidden={!notesOpen}>
+    <Button className="reader-notes-close" onClick={() => setNotesOpen(false)} aria-label="Close notes">×</Button>
     {state && <p><AddBookNote activeBookId={activeBookId} publicQuote trigger={<Button>Publish a quote</Button>} /></p>}
     {(state || noFile) && <section aria-label="Private notes"><Typography.Title level={3}>Private notes</Typography.Title>
       <Input.TextArea aria-label="Note text" value={text} maxLength={30000} onChange={e => { noteDraftVersion.current++; setText(e.target.value); }} rows={4} />
