@@ -10,6 +10,8 @@ const textLayerStyles = `
 .reader-pdf-text > :not(.markedContent), .reader-pdf-text .markedContent span:not(.markedContent) { --font-height:0; --scale-x:1; --rotate:0deg; font-size:calc(var(--text-scale-factor) * var(--font-height)); transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
 .reader-pdf-text .markedContent { display:contents; }
 .reader-pdf-text ::selection { background:rgba(0, 90, 255, .3); color:transparent; }
+.reader-pdf-text br::selection { background:transparent; }
+.reader-pdf-text br::-moz-selection { background:transparent; }
 .reader-pdf-text[data-main-rotation="90"] { transform:rotate(90deg) translateY(-100%); }
 .reader-pdf-text[data-main-rotation="180"] { transform:rotate(180deg) translate(-100%, -100%); }
 .reader-pdf-text[data-main-rotation="270"] { transform:rotate(270deg) translateX(-100%); }
