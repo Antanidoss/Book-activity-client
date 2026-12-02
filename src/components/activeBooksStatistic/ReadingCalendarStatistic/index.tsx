@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { Col, Tooltip } from 'antd';
 import date from 'date-and-time';
@@ -9,6 +10,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   statistic,
   userId,
 }) => {
+  useLanguage();
   const [curDaySelected, setCurDaySelected] = useState('');
   const [showStatisticsPerDay, setShowStatisticsPerDay] = useState(false);
 
@@ -99,14 +101,14 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   };
 
   const getMonthStrByNumber = (monthNumber: number) =>
-    ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][monthNumber];
+    translate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][monthNumber]);
 
   return (
     <>
       <Col style={{ textAlign: 'center', overflowX: 'auto' }}>
         <div style={{ width: '100%', maxWidth: '1000px', margin: '0 auto' }}>
           <div style={{ textAlign: 'left', paddingBottom: '10px' }}>
-            {statistic.numberPagesReadPerYear} pages read in the last 364 days
+            {statistic.numberPagesReadPerYear}{' '}{translate("pages read in the last 364 days")}
           </div>
           <table id="calendarStatistics-table">
             <thead>

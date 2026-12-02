@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { Button, Empty, Input, Modal, Pagination, Spin, Typography } from 'antd';
 import { gql, useQuery } from '@apollo/client';
@@ -19,6 +20,7 @@ const NOTES = gql`
 type Note = { id: string; note: string; noteColor: string; noteTextColor: string };
 
 const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
+  useLanguage();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const { data, loading, error, refetch } = useQuery<{
@@ -37,10 +39,10 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
   return (
     <>
       <Input.Search
-        aria-label="Search public posts"
-        placeholder="Search public posts"
+        aria-label={translate("Search public posts")}
+        placeholder={translate("Search public posts")}
         allowClear
-        enterButton="Search"
+        enterButton={translate("Search")}
         onSearch={(value) => {
           setSearch(value);
           setPage(1);
@@ -49,8 +51,7 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
       {loading ? (
         <Spin />
       ) : error ? (
-        <div>
-          Could not load public posts. <Button onClick={() => refetch()}>Try again</Button>
+        <div>{translate("Could not load public posts.")} <Button onClick={() => refetch()}>{translate("Try again")}</Button>
         </div>
       ) : data?.bookNotes.items.length ? (
         <>
@@ -77,19 +78,20 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
           />
         </>
       ) : (
-        <Empty description={search ? 'No public posts match your search' : 'No public posts yet'} />
+        <Empty description={search ? translate("No public posts match your search") : translate("No public posts yet")} />
       )}
     </>
   );
 };
 
 const BookNotes: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
+  useLanguage();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>View public posts</Button>
+      <Button onClick={() => setOpen(true)}>{translate("View public posts")}</Button>
       <Modal
-        title="Public posts"
+        title={translate("Public posts")}
         open={open}
         onCancel={() => setOpen(false)}
         footer={null}

@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Col, Divider } from 'antd';
 import { Link } from 'react-router-dom';
@@ -10,6 +11,7 @@ const StatisticsPerDay: React.FC<{
   show: boolean;
   onClose: () => void;
 }> = (props) => {
+  useLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [activeBookStatisticsByDay, setActiveBookStatisticByDay] =
@@ -48,21 +50,21 @@ const StatisticsPerDay: React.FC<{
               style={{ fontSize: '15px', textAlign: 'center', marginBottom: '25px' }}
             >
               <Link to={`/book?bookId=${statistics.bookId}`}>{statistics.bookTitle}</Link>:{' '}
-              {statistics.countPagesRead} pages read
+              {statistics.countPagesRead}{' '}{translate("pages read")}
             </Col>
           );
         })
-      : 'On this day you have not read';
+      : translate('On this day you have not read');
 
   return (
     <CustomDrawer onClose={props.onClose} open={props.show} direction="right" size={600}>
       {loading ? (
         <CustomSpin loading={loading} />
       ) : error ? (
-        <div>Could not load this day's statistics. Close and try again.</div>
+        <div>{translate("Could not load this day's statistics. Close and try again.")}</div>
       ) : (
         <Col style={{ fontSize: '15px' }}>
-          <Divider>{new Date(props.day).toDateString()}</Divider>
+          <Divider>{new Date(props.day).toLocaleDateString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US', { timeZone: 'UTC', weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</Divider>
           {statistics}
         </Col>
       )}

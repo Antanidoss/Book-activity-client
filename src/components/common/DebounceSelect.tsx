@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { Form, Select, Spin } from 'antd';
 import type { Rule } from 'antd/es/form';
@@ -14,6 +15,7 @@ export type PropsType<T> = {
 };
 
 export const DebounceSelect = <T,>(props: PropsType<T>) => {
+  useLanguage();
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState(false);
   const [options, setOptions] = useState(Array<DefaultOptionType>);
@@ -45,7 +47,7 @@ export const DebounceSelect = <T,>(props: PropsType<T>) => {
         labelInValue
         filterOption={false}
         onSearch={debounceFetcher}
-        notFoundContent={fetching ? <Spin size="small" /> : error ? 'Could not load options. Search again.' : null}
+        notFoundContent={fetching ? <Spin size="small" /> : error ? translate("Could not load options. Search again.") : null}
         options={options}
         mode="multiple"
       />

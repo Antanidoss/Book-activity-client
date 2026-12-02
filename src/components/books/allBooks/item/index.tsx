@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { Typography } from 'antd';
 import { Link } from 'react-router-dom';
@@ -10,6 +11,7 @@ import styles from './index.module.css';
 const { Text, Title } = Typography;
 
 const BookOfList: React.FC<GetBooksItem> = (book) => {
+  useLanguage();
   const [bookState, setBook] = useState(book);
   const bookUrl = `${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${bookState.id}`;
   const rating = bookState.averageRating?.toFixed(1) ?? '0.0';
@@ -31,18 +33,18 @@ const BookOfList: React.FC<GetBooksItem> = (book) => {
       </Link>
 
       <div className={styles.metaRow}>
-        <Text strong aria-label={`${rating} out of 5`}>
+        <Text strong aria-label={`${rating} ${translate('out of 5')}`}>
           <StarFilled aria-hidden="true" className={styles.star} /> {rating}
         </Text>
         <Text type="secondary" className={styles.ratingCount}>
-          {bookState.bookOpinionsCount ?? 0} ratings
+          {bookState.bookOpinionsCount ?? 0}{' '}{translate("ratings")}
         </Text>
       </div>
 
       <div className={styles.footer}>
         {bookState.isActiveBook ? (
           <Text type="secondary" role="status" className={styles.membership}>
-            <CheckOutlined aria-hidden="true" /> In your books
+            <CheckOutlined aria-hidden="true" />{translate("In your books")}
           </Text>
         ) : (
           <AddActiveBook

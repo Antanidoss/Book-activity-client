@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Form, Input, Checkbox, Button, Card, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -11,6 +12,7 @@ import { LOGIN_FIELD_NAMES } from './constants';
 const { Paragraph, Title } = Typography;
 
 const Login: React.FC = () => {
+  useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo =
@@ -71,11 +73,10 @@ const Login: React.FC = () => {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}>
       <Card className="page-card" style={{ width: '100%', maxWidth: 560, padding: 12 }}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
-          Welcome back
+        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Welcome back")}
         </Title>
         <Paragraph style={{ marginBottom: 28 }}>
-          {location.state?.registered ? 'Account created. Sign in to continue.' : 'Sign in to keep your shelves, notes, subscriptions, and reading statistics in sync.'}
+          {location.state?.registered ? translate("Account created. Sign in to continue.") : translate("Sign in to keep your shelves, notes, subscriptions, and reading statistics in sync.")}
         </Paragraph>
 
         <Form
@@ -87,17 +88,17 @@ const Login: React.FC = () => {
           <FormErrorMessage errorMessage={formError} />
 
           <Form.Item
-            label="Email"
+            label={translate("Email")}
             name="email"
-            rules={[{ required: true, message: 'Please input your email!' }]}
+            rules={[{ required: true, message: translate("Please input your email!") }]}
           >
             <Input type="email" size="large" />
           </Form.Item>
 
           <Form.Item
-            label="Password"
+            label={translate("Password")}
             name="password"
-            rules={[{ required: true, message: 'Please input your password!' }]}
+            rules={[{ required: true, message: translate("Please input your password!") }]}
           >
             <Input.Password size="large" />
           </Form.Item>
@@ -107,7 +108,7 @@ const Login: React.FC = () => {
             valuePropName="checked"
             style={{ marginBottom: 18 }}
           >
-            <Checkbox>Remember me</Checkbox>
+            <Checkbox>{translate("Remember me")}</Checkbox>
           </Form.Item>
 
           <Form.Item style={{ marginBottom: 12 }}>
@@ -118,14 +119,12 @@ const Login: React.FC = () => {
               loading={loading}
               block
               size="large"
-            >
-              Login
+            >{translate("Login")}
             </Button>
           </Form.Item>
 
           <Form.Item style={{ textAlign: 'center', marginBottom: 0 }}>
-            <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={{ returnTo }}>
-              Create an account
+            <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={{ returnTo }}>{translate("Create an account")}
             </Link>
           </Form.Item>
         </Form>

@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Button, Form, InputNumber, message, Modal } from 'antd';
 import React, { memo, ReactNode, useState } from 'react';
 import { GetActiveBooksItem } from 'query';
@@ -15,6 +16,7 @@ type UpdateActiveBookType = {
 };
 
 const UpdateActiveBook: React.FC<Props> = memo((props) => {
+  useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
@@ -29,14 +31,14 @@ const UpdateActiveBook: React.FC<Props> = memo((props) => {
     try {
       const res = await activeBookApi.updateActiveBook(props.activeBook.id, values.numberPagesRead);
       if (isBadStatusCode(res.status) || res.data?.success === false) {
-        message.error('The active book could not be changed', 6);
+        message.error(translate("The active book could not be changed"), 6);
         return;
       }
-      message.success('The active book has been successfully updated', 6);
+      message.success(translate("The active book has been successfully updated"), 6);
       props.onUpdate(values.numberPagesRead);
       setIsModalVisible(false);
     } catch {
-      message.error('The active book could not be changed', 6);
+      message.error(translate("The active book could not be changed"), 6);
     } finally {
       setSaving(false);
     }
@@ -49,7 +51,7 @@ const UpdateActiveBook: React.FC<Props> = memo((props) => {
       <span onClick={showModal}>{props.trigger}</span>
 
       <Modal
-        title="Update reading progress"
+        title={translate("Update reading progress")}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
@@ -63,11 +65,9 @@ const UpdateActiveBook: React.FC<Props> = memo((props) => {
                 handleSubmit(value);
               });
             }}
-          >
-            Submit
+          >{translate("Submit")}
           </Button>,
-          <Button key="back" onClick={handleCancel}>
-            Cancel
+          <Button key="back" onClick={handleCancel}>{translate("Cancel")}
           </Button>,
         ]}
       >
@@ -79,7 +79,7 @@ const UpdateActiveBook: React.FC<Props> = memo((props) => {
           }}
         >
           <Form.Item
-            label="Number of pages read"
+            label={translate("Number of pages read")}
             name={UPDATE_ACTIVE_BOOK_FIELD_NAMES.NUMBER_PAGES_READ}
             rules={[
               {
@@ -87,9 +87,9 @@ const UpdateActiveBook: React.FC<Props> = memo((props) => {
                 type: 'number',
                 min: props.activeBook.numberPagesRead,
                 max: props.activeBook.totalNumberPages,
-                message: 'Enter a value between your current progress and the total pages.',
+                message: translate("Enter a value between your current progress and the total pages."),
               },
-              { type: 'integer', message: 'Enter a whole number.' },
+              { type: 'integer', message: translate("Enter a whole number.") },
             ]}
           >
             <InputNumber

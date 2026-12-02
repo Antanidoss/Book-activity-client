@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Input, Modal, Space, Typography } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
@@ -18,11 +19,13 @@ const draftStorage = {
 };
 
 export default function Reader() {
+  useLanguage();
   const { activeBookId = '' } = useParams();
   return <ReaderForBook key={activeBookId} activeBookId={activeBookId} />;
 }
 
 function ReaderForBook({ activeBookId }: { activeBookId: string }) {
+  useLanguage();
   const [notesOpen, setNotesOpen] = useState(false);
   const [panelsVisible, setPanelsVisible] = useState(() => window.innerWidth > 700);
   const [help, setHelp] = useState(() => { try { return localStorage.getItem('reader-navigation-help') !== 'seen'; } catch { return true; } });
@@ -32,7 +35,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     let touch: { x: number; y: number; time: number } | null = null;
     const navigate = (direction: 'Previous' | 'Next') => {
       const buttons = document.querySelectorAll<HTMLButtonElement>('.reader-viewer-toolbar button');
-      Array.from(buttons).find(button => button.textContent === direction && !button.disabled)?.click();
+      Array.from(buttons).find(button => button.textContent === translate(direction) && !button.disabled)?.click();
     };
     const interactive = (target: EventTarget | null) => !!(target as Element | null)?.closest?.('button, input, textarea, select, a, [contenteditable], .reader-notes, .reader-help');
     const key = (event: KeyboardEvent) => {
@@ -197,19 +200,19 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   };
   return <main className={panelsVisible ? 'reader-page' : 'reader-page reader-panels-hidden'}>
     <header className="reader-header">
-      <Link to="/activeBooks">← Active books</Link>
-      <label className="reader-hide-panels"><input type="checkbox" checked={!panelsVisible} onChange={event => setPanelsVisible(!event.target.checked)} /> Hide panels (Ctrl to show)</label>
-      <strong className="reader-filename">{state?.fileName ?? 'Reader'}</strong>
+      <Link to="/activeBooks">{translate("← Active books")}</Link>
+      <label className="reader-hide-panels"><input type="checkbox" checked={!panelsVisible} onChange={event => setPanelsVisible(!event.target.checked)} />{translate("Hide panels (Ctrl to show)")}</label>
+      <strong className="reader-filename">{state?.fileName ?? translate("Reader")}</strong>
     </header>
-    {state && data && help && <div className="reader-help" role="dialog" aria-modal="true" aria-label="Reader controls">
-      <div className="reader-help-card"><span className="reader-help-icon" aria-hidden="true">←　→</span><h2>Make reading your own</h2>
-        <p>Use ← and → or the mouse wheel to turn pages.</p><p>On mobile, tap the left or right side, or swipe to turn a page. Tap the centre to show the controls.</p>
-        <p>On a computer, hide the panels with the checkbox and press Ctrl to bring them back. Ctrl + wheel changes the size.</p>
-        <Button autoFocus type="primary" onClick={() => { try { localStorage.setItem('reader-navigation-help', 'seen'); } catch { /* Reading remains available without storage. */ } setHelp(false); }}>Start reading</Button>
+    {state && data && help && <div className="reader-help" role="dialog" aria-modal="true" aria-label={translate("Reader controls")}>
+      <div className="reader-help-card"><span className="reader-help-icon" aria-hidden="true">←　→</span><h2>{translate("Make reading your own")}</h2>
+        <p>{translate("Use ← and → or the mouse wheel to turn pages.")}</p><p>{translate("On mobile, tap the left or right side, or swipe to turn a page. Tap the centre to show the controls.")}</p>
+        <p>{translate("On a computer, hide the panels with the checkbox and press Ctrl to bring them back. Ctrl + wheel changes the size.")}</p>
+        <Button autoFocus type="primary" onClick={() => { try { localStorage.setItem('reader-navigation-help', 'seen'); } catch { /* Reading remains available without storage. */ } setHelp(false); }}>{translate("Start reading")}</Button>
       </div></div>}
     <div className="reader-status">
-    <p role="status">{status} {status.includes('Retry') && <Button onClick={() => void save()}>Retry</Button>}{status === 'Could not load the reader.' && <Button onClick={() => void load()}>Retry loading</Button>}</p>
-    {recovery && <div role="alert">An unsaved reading position exists.
+    <p role="status">{translate(status)} {status.includes('Retry') && <Button onClick={() => void save()}>{translate("Retry")}</Button>}{status === 'Could not load the reader.' && <Button onClick={() => void load()}>{translate("Retry loading")}</Button>}</p>
+    {recovery && <div role="alert">{translate("An unsaved reading position exists.")}
       {state && recovery.fileVersion === state.version && <Button onClick={async () => {
         try {
           const latest = await readerApi.state(activeBookId);
@@ -217,35 +220,35 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
           stateRef.current = latest; recoveryRef.current = false; setRecovery(null);
           pending.current = { position: recovery.position, fraction: recovery.fraction }; setTargetPosition({ position: recovery.position }); if (recovery.position.startsWith('page:')) setTargetPage({ page: Number(recovery.position.slice(5)) }); void save();
         } catch { setStatus('Could not resolve the conflict. Try again.'); }
-      }}>Use unsaved position</Button>}
-      <Button onClick={() => { recoveryRef.current = false; setRecovery(null); pending.current = null; draftStorage.remove(draftKey); void load(); }}>Use server position</Button>
+      }}>{translate("Use unsaved position")}</Button>}
+      <Button onClick={() => { recoveryRef.current = false; setRecovery(null); pending.current = null; draftStorage.remove(draftKey); void load(); }}>{translate("Use server position")}</Button>
     </div>}
     </div>
-    {noFile && <div className="reader-upload"><p>Upload a PDF or EPUB to get started.</p>
-      <label>Upload book <input type="file" accept=".pdf,.epub" onChange={e => {
+    {noFile && <div className="reader-upload"><p>{translate("Upload a PDF or EPUB to get started.")}</p>
+      <label>{translate("Upload book")} <input type="file" accept=".pdf,.epub" onChange={e => {
         const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; if (!/\.(pdf|epub)$/i.test(file.name)) { setStatus('Choose a PDF or EPUB file.'); return; }
         void upload(file);
       }} /></label>
-      {!notesOpen && <Button type="link" onClick={() => setNotesOpen(true)}>View private notes</Button>}
+      {!notesOpen && <Button type="link" onClick={() => setNotesOpen(true)}>{translate("View private notes")}</Button>}
     </div>}
     <div className="reader-content"><div className="reader-document" onMouseUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onKeyUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onTouchEnd={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }}>
     {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} onSelectionClear={() => setSelection(null)} onDocument={doc => controls.current(doc)} />)}
     </div>
     <div ref={selectionRef} className="reader-selection" hidden={!selection} style={{ left: selection?.x, top: selection?.y }}>
-      <Button aria-label="Selection actions" icon={<FileTextOutlined />} onClick={() => setSelectionMenu(value => !value)} aria-expanded={selectionMenu} />
+      <Button aria-label={translate("Selection actions")} icon={<FileTextOutlined />} onClick={() => setSelectionMenu(value => !value)} aria-expanded={selectionMenu} />
       <div className="reader-selection-menu" hidden={!selectionMenu}>
-        <Button onClick={() => { noteDraftVersion.current++; setText(value => value ? value + '\n\n' + (selection?.text ?? '') : selection?.text ?? ''); setNotesOpen(true); setSelection(null); }}>Add private note</Button>
-        <Button onClick={() => { setNotesOpen(true); setSelection(null); }}>View private notes</Button>
-        <AddBookNote activeBookId={activeBookId} publicQuote initialText={selection?.text} trigger={<Button>Publish a quote</Button>} />
-        <Button onClick={() => setSelection(null)}>Close</Button>
+        <Button onClick={() => { noteDraftVersion.current++; setText(value => value ? value + '\n\n' + (selection?.text ?? '') : selection?.text ?? ''); setNotesOpen(true); setSelection(null); }}>{translate("Add private note")}</Button>
+        <Button onClick={() => { setNotesOpen(true); setSelection(null); }}>{translate("View private notes")}</Button>
+        <AddBookNote activeBookId={activeBookId} publicQuote initialText={selection?.text} trigger={<Button>{translate("Publish a quote")}</Button>} />
+        <Button onClick={() => setSelection(null)}>{translate("Close")}</Button>
       </div>
     </div>
     <aside id="reader-notes" className="reader-notes" hidden={!notesOpen}>
-    <Button className="reader-notes-close" onClick={() => setNotesOpen(false)} aria-label="Close notes">×</Button>
-    {state && <p><AddBookNote activeBookId={activeBookId} publicQuote trigger={<Button>Publish a quote</Button>} /></p>}
-    {(state || noFile) && <section aria-label="Private notes"><Typography.Title level={3}>Private notes</Typography.Title>
-      <Input.TextArea aria-label="Note text" value={text} maxLength={30000} onChange={e => { noteDraftVersion.current++; setText(e.target.value); }} rows={4} />
-      <Space><Button onClick={() => void saveNote()} disabled={!text.trim() || noteSaving || !!noteConflict} loading={noteSaving}>{editing ? 'Save changes' : state ? 'Add note at current position' : 'Add private note'}</Button>{editing && <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(null); setText(''); }}>Cancel editing</Button>}</Space>
+    <Button className="reader-notes-close" onClick={() => setNotesOpen(false)} aria-label={translate("Close notes")}>×</Button>
+    {state && <p><AddBookNote activeBookId={activeBookId} publicQuote trigger={<Button>{translate("Publish a quote")}</Button>} /></p>}
+    {(state || noFile) && <section aria-label={translate("Private notes")}><Typography.Title level={3}>{translate("Private notes")}</Typography.Title>
+      <Input.TextArea aria-label={translate("Note text")} value={text} maxLength={30000} onChange={e => { noteDraftVersion.current++; setText(e.target.value); }} rows={4} />
+      <Space><Button onClick={() => void saveNote()} disabled={!text.trim() || noteSaving || !!noteConflict} loading={noteSaving}>{editing ? translate("Save changes") : state ? translate("Add note at current position") : translate("Add private note")}</Button>{editing && <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(null); setText(''); }}>{translate("Cancel editing")}</Button>}</Space>
       {noteConflict && <Button onClick={async () => {
         const draftVersion = noteDraftVersion.current;
         try {
@@ -257,20 +260,20 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
           setNoteConflict(null);
           setStatus(updated ? 'Notes reloaded. Review the latest note below; your draft is still available.' : 'The note was deleted elsewhere. You can save your draft as a new note.');
         } catch { setStatus('Could not reload notes. Your draft is still available.'); }
-      }}>Reload notes</Button>}
+      }}>{translate("Reload notes")}</Button>}
       {deleteNoteConflict && <Button onClick={async () => {
         try { setNotes(await readerApi.notes(activeBookId)); setDeleteNoteConflict(false); setStatus('Notes reloaded. Review the latest version before deleting.'); }
         catch { setStatus('Could not reload notes. Your draft is still available.'); }
-      }}>Reload notes after deletion conflict</Button>}
+      }}>{translate("Reload notes after deletion conflict")}</Button>}
       {notes.map(note => <article key={note.id} style={{ marginTop: 16 }}><p style={{ whiteSpace: 'pre-wrap' }}>{note.text}</p>
-        <Space>{state && note.position && note.fileVersion === state.version && <Button onClick={() => { if (note.position) setTargetPosition({ position: note.position }); if (note.position?.startsWith('page:')) setTargetPage({ page: Number(note.position.slice(5)) }); }}>Go to position</Button>}
-        <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(note); setText(note.text); }}>Edit</Button><Button danger onClick={() => Modal.confirm({ title: 'Delete note?', onOk: async () => {
+        <Space>{state && note.position && note.fileVersion === state.version && <Button onClick={() => { if (note.position) setTargetPosition({ position: note.position }); if (note.position?.startsWith('page:')) setTargetPage({ page: Number(note.position.slice(5)) }); }}>{translate("Go to position")}</Button>}
+        <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(note); setText(note.text); }}>{translate("Edit")}</Button><Button danger onClick={() => Modal.confirm({ title: translate('Delete note?'), okText: translate('OK'), cancelText: translate('Cancel'), onOk: async () => {
           try { await readerApi.deleteNote(activeBookId, note.id, note.version); setNotes(await readerApi.notes(activeBookId)); }
           catch (error: any) {
             if (error.response?.status === 409) { setDeleteNoteConflict(true); setStatus('This note changed elsewhere and was not deleted. Reload notes before trying again.'); }
             else setStatus('Could not delete the note. Try again.');
           }
-        } })}>Delete</Button></Space></article>)}
+        } })}>{translate("Delete")}</Button></Space></article>)}
     </section>}
     </aside></div>
   </main>;
