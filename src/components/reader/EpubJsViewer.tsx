@@ -7,9 +7,10 @@ function read(key: string, fallback: string) { try { return localStorage.getItem
 function write(key: string, value: string) { try { localStorage.setItem(key, value); } catch { /* Settings still apply to this session. */ } }
 const blocked = '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>Unable to safely display this chapter.</body></html>';
 
-export default function EpubJsViewer({ data, version, initialPosition, targetPosition, onLocation, onSelection }: {
+export default function EpubJsViewer({ data, version, initialPosition, targetPosition, onLocation, onSelection, onDocument }: {
   data: ArrayBuffer; version: string; initialPosition: string | null;
   onSelection?: (text: string, rect: DOMRect) => void;
+  onDocument?: (doc: Document) => void;
   targetPosition: { position: string } | null; onLocation: (position: string, fraction: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -19,6 +20,7 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
   const seekTimer = useRef<ReturnType<typeof setTimeout>>();
   const callback = useRef(onLocation); callback.current = onLocation;
   const selectionCallback = useRef(onSelection); selectionCallback.current = onSelection;
+  const documentCallback = useRef(onDocument); documentCallback.current = onDocument;
   const [status, setStatus] = useState('Opening EPUB…');
   const [opened, setOpened] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -81,6 +83,7 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
         rendition = book.renderTo(host.current, { width: '100%', height: '100%', manager: 'continuous', flow: scrollRef.current ? 'scrolled-continuous' : 'paginated', spread: 'none', allowScriptedContent: false });
         rendition.hooks.content.register((contents: { document: Document }) => contents.document.addEventListener('wheel', wheel.current, { passive: false }));
         rendition.hooks.content.register((contents: { document: Document }) => {
+          documentCallback.current?.(contents.document);
           const select = () => {
             const selection = contents.document.getSelection();
             const frame = contents.document.defaultView?.frameElement;

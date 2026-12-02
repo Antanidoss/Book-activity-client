@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ state: vi.fn(), file: vi.fn(), notes: vi.fn(), upload: vi.fn(), deleteFile: vi.fn(), position: vi.fn(), addNote: vi.fn(), updateNote: vi.fn(), deleteNote: vi.fn() }));
 vi.mock('./api', () => ({ readerApi: mocks }));
 vi.mock('./EpubJsViewer', () => ({ default: ({ onLocation }: { onLocation: (p: string, f: number) => void }) => <button onClick={() => onLocation('epub:1:3', .4)}>Read EPUB passage</button> }));
-vi.mock('./PdfViewer', () => ({ default: ({ onPage }: { onPage: (p: number, t: number) => void }) => <><div className="reader-pdf-pages">Selectable passage</div><button onClick={() => onPage(5, 10)}>Read page five</button><button onClick={() => onPage(2, 10)}>Return to page two</button></> }));
+vi.mock('./PdfViewer', () => ({ default: ({ onPage }: { onPage: (p: number, t: number) => void }) => <><div className="reader-viewer-toolbar"><label><input type="checkbox" /> Scroll through pages</label><button onClick={() => onPage(1, 10)}>Previous</button><button onClick={() => onPage(3, 10)}>Next</button></div><div className="reader-pdf-pages">Selectable passage</div><button onClick={() => onPage(5, 10)}>Read page five</button><button onClick={() => onPage(2, 10)}>Return to page two</button></> }));
 import Reader from './index';
 
 afterEach(() => { Modal.destroyAll(); cleanup(); });
@@ -22,6 +22,45 @@ beforeEach(() => {
   mocks.deleteFile.mockResolvedValue({});
 });
 function open() { return render(<MemoryRouter initialEntries={['/reader/book-id']}><Routes><Route path="/reader/:activeBookId" element={<Reader />} /></Routes></MemoryRouter>); }
+
+test('explains controls once and supports keyboard, wheel and hidden panels', async () => {
+  localStorage.removeItem('reader-navigation-help');
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Start reading' }));
+  expect(localStorage.getItem('reader-navigation-help')).toBe('seen');
+  fireEvent.keyDown(document, { key: 'ArrowRight' });
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+  fireEvent.wheel(document, { deltaY: -100 });
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:1');
+  fireEvent.click(screen.getByLabelText('Hide panels (Ctrl to show)'));
+  expect(document.querySelector('.reader-panels-hidden')).toBeTruthy();
+  fireEvent.keyDown(document, { key: 'Control' });
+  expect(document.querySelector('.reader-panels-hidden')).toBeNull();
+});
+
+test('mobile taps and swipes navigate while the centre toggles controls', async () => {
+  open();
+  const page = await screen.findByText('Selectable passage');
+  const gesture = (from: number, to: number) => {
+    fireEvent.touchStart(page, { touches: [{ clientX: from, clientY: 50 }] });
+    fireEvent.touchEnd(page, { changedTouches: [{ clientX: to, clientY: 50 }] });
+  };
+  gesture(900, 900);
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+  gesture(700, 100);
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+  gesture(512, 512);
+  expect(document.querySelector('.reader-panels-hidden')).toBeTruthy();
+});
+
+test('keeps wheel scrolling in scroll mode and leaves form arrow keys alone', async () => {
+  open();
+  await screen.findByText('Selectable passage');
+  fireEvent.click(screen.getByLabelText('Scroll through pages'));
+  fireEvent.wheel(document, { deltaY: 100 });
+  fireEvent.keyDown(screen.getByLabelText('Note text'), { key: 'ArrowRight' });
+  expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
+});
 
 test('saves page progress with the file version', async () => {
   open();

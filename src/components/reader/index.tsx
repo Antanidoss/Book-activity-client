@@ -24,6 +24,50 @@ export default function Reader() {
 
 function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   const [notesOpen, setNotesOpen] = useState(false);
+  const [panelsVisible, setPanelsVisible] = useState(() => window.innerWidth > 700);
+  const [help, setHelp] = useState(() => { try { return localStorage.getItem('reader-navigation-help') !== 'seen'; } catch { return true; } });
+  const controls = useRef<(doc: Document) => void>(() => {});
+  useEffect(() => {
+    let lastWheel = 0;
+    let touch: { x: number; y: number; time: number } | null = null;
+    const navigate = (direction: 'Previous' | 'Next') => {
+      const buttons = document.querySelectorAll<HTMLButtonElement>('.reader-viewer-toolbar button');
+      Array.from(buttons).find(button => button.textContent === direction && !button.disabled)?.click();
+    };
+    const interactive = (target: EventTarget | null) => !!(target as Element | null)?.closest?.('button, input, textarea, select, a, [contenteditable], .reader-notes, .reader-help');
+    const key = (event: KeyboardEvent) => {
+      if (document.querySelector('.reader-help')) return;
+      if (event.key === 'Control' && !event.repeat) { setPanelsVisible(true); return; }
+      if (interactive(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); navigate(event.key === 'ArrowLeft' ? 'Previous' : 'Next'); }
+    };
+    const wheel = (event: WheelEvent) => {
+      if (document.querySelector('.reader-help') || event.ctrlKey || event.metaKey || !event.deltaY || interactive(event.target) || !document.querySelector('.reader-viewer-toolbar') || document.querySelector<HTMLInputElement>('.reader-viewer-toolbar input[type=checkbox]')?.checked) return;
+      event.preventDefault();
+      if (Date.now() - lastWheel < 400) return;
+      lastWheel = Date.now(); navigate(event.deltaY < 0 ? 'Previous' : 'Next');
+    };
+    const start = (event: TouchEvent) => { touch = event.touches.length === 1 && !interactive(event.target) ? { x: event.touches[0].clientX, y: event.touches[0].clientY, time: Date.now() } : null; };
+    const end = (event: TouchEvent) => {
+      if (!touch || !event.changedTouches.length) return;
+      const first = touch; touch = null;
+      const doc = event.currentTarget as Document;
+      if (doc.getSelection()?.toString().trim()) return;
+      const point = event.changedTouches[0], dx = point.clientX - first.x, dy = point.clientY - first.y;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { navigate(dx > 0 ? 'Previous' : 'Next'); return; }
+      if (Math.abs(dx) > 15 || Math.abs(dy) > 15 || Date.now() - first.time > 500) return;
+      const width = doc.defaultView?.innerWidth || window.innerWidth;
+      if (point.clientX < width / 3) navigate('Previous');
+      else if (point.clientX > width * 2 / 3) navigate('Next');
+      else setPanelsVisible(value => !value);
+    };
+    const attach = (doc: Document) => { doc.addEventListener('keydown', key); doc.addEventListener('wheel', wheel, { passive: false }); doc.addEventListener('touchstart', start, { passive: true }); doc.addEventListener('touchend', end); };
+    const detach = (doc: Document) => { doc.removeEventListener('keydown', key); doc.removeEventListener('wheel', wheel); doc.removeEventListener('touchstart', start); doc.removeEventListener('touchend', end); };
+    const documents = new Set<Document>();
+    controls.current = doc => { if (!documents.has(doc)) { documents.add(doc); attach(doc); } };
+    controls.current(document);
+    return () => { documents.forEach(detach); controls.current = () => {}; };
+  }, []);
   const [selection, setSelection] = useState<{ text: string; x: number; y: number } | null>(null);
   const [selectionMenu, setSelectionMenu] = useState(false);
   const showSelection = (selected: string, rect: DOMRect) => {
@@ -144,12 +188,19 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     }
     finally { noteSavingRef.current = false; setNoteSaving(false); }
   };
-  return <main className="reader-page">
+  return <main className={panelsVisible ? 'reader-page' : 'reader-page reader-panels-hidden'}>
     <header className="reader-header">
       <Link to="/activeBooks">← Active books</Link>
+      <label className="reader-hide-panels"><input type="checkbox" checked={!panelsVisible} onChange={event => setPanelsVisible(!event.target.checked)} /> Hide panels (Ctrl to show)</label>
       <strong className="reader-filename">{state?.fileName ?? 'Reader'}</strong>
       {(state || noFile) && <Button onClick={() => setNotesOpen(value => !value)} aria-expanded={notesOpen} aria-controls="reader-notes">{notesOpen ? 'Close notes' : 'Notes'}</Button>}
     </header>
+    {state && data && help && <div className="reader-help" role="dialog" aria-modal="true" aria-label="Reader controls">
+      <div className="reader-help-card"><span className="reader-help-icon" aria-hidden="true">←　→</span><h2>Make reading your own</h2>
+        <p>Use ← and → or the mouse wheel to turn pages.</p><p>On mobile, tap the left or right side, or swipe to turn a page. Tap the centre to show the controls.</p>
+        <p>On a computer, hide the panels with the checkbox and press Ctrl to bring them back. Ctrl + wheel changes the size.</p>
+        <Button autoFocus type="primary" onClick={() => { try { localStorage.setItem('reader-navigation-help', 'seen'); } catch { /* Reading remains available without storage. */ } setHelp(false); }}>Start reading</Button>
+      </div></div>}
     <div className="reader-status">
     <p role="status">{status} {status.includes('Retry') && <Button onClick={() => void save()}>Retry</Button>}{status === 'Could not load the reader.' && <Button onClick={() => void load()}>Retry loading</Button>}</p>
     {recovery && <div role="alert">An unsaved reading position exists.
@@ -171,7 +222,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       }} /></label>
     </div>}
     <div className="reader-content"><div className="reader-document" onMouseUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onKeyUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onTouchEnd={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }}>
-    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} />)}
+    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} onDocument={doc => controls.current(doc)} />)}
     </div>
     <div className="reader-selection" hidden={!selection} style={{ left: selection?.x, top: selection?.y }}>
       <Button aria-label="Selection actions" icon={<FileTextOutlined />} onClick={() => setSelectionMenu(value => !value)} aria-expanded={selectionMenu} />
