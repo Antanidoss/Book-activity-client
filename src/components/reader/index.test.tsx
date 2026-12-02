@@ -93,6 +93,16 @@ test('shows the upload prompt and existing private notes when no file is attache
   expect(mocks.file).not.toHaveBeenCalled();
 });
 
+test('uploads the first book file', async () => {
+  mocks.state.mockResolvedValueOnce(null).mockResolvedValue({ version: 'file-v1', fileName: 'book.pdf', position: null, positionVersion: 'position-v1' });
+  mocks.upload.mockResolvedValueOnce({});
+  open();
+  const file = new File(['pdf'], 'book.pdf', { type: 'application/pdf' });
+  fireEvent.change(await screen.findByLabelText('Upload book'), { target: { files: [file] } });
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith('book-id', file));
+  expect(await screen.findByText('Read page five')).toBeTruthy();
+});
+
 test('preserves edits made while a note is saving', async () => {
   let complete!: () => void;
   mocks.addNote.mockReturnValueOnce(new Promise<void>(resolve => { complete = resolve; }));
@@ -122,53 +132,13 @@ test('does not submit the same note twice while the first request is pending', a
 });
 
 
-test('asks before deleting the file and keeps the private notes', async () => {
-  mocks.notes.mockResolvedValue([{ id: 'note', text: 'Kept note', fileVersion: 'file-v1', position: 'page:2' }]);
-  mocks.state.mockResolvedValueOnce({ version: 'file-v1', fileName: 'book.pdf', position: 'page:2', positionVersion: 'position-v1' }).mockResolvedValue(null);
+test('does not offer file replacement or deletion after opening a book', async () => {
   open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete book file' }));
-  expect(await screen.findByText(/Private notes will remain/)).toBeTruthy();
-  expect(mocks.deleteFile).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
-  await waitFor(() => expect(mocks.deleteFile).toHaveBeenCalledWith('book-id', 'file-v1'));
-  expect(await screen.findByText('Upload a PDF or EPUB to get started.')).toBeTruthy();
-  expect(screen.getByText('Kept note')).toBeTruthy();
-  expect(screen.queryByText('Go to position')).toBeNull();
+  await screen.findByText('Read page five');
+  expect(screen.queryByText('Book file')).toBeNull();
+  expect(screen.queryByLabelText('Replace book')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Delete book file' })).toBeNull();
 });
-
-test('keeps the file and notes when another device replaced it before deletion', async () => {
-  mocks.deleteFile.mockRejectedValueOnce({ response: { status: 409 } });
-  mocks.notes.mockResolvedValue([{ id: 'note', text: 'Still private', fileVersion: 'file-v1', position: 'page:2' }]);
-  open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete book file' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete file' }));
-  expect(await screen.findByText('The file changed elsewhere. Reload before deleting.')).toBeTruthy();
-  expect(screen.getByText('Still private')).toBeTruthy();
-  expect(screen.getByText('Read page five')).toBeTruthy();
-});
-
-test('ignores a delayed progress response from the file that was replaced', async () => {
-  let finishOld!: (value: { positionVersion: string }) => void;
-  mocks.position.mockReset();
-  mocks.position.mockReturnValueOnce(new Promise(resolve => { finishOld = resolve; }));
-  mocks.position.mockResolvedValue({ positionVersion: 'newer-position' });
-  mocks.upload.mockResolvedValue({});
-  mocks.state.mockResolvedValueOnce({ version: 'file-v1', fileName: 'book.pdf', position: 'page:2', positionVersion: 'position-v1' })
-    .mockResolvedValue({ version: 'file-v2', fileName: 'new.pdf', position: 'page:1', positionVersion: 'position-v2' });
-  open();
-  fireEvent.click(await screen.findByText('Read page five'));
-  await waitFor(() => expect(mocks.position).toHaveBeenCalledTimes(1), { timeout: 2500 });
-  const input = screen.getByLabelText('Replace book');
-  fireEvent.change(input, { target: { files: [new File(['pdf'], 'new.pdf', { type: 'application/pdf' })] } });
-  fireEvent.click(await screen.findByRole('button', { name: 'OK' }));
-  await waitFor(() => expect(mocks.file).toHaveBeenCalledWith('book-id', 'file-v2'));
-  finishOld({ positionVersion: 'old-position-result' });
-  await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy());
-  fireEvent.click(screen.getByText('Read page five'));
-  await waitFor(() => expect(mocks.position).toHaveBeenCalledTimes(2), { timeout: 2500 });
-  expect(mocks.position.mock.calls[1][1]).toMatchObject({ version: 'file-v2', positionVersion: 'position-v2' });
-});
-
 
 test('does not show a previous book or its notes after changing reader routes', async () => {
   mocks.notes.mockImplementation(async (id: string) => id === 'book-id'
@@ -243,24 +213,6 @@ test('keeps a note and draft when deletion conflicts with a newer version', asyn
   fireEvent.click(screen.getByText('Reload notes after deletion conflict'));
   expect(await screen.findByText('Changed elsewhere')).toBeTruthy();
   expect(screen.getByLabelText('Note text')).toHaveProperty('value', 'Unsaved draft');
-});
-
-test('ignores a delayed conflict from a replaced file', async () => {
-  let rejectOld!: (error: object) => void;
-  mocks.position.mockReset();
-  mocks.position.mockReturnValueOnce(new Promise((_, reject) => { rejectOld = reject; }));
-  mocks.upload.mockResolvedValue({});
-  mocks.state.mockResolvedValueOnce({ version: 'file-v1', fileName: 'book.pdf', position: 'page:2', positionVersion: 'position-v1' })
-    .mockResolvedValue({ version: 'file-v2', fileName: 'new.pdf', position: 'page:1', positionVersion: 'position-v2' });
-  open();
-  fireEvent.click(await screen.findByText('Read page five'));
-  await waitFor(() => expect(mocks.position).toHaveBeenCalledTimes(1), { timeout: 2500 });
-  fireEvent.change(screen.getByLabelText('Replace book'), { target: { files: [new File(['pdf'], 'new.pdf', { type: 'application/pdf' })] } });
-  fireEvent.click(await screen.findByRole('button', { name: 'OK' }));
-  await waitFor(() => expect(mocks.file).toHaveBeenCalledWith('book-id', 'file-v2'));
-  rejectOld({ response: { status: 409 } });
-  await waitFor(() => expect(screen.queryByText('Use unsaved position')).toBeNull());
-  expect(screen.queryByText('Position changed elsewhere. Reload to resolve the conflict.')).toBeNull();
 });
 
 test('still saves progress to the server when session storage is unavailable', async () => {

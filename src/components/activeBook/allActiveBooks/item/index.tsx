@@ -162,7 +162,7 @@ const ActiveBookForList: React.FC<{
             activeBook={activeBookState}
             onUpdate={onUpdateNumberPagesRead}
           />
-          <Link to={`/reader/${activeBookState.id}`}><Button>Open reader</Button></Link>
+          <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer"><Button>Open reader</Button></Link>
           <BookNotes activeBookId={activeBookState.id} />
           <Text type="secondary">
             {activeBookState.numberPagesRead} of {activeBookState.totalNumberPages} pages read

@@ -113,25 +113,6 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   }, [save, draftKey]);
   const onPage = useCallback((page: number, total: number) => onLocation('page:' + page, page / total), [onLocation]);
   const upload = async (file: File) => { try { await readerApi.upload(activeBookId, file); stateRef.current = null; clearTimeout(timer.current); pending.current = null; recoveryRef.current = false; setRecovery(null); setTargetPage(null); setTargetPosition(null); draftStorage.remove(draftKey); await load(); } catch { setStatus('Upload failed. Check the file and try again.'); } };
-  const deleteFile = async (version: string) => {
-    try {
-      await readerApi.deleteFile(activeBookId, version);
-      stateRef.current = null;
-      clearTimeout(timer.current);
-      pending.current = null;
-      recoveryRef.current = false;
-      setRecovery(null);
-      setTargetPage(null);
-      setTargetPosition(null);
-      draftStorage.remove(draftKey);
-      setState(null);
-      setData(undefined);
-      setNoFile(true);
-      setStatus('File deleted. Private notes remain.');
-    } catch (error: any) {
-      setStatus(error.response?.status === 409 ? 'The file changed elsewhere. Reload before deleting.' : 'Could not delete the file. Try again.');
-    }
-  };
   const saveNote = async () => {
     if (!text.trim() || noteSavingRef.current) return;
     noteSavingRef.current = true;
@@ -170,21 +151,12 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       <Button onClick={() => { recoveryRef.current = false; setRecovery(null); pending.current = null; draftStorage.remove(draftKey); void load(); }}>Use server position</Button>
     </div>}
     </div>
-    <details className="reader-file-menu" open={noFile || undefined}><summary>Book file</summary>
-    {(state || noFile) && <label>{state ? 'Replace book' : 'Upload book'} <input type="file" accept=".pdf,.epub" onChange={e => {
-      const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; if (!/\.(pdf|epub)$/i.test(file.name)) { setStatus('Choose a PDF or EPUB file.'); return; }
-      if (state) Modal.confirm({ title: 'Replace this book?', content: 'The saved position will reset. Notes stay, but links to the old file may no longer work.', onOk: () => upload(file) });
-      else void upload(file);
-    }} /></label>}
-    {state && <Button danger onClick={() => Modal.confirm({
-      title: 'Delete book file?',
-      content: 'The saved reading position will be removed. Private notes will remain, but links to the old file will no longer work.',
-      okText: 'Delete file',
-      okButtonProps: { danger: true },
-      onOk: () => deleteFile(state.version),
-    })}>Delete book file</Button>}
-    {noFile && <p>Upload a PDF or EPUB to get started.</p>}
-    </details>
+    {noFile && <div className="reader-upload"><p>Upload a PDF or EPUB to get started.</p>
+      <label>Upload book <input type="file" accept=".pdf,.epub" onChange={e => {
+        const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; if (!/\.(pdf|epub)$/i.test(file.name)) { setStatus('Choose a PDF or EPUB file.'); return; }
+        void upload(file);
+      }} /></label>
+    </div>}
     <div className="reader-content"><div className="reader-document">
     {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} />)}
     </div>
