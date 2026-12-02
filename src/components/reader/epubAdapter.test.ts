@@ -50,3 +50,13 @@ test('installs CSP as first head element and strips external anchors and refresh
   expect(doc.querySelectorAll('a')[1].getAttribute('href')).toBe('#inside');
   expect(doc.querySelectorAll('meta')).toHaveLength(1);
 });
+
+test('accepts XHTML chapters with an html extension and preserves sanitization', async () => {
+  const zip = new JSZip();
+  zip.file('chapter.html', '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"></meta><link rel="stylesheet" href="book.css"></link></head><body><p>Readable</p><script>evil()</script><img src="https://evil.test/a"/></body></html>');
+  const cleaned = await JSZip.loadAsync(await validateArchive(await zip.generateAsync({ type: 'arraybuffer' })));
+  const chapter = await cleaned.file('chapter.html')!.async('string');
+  expect(chapter).toContain('Readable');
+  expect(chapter).not.toMatch(/evil|<script/);
+  expect(protectChapter(chapter)).toContain('Content-Security-Policy');
+});
