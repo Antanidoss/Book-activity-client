@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ state: vi.fn(), file: vi.fn(), notes: vi.fn(), upload: vi.fn(), deleteFile: vi.fn(), position: vi.fn(), addNote: vi.fn(), updateNote: vi.fn(), deleteNote: vi.fn() }));
 vi.mock('./api', () => ({ readerApi: mocks }));
 vi.mock('./EpubJsViewer', () => ({ default: ({ onLocation }: { onLocation: (p: string, f: number) => void }) => <button onClick={() => onLocation('epub:1:3', .4)}>Read EPUB passage</button> }));
-vi.mock('./PdfViewer', () => ({ default: ({ onPage }: { onPage: (p: number, t: number) => void }) => <><button onClick={() => onPage(5, 10)}>Read page five</button><button onClick={() => onPage(2, 10)}>Return to page two</button></> }));
+vi.mock('./PdfViewer', () => ({ default: ({ onPage }: { onPage: (p: number, t: number) => void }) => <><div className="reader-pdf-pages">Selectable passage</div><button onClick={() => onPage(5, 10)}>Read page five</button><button onClick={() => onPage(2, 10)}>Return to page two</button></> }));
 import Reader from './index';
 
 afterEach(() => { Modal.destroyAll(); cleanup(); });
@@ -253,4 +253,34 @@ test('opens and closes the private notes panel', async () => {
   expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close notes' }));
   expect(screen.queryByRole('region', { name: 'Private notes' })).toBeNull();
+});
+
+
+test('offers actions for selected PDF text and preserves a private draft', async () => {
+  open();
+  const passage = await screen.findByText('Selectable passage');
+  const input = screen.getByLabelText('Note text');
+  fireEvent.change(input, { target: { value: 'Existing thought' } });
+  const selection = { rangeCount: 1, toString: () => 'Selected passage', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
+  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
+  fireEvent.mouseUp(passage);
+  fireEvent.click(screen.getByLabelText('Selection actions'));
+  fireEvent.click(screen.getByText('Add private note'));
+  expect(input).toHaveProperty('value', 'Existing thought\n\nSelected passage');
+  mock.mockRestore();
+});
+
+
+test('prefills a public quote with selected text', async () => {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  open();
+  const passage = await screen.findByText('Selectable passage');
+  const selection = { rangeCount: 1, toString: () => 'A public passage', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
+  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
+  fireEvent.mouseUp(passage);
+  fireEvent.click(screen.getByLabelText('Selection actions'));
+  fireEvent.click(screen.getByRole('button', { name: 'Publish a quote' }));
+  expect(await screen.findByLabelText('Quote')).toHaveProperty('value', 'A public passage');
+  expect(screen.getByText('This quote will be visible to other users.')).toBeTruthy();
+  mock.mockRestore();
 });

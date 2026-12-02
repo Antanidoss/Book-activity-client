@@ -7,8 +7,9 @@ function read(key: string, fallback: string) { try { return localStorage.getItem
 function write(key: string, value: string) { try { localStorage.setItem(key, value); } catch { /* Settings still apply to this session. */ } }
 const blocked = '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>Unable to safely display this chapter.</body></html>';
 
-export default function EpubJsViewer({ data, version, initialPosition, targetPosition, onLocation }: {
+export default function EpubJsViewer({ data, version, initialPosition, targetPosition, onLocation, onSelection }: {
   data: ArrayBuffer; version: string; initialPosition: string | null;
+  onSelection?: (text: string, rect: DOMRect) => void;
   targetPosition: { position: string } | null; onLocation: (position: string, fraction: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -16,6 +17,7 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
   const renditionRef = useRef<Rendition>();
   const ready = useRef(false);
   const callback = useRef(onLocation); callback.current = onLocation;
+  const selectionCallback = useRef(onSelection); selectionCallback.current = onSelection;
   const [status, setStatus] = useState('Opening EPUB…');
   const [opened, setOpened] = useState(false);
   const [toc, setToc] = useState<NavItem[]>([]);
@@ -76,6 +78,19 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
         setToc(book.navigation?.toc ?? []);
         rendition = book.renderTo(host.current, { width: '100%', height: '100%', manager: 'continuous', flow: scrollRef.current ? 'scrolled-continuous' : 'paginated', spread: 'none', allowScriptedContent: false });
         rendition.hooks.content.register((contents: { document: Document }) => contents.document.addEventListener('wheel', wheel.current, { passive: false }));
+        rendition.hooks.content.register((contents: { document: Document }) => {
+          const select = () => {
+            const selection = contents.document.getSelection();
+            const frame = contents.document.defaultView?.frameElement;
+            if (!selection || !selection.toString().trim() || !selection.rangeCount || !frame) return;
+            const rect = selection.getRangeAt(0).getBoundingClientRect();
+            const offset = frame.getBoundingClientRect();
+            selectionCallback.current?.(selection.toString(), new DOMRect(rect.left + offset.left, rect.top + offset.top, rect.width, rect.height));
+          };
+          contents.document.addEventListener('mouseup', select);
+          contents.document.addEventListener('keyup', select);
+          contents.document.addEventListener('touchend', select);
+        });
         renditionRef.current = rendition;
         rendition.themes.fontSize(`${Math.round(fontRef.current / 18 * 100)}%`);
         rendition.on('relocated', (location: Location) => {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Input, Modal, Space, Typography } from 'antd';
+import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
 import PdfViewer from './PdfViewer';
@@ -23,6 +24,18 @@ export default function Reader() {
 
 function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   const [notesOpen, setNotesOpen] = useState(false);
+  const [selection, setSelection] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [selectionMenu, setSelectionMenu] = useState(false);
+  const showSelection = (selected: string, rect: DOMRect) => {
+    if (!selected.trim()) { setSelection(null); return; }
+    setSelection({ text: selected, x: Math.max(8, Math.min(window.innerWidth - 200, rect.left)), y: Math.max(8, rect.top - 44) });
+    setSelectionMenu(false);
+  };
+  const selectPdf = () => {
+    const selected = window.getSelection();
+    if (!selected || !selected.rangeCount || !selected.toString().trim()) { setSelection(null); return; }
+    showSelection(selected.toString(), selected.getRangeAt(0).getBoundingClientRect());
+  };
   const [state, setState] = useState<ReaderState | null>(null);
   const stateRef = useRef<ReaderState | null>(null);
   const [data, setData] = useState<ArrayBuffer>();
@@ -157,8 +170,16 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
         void upload(file);
       }} /></label>
     </div>}
-    <div className="reader-content"><div className="reader-document">
-    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} />)}
+    <div className="reader-content"><div className="reader-document" onMouseUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onKeyUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onTouchEnd={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }}>
+    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} />)}
+    </div>
+    <div className="reader-selection" hidden={!selection} style={{ left: selection?.x, top: selection?.y }}>
+      <Button aria-label="Selection actions" icon={<FileTextOutlined />} onClick={() => setSelectionMenu(value => !value)} aria-expanded={selectionMenu} />
+      <div className="reader-selection-menu" hidden={!selectionMenu}>
+        <Button onClick={() => { noteDraftVersion.current++; setText(value => value ? value + '\n\n' + (selection?.text ?? '') : selection?.text ?? ''); setNotesOpen(true); setSelection(null); }}>Add private note</Button>
+        <AddBookNote activeBookId={activeBookId} publicQuote initialText={selection?.text} trigger={<Button>Publish a quote</Button>} />
+        <Button onClick={() => setSelection(null)}>Close</Button>
+      </div>
     </div>
     <aside id="reader-notes" className="reader-notes" hidden={!notesOpen}>
     {state && <p><AddBookNote activeBookId={activeBookId} publicQuote trigger={<Button>Publish a quote</Button>} /></p>}

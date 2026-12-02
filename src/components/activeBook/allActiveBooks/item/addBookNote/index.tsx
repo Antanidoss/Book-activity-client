@@ -9,10 +9,11 @@ import { ADD_BOOK_NOTE_FIELD_NAMES } from './constants';
 
 const { Paragraph } = Typography;
 
-const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQuote?: boolean }> = ({
+const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQuote?: boolean; initialText?: string }> = ({
   activeBookId,
   trigger,
   publicQuote = false,
+  initialText,
 }) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedColor, setSelectedColor] = useState('#FFFFFF');
@@ -23,6 +24,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
   useEffect(() => () => { ocrVersion.current++; }, []);
 
   const showModal = () => {
+    if (initialText !== undefined && !form.getFieldValue('note')) form.setFieldValue('note', initialText);
     setIsModalVisible(true);
   };
 

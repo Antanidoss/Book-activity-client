@@ -22,3 +22,8 @@
 .reader-pdf-pages canvas { background: white; box-shadow: 0 8px 24px rgba(16, 37, 66, .16); }
 .reader-epub-pages { max-width: 900px; min-height: calc(100vh - 160px); margin: 16px auto; padding: clamp(24px, 5vw, 64px); color: #102542; background: #fffdf8; box-shadow: 0 8px 24px rgba(16, 37, 66, .16); }
 @media (max-width: 700px) { .reader-header { gap: 10px; padding-inline: 12px; } .reader-notes { position: fixed; inset: 64px 0 0 auto; z-index: 15; height: calc(100vh - 64px); max-height: none; box-shadow: 0 4px 16px #0003; } .reader-epub-pages { margin: 0; } }
+
+.reader-selection { position: fixed; z-index: 20; }
+.reader-selection-menu { display: flex; flex-direction: column; align-items: stretch; padding: 6px; background: #fffdf8; border-radius: 8px; box-shadow: 0 4px 16px #0003; }
+.reader-selection-menu > span, .reader-selection-menu > span > button { width: 100%; }
+.reader-selection[hidden], .reader-selection-menu[hidden] { display: none; }
