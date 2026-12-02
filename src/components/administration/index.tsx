@@ -2,6 +2,9 @@ import { Card, Tabs, Typography } from 'antd';
 import React from 'react';
 import AddBook from './addBook';
 import AddAuthor from './addAuthor';
+import AddCategory from './addCategory';
+import { Link } from 'react-router-dom';
+import { ROUT_PAGE_NAME } from 'common';
 import { useAppSelector, userSelectors } from 'store';
 import { ROLE_NAME } from 'common';
 
@@ -28,8 +31,9 @@ const AdministrationMain: React.FC = () => {
           size="large"
           items={[
             { key: '1', label: 'Add Book', children: <AddBook /> },
-            { key: '2', label: 'Edit Book', children: <Paragraph>Book editing is not implemented yet.</Paragraph> },
+            { key: '2', label: 'Edit Book', children: <Paragraph>Find a book using the <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>catalogue filters</Link>, then open it to edit.</Paragraph> },
             { key: '3', label: 'Add Author', children: <AddAuthor /> },
+            { key: '4', label: 'Add Category', children: <AddCategory /> },
           ]}
         />
       </Card>

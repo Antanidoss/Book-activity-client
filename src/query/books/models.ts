@@ -26,7 +26,7 @@ export type GetBookInfoItem = {
   imageDataBase64: string;
   isActiveBook: boolean;
   bookOpinionsCount: number;
-  bookAuthors: Array<{ author: { firstName: string; surname: string } }>;
+  bookAuthors: Array<{ author: { id: string; firstName: string; surname: string } }>;
   hasOpinion: boolean;
   averageRating: number;
   bookCategories: Array<{

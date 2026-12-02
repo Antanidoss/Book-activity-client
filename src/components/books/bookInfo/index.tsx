@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Card, Rate, Space, Tag, Typography } from 'antd';
+import { Button, Card, Modal, Rate, Space, Tag, Typography } from 'antd';
 import { CheckOutlined, CommentOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
-import { ROUT_PAGE_NAME } from 'common';
+import { ROUT_PAGE_NAME, ROLE_NAME } from 'common';
+import AddBook from '../../administration/addBook';
+import { userSelectors } from 'store';
 import { useLazyQuery } from '@apollo/client';
 import { useQuery as useLinkQuery } from '../../../hoc/useQuery';
 import { GetBookInfo, GetBookInfoItem, GET_BOOK_INFO } from 'query';
@@ -18,6 +20,8 @@ const { Paragraph, Text, Title } = Typography;
 
 const BookInfo: React.FC = () => {
   const navigate = useNavigate();
+  const user = useAppSelector(userSelectors.curUser);
+  const [editing, setEditing] = useState(false);
   const dispatch = useAppDispatch();
   const query = useLinkQuery();
 
@@ -86,6 +90,10 @@ const BookInfo: React.FC = () => {
 
   return (
     <div className={styles.page}>
+      {user?.roles?.includes(ROLE_NAME.ADMIN) && <Button onClick={() => setEditing(true)}>Edit book</Button>}
+      {editing && <Modal title="Edit book" open={editing} onCancel={() => setEditing(false)} footer={null} destroyOnClose width={900}>
+        <AddBook book={bookInfo} onSaved={() => { setEditing(false); setAttempt(value => value + 1); }} />
+      </Modal>}
       <Card className="page-card">
         <Title level={2} style={{ marginTop: 0 }}>
           {bookInfo.title}

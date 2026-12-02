@@ -6,6 +6,8 @@ import { DebounceSelect, PropsType as SelectProps } from 'commonComponents/Debou
 import type { DefaultOptionType } from 'antd/es/select';
 import { UploadImage } from 'commonComponents';
 import { bookApi } from 'api';
+import AddCategory from '../addCategory';
+import { GetBookInfoItem } from 'query';
 import { useLazyQuery } from '@apollo/client';
 import {
   GET_AUTHORS_BY_NAME,
@@ -18,9 +20,10 @@ import {
 
 const { Paragraph, Title } = Typography;
 
-const AddBook: React.FC = () => {
+const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ book, onSaved }) => {
+  const [form] = Form.useForm();
   const [getAuthorsByName] = useLazyQuery<GetAuthorsByName>(GET_AUTHORS_BY_NAME);
-  const [getCategoriesByTitle] = useLazyQuery<GetCategoriesByTitle>(GET_CATEGORIES_BY_TITLE);
+  const [getCategoriesByTitle] = useLazyQuery<GetCategoriesByTitle>(GET_CATEGORIES_BY_TITLE, { fetchPolicy: 'network-only' });
 
   const getAuthors = (authorName: string) => {
     return getAuthorsByName({
@@ -48,27 +51,29 @@ const AddBook: React.FC = () => {
     categories: Array<DefaultOptionType>;
   };
 
-  const handleSubmit = (addBookModel: AddBookModelType) => {
-    const authorIds = addBookModel.authors.map((o) => {
-      return o.value as string;
-    });
-
-    const categoryIds = addBookModel.categories.map((o) => {
-      return o.value as string;
-    });
-
-    bookApi
-      .addBook({
-        ...addBookModel,
-        authorIds: authorIds,
-        categoryIds: categoryIds,
-        image: addBookModel.image.file.originFileObj as Blob,
-      })
-      .then((isSuccess) => {
-        isSuccess
-          ? message.success('Book added', 6)
-          : message.error('Failed to add book. Try again', 6);
-      });
+  const handleSubmit = async (model: AddBookModelType) => {
+    const authorIds = model.authors.map(o => o.value as string);
+    const categoryIds = model.categories.map(o => o.value as string);
+    try {
+      if (book) {
+        const file = model.image?.file?.originFileObj;
+        let image: string | undefined;
+        if (file) {
+          const data = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+          });
+          image = data.split(',')[1];
+        }
+        await bookApi.updateBook({ bookId: book.id, title: model.title, description: model.description, authorIds, categoryIds, image });
+      } else {
+        await bookApi.addBook({ ...model, authorIds, categoryIds, image: model.image.file.originFileObj as Blob });
+      }
+      message.success(book ? 'Book updated' : 'Book added');
+      onSaved?.();
+    } catch { message.error('Could not save book. Try again'); }
   };
 
   const selectAuthrosProps: SelectProps<GetAuthorsByNameItem> = {
@@ -107,14 +112,23 @@ const AddBook: React.FC = () => {
     <Space direction="vertical" size={20} style={{ width: '100%' }}>
       <div>
         <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
-          Add book
+          {book ? 'Edit book' : 'Add book'}
         </Title>
         <Paragraph style={{ marginBottom: 0 }}>
           Add a new book with authors, categories, cover image, and description.
         </Paragraph>
       </div>
 
-      <Form onFinish={handleSubmit} layout="vertical">
+      <AddCategory onAdded={(category) => {
+        const selected = form.getFieldValue('categories') ?? [];
+        if (!selected.some((item: DefaultOptionType) => item.value === category.id))
+          form.setFieldValue('categories', [...selected, { value: category.id, label: category.title }]);
+      }} />
+      <Form form={form} onFinish={handleSubmit} layout="vertical" initialValues={book ? {
+        title: book.title, description: book.description,
+        authors: book.bookAuthors.map(({ author }) => ({ value: author.id, label: author.firstName + ' ' + author.surname })),
+        categories: book.bookCategories.map(({ category }) => ({ value: category.id, label: category.title })),
+      } : undefined}>
         <Row gutter={[24, 24]}>
           <Col xs={24} lg={10}>
             <Form.Item
@@ -148,7 +162,7 @@ const AddBook: React.FC = () => {
             <UploadImage
               fieldLabel="Image"
               fieldName="image"
-              rules={[{ required: true, message: 'Please upload image!' }]}
+              rules={book ? [] : [{ required: true, message: 'Please upload image!' }]}
               uploadListType="picture-card"
             />
           </Col>
