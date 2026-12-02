@@ -1,0 +1,211 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Input, Modal, Space, Typography } from 'antd';
+import { Link, useParams } from 'react-router-dom';
+import { readerApi, type ReaderNote, type ReaderState } from './api';
+import PdfViewer from './PdfViewer';
+import EpubViewer from './EpubViewer';
+import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
+
+type Location = { position: string; fraction: number };
+type Draft = Location & { fileVersion: string };
+
+const draftStorage = {
+  read(key: string): string | null { try { return sessionStorage.getItem(key); } catch { return null; } },
+  write(key: string, value: string): void { try { sessionStorage.setItem(key, value); } catch { /* Progress can still be saved over the network. */ } },
+  remove(key: string): void { try { sessionStorage.removeItem(key); } catch { /* Storage may be unavailable. */ } },
+};
+
+export default function Reader() {
+  const { activeBookId = '' } = useParams();
+  return <ReaderForBook key={activeBookId} activeBookId={activeBookId} />;
+}
+
+function ReaderForBook({ activeBookId }: { activeBookId: string }) {
+  const [state, setState] = useState<ReaderState | null>(null);
+  const stateRef = useRef<ReaderState | null>(null);
+  const [data, setData] = useState<ArrayBuffer>();
+  const [notes, setNotes] = useState<ReaderNote[]>([]);
+  const [text, setText] = useState('');
+  const [editing, setEditing] = useState<ReaderNote | null>(null);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  const [noteConflict, setNoteConflict] = useState<string | null>(null);
+  const [deleteNoteConflict, setDeleteNoteConflict] = useState(false);
+  const [noteSaving, setNoteSaving] = useState(false);
+  const noteSavingRef = useRef(false);
+  const noteDraftVersion = useRef(0);
+  const [current, setCurrent] = useState('page:1');
+  const [targetPosition, setTargetPosition] = useState<{ position: string } | null>(null);
+  const [targetPage, setTargetPage] = useState<{ page: number } | null>(null);
+  const [status, setStatus] = useState('Loading…');
+  const [noFile, setNoFile] = useState(false);
+  const [recovery, setRecovery] = useState<Draft | null>(null);
+  const recoveryRef = useRef(false);
+  const draftKey = 'reader-position:' + activeBookId;
+  const pending = useRef<Location | null>(null);
+  const saving = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const activeBookRef = useRef(activeBookId);
+  activeBookRef.current = activeBookId;
+  const load = useCallback(async () => {
+    setStatus('Loading…'); setNoFile(false);
+    let bookExists = false;
+    try {
+      const noteList = await readerApi.notes(activeBookId);
+      bookExists = true;
+      setNotes(noteList);
+      const next = await readerApi.state(activeBookId);
+      if (!next) { setNoFile(true); setStatus(''); return; }
+      const bytes = await readerApi.file(activeBookId, next.version);
+      stateRef.current = next; setState(next); setData(bytes); setNotes(noteList);
+      setCurrent(next.position ?? (next.fileName.toLowerCase().endsWith('.pdf') ? 'page:1' : 'epub:0:0'));
+      const draft = draftStorage.read(draftKey);
+      if (draft) {
+        try { const saved = JSON.parse(draft); if (Number.isInteger(saved.page) && Number.isInteger(saved.total) && saved.page > 0 && saved.total >= saved.page) { saved.position = 'page:' + saved.page; saved.fraction = saved.page / saved.total; } if (typeof saved.position === 'string' && saved.position.length <= 2048 && Number.isFinite(saved.fraction) && saved.fraction >= 0 && saved.fraction <= 1 && typeof saved.fileVersion === 'string') { recoveryRef.current = true; setRecovery(saved); setStatus('An unsaved position was found. Choose which position to use.'); } else { draftStorage.remove(draftKey); setStatus('Saved'); } } catch { draftStorage.remove(draftKey); setStatus('Saved'); }
+      } else setStatus('Saved');
+    } catch (error: any) {
+      stateRef.current = null;
+      setState(null);
+      setData(undefined);
+      setNoFile(false);
+      setStatus(error.response?.status === 404 && !bookExists ? 'This book is unavailable. Return to your active books.' : 'Could not load the reader.');
+    }
+  }, [activeBookId, draftKey]);
+  useEffect(() => { void load(); return () => clearTimeout(timer.current); }, [load]);
+  const save = useCallback(async () => {
+    if (saving.current || !pending.current || !stateRef.current) return;
+    saving.current = true;
+    const requestState = stateRef.current;
+    const item = pending.current; pending.current = null; setStatus('Saving…');
+    let failed = false;
+    try {
+      const result = await readerApi.position(activeBookId, requestState, item.position, item.fraction);
+      if (activeBookRef.current !== activeBookId || stateRef.current?.version !== requestState.version) return;
+      stateRef.current = { ...stateRef.current, position: item.position, positionVersion: result.positionVersion };
+      if (!pending.current) draftStorage.remove(draftKey);
+      setStatus('Saved');
+    } catch (error: any) {
+      if (activeBookRef.current !== activeBookId || stateRef.current?.version !== requestState.version) return;
+      failed = true;
+      pending.current = pending.current ?? item;
+      if (error.response?.status === 409 && stateRef.current) { recoveryRef.current = true; setRecovery({ ...pending.current, fileVersion: stateRef.current.version }); }
+      setStatus(error.response?.status === 409 ? 'Position changed elsewhere. Reload to resolve the conflict.' : 'Position not saved. Retry.');
+    } finally {
+      saving.current = false;
+      if (!failed && pending.current && stateRef.current && activeBookRef.current === activeBookId && !recoveryRef.current) void save();
+    }
+  }, [activeBookId, draftKey]);
+  useEffect(() => {
+    const retry = () => { if (!recoveryRef.current) void save(); };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [save]);
+  const onLocation = useCallback((position: string, fraction: number) => {
+    setCurrent(position);
+    if (!stateRef.current || recoveryRef.current) return;
+    if (!saving.current && stateRef.current.position === position) { pending.current = null; clearTimeout(timer.current); draftStorage.remove(draftKey); setStatus('Saved'); return; }
+    pending.current = { position, fraction };
+    draftStorage.write(draftKey, JSON.stringify({ position, fraction, fileVersion: stateRef.current.version }));
+    setStatus('Waiting to save…');
+    clearTimeout(timer.current); timer.current = setTimeout(() => { void save(); }, 800);
+  }, [save, draftKey]);
+  const onPage = useCallback((page: number, total: number) => onLocation('page:' + page, page / total), [onLocation]);
+  const upload = async (file: File) => { try { await readerApi.upload(activeBookId, file); stateRef.current = null; clearTimeout(timer.current); pending.current = null; recoveryRef.current = false; setRecovery(null); setTargetPage(null); setTargetPosition(null); draftStorage.remove(draftKey); await load(); } catch { setStatus('Upload failed. Check the file and try again.'); } };
+  const deleteFile = async (version: string) => {
+    try {
+      await readerApi.deleteFile(activeBookId, version);
+      stateRef.current = null;
+      clearTimeout(timer.current);
+      pending.current = null;
+      recoveryRef.current = false;
+      setRecovery(null);
+      setTargetPage(null);
+      setTargetPosition(null);
+      draftStorage.remove(draftKey);
+      setState(null);
+      setData(undefined);
+      setNoFile(true);
+      setStatus('File deleted. Private notes remain.');
+    } catch (error: any) {
+      setStatus(error.response?.status === 409 ? 'The file changed elsewhere. Reload before deleting.' : 'Could not delete the file. Try again.');
+    }
+  };
+  const saveNote = async () => {
+    if (!text.trim() || noteSavingRef.current) return;
+    noteSavingRef.current = true;
+    setNoteSaving(true);
+    const submittedVersion = noteDraftVersion.current;
+    try {
+      if (editing) await readerApi.updateNote(activeBookId, editing, text);
+      else await readerApi.addNote(activeBookId, text, state?.version ?? null, state ? current : null);
+      if (noteDraftVersion.current === submittedVersion) { setText(''); setEditing(null); }
+      try { setNotes(await readerApi.notes(activeBookId)); } catch { setStatus('Note saved, but the list could not be refreshed.'); }
+    } catch (error: any) {
+      if (editing && error.response?.status === 409 && editingRef.current?.id === editing.id) {
+        setNoteConflict(editing.id);
+        setStatus('This note changed elsewhere. Your draft is still available; reload notes to review the latest version.');
+      } else setStatus('Note not saved. Your text is still available.');
+    }
+    finally { noteSavingRef.current = false; setNoteSaving(false); }
+  };
+  return <main style={{ maxWidth: 1000, margin: 'auto', padding: 16 }}>
+    <Link to="/activeBooks">Back to active books</Link>
+    <Typography.Title level={2}>Reader</Typography.Title>
+    <p role="status">{status} {status.includes('Retry') && <Button onClick={() => void save()}>Retry</Button>}{status === 'Could not load the reader.' && <Button onClick={() => void load()}>Retry loading</Button>}</p>
+    {recovery && <div role="alert">An unsaved reading position exists.
+      {state && recovery.fileVersion === state.version && <Button onClick={async () => {
+        try {
+          const latest = await readerApi.state(activeBookId);
+          if (!latest || latest.version !== recovery.fileVersion) { setStatus('The file was replaced; this position cannot be restored.'); return; }
+          stateRef.current = latest; recoveryRef.current = false; setRecovery(null);
+          pending.current = { position: recovery.position, fraction: recovery.fraction }; setTargetPosition({ position: recovery.position }); if (recovery.position.startsWith('page:')) setTargetPage({ page: Number(recovery.position.slice(5)) }); void save();
+        } catch { setStatus('Could not resolve the conflict. Try again.'); }
+      }}>Use unsaved position</Button>}
+      <Button onClick={() => { recoveryRef.current = false; setRecovery(null); pending.current = null; draftStorage.remove(draftKey); void load(); }}>Use server position</Button>
+    </div>}
+    {(state || noFile) && <label>{state ? 'Replace book' : 'Upload book'} <input type="file" accept=".pdf,.epub" onChange={e => {
+      const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; if (!/\.(pdf|epub)$/i.test(file.name)) { setStatus('Choose a PDF or EPUB file.'); return; }
+      if (state) Modal.confirm({ title: 'Replace this book?', content: 'The saved position will reset. Notes stay, but links to the old file may no longer work.', onOk: () => upload(file) });
+      else void upload(file);
+    }} /></label>}
+    {state && <Button danger onClick={() => Modal.confirm({
+      title: 'Delete book file?',
+      content: 'The saved reading position will be removed. Private notes will remain, but links to the old file will no longer work.',
+      okText: 'Delete file',
+      okButtonProps: { danger: true },
+      onOk: () => deleteFile(state.version),
+    })}>Delete book file</Button>}
+    {noFile && <p>Upload a PDF or EPUB to get started.</p>}
+    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubViewer key={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} />)}
+    {state && <p><AddBookNote activeBookId={activeBookId} publicQuote trigger={<Button>Publish a quote</Button>} /></p>}
+    {(state || noFile) && <section aria-label="Private notes"><Typography.Title level={3}>Private notes</Typography.Title>
+      <Input.TextArea aria-label="Note text" value={text} maxLength={30000} onChange={e => { noteDraftVersion.current++; setText(e.target.value); }} rows={4} />
+      <Space><Button onClick={() => void saveNote()} disabled={!text.trim() || noteSaving || !!noteConflict} loading={noteSaving}>{editing ? 'Save changes' : state ? 'Add note at current position' : 'Add private note'}</Button>{editing && <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(null); setText(''); }}>Cancel editing</Button>}</Space>
+      {noteConflict && <Button onClick={async () => {
+        const draftVersion = noteDraftVersion.current;
+        try {
+          const latest = await readerApi.notes(activeBookId);
+          setNotes(latest);
+          if (noteDraftVersion.current !== draftVersion) return;
+          const updated = latest.find(note => note.id === noteConflict);
+          setEditing(updated ?? null);
+          setNoteConflict(null);
+          setStatus(updated ? 'Notes reloaded. Review the latest note below; your draft is still available.' : 'The note was deleted elsewhere. You can save your draft as a new note.');
+        } catch { setStatus('Could not reload notes. Your draft is still available.'); }
+      }}>Reload notes</Button>}
+      {deleteNoteConflict && <Button onClick={async () => {
+        try { setNotes(await readerApi.notes(activeBookId)); setDeleteNoteConflict(false); setStatus('Notes reloaded. Review the latest version before deleting.'); }
+        catch { setStatus('Could not reload notes. Your draft is still available.'); }
+      }}>Reload notes after deletion conflict</Button>}
+      {notes.map(note => <article key={note.id} style={{ marginTop: 16 }}><p style={{ whiteSpace: 'pre-wrap' }}>{note.text}</p>
+        <Space>{state && note.position && note.fileVersion === state.version && <Button onClick={() => { if (note.position) setTargetPosition({ position: note.position }); if (note.position?.startsWith('page:')) setTargetPage({ page: Number(note.position.slice(5)) }); }}>Go to position</Button>}
+        <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(note); setText(note.text); }}>Edit</Button><Button danger onClick={() => Modal.confirm({ title: 'Delete note?', onOk: async () => {
+          try { await readerApi.deleteNote(activeBookId, note.id, note.version); setNotes(await readerApi.notes(activeBookId)); }
+          catch (error: any) {
+            if (error.response?.status === 409) { setDeleteNoteConflict(true); setStatus('This note changed elsewhere and was not deleted. Reload notes before trying again.'); }
+            else setStatus('Could not delete the note. Try again.');
+          }
+        } })}>Delete</Button></Space></article>)}
+    </section>}
+  </main>;
+}

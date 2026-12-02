@@ -150,6 +150,7 @@ export const AppShell: React.FC = () => {
                       !authenticated &&
                       [
                         ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
+                        ROUT_PAGE_NAME.READER,
                         ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
                       ].includes(route.path) ? (
                         <div className="page-card" style={{ padding: 28 }}>

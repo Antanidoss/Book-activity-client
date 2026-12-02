@@ -110,9 +110,10 @@ const ActiveBookForList: React.FC<{
       key: '5',
       label: (
         <AddBookNote
+          publicQuote
           trigger={
             <>
-              <PushpinOutlined /> Add note
+              <PushpinOutlined /> Publish quote
             </>
           }
           activeBookId={activeBookState.id}
@@ -161,6 +162,7 @@ const ActiveBookForList: React.FC<{
             activeBook={activeBookState}
             onUpdate={onUpdateNumberPagesRead}
           />
+          <Link to={`/reader/${activeBookState.id}`}><Button>Open reader</Button></Link>
           <BookNotes activeBookId={activeBookState.id} />
           <Text type="secondary">
             {activeBookState.numberPagesRead} of {activeBookState.totalNumberPages} pages read

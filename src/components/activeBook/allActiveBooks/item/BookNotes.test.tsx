@@ -28,12 +28,12 @@ it('searches notes belonging to the selected active book', () => {
     loading: false,
   });
   render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('View notes'));
+  fireEvent.click(screen.getByText('View public posts'));
   fireEvent.click(screen.getByText('Search'));
   expect(mocks.query.mock.lastCall?.[1].variables).toEqual({
     skip: 0,
     take: 20,
     filter: { activeBookId: { eq: 'book-id' }, note: { contains: 'quote' } },
   });
-  expect(screen.getByText('No notes match your search')).toBeTruthy();
+  expect(screen.getByText('No public posts match your search')).toBeTruthy();
 });

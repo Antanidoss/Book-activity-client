@@ -22,3 +22,8 @@ it('preserves note text when saving fails', async () => {
  expect(mocks.reset).not.toHaveBeenCalled();
  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('My note');
 });
+it('warns before publishing a quote', () => {
+ render(<AddBookNote activeBookId="book" trigger="Publish quote" publicQuote />);
+ fireEvent.click(screen.getByText('Publish quote'));
+ expect(screen.getByText('This quote will be visible to other users.')).toBeTruthy();
+});

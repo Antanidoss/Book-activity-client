@@ -12,7 +12,7 @@ type Props = {
 
 export const AppProviders: React.FC<Props> = ({ children }) => {
   return (
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter>
       <Provider store={store}>
         <ApolloProvider client={apolloClient}>
           <ConfigProvider

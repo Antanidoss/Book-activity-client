@@ -12,9 +12,9 @@ const BookNotes: React.FC<{ getLastBookNotes: GetLastBookNotesType }> = (props) 
     return (
       <>
         <Title level={3} style={{ marginTop: 0 }}>
-          Latest notes
+          Latest public posts
         </Title>
-        <Empty description="No notes yet" />
+        <Empty description="No public posts yet" />
       </>
     );
   }
@@ -22,7 +22,7 @@ const BookNotes: React.FC<{ getLastBookNotes: GetLastBookNotesType }> = (props) 
   return (
     <>
       <Title level={3} style={{ marginTop: 0 }}>
-        Latest notes
+        Latest public posts
       </Title>
       <Row gutter={[20, 20]}>
         {bookNotes.map((n) => (

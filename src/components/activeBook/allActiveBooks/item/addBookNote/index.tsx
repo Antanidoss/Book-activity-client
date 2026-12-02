@@ -9,9 +9,10 @@ import { ADD_BOOK_NOTE_FIELD_NAMES } from './constants';
 
 const { Paragraph } = Typography;
 
-const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
+const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQuote?: boolean }> = ({
   activeBookId,
   trigger,
+  publicQuote = false,
 }) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedColor, setSelectedColor] = useState('#FFFFFF');
@@ -44,7 +45,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
         if (isSuccess.status >= 200 && isSuccess.status < 300 && isSuccess.data?.success !== false) {
           setIsModalVisible(false);
           form.resetFields();
-          message.success('Book note has been successfully added', 6);
+          message.success(publicQuote ? 'Quote published' : 'Book note has been successfully added', 6);
         } else {
           message.error('Failed to add note. Try again', 6);
         }
@@ -74,7 +75,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
       <span onClick={showModal}>{trigger}</span>
 
       <Modal
-        title="Add book note"
+        title={publicQuote ? 'Publish a quote' : 'Add book note'}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
@@ -89,7 +90,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
               });
             }}
           >
-            Submit
+            {publicQuote ? 'Publish' : 'Submit'}
           </Button>,
           <Button key="back" onClick={handleCancel}>
             Cancel
@@ -105,7 +106,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
           }}
         >
           <Paragraph>
-            Capture a quick note, tune the colors, or extract text from an uploaded image using OCR.
+            {publicQuote ? 'This quote will be visible to other users.' : 'Capture a quick note, tune the colors, or extract text from an uploaded image using OCR.'}
           </Paragraph>
           <Row>
             <Form.Item label="Note color" name={ADD_BOOK_NOTE_FIELD_NAMES.COLOR}>
@@ -121,7 +122,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode }> = ({
               onChange={onSelectImage}
             />
           </Row>
-          <Form.Item label="Note" name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
+          <Form.Item label={publicQuote ? "Quote" : "Note"} name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
             <TextArea
               onChange={() => { ocrVersion.current++; }}
               style={{

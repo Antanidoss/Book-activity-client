@@ -37,8 +37,8 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
   return (
     <>
       <Input.Search
-        aria-label="Search notes"
-        placeholder="Search notes"
+        aria-label="Search public posts"
+        placeholder="Search public posts"
         allowClear
         enterButton="Search"
         onSearch={(value) => {
@@ -50,7 +50,7 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
         <Spin />
       ) : error ? (
         <div>
-          Could not load notes. <Button onClick={() => refetch()}>Try again</Button>
+          Could not load public posts. <Button onClick={() => refetch()}>Try again</Button>
         </div>
       ) : data?.bookNotes.items.length ? (
         <>
@@ -77,7 +77,7 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
           />
         </>
       ) : (
-        <Empty description={search ? 'No notes match your search' : 'No notes yet'} />
+        <Empty description={search ? 'No public posts match your search' : 'No public posts yet'} />
       )}
     </>
   );
@@ -87,9 +87,9 @@ const BookNotes: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>View notes</Button>
+      <Button onClick={() => setOpen(true)}>View public posts</Button>
       <Modal
-        title="Book notes"
+        title="Public posts"
         open={open}
         onCancel={() => setOpen(false)}
         footer={null}

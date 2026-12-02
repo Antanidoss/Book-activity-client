@@ -31,7 +31,7 @@ const Login: React.FC = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      return navigate(returnTo, { replace: true });
+      void navigate(returnTo, { replace: true });
     }
   }, [isAuthenticated, navigate, returnTo]);
 
