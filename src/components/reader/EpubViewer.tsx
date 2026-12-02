@@ -96,13 +96,13 @@ export default function EpubViewer({ data, initialPosition, targetPosition, onLo
   }, [scheduleVisible]);
   if (error) return <p role="alert">Could not open this EPUB. It may be damaged or protected.</p>;
   if (!chapters) return <p>Opening EPUB…</p>;
-  return <section ref={reader}>
-    <p>EPUB view supports common formatting and illustrations; some layouts may differ.</p>
+  return <section ref={reader} className="reader-epub">
+    <div className="reader-viewer-toolbar"><p>EPUB view supports common formatting and illustrations; some layouts may differ.</p>
     <label><input type="checkbox" checked={scroll} onChange={event => { setScroll(event.target.checked); writeSetting('reader-scroll', String(event.target.checked)); }} /> Scroll through chapters</label>{' '}
     <label>Text size <input type="range" min={14} max={30} value={font} onChange={event => { const value = Number(event.target.value); setFont(value); writeSetting('reader-font-size', String(value)); }} /></label>
     <div><button disabled={chapter === 0} onClick={() => { goChapter(chapter - 1); }}>Previous chapter</button>{' '}
       <select aria-label="Chapter" value={chapter} onChange={event => { const next = Number(event.target.value); goChapter(next); }}>{chapters.map((item, i) => <option key={i} value={i}>{item.title}</option>)}</select>{' '}
       <button disabled={chapter >= chapters.length - 1} onClick={() => { goChapter(chapter + 1); }}>Next chapter</button></div>
-    <div style={{ fontSize: font, lineHeight: 1.7 }}>{chapters.map((item, c) => (scroll || c === chapter) && <article key={c} aria-label={item.title}>{item.paragraphs.map((text, p) => <Paragraph key={p} text={text} style={item.paragraphStyles[p]} font={font} runs={item.runs[p]} images={item.images.filter(image => image.paragraph === p)} chapter={c} index={p} onVisible={scheduleVisible} />)}</article>)}</div>
+    </div><div className="reader-epub-pages" style={{ fontSize: font, lineHeight: 1.7 }}>{chapters.map((item, c) => (scroll || c === chapter) && <article key={c} aria-label={item.title}>{item.paragraphs.map((text, p) => <Paragraph key={p} text={text} style={item.paragraphStyles[p]} font={font} runs={item.runs[p]} images={item.images.filter(image => image.paragraph === p)} chapter={c} index={p} onVisible={scheduleVisible} />)}</article>)}</div>
   </section>;
 }

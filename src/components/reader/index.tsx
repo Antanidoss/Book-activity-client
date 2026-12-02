@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
 import PdfViewer from './PdfViewer';
 import EpubViewer from './EpubViewer';
+import './reader.css';
 import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 
 type Location = { position: string; fraction: number };
@@ -21,6 +22,7 @@ export default function Reader() {
 }
 
 function ReaderForBook({ activeBookId }: { activeBookId: string }) {
+  const [notesOpen, setNotesOpen] = useState(false);
   const [state, setState] = useState<ReaderState | null>(null);
   const stateRef = useRef<ReaderState | null>(null);
   const [data, setData] = useState<ArrayBuffer>();
@@ -148,9 +150,13 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     }
     finally { noteSavingRef.current = false; setNoteSaving(false); }
   };
-  return <main style={{ maxWidth: 1000, margin: 'auto', padding: 16 }}>
-    <Link to="/activeBooks">Back to active books</Link>
-    <Typography.Title level={2}>Reader</Typography.Title>
+  return <main className="reader-page">
+    <header className="reader-header">
+      <Link to="/activeBooks">← Active books</Link>
+      <strong className="reader-filename">{state?.fileName ?? 'Reader'}</strong>
+      {(state || noFile) && <Button onClick={() => setNotesOpen(value => !value)} aria-expanded={notesOpen} aria-controls="reader-notes">{notesOpen ? 'Close notes' : 'Notes'}</Button>}
+    </header>
+    <div className="reader-status">
     <p role="status">{status} {status.includes('Retry') && <Button onClick={() => void save()}>Retry</Button>}{status === 'Could not load the reader.' && <Button onClick={() => void load()}>Retry loading</Button>}</p>
     {recovery && <div role="alert">An unsaved reading position exists.
       {state && recovery.fileVersion === state.version && <Button onClick={async () => {
@@ -163,6 +169,8 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       }}>Use unsaved position</Button>}
       <Button onClick={() => { recoveryRef.current = false; setRecovery(null); pending.current = null; draftStorage.remove(draftKey); void load(); }}>Use server position</Button>
     </div>}
+    </div>
+    <details className="reader-file-menu" open={noFile || undefined}><summary>Book file</summary>
     {(state || noFile) && <label>{state ? 'Replace book' : 'Upload book'} <input type="file" accept=".pdf,.epub" onChange={e => {
       const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; if (!/\.(pdf|epub)$/i.test(file.name)) { setStatus('Choose a PDF or EPUB file.'); return; }
       if (state) Modal.confirm({ title: 'Replace this book?', content: 'The saved position will reset. Notes stay, but links to the old file may no longer work.', onOk: () => upload(file) });
@@ -176,7 +184,11 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       onOk: () => deleteFile(state.version),
     })}>Delete book file</Button>}
     {noFile && <p>Upload a PDF or EPUB to get started.</p>}
+    </details>
+    <div className="reader-content"><div className="reader-document">
     {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubViewer key={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} />)}
+    </div>
+    <aside id="reader-notes" className="reader-notes" hidden={!notesOpen}>
     {state && <p><AddBookNote activeBookId={activeBookId} publicQuote trigger={<Button>Publish a quote</Button>} /></p>}
     {(state || noFile) && <section aria-label="Private notes"><Typography.Title level={3}>Private notes</Typography.Title>
       <Input.TextArea aria-label="Note text" value={text} maxLength={30000} onChange={e => { noteDraftVersion.current++; setText(e.target.value); }} rows={4} />
@@ -207,5 +219,6 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
           }
         } })}>Delete</Button></Space></article>)}
     </section>}
+    </aside></div>
   </main>;
 }

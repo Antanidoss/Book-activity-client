@@ -58,3 +58,13 @@ it('requires sign in for the reader and preserves the return path', () => {
   expect(screen.queryByText('Private reader')).toBeNull();
   expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login');
 });
+
+
+it('renders the reader without the application navigation and header', () => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(setCurrentUser(user));
+  store.dispatch(updateAppInitialized(true));
+  render(<Provider store={store}><MemoryRouter initialEntries={['/reader/book-id']}><AppShell /></MemoryRouter></Provider>);
+  expect(screen.getByText('Private reader')).toBeTruthy();
+  expect(screen.queryByText('Book Activity')).toBeNull();
+});

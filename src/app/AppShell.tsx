@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { Button, Drawer, Grid, Layout } from 'antd';
 import { MenuOutlined, ReadOutlined } from '@ant-design/icons';
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import Navbar from 'components/navbar';
 import Notifications from 'components/notifications';
 import { CustomSpin } from 'commonComponents';
@@ -91,6 +91,39 @@ export const AppShell: React.FC = () => {
     return <CustomSpin loading />;
   }
 
+  const routeContent = (<Suspense fallback={<CustomSpin loading />}>
+              <Routes key={sessionVersion}>
+                {appRoutes.map((route) => (
+                  <Route
+                    key={route.path}
+                    path={route.path}
+                    element={
+                      !authenticated &&
+                      [
+                        ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
+                        ROUT_PAGE_NAME.READER,
+                        ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
+                      ].includes(route.path) ? (
+                        <div className="page-card" style={{ padding: 28 }}>
+                          <h2>Sign in to see your reading activity</h2>
+                          <p>Keep track of your books and reading statistics.</p>
+                          <Link
+                            to={ROUT_PAGE_NAME.USER_LOGIN}
+                            state={{ returnTo: location.pathname + location.search }}
+                          >
+                            Sign in
+                          </Link>
+                        </div>
+                      ) : (
+                        route.element
+                      )
+                    }
+                  />
+                ))}
+              </Routes>
+            </Suspense>);
+  if (matchPath(ROUT_PAGE_NAME.READER, location.pathname)) return routeContent;
+
   const navigation = <Navbar onNavigate={() => setMenuOpen(false)} />;
 
   return (
@@ -140,37 +173,7 @@ export const AppShell: React.FC = () => {
 
         <Content className={styles.pageContent}>
           <div className={styles.pageInner}>
-            <Suspense fallback={<CustomSpin loading />}>
-              <Routes key={sessionVersion}>
-                {appRoutes.map((route) => (
-                  <Route
-                    key={route.path}
-                    path={route.path}
-                    element={
-                      !authenticated &&
-                      [
-                        ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
-                        ROUT_PAGE_NAME.READER,
-                        ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
-                      ].includes(route.path) ? (
-                        <div className="page-card" style={{ padding: 28 }}>
-                          <h2>Sign in to see your reading activity</h2>
-                          <p>Keep track of your books and reading statistics.</p>
-                          <Link
-                            to={ROUT_PAGE_NAME.USER_LOGIN}
-                            state={{ returnTo: location.pathname + location.search }}
-                          >
-                            Sign in
-                          </Link>
-                        </div>
-                      ) : (
-                        route.element
-                      )
-                    }
-                  />
-                ))}
-              </Routes>
-            </Suspense>
+            {routeContent}
           </div>
         </Content>
       </Layout>

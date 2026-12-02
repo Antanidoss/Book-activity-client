@@ -166,9 +166,9 @@ export default function PdfViewer({ data, initialPage, targetPage, onPage }: { d
     } catch { if (request === outlineRequest.current) setOutlineError(true); }
   };
   const updateScale = (next: number) => { const value = Math.round(Math.max(0.5, Math.min(3, next)) * 100) / 100; setScale(value); writeSetting('reader-pdf-scale', String(value)); };
-  return <section ref={reader}>
+  return <section ref={reader} className="reader-pdf">
     <style>{textLayerStyles}</style>
-    <label><input type="checkbox" checked={scroll} onChange={e => { setScroll(e.target.checked); writeSetting('reader-scroll', String(e.target.checked)); }} /> Scroll through pages</label>
+    <div className="reader-viewer-toolbar"><label><input type="checkbox" checked={scroll} onChange={e => { setScroll(e.target.checked); writeSetting('reader-scroll', String(e.target.checked)); }} /> Scroll through pages</label>
     <div><button type="button" onClick={() => go(page - 1)} disabled={page <= 1}>Previous</button> <span>Page {page} of {doc.numPages}</span> <button type="button" onClick={() => go(page + 1)} disabled={page >= doc.numPages}>Next</button></div>
     <form noValidate onSubmit={event => { event.preventDefault(); const value = Number(pageInput); if (!pageInput.trim() || !Number.isInteger(value) || value < 1 || value > doc.numPages) { setPageError(true); return; } setPageError(false); go(value); }}>
       <label>Page number <input type="number" min={1} max={doc.numPages} step={1} value={pageInput} aria-invalid={pageError} onChange={event => { setPageInput(event.target.value); setPageError(false); }} /></label>
@@ -177,6 +177,7 @@ export default function PdfViewer({ data, initialPage, targetPage, onPage }: { d
     </form>
     <div><button type="button" aria-label="Zoom out" disabled={scale <= 0.5} onClick={() => updateScale(scale - 0.25)}>−</button> <span>{Math.round(scale * 100)}%</span> <button type="button" aria-label="Zoom in" disabled={scale >= 3} onClick={() => updateScale(scale + 0.25)}>+</button></div>
     {outline.length > 0 && <details><summary>Contents</summary><OutlineItems items={outline} onNavigate={navigateOutline} />{outlineError && <p role="alert">Could not open this section.</p>}</details>}
-    {scroll ? Array.from({ length: doc.numPages }, (_, i) => <PdfPage key={i} document={doc} number={i + 1} scale={scale} onVisible={scheduleVisible} />) : <PdfPage key={page} document={doc} number={page} scale={scale} onVisible={scheduleVisible} />}
+    </div>
+    <div className="reader-pdf-pages">{scroll ? Array.from({ length: doc.numPages }, (_, i) => <PdfPage key={i} document={doc} number={i + 1} scale={scale} onVisible={scheduleVisible} />) : <PdfPage key={page} document={doc} number={page} scale={scale} onVisible={scheduleVisible} />}</div>
   </section>;
 }

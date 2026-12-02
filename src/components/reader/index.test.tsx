@@ -110,6 +110,7 @@ test('does not submit the same note twice while the first request is pending', a
   let complete!: () => void;
   mocks.addNote.mockReturnValueOnce(new Promise<void>(resolve => { complete = resolve; }));
   open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Notes' }));
   const input = await screen.findByLabelText('Note text');
   fireEvent.change(input, { target: { value: 'A private note' } });
   const button = screen.getByRole('button', { name: 'Add note at current position' });
@@ -194,6 +195,7 @@ test('does not clear a different note selected while saving', async () => {
     { id: 'two', text: 'Second note', fileVersion: 'file-v1', position: 'page:2' },
   ]);
   open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Notes' }));
   await screen.findByText('First note');
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
   fireEvent.change(screen.getByLabelText('Note text'), { target: { value: 'Edited first' } });
@@ -211,6 +213,7 @@ test('preserves the draft on a note version conflict and reloads before retrying
   mocks.notes.mockResolvedValueOnce([original]).mockResolvedValue([latest]);
   mocks.updateNote.mockRejectedValueOnce({ response: { status: 409 } }).mockResolvedValue({});
   open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Notes' }));
   await screen.findByText('Original note');
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   fireEvent.change(screen.getByLabelText('Note text'), { target: { value: 'My draft' } });
@@ -286,4 +289,16 @@ test('does not offer uploads or notes for an unavailable active book', async () 
   expect(await screen.findByText('This book is unavailable. Return to your active books.')).toBeTruthy();
   expect(screen.queryByText('Upload a PDF or EPUB to get started.')).toBeNull();
   expect(screen.queryByLabelText('Note text')).toBeNull();
+});
+
+
+test('opens and closes the private notes panel', async () => {
+  open();
+  const notes = await screen.findByRole('button', { name: 'Notes' });
+  expect(notes.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(notes);
+  expect(screen.getByRole('button', { name: 'Close notes' }).getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Close notes' }));
+  expect(screen.queryByRole('region', { name: 'Private notes' })).toBeNull();
 });
