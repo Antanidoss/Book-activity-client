@@ -86,95 +86,97 @@ const BookInfo: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      <Card className={`page-card ${styles.hero}`}>
-        <div className={styles.coverWrap}>
-          <img
-            className={styles.cover}
-            src={`data:image/png;base64,${bookInfo.imageDataBase64}`}
-            alt={bookInfo.title}
-          />
-        </div>
+      <Card className="page-card">
+        <Title level={2} style={{ marginTop: 0 }}>
+          {bookInfo.title}
+        </Title>
+        <div className={styles.hero}>
+          <div className={styles.coverWrap}>
+            <img
+              className={styles.cover}
+              src={`data:image/png;base64,${bookInfo.imageDataBase64}`}
+              alt={bookInfo.title}
+            />
+          </div>
 
-        <div>
-          <Space direction="vertical" size={14} style={{ width: '100%' }}>
-            <div className={styles.metaTop}>
-              <Rate value={bookInfo.averageRating} disabled allowHalf />
-              <a href="#reviews">{bookInfo.bookOpinionsCount} community ratings</a>
-            </div>
+          <div>
+            <Space direction="vertical" size={14} style={{ width: '100%' }}>
+              <div className={styles.metaTop}>
+                <Rate value={bookInfo.averageRating} disabled allowHalf />
+                <a href="#reviews">{bookInfo.bookOpinionsCount} community ratings</a>
+              </div>
 
-            <div>
-              <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
-                {bookInfo.title}
-              </Title>
-              <Text className={styles.authors}>
-                {bookInfo.bookAuthors
-                  .map((a) => `${a.author.firstName} ${a.author.surname}`)
-                  .join(', ')}
-              </Text>
-            </div>
+              <div>
+                <Text className={styles.authors}>
+                  {bookInfo.bookAuthors
+                    .map((a) => `${a.author.firstName} ${a.author.surname}`)
+                    .join(', ')}
+                </Text>
+              </div>
 
-            <Space size={[8, 8]} wrap>
-              {bookInfo.bookCategories?.map((c) => (
-                <Tag
-                  key={c.category.id}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      onTagClick(c.category.id, c.category.title);
+              <Space size={[8, 8]} wrap>
+                {bookInfo.bookCategories?.map((c) => (
+                  <Tag
+                    key={c.category.id}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onTagClick(c.category.id, c.category.title);
+                      }
+                    }}
+                    onClick={() => onTagClick(c.category.id, c.category.title)}
+                    style={{ cursor: 'pointer', padding: '8px 12px', borderRadius: 999 }}
+                  >
+                    {c.category.title}
+                  </Tag>
+                ))}
+              </Space>
+
+              <div className={styles.actions}>
+                {bookInfo.isActiveBook ? (
+                  <Button shape="round" type="primary" icon={<CheckOutlined />}>
+                    In your books
+                  </Button>
+                ) : (
+                  <AddActiveBook
+                    bookId={bookInfo.id}
+                    onAddActiveBookSuccess={onAddActiveBookSuccess}
+                  />
+                )}
+
+                {bookInfo.hasOpinion ? (
+                  <BookOpinionView
+                    trigger={
+                      <Button shape="round" type="primary" icon={<CommentOutlined />}>
+                        View review
+                      </Button>
                     }
-                  }}
-                  onClick={() => onTagClick(c.category.id, c.category.title)}
-                  style={{ cursor: 'pointer', padding: '8px 12px', borderRadius: 999 }}
-                >
-                  {c.category.title}
-                </Tag>
-              ))}
+                    bookId={bookInfo.id}
+                  />
+                ) : (
+                  <AddBookOpinion
+                    onAddBookOpinion={() => setAttempt((value) => value + 1)}
+                    trigger={
+                      <Button shape="round" type="primary" icon={<CommentOutlined />}>
+                        Add review
+                      </Button>
+                    }
+                    bookId={bookInfo.id}
+                  />
+                )}
+              </div>
+              <div>
+                <Title level={3}>Description</Title>
+                <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
+              </div>
             </Space>
-
-            <div className={styles.actions}>
-              {bookInfo.isActiveBook ? (
-                <Button shape="round" type="primary" icon={<CheckOutlined />}>
-                  In your books
-                </Button>
-              ) : (
-                <AddActiveBook
-                  bookId={bookInfo.id}
-                  onAddActiveBookSuccess={onAddActiveBookSuccess}
-                />
-              )}
-
-              {bookInfo.hasOpinion ? (
-                <BookOpinionView
-                  trigger={
-                    <Button shape="round" type="primary" icon={<CommentOutlined />}>
-                      View review
-                    </Button>
-                  }
-                  bookId={bookInfo.id}
-                />
-              ) : (
-                <AddBookOpinion
-                  onAddBookOpinion={() => setAttempt((value) => value + 1)}
-                  trigger={
-                    <Button shape="round" type="primary" icon={<CommentOutlined />}>
-                      Add review
-                    </Button>
-                  }
-                  bookId={bookInfo.id}
-                />
-              )}
-            </div>
-          </Space>
+          </div>
         </div>
       </Card>
 
       <Card className={`page-card ${styles.description}`}>
-        <Title level={3} style={{ marginTop: 0 }}>
-          Description
-        </Title>
-        <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
         <div id="reviews">
           <BookComments key={bookInfo.id} bookId={bookInfo.id} />
         </div>

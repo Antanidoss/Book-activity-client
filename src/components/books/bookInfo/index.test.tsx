@@ -46,12 +46,16 @@ vi.mock('./bookComments', () => ({ default: () => null }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   return {
-    Card: Box,
+    Card: ({ children }: any) => <section>{children}</section>,
     Space: Box,
     Rate: () => null,
     Tag: Box,
     Button: Box,
-    Typography: { Title: Box, Text: Box, Paragraph: Box },
+    Typography: {
+      Title: ({ children, level }: any) => React.createElement(`h${level}`, null, children),
+      Text: Box,
+      Paragraph: Box,
+    },
   };
 });
 import BookInfo from './index';
@@ -73,7 +77,7 @@ const setup = () => {
                   __typename: 'Book',
                   id: operation.variables.bookId,
                   title: operation.variables.bookId,
-                  description: '',
+                  description: 'A book description',
                   isActiveBook: mocks.added,
                   imageDataBase64: '',
                   hasOpinion: mocks.added,
@@ -110,4 +114,12 @@ it('loads a new book when only its query parameter changes', async () => {
   fireEvent.click(screen.getByText('Next book'));
   expect(await screen.findByText('Second')).toBeTruthy();
   expect(screen.queryByText('First')).toBeNull();
+});
+
+it('shows the full-width title before the cover and includes the description in the book card', async () => {
+  setup();
+  const title = await screen.findByRole('heading', { name: 'First' });
+  const cover = screen.getByRole('img', { name: 'First' });
+  expect(title.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(title.closest('section')).toBe(screen.getByText('A book description').closest('section'));
 });
