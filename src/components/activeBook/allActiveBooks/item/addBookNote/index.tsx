@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { Button, ColorPicker, Form, Modal, Row, Typography, UploadFile, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
@@ -15,6 +16,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
   publicQuote = false,
   initialText,
 }) => {
+  useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedColor, setSelectedColor] = useState('#FFFFFF');
   const [selectedTextColor, setSelectedTextColor] = useState('#000000');
@@ -47,11 +49,11 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
         if (isSuccess.status >= 200 && isSuccess.status < 300 && isSuccess.data?.success !== false) {
           setIsModalVisible(false);
           form.resetFields();
-          message.success(publicQuote ? 'Quote published' : 'Book note has been successfully added', 6);
+          message.success(translate(publicQuote ? 'Quote published' : 'Book note has been successfully added'), 6);
         } else {
-          message.error('Failed to add note. Try again', 6);
+          message.error(translate("Failed to add note. Try again"), 6);
         }
-      }).catch(() => message.error('Failed to add note. Try again', 6))
+      }).catch(() => message.error(translate("Failed to add note. Try again"), 6))
       .finally(() => setAddNoteButtonLoading(false));
   };
 
@@ -77,7 +79,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
       <span onClick={showModal}>{trigger}</span>
 
       <Modal
-        title={publicQuote ? 'Publish a quote' : 'Add book note'}
+        title={publicQuote ? translate("Publish a quote") : translate("Add book note")}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
@@ -92,10 +94,9 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
               });
             }}
           >
-            {publicQuote ? 'Publish' : 'Submit'}
+            {publicQuote ? translate("Publish") : translate("Submit")}
           </Button>,
-          <Button key="back" onClick={handleCancel}>
-            Cancel
+          <Button key="back" onClick={handleCancel}>{translate("Cancel")}
           </Button>,
         ]}
       >
@@ -108,13 +109,13 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
           }}
         >
           <Paragraph>
-            {publicQuote ? 'This quote will be visible to other users.' : 'Capture a quick note, tune the colors, or extract text from an uploaded image using OCR.'}
+            {publicQuote ? translate("This quote will be visible to other users.") : translate("Capture a quick note, tune the colors, or extract text from an uploaded image using OCR.")}
           </Paragraph>
           <Row>
-            <Form.Item label="Note color" name={ADD_BOOK_NOTE_FIELD_NAMES.COLOR}>
+            <Form.Item label={translate("Note color")} name={ADD_BOOK_NOTE_FIELD_NAMES.COLOR}>
               <ColorPicker onChangeComplete={onSelectColor} />
             </Form.Item>
-            <Form.Item style={{ marginLeft: '30px' }} label="Text color" name="textColor">
+            <Form.Item style={{ marginLeft: '30px' }} label={translate("Text color")} name="textColor">
               <ColorPicker onChangeComplete={onSelectTextColor} />
             </Form.Item>
             <UploadImage
@@ -124,7 +125,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
               onChange={onSelectImage}
             />
           </Row>
-          <Form.Item label={publicQuote ? "Quote" : "Note"} name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
+          <Form.Item label={publicQuote ? translate("Quote") : translate("Note")} name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
             <TextArea
               onChange={() => { ocrVersion.current++; }}
               style={{

@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Badge, Button, Col, Form, Input, Row, Select, Space, Typography } from 'antd';
 import React, { useState } from 'react';
 import { FilterOutlined } from '@ant-design/icons';
@@ -16,6 +17,7 @@ const { Search } = Input;
 const { Paragraph, Title } = Typography;
 
 const ActiveBookFilter: React.FC = () => {
+  useLanguage();
   const dispatch = useAppDispatch();
   const activeBookFilter = useAppSelector(activeBookSelectors.filter);
   const [open, setOpen] = useState(false);
@@ -41,15 +43,15 @@ const ActiveBookFilter: React.FC = () => {
   const sortByOptions = [
     {
       value: 0,
-      label: 'Creation time descending',
+      label: translate('Creation time descending'),
     },
     {
       value: 1,
-      label: 'By ascending time of creation',
+      label: translate('By ascending time of creation'),
     },
     {
       value: 2,
-      label: 'Descending update time',
+      label: translate('Descending update time'),
     },
   ];
 
@@ -62,8 +64,7 @@ const ActiveBookFilter: React.FC = () => {
           type="primary"
           size="large"
           icon={<FilterOutlined />}
-        >
-          Filter active books
+        >{translate("Filter active books")}
         </Button>
       </Badge>
 
@@ -72,7 +73,7 @@ const ActiveBookFilter: React.FC = () => {
         direction="right"
         onClose={onClose}
         size={600}
-        title="Active book filters"
+        title={translate("Active book filters")}
       >
         <Form
           onFinish={onFinish}
@@ -84,22 +85,21 @@ const ActiveBookFilter: React.FC = () => {
         >
           <Space direction="vertical" size={20} style={{ width: '100%' }}>
             <div>
-              <Title level={3} style={{ marginTop: 0 }}>
-                Focus your current reads
+              <Title level={3} style={{ marginTop: 0 }}>{translate("Focus your current reads")}
               </Title>
-              <Paragraph>Sort and filter your books by title.</Paragraph>
+              <Paragraph>{translate("Sort and filter your books by title.")}</Paragraph>
             </div>
 
             <Form.Item
-              label="Book title"
+              label={translate("Book title")}
               name={ACTIVE_BOOK_FILTER_FIELD_NAMES.BOOK_TITLE}
               style={{ marginBottom: 0 }}
             >
-              <Search placeholder="Input book title" />
+              <Search placeholder={translate("Input book title")} />
             </Form.Item>
 
             <Form.Item
-              label="Sort by"
+              label={translate("Sort by")}
               name={ACTIVE_BOOK_FILTER_FIELD_NAMES.SORT_BY}
               style={{ marginBottom: 0 }}
             >
@@ -108,8 +108,7 @@ const ActiveBookFilter: React.FC = () => {
 
             <Row gutter={12}>
               <Col xs={12}>
-                <Button type="primary" htmlType="submit" shape="round" block size="large">
-                  Search
+                <Button type="primary" htmlType="submit" shape="round" block size="large">{translate("Search")}
                 </Button>
               </Col>
               <Col xs={12}>
@@ -120,8 +119,7 @@ const ActiveBookFilter: React.FC = () => {
                   onClick={onClearFilter}
                   block
                   size="large"
-                >
-                  Clear
+                >{translate("Clear")}
                 </Button>
               </Col>
             </Row>

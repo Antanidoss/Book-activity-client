@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { Button, Form, Modal, message, InputNumber } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -8,6 +9,7 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
   bookId,
   onAddActiveBookSuccess,
 }) => {
+  useLanguage();
   type AddActiveBookType = {
     totalNumberPages: number;
     numberPagesRead: number;
@@ -44,15 +46,15 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
       .addActiveBook(addActiveBookType.totalNumberPages, addActiveBookType.numberPagesRead, bookId)
       .then((result) => {
         if (result.success) {
-          message.success('The book has been successfully added to active', 6);
+          message.success(translate("The book has been successfully added to active"), 6);
           setIsModalVisible(false);
           form.resetFields();
           onAddActiveBookSuccess?.();
         } else {
-          message.error('Failed to make the book active', 6);
+          message.error(translate("Failed to make the book active"), 6);
         }
       })
-      .catch(() => message.error('Failed to make the book active', 6))
+      .catch(() => message.error(translate("Failed to make the book active"), 6))
       .finally(() => setAddActiveBookButtonLoading(false));
   };
 
@@ -69,7 +71,7 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
       form.setFields([
         {
           name: 'numberPagesRead',
-          errors: ['The total number of pages cannot be less than the pages read'],
+          errors: [translate('The total number of pages cannot be less than the pages read')],
         },
       ]);
       setDisabled(true);
@@ -88,11 +90,11 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
   return (
     <>
       <Button shape="round" type="primary" onClick={showModal}>
-        {isAuthenticated ? 'Add to my books' : 'Sign in to add'}
+        {isAuthenticated ? translate("Add to my books") : translate("Sign in to add")}
       </Button>
       <Modal
         forceRender
-        title="Add active book"
+        title={translate("Add active book")}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
@@ -107,31 +109,29 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
                 handleSubmit(value);
               });
             }}
-          >
-            Submit
+          >{translate("Submit")}
           </Button>,
-          <Button key="back" onClick={handleCancel}>
-            Cancel
+          <Button key="back" onClick={handleCancel}>{translate("Cancel")}
           </Button>,
         ]}
       >
         <Form id="addActiveBookForm" form={form} onFieldsChange={validateForm}>
           <Form.Item
-            label="Total number pages"
+            label={translate("Total number pages")}
             name="totalNumberPages"
             rules={[
-              { required: true, type: 'number', min: 1, message: 'Enter at least one page.' },
-              { type: 'integer', message: 'Enter a whole number.' },
+              { required: true, type: 'number', min: 1, message: translate("Enter at least one page.") },
+              { type: 'integer', message: translate("Enter a whole number.") },
             ]}
           >
             <InputNumber min={1} precision={0} />
           </Form.Item>
           <Form.Item
-            label="Number pages read"
+            label={translate("Number pages read")}
             name="numberPagesRead"
             rules={[
-              { required: true, type: 'number', min: 0, message: 'Enter pages read.' },
-              { type: 'integer', message: 'Enter a whole number.' },
+              { required: true, type: 'number', min: 0, message: translate("Enter pages read.") },
+              { type: 'integer', message: translate("Enter a whole number.") },
             ]}
           >
             <InputNumber min={0} precision={0} />

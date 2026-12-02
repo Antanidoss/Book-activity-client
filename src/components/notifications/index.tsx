@@ -1,3 +1,4 @@
+import { translate, translateNotification, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import {
   Avatar,
@@ -22,6 +23,7 @@ import { commonSelectors, userSelectors, useAppSelector } from 'store';
 import { SignalRNotification, signalRUtil } from 'common';
 
 const Notifications: React.FC = () => {
+  useLanguage();
   const [notifications, setNotifications] = useState<GetNotificationsItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -48,7 +50,7 @@ const Notifications: React.FC = () => {
     const disconnect = signalRUtil.connectToUserNotificationHub((data: SignalRNotification) => {
       if (!active) return;
       setAttempt((value) => value + 1);
-      notification.open({ message: 'New activity', description: data.MessageNotification });
+      notification.open({ message: translate('New activity'), description: translateNotification(data.MessageNotification) });
     });
     return () => {
       active = false;
@@ -104,9 +106,8 @@ const Notifications: React.FC = () => {
   const content = loading ? (
     <Spin />
   ) : error ? (
-    <div>
-      Could not load notifications.{' '}
-      <Button onClick={() => setAttempt((value) => value + 1)}>Try again</Button>
+    <div>{translate("Could not load notifications.")}{' '}
+      <Button onClick={() => setAttempt((value) => value + 1)}>{translate("Try again")}</Button>
     </div>
   ) : notifications.length ? (
     <>
@@ -127,7 +128,7 @@ const Notifications: React.FC = () => {
             actions={[
               <Button
                 key="close"
-                aria-label="Remove notification"
+                aria-label={translate("Remove notification")}
                 type="text"
                 size="small"
                 icon={<CloseOutlined />}
@@ -147,8 +148,8 @@ const Notifications: React.FC = () => {
                   </Avatar>
                 </Link>
               }
-              title={<Typography.Text strong>Reader update</Typography.Text>}
-              description={item.description}
+              title={<Typography.Text strong>{translate("Reader update")}</Typography.Text>}
+              description={translateNotification(item.description)}
             />
           </List.Item>
         )}
@@ -156,7 +157,7 @@ const Notifications: React.FC = () => {
     </>
   ) : (
     <div style={{ width: 320, padding: 12 }}>
-      <Empty description="No notifications yet" />
+      <Empty description={translate("No notifications yet")} />
     </div>
   );
 
@@ -171,7 +172,7 @@ const Notifications: React.FC = () => {
         <Button shape="round" size="large" type="text">
           <Space size={8}>
             <BellOutlined />
-            <span>Updates</span>
+            <span>{translate("Updates")}</span>
           </Space>
         </Button>
       </Badge>

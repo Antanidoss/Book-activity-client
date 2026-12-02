@@ -20,10 +20,13 @@ import styles from './AppShell.module.css';
 import { ROUT_PAGE_NAME } from 'common';
 import { apolloClient } from 'query/apolloClient';
 import { SESSION_CHANGED, SESSION_ENDED } from '../session';
+import { useLanguage } from './language';
 
 const { Sider, Header, Content } = Layout;
 
 export const AppShell: React.FC = () => {
+  const { language, setLanguage } = useLanguage();
+  const ru = language === 'ru';
   const initialized = useAppSelector(commonSelectors.initialized);
   const authenticated = useAppSelector(userSelectors.isAuthenticated);
   const location = useLocation();
@@ -105,13 +108,13 @@ export const AppShell: React.FC = () => {
                         ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
                       ].includes(route.path) ? (
                         <div className="page-card" style={{ padding: 28 }}>
-                          <h2>Sign in to see your reading activity</h2>
-                          <p>Keep track of your books and reading statistics.</p>
+                          <h2>{ru ? 'Войдите, чтобы посмотреть свою читательскую активность' : 'Sign in to see your reading activity'}</h2>
+                          <p>{ru ? 'Следите за своими книгами и статистикой чтения.' : 'Keep track of your books and reading statistics.'}</p>
                           <Link
                             to={ROUT_PAGE_NAME.USER_LOGIN}
                             state={{ returnTo: location.pathname + location.search }}
                           >
-                            Sign in
+                            {ru ? 'Войти' : 'Sign in'}
                           </Link>
                         </div>
                       ) : (
@@ -151,7 +154,7 @@ export const AppShell: React.FC = () => {
             {!isDesktop ? (
               <Button
                 type="text"
-                aria-label="Open navigation menu"
+                aria-label={ru ? 'Открыть меню навигации' : 'Open navigation menu'}
                 size="large"
                 className={styles.mobileMenuButton}
                 icon={<MenuOutlined />}
@@ -164,11 +167,16 @@ export const AppShell: React.FC = () => {
             <div>
               <h1 className={styles.brandTitle}>Book Activity</h1>
               <p className={styles.brandText}>
-                Discover thoughtful reads, track progress, and stay connected with readers.
+                {ru ? 'Открывайте книги, следите за прогрессом и общайтесь с читателями.' : 'Discover thoughtful reads, track progress, and stay connected with readers.'}
               </p>
             </div>
           </div>
-          <Notifications />
+          <div className={styles.headerActions}>
+            <select aria-label={ru ? 'Язык' : 'Language'} value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'ru')}>
+              <option value="en">English</option><option value="ru">Русский</option>
+            </select>
+            <Notifications />
+          </div>
         </Header>
 
         <Content className={styles.pageContent}>

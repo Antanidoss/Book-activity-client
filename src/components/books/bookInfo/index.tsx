@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Button, Card, Modal, Rate, Space, Tag, Typography } from 'antd';
 import { CheckOutlined, CommentOutlined } from '@ant-design/icons';
@@ -19,6 +20,7 @@ import styles from './index.module.css';
 const { Paragraph, Text, Title } = Typography;
 
 const BookInfo: React.FC = () => {
+  useLanguage();
   const navigate = useNavigate();
   const user = useAppSelector(userSelectors.curUser);
   const [editing, setEditing] = useState(false);
@@ -62,14 +64,12 @@ const BookInfo: React.FC = () => {
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
     return (
-      <div>
-        Could not load this book. <Button onClick={() => setAttempt(attempt + 1)}>Try again</Button>
+      <div>{translate("Could not load this book.")} <Button onClick={() => setAttempt(attempt + 1)}>{translate("Try again")}</Button>
       </div>
     );
   if (bookInfo === undefined)
     return (
-      <div>
-        Book not found. <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>Explore the library</Link>
+      <div>{translate("Book not found.")} <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate("Explore the library")}</Link>
       </div>
     );
 
@@ -90,8 +90,8 @@ const BookInfo: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      {user?.roles?.includes(ROLE_NAME.ADMIN) && <Button onClick={() => setEditing(true)}>Edit book</Button>}
-      {editing && <Modal title="Edit book" open={editing} onCancel={() => setEditing(false)} footer={null} destroyOnClose width={900}>
+      {user?.roles?.includes(ROLE_NAME.ADMIN) && <Button onClick={() => setEditing(true)}>{translate("Edit book")}</Button>}
+      {editing && <Modal title={translate("Edit book")} open={editing} onCancel={() => setEditing(false)} footer={null} destroyOnClose width={900}>
         <AddBook book={bookInfo} onSaved={() => { setEditing(false); setAttempt(value => value + 1); }} />
       </Modal>}
       <Card className="page-card">
@@ -111,7 +111,7 @@ const BookInfo: React.FC = () => {
             <Space direction="vertical" size={14} style={{ width: '100%' }}>
               <div className={styles.metaTop}>
                 <Rate value={bookInfo.averageRating} disabled allowHalf />
-                <a href="#reviews">{bookInfo.bookOpinionsCount} community ratings</a>
+                <a href="#reviews">{bookInfo.bookOpinionsCount}{' '}{translate("community ratings")}</a>
               </div>
 
               <div>
@@ -144,8 +144,7 @@ const BookInfo: React.FC = () => {
 
               <div className={styles.actions}>
                 {bookInfo.isActiveBook ? (
-                  <Button shape="round" type="primary" icon={<CheckOutlined />}>
-                    In your books
+                  <Button shape="round" type="primary" icon={<CheckOutlined />}>{translate("In your books")}
                   </Button>
                 ) : (
                   <AddActiveBook
@@ -157,8 +156,7 @@ const BookInfo: React.FC = () => {
                 {bookInfo.hasOpinion ? (
                   <BookOpinionView
                     trigger={
-                      <Button shape="round" type="primary" icon={<CommentOutlined />}>
-                        View review
+                      <Button shape="round" type="primary" icon={<CommentOutlined />}>{translate("View review")}
                       </Button>
                     }
                     bookId={bookInfo.id}
@@ -167,8 +165,7 @@ const BookInfo: React.FC = () => {
                   <AddBookOpinion
                     onAddBookOpinion={() => setAttempt((value) => value + 1)}
                     trigger={
-                      <Button shape="round" type="primary" icon={<CommentOutlined />}>
-                        Add review
+                      <Button shape="round" type="primary" icon={<CommentOutlined />}>{translate("Add review")}
                       </Button>
                     }
                     bookId={bookInfo.id}
@@ -176,7 +173,7 @@ const BookInfo: React.FC = () => {
                 )}
               </div>
               <div>
-                <Title level={3}>Description</Title>
+                <Title level={3}>{translate("Description")}</Title>
                 <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
               </div>
             </Space>

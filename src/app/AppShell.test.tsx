@@ -10,6 +10,7 @@ import users, { setCurrentUser } from '../store/users/slice';
 import common, { updateAppInitialized } from '../store/common/slice';
 import { apolloClient } from '../query/apolloClient';
 import { endSession } from '../session';
+import { LanguageProvider } from './language';
 
 const mocks = vi.hoisted(() => ({ current: vi.fn() }));
 vi.mock('api', () => ({ userApi: { getCurrentUser: mocks.current } }));
@@ -67,4 +68,15 @@ it('renders the reader without the application navigation and header', () => {
   render(<Provider store={store}><MemoryRouter initialEntries={['/reader/book-id']}><AppShell /></MemoryRouter></Provider>);
   expect(screen.getByText('Private reader')).toBeTruthy();
   expect(screen.queryByText('Book Activity')).toBeNull();
+});
+
+
+it('offers the guest sign-in link in Russian', () => {
+  localStorage.setItem('language', 'ru');
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(updateAppInitialized(true));
+  render(<LanguageProvider><Provider store={store}><MemoryRouter initialEntries={['/reader/book-id']}><AppShell /></MemoryRouter></Provider></LanguageProvider>);
+  expect(screen.getByRole('link', { name: 'Войти' }).getAttribute('href')).toBe('/login');
+  localStorage.removeItem('language');
+  document.documentElement.lang = 'en';
 });

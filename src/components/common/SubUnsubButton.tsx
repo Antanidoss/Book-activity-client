@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Button, message } from 'antd';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -5,6 +6,7 @@ import { userSelectors, useAppSelector } from 'store';
 import { ROUT_PAGE_NAME } from 'common';
 
 export const SubUnsubButton: React.FC<PropsType> = (props) => {
+  useLanguage();
   const navigate = useNavigate();
   const [subUnsubButtonLoadin, setSubUnsubButtonLoading] = useState(false);
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
@@ -17,9 +19,9 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
     setSubUnsubButtonLoading(true);
     props.subscribeToUser(userId).then((isSuccess) => {
       isSuccess
-        ? message.success('You have successfully subscribed', 6)
-        : message.error('Failed to subscribe', 6);
-    }).catch(() => message.error('Failed to subscribe', 6))
+        ? message.success(translate("You have successfully subscribed"), 6)
+        : message.error(translate("Failed to subscribe"), 6);
+    }).catch(() => message.error(translate("Failed to subscribe"), 6))
       .finally(() => setSubUnsubButtonLoading(false));
   };
 
@@ -31,9 +33,9 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
     setSubUnsubButtonLoading(true);
     props.unsubscribeUser(userId).then((isSuccess) => {
       isSuccess
-        ? message.success('You have successfully unsubscribed', 6)
-        : message.error('Failed to unsubscribed', 6);
-    }).catch(() => message.error('Failed to unsubscribe', 6))
+        ? message.success(translate("You have successfully unsubscribed"), 6)
+        : message.error(translate("Failed to unsubscribed"), 6);
+    }).catch(() => message.error(translate("Failed to unsubscribe"), 6))
       .finally(() => setSubUnsubButtonLoading(false));
   };
 
@@ -44,8 +46,7 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
       type="primary"
       style={props.style}
       loading={subUnsubButtonLoadin}
-    >
-      Unsubscribe
+    >{translate("Unsubscribe")}
     </Button>
   ) : (
     <Button
@@ -54,8 +55,7 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
       type="primary"
       style={props.style}
       loading={subUnsubButtonLoadin}
-    >
-      Subscribe
+    >{translate("Subscribe")}
     </Button>
   );
 };

@@ -15,12 +15,15 @@ import {
 import { userSelectors, useAppSelector } from 'store';
 import { ROLE_NAME, ROUT_PAGE_NAME } from 'common';
 import styles from './index.module.css';
+import { useLanguage } from 'app/language';
 
 type Props = {
   onNavigate?: () => void;
 };
 
 const Navbar: React.FC<Props> = ({ onNavigate }) => {
+  const { language } = useLanguage();
+  const ru = language === 'ru';
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -68,44 +71,44 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   const items: MenuProps['items'] = [
     currentUser !== null
       ? getItem(
-          'Profile',
+          ru ? 'Профиль' : 'Profile',
           ROUT_PAGE_NAME.USER_PROFILE,
           React.createElement(UserOutlined),
           onClickMenuItem,
         )
       : getItem(
-          'Login',
+          ru ? 'Войти' : 'Login',
           ROUT_PAGE_NAME.USER_LOGIN,
           React.createElement(LoginOutlined),
           onClickMenuItem,
         ),
     getItem(
-      'Library',
+      ru ? 'Библиотека' : 'Library',
       ROUT_PAGE_NAME.ALL_BOOKS,
       React.createElement(HomeOutlined),
       onClickMenuItem,
     ),
     getItem(
-      'Active Books',
+      ru ? 'Мои книги' : 'Active Books',
       ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
       React.createElement(BookOutlined),
       onClickMenuItem,
     ),
     getItem(
-      'Statistics',
+      ru ? 'Статистика' : 'Statistics',
       ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
       React.createElement(BarChartOutlined),
       onClickMenuItem,
     ),
     getItem(
-      'Readers',
+      ru ? 'Читатели' : 'Readers',
       ROUT_PAGE_NAME.ALL_USERS,
       React.createElement(TeamOutlined),
       onClickMenuItem,
     ),
     currentUser?.roles?.includes(ROLE_NAME.ADMIN)
       ? getItem(
-          'Administration',
+          ru ? 'Администрирование' : 'Administration',
           ROUT_PAGE_NAME.ADMINISTRATION,
           React.createElement(SettingOutlined),
           onClickMenuItem,
@@ -116,10 +119,10 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   return (
     <div className={styles.nav}>
       <div className={styles.hero}>
-        <p className={styles.eyebrow}>Reading Hub</p>
-        <h2 className={styles.title}>Shape a better reading routine.</h2>
+        <p className={styles.eyebrow}>{ru ? 'Книжный клуб' : 'Reading Hub'}</p>
+        <h2 className={styles.title}>{ru ? 'Читайте с удовольствием.' : 'Shape a better reading routine.'}</h2>
         <p className={styles.description}>
-          Browse books, keep your progress moving, and see what the community is reading.
+          {ru ? 'Выбирайте книги, следите за прогрессом и узнавайте, что читают другие.' : 'Browse books, keep your progress moving, and see what the community is reading.'}
         </p>
       </div>
 
@@ -139,9 +142,9 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         )}
 
         <div>
-          <p className={styles.profileName}>{currentUser?.userName ?? 'Guest Reader'}</p>
+          <p className={styles.profileName}>{currentUser?.userName ?? (ru ? 'Гость' : 'Guest Reader')}</p>
           <p className={styles.profileMeta}>
-            {currentUser ? 'Personal shelves, notes, and stats' : 'Sign in to save progress'}
+            {currentUser ? (ru ? 'Ваши книги, заметки и статистика' : 'Personal shelves, notes, and stats') : (ru ? 'Войдите, чтобы сохранить прогресс' : 'Sign in to save progress')}
           </p>
         </div>
       </div>
@@ -153,7 +156,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         items={items}
         className={styles.menu}
       />
-      {currentUser && <Button onClick={logout} loading={loggingOut}>Sign out on all devices</Button>}
+      {currentUser && <Button onClick={logout} loading={loggingOut}>{ru ? 'Выйти на всех устройствах' : 'Sign out on all devices'}</Button>}
     </div>
   );
 };

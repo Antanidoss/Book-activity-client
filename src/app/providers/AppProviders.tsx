@@ -5,17 +5,21 @@ import { BrowserRouter } from 'react-router-dom';
 import { ApolloProvider } from '@apollo/client';
 import { store } from 'store/redux-store';
 import { apolloClient } from 'query';
+import { LanguageProvider, useLanguage } from '../language';
+import ruRU from 'antd/locale/ru_RU';
+import enUS from 'antd/locale/en_US';
 
 type Props = {
   children: React.ReactNode;
 };
 
-export const AppProviders: React.FC<Props> = ({ children }) => {
+const LocalizedApp: React.FC<Props> = ({ children }) => {
+  const { language } = useLanguage();
   return (
     <BrowserRouter>
       <Provider store={store}>
         <ApolloProvider client={apolloClient}>
-          <ConfigProvider
+          <ConfigProvider locale={language === 'ru' ? ruRU : enUS}
             theme={{
               algorithm: theme.defaultAlgorithm,
               token: {
@@ -39,3 +43,5 @@ export const AppProviders: React.FC<Props> = ({ children }) => {
     </BrowserRouter>
   );
 };
+
+export const AppProviders: React.FC<Props> = ({ children }) => <LanguageProvider><LocalizedApp>{children}</LocalizedApp></LanguageProvider>;
