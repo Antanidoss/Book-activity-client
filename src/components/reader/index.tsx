@@ -76,8 +76,8 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       setCurrent(next.position ?? (next.fileName.toLowerCase().endsWith('.pdf') ? 'page:1' : 'epub:0:0'));
       const draft = draftStorage.read(draftKey);
       if (draft) {
-        try { const saved = JSON.parse(draft); if (Number.isInteger(saved.page) && Number.isInteger(saved.total) && saved.page > 0 && saved.total >= saved.page) { saved.position = 'page:' + saved.page; saved.fraction = saved.page / saved.total; } if (typeof saved.position === 'string' && saved.position.length <= 2048 && Number.isFinite(saved.fraction) && saved.fraction >= 0 && saved.fraction <= 1 && typeof saved.fileVersion === 'string') { recoveryRef.current = true; setRecovery(saved); setStatus('An unsaved position was found. Choose which position to use.'); } else { draftStorage.remove(draftKey); setStatus('Saved'); } } catch { draftStorage.remove(draftKey); setStatus('Saved'); }
-      } else setStatus('Saved');
+        try { const saved = JSON.parse(draft); if (Number.isInteger(saved.page) && Number.isInteger(saved.total) && saved.page > 0 && saved.total >= saved.page) { saved.position = 'page:' + saved.page; saved.fraction = saved.page / saved.total; } if (typeof saved.position === 'string' && saved.position.length <= 2048 && Number.isFinite(saved.fraction) && saved.fraction >= 0 && saved.fraction <= 1 && typeof saved.fileVersion === 'string') { recoveryRef.current = true; setRecovery(saved); setStatus('An unsaved position was found. Choose which position to use.'); } else { draftStorage.remove(draftKey); setStatus(''); } } catch { draftStorage.remove(draftKey); setStatus(''); }
+      } else setStatus('');
     } catch (error: any) {
       stateRef.current = null;
       setState(null);
@@ -91,14 +91,14 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     if (saving.current || !pending.current || !stateRef.current) return;
     saving.current = true;
     const requestState = stateRef.current;
-    const item = pending.current; pending.current = null; setStatus('Saving…');
+    const item = pending.current; pending.current = null; setStatus('');
     let failed = false;
     try {
       const result = await readerApi.position(activeBookId, requestState, item.position, item.fraction);
       if (activeBookRef.current !== activeBookId || stateRef.current?.version !== requestState.version) return;
       stateRef.current = { ...stateRef.current, position: item.position, positionVersion: result.positionVersion };
       if (!pending.current) draftStorage.remove(draftKey);
-      setStatus('Saved');
+      setStatus('');
     } catch (error: any) {
       if (activeBookRef.current !== activeBookId || stateRef.current?.version !== requestState.version) return;
       failed = true;
@@ -118,10 +118,10 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   const onLocation = useCallback((position: string, fraction: number) => {
     setCurrent(position);
     if (!stateRef.current || recoveryRef.current) return;
-    if (!saving.current && stateRef.current.position === position) { pending.current = null; clearTimeout(timer.current); draftStorage.remove(draftKey); setStatus('Saved'); return; }
+    if (!saving.current && stateRef.current.position === position) { pending.current = null; clearTimeout(timer.current); draftStorage.remove(draftKey); setStatus(''); return; }
     pending.current = { position, fraction };
     draftStorage.write(draftKey, JSON.stringify({ position, fraction, fileVersion: stateRef.current.version }));
-    setStatus('Waiting to save…');
+    setStatus('');
     clearTimeout(timer.current); timer.current = setTimeout(() => { void save(); }, 800);
   }, [save, draftKey]);
   const onPage = useCallback((page: number, total: number) => onLocation('page:' + page, page / total), [onLocation]);
