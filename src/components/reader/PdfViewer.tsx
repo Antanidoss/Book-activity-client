@@ -99,6 +99,19 @@ export default function PdfViewer({ data, initialPage, targetPage, onPage }: { d
     const saved = Number(readSetting('reader-pdf-scale'));
     return saved >= 0.5 && saved <= 3 ? saved : 1.2;
   });
+  useEffect(() => {
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey || !event.deltaY) return;
+      event.preventDefault();
+      setScale(current => {
+        const value = Math.round(Math.max(0.5, Math.min(3, current + (event.deltaY < 0 ? 0.25 : -0.25))) * 100) / 100;
+        writeSetting('reader-pdf-scale', String(value));
+        return value;
+      });
+    };
+    window.addEventListener('wheel', wheel, { passive: false });
+    return () => window.removeEventListener('wheel', wheel);
+  }, []);
   const pageRef = useRef(page);
   pageRef.current = page;
   const [scroll, setScroll] = useState(() => readSetting('reader-scroll') === 'true');

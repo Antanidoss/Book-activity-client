@@ -23,6 +23,20 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
   const [font, setFont] = useState(() => { const n = Number(read('reader-font-size', '18')); return n >= 14 && n <= 30 ? n : 18; });
   const scrollRef = useRef(scroll); scrollRef.current = scroll;
   const fontRef = useRef(font); fontRef.current = font;
+  const wheel = useRef((event: WheelEvent) => {
+    if (!event.ctrlKey || !event.deltaY) return;
+    event.preventDefault();
+    const value = Math.max(14, Math.min(30, fontRef.current + (event.deltaY < 0 ? 1 : -1)));
+    fontRef.current = value;
+    setFont(value);
+    write('reader-font-size', String(value));
+    renditionRef.current?.themes.fontSize(`${Math.round(value / 18 * 100)}%`);
+  });
+  useEffect(() => {
+    const handler = wheel.current;
+    window.addEventListener('wheel', handler, { passive: false });
+    return () => window.removeEventListener('wheel', handler);
+  }, []);
   const token = version.replace(/[^a-z0-9]/gi, '');
   const go = async (book: Book, rendition: Rendition, position: string) => {
     const old = /^epub:(\d+):(\d+)$/.exec(position);
@@ -61,6 +75,7 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
         bookRef.current = book;
         setToc(book.navigation?.toc ?? []);
         rendition = book.renderTo(host.current, { width: '100%', height: '100%', manager: 'continuous', flow: scrollRef.current ? 'scrolled-continuous' : 'paginated', spread: 'none', allowScriptedContent: false });
+        rendition.hooks.content.register((contents: { document: Document }) => contents.document.addEventListener('wheel', wheel.current, { passive: false }));
         renditionRef.current = rendition;
         rendition.themes.fontSize(`${Math.round(fontRef.current / 18 * 100)}%`);
         rendition.on('relocated', (location: Location) => {

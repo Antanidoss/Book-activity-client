@@ -202,3 +202,14 @@ test('tracks the upper visible PDF page rather than the last observer callback',
   act(() => callbacks[1]([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
   await waitFor(() => expect(onPage).toHaveBeenLastCalledWith(1, 2));
 });
+
+test('control wheel zooms the PDF and prevents browser zoom', async () => {
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  mocks.getDocument.mockReturnValue({ promise: Promise.resolve({ numPages: 2 }), destroy: () => Promise.resolve() });
+  render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />);
+  await screen.findByText('120%');
+  const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -100, bubbles: true, cancelable: true });
+  act(() => window.dispatchEvent(event));
+  expect(event.defaultPrevented).toBe(true);
+  expect(screen.getByText('145%')).toBeTruthy();
+});

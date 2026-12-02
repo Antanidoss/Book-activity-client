@@ -2,13 +2,13 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ validate: vi.fn(), get: vi.fn(), display: vi.fn(), on: vi.fn(), generate: vi.fn(), destroy: vi.fn(), flow: vi.fn(), font: vi.fn(), content: vi.fn(), serialize: vi.fn(), report: vi.fn(), next: vi.fn() }));
+const mocks = vi.hoisted(() => ({ validate: vi.fn(), get: vi.fn(), display: vi.fn(), on: vi.fn(), generate: vi.fn(), destroy: vi.fn(), flow: vi.fn(), font: vi.fn(), content: vi.fn(), serialize: vi.fn(), report: vi.fn(), next: vi.fn(), renditionContent: vi.fn() }));
 vi.mock('./epubAdapter', () => ({ validateArchive: mocks.validate, addLegacyMarkers: vi.fn(), protectChapter: (value: string) => value }));
 vi.mock('epubjs', () => ({ default: () => ({
   opened: Promise.resolve(), destroy: mocks.destroy,
   spine: { get: mocks.get, hooks: { content: { register: mocks.content }, serialize: { register: mocks.serialize } } },
   locations: { generate: mocks.generate, percentageFromCfi: () => 0.5 }, navigation: { toc: [] }, load: vi.fn(),
-  renderTo: () => ({ display: mocks.display, on: mocks.on, flow: mocks.flow, next: mocks.next, themes: { fontSize: mocks.font }, reportLocation: mocks.report }),
+  renderTo: () => ({ hooks: { content: { register: mocks.renditionContent } }, display: mocks.display, on: mocks.on, flow: mocks.flow, next: mocks.next, themes: { fontSize: mocks.font }, reportLocation: mocks.report }),
 }) }));
 import EpubJsViewer from './EpubJsViewer';
 
@@ -51,4 +51,30 @@ test('does not overwrite a saved position when its old anchor cannot be found', 
   fireEvent.click(screen.getByText('Next'));
   act(() => relocated({ start: { cfi: 'epubcfi(/6/2!/4/2)' } }));
   expect(onLocation).toHaveBeenCalled();
+});
+
+test('control wheel adjusts EPUB text size and prevents browser zoom', async () => {
+  mocks.validate.mockResolvedValue(undefined);
+  mocks.generate.mockResolvedValue(undefined);
+  mocks.display.mockResolvedValue(undefined);
+  render(<EpubJsViewer data={new ArrayBuffer(1)} version="file" initialPosition={null} targetPosition={null} onLocation={vi.fn()} />);
+  await waitFor(() => expect(mocks.font).toHaveBeenCalled());
+  const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -100, bubbles: true, cancelable: true });
+  act(() => window.dispatchEvent(event));
+  expect(event.defaultPrevented).toBe(true);
+  expect((screen.getByLabelText('Text size') as HTMLInputElement).value).toBe('19');
+});
+
+test('control wheel inside an EPUB chapter changes its text size', async () => {
+  mocks.validate.mockResolvedValue(undefined);
+  mocks.generate.mockResolvedValue(undefined);
+  mocks.display.mockResolvedValue(undefined);
+  render(<EpubJsViewer data={new ArrayBuffer(1)} version="file" initialPosition={null} targetPosition={null} onLocation={vi.fn()} />);
+  await waitFor(() => expect(mocks.renditionContent).toHaveBeenCalled());
+  const chapter = document.implementation.createHTMLDocument();
+  mocks.renditionContent.mock.calls[0][0]({ document: chapter });
+  const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -1, cancelable: true });
+  act(() => chapter.dispatchEvent(event));
+  expect(event.defaultPrevented).toBe(true);
+  expect((screen.getByLabelText('Text size') as HTMLInputElement).value).toBe('19');
 });
