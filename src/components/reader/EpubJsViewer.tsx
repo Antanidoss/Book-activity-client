@@ -16,10 +16,12 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
   const bookRef = useRef<Book>();
   const renditionRef = useRef<Rendition>();
   const ready = useRef(false);
+  const seekTimer = useRef<ReturnType<typeof setTimeout>>();
   const callback = useRef(onLocation); callback.current = onLocation;
   const selectionCallback = useRef(onSelection); selectionCallback.current = onSelection;
   const [status, setStatus] = useState('Opening EPUB…');
   const [opened, setOpened] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [toc, setToc] = useState<NavItem[]>([]);
   const [scroll, setScroll] = useState(() => read('reader-scroll', 'false') === 'true');
   const [font, setFont] = useState(() => { const n = Number(read('reader-font-size', '18')); return n >= 14 && n <= 30 ? n : 18; });
@@ -96,22 +98,24 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
         rendition.on('relocated', (location: Location) => {
           if (!live || !ready.current || !book || !location?.start?.cfi) return;
           const fraction = location.atEnd ? 1 : book.locations.percentageFromCfi(location.start.cfi);
-          if (Number.isFinite(fraction)) callback.current(location.start.cfi, Math.max(0, Math.min(1, fraction)));
+          if (Number.isFinite(fraction)) { const value = Math.max(0, Math.min(1, fraction)); setProgress(value * 100); callback.current(location.start.cfi, value); }
         });
         const restored = initialPosition ? await goRef.current(book, rendition, initialPosition) : false;
         if (!restored) await rendition.display();
         if (!live) return;
         ready.current = !initialPosition || restored;
         setOpened(true);
+        if (ready.current) void rendition.reportLocation();
         setStatus(initialPosition && !restored ? 'Could not restore this position. Navigate to a chapter to resume saving progress.' : '');
       } catch { if (live) setStatus('Could not open this EPUB. It may be damaged or protected.'); }
     };
     void start();
-    return () => { live = false; ready.current = false; clearTimeout(timer); bookRef.current = undefined; renditionRef.current = undefined; if (book) book.destroy(); };
+    return () => { live = false; ready.current = false; clearTimeout(timer); clearTimeout(seekTimer.current); bookRef.current = undefined; renditionRef.current = undefined; if (book) book.destroy(); };
   }, [data, version]);
   useEffect(() => {
     const book = bookRef.current, rendition = renditionRef.current;
     if (!targetPosition || !book || !rendition) return;
+    clearTimeout(seekTimer.current);
     let live = true;
     ready.current = false;
     goRef.current(book, rendition, targetPosition.position).then(found => {
@@ -125,13 +129,30 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
   const outline = (items: NavItem[], depth = 0): React.ReactNode => items.flatMap(item => [<option key={`${depth}-${item.id}-${item.href}`} value={item.href}>{'　'.repeat(depth)}{item.label}</option>, ...(item.subitems?.length ? [outline(item.subitems, depth + 1)] : [])]);
   return <section className="reader-epub">
     <div className="reader-viewer-toolbar">
-      <label><input type="checkbox" checked={scroll} onChange={event => { const value = event.target.checked; setScroll(value); write('reader-scroll', String(value)); renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated'); }} /> Scroll through chapters</label>
+      <label><input type="checkbox" checked={scroll} onChange={event => { clearTimeout(seekTimer.current); const value = event.target.checked; setScroll(value); write('reader-scroll', String(value)); renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated'); }} /> Scroll through chapters</label>
       <label>Text size <input type="range" min={14} max={30} value={font} onChange={event => { const value = Number(event.target.value); setFont(value); write('reader-font-size', String(value)); renditionRef.current?.themes.fontSize(`${Math.round(value / 18 * 100)}%`); }} /></label>
-      <button type="button" disabled={!opened} onClick={() => { ready.current = true; void renditionRef.current?.prev(); }}>Previous</button>
-      {toc.length > 0 && <select aria-label="Chapter" value="" onChange={event => { const href = event.target.value; if (bookRef.current?.spine.get(href)) { ready.current = true; void renditionRef.current?.display(href); } }}><option value="">Contents</option>{outline(toc)}</select>}
-      <button type="button" disabled={!opened} onClick={() => { ready.current = true; void renditionRef.current?.next(); }}>Next</button>
+      <button type="button" disabled={!opened} onClick={() => { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.prev(); }}>Previous</button>
+      {toc.length > 0 && <select aria-label="Chapter" value="" onChange={event => { const href = event.target.value; if (bookRef.current?.spine.get(href)) { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.display(href); } }}><option value="">Contents</option>{outline(toc)}</select>}
+      <button type="button" disabled={!opened} onClick={() => { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.next(); }}>Next</button>
     </div>
     <p role="status">{status}</p>
-    <div ref={host} className="reader-epub-pages" style={{ height: 'calc(100vh - 150px)', padding: 0 }} />
+    <div className={scroll ? 'reader-epub-view reader-epub-scroll' : 'reader-epub-view'}>
+      <div ref={host} className="reader-epub-pages" style={{ height: 'calc(100vh - 150px)', padding: 0 }} />
+      {scroll && <input className="reader-epub-progress" type="range" min="0" max="100" step="0.1" aria-label="Book position" aria-valuetext={`${Math.round(progress)}%`} value={progress} disabled={!opened} onChange={event => {
+        const book = bookRef.current, rendition = renditionRef.current;
+        if (!book || !rendition) return;
+        const value = Number(event.target.value);
+        setProgress(value);
+        clearTimeout(seekTimer.current);
+        seekTimer.current = setTimeout(() => {
+          try {
+            const position = book.locations.cfiFromPercentage(value / 100);
+            if (!position) throw new Error('Position unavailable');
+            ready.current = true;
+            void rendition.display(position).catch(() => setStatus('Could not open this position.'));
+          } catch { setStatus('Could not open this position.'); }
+        }, 150);
+      }} />}
+    </div>
   </section>;
 }
