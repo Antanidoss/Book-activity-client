@@ -231,7 +231,8 @@ test('opens a book and saves when reading or clearing session storage fails', as
     open();
     fireEvent.click(await screen.findByText('Read page five'));
     await waitFor(() => expect(mocks.position).toHaveBeenCalledTimes(1), { timeout: 2500 });
-    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy());
+    await waitFor(() => expect(remove).toHaveBeenCalled());
+    expect(screen.queryByText('Saved')).toBeNull();
   } finally { read.mockRestore(); remove.mockRestore(); }
 });
 
@@ -253,4 +254,17 @@ test('opens and closes the private notes panel', async () => {
   expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close notes' }));
   expect(screen.queryByRole('region', { name: 'Private notes' })).toBeNull();
+});
+
+test('does not show routine progress statuses while saving', async () => {
+  let finish!: (value: { positionVersion: string }) => void;
+  mocks.position.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  open();
+  fireEvent.click(await screen.findByText('Read page five'));
+  expect(screen.queryByText('Waiting to save…')).toBeNull();
+  await waitFor(() => expect(mocks.position).toHaveBeenCalledTimes(1), { timeout: 2500 });
+  expect(screen.queryByText('Saving…')).toBeNull();
+  finish({ positionVersion: 'next' });
+  await waitFor(() => expect(sessionStorage.getItem('reader-position:book-id')).toBeNull());
+  expect(screen.queryByText('Saved')).toBeNull();
 });
