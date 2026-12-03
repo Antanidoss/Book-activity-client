@@ -7,8 +7,9 @@ export type GetActiveBooks = {
 
 export type GetActiveBooksItem = {
   id: string;
-  totalNumberPages: number;
+  totalNumberPages: number | null;
   numberPagesRead: number;
+  readingFraction: number;
   book: {
     id: string;
     title: string;

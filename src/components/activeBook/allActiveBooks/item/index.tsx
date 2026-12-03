@@ -1,16 +1,14 @@
 import { Button, Card, Col, Dropdown, Modal, Progress, Space, Typography, message } from 'antd';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CommentOutlined,
   DeleteOutlined,
-  EditOutlined,
   EllipsisOutlined,
   PushpinOutlined,
 } from '@ant-design/icons';
 import { GetActiveBooksItem } from 'query';
 import { activeBookApi, isBadStatusCode } from 'api';
-import UpdateActiveBook from './updateActiveBook';
 import AddBookOpinion from '../../../bookOpinion/addBookOpinion';
 import BookOpinionView from '../../../bookOpinion/bookOpinionView';
 import AddBookNote from './addBookNote';
@@ -23,9 +21,11 @@ const { Text, Title } = Typography;
 const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
   onRemoveActiveBook: (activeBookId: string) => void;
-  onUpdateActiveBook: () => void;
-}> = ({ activeBook, onRemoveActiveBook, onUpdateActiveBook }) => {
+
+}> = ({ activeBook, onRemoveActiveBook }) => {
   const [activeBookState, setActiveBook] = useState(activeBook);
+
+  useEffect(() => { setActiveBook(activeBook); }, [activeBook]);
 
   const onClickRemoveActiveBook = useCallback(() => {
     return activeBookApi.removeActiveBook(activeBookState.id).then((res) => {
@@ -48,17 +48,7 @@ const ActiveBookForList: React.FC<{
     });
   };
 
-  const onUpdateNumberPagesRead = useCallback(
-    (numberPagesRead: number) => {
-      setActiveBook({ ...activeBookState, numberPagesRead });
-      onUpdateActiveBook();
-    },
-    [activeBookState, onUpdateActiveBook],
-  );
-
-  const progressPercent = Math.round(
-    (activeBookState.numberPagesRead / activeBookState.totalNumberPages) * 100,
-  );
+  const progressPercent = Math.round((activeBookState.readingFraction ?? 0) * 100);
 
   const actionItems = [
     {
@@ -153,19 +143,10 @@ const ActiveBookForList: React.FC<{
             </Dropdown>
           </div>
 
-          <UpdateActiveBook
-            trigger={
-              <Button type="primary" icon={<EditOutlined />}>
-                Update progress
-              </Button>
-            }
-            activeBook={activeBookState}
-            onUpdate={onUpdateNumberPagesRead}
-          />
           <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer"><Button>Open reader</Button></Link>
           <BookNotes activeBookId={activeBookState.id} />
           <Text type="secondary">
-            {activeBookState.numberPagesRead} of {activeBookState.totalNumberPages} pages read
+            {progressPercent}% read
           </Text>
         </Space>
       </Card>

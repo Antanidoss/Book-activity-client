@@ -40,15 +40,15 @@ const StatisticsPerDay: React.FC<{
   }, [props.show, props.day, props.userId]);
 
   const statistics =
-    activeBookStatisticsByDay !== undefined && activeBookStatisticsByDay.length !== 0
-      ? activeBookStatisticsByDay.map((statistics) => {
+    activeBookStatisticsByDay !== undefined && activeBookStatisticsByDay.some(statistics => (statistics.progress ?? 0) > 0)
+      ? activeBookStatisticsByDay.filter(statistics => (statistics.progress ?? 0) > 0).map((statistics) => {
           return (
             <Col
               key={statistics.bookId}
               style={{ fontSize: '15px', textAlign: 'center', marginBottom: '25px' }}
             >
               <Link to={`/book?bookId=${statistics.bookId}`}>{statistics.bookTitle}</Link>:{' '}
-              {statistics.countPagesRead} pages read
+              {(statistics.progress ?? 0).toFixed(1)}% of this book
             </Col>
           );
         })

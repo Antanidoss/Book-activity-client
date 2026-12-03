@@ -1,5 +1,10 @@
 export type ActiveBooksStatistic = {
   readingCalendar?: Array<NumberOfPagesReadPerDay>;
+  readingProgressCalendar?: Array<{ date: string; progress: number }>;
+  averageProgressPerDay?: number;
+  averageProgressPerWeek?: number;
+  averageProgressPerMonth?: number;
+  progressPerYear?: number;
   averagePagesReadPerDay: number;
   averagePagesReadPerWeek: number;
   averagePagesReadPerMouth: number;
@@ -12,6 +17,7 @@ export type NumberOfPagesReadPerDay = {
 };
 
 export type ActiveBookStatisticByDay = {
+  progress?: number;
   bookId?: string;
   bookTitle?: string;
   bookImageData?: string;

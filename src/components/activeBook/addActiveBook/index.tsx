@@ -1,145 +1,49 @@
 import React, { useState } from 'react';
-import { Button, Form, Modal, message, InputNumber } from 'antd';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { activeBookApi } from 'api';
+import { Alert, Button, Modal } from 'antd';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
+import { readerApi } from 'components/reader/api';
 
-const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => void }> = ({
-  bookId,
-  onAddActiveBookSuccess,
-}) => {
-  type AddActiveBookType = {
-    totalNumberPages: number;
-    numberPagesRead: number;
-  };
-
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [form] = Form.useForm();
-  const [disabled, setDisabled] = useState(false);
-  const [addActiveBookButtonLoading, setAddActiveBookButtonLoading] = useState(false);
+const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => void }> = ({ bookId, onAddActiveBookSuccess }) => {
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [uploadResult, setUploadResult] = useState<'success' | 'error' | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
-
-  const showModal = () => {
-    if (!isAuthenticated) {
-      navigate('/login', { state: { returnTo: location.pathname + location.search } });
-      return;
-    }
-
-    setIsModalVisible(true);
+  const close = () => {
+    if (busy) return;
+    setOpen(false); setFile(null); setError(''); setCreatedId(null); setUploadResult(null);
+    if (createdId) onAddActiveBookSuccess?.();
   };
-
-  const handleSubmit = (addActiveBookType: AddActiveBookType) => {
-    const haveErrors = validateForm();
-
-    if (haveErrors) {
-      return;
-    }
-
-    if (addActiveBookButtonLoading) return;
-    setAddActiveBookButtonLoading(true);
-
-    activeBookApi
-      .addActiveBook(addActiveBookType.totalNumberPages, addActiveBookType.numberPagesRead, bookId)
-      .then((result) => {
-        if (result.success) {
-          message.success('The book has been successfully added to active', 6);
-          setIsModalVisible(false);
-          form.resetFields();
-          onAddActiveBookSuccess?.();
-        } else {
-          message.error('Failed to make the book active', 6);
-        }
-      })
-      .catch(() => message.error('Failed to make the book active', 6))
-      .finally(() => setAddActiveBookButtonLoading(false));
+  const submit = async () => {
+    if (busy) return;
+    if (!file || !/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024) { setError('Choose a PDF or EPUB file up to 50 MB.'); return; }
+    setBusy(true); setError('');
+    try {
+      const result = await readerApi.create(bookId, file);
+      setCreatedId(result.activeBookId); setUploadResult('success');
+    } catch { setUploadResult('error'); setError('File upload failed. Try again.'); }
+    finally { setBusy(false); }
   };
+  return <>
+    <Button shape="round" type="primary" onClick={() => { if (!isAuthenticated) navigate('/login', { state: { returnTo: location.pathname + location.search } }); else setOpen(true); }}>
+      {isAuthenticated ? 'Add to my books' : 'Sign in to add'}
+    </Button>
+    <Modal title="Add active book" open={open} onCancel={close} closable={!busy} maskClosable={!busy} keyboard={!busy}
+      footer={createdId ? <Button onClick={close}>Close</Button> : <><Button onClick={close} disabled={busy}>Cancel</Button><Button type="primary" loading={busy} onClick={() => void submit()}>{uploadResult === 'error' ? 'Retry upload' : 'Add book'}</Button></>}>
+      {createdId ? <>
+        {uploadResult === 'success' && <><Alert type="success" showIcon message="File uploaded successfully." /><p><Link to={`/reader/${createdId}`} target="_blank" rel="noopener noreferrer">Open book</Link></p></>}
 
-  const handleCancel = () => {
-    setIsModalVisible(false);
-  };
-
-  const validateForm = () => {
-    const totalNumberPages = form.getFieldValue('totalNumberPages') ?? 0;
-    const numberPagesRead = form.getFieldValue('numberPagesRead') ?? 0;
-    let haveErrors = false;
-
-    if (numberPagesRead > totalNumberPages) {
-      form.setFields([
-        {
-          name: 'numberPagesRead',
-          errors: ['The total number of pages cannot be less than the pages read'],
-        },
-      ]);
-      setDisabled(true);
-      haveErrors = true;
-    } else {
-      form.setFields([{ name: 'numberPagesRead', errors: undefined }]);
-    }
-
-    if (disabled && !haveErrors) {
-      setDisabled(false);
-    }
-
-    return haveErrors;
-  };
-
-  return (
-    <>
-      <Button shape="round" type="primary" onClick={showModal}>
-        {isAuthenticated ? 'Add to my books' : 'Sign in to add'}
-      </Button>
-      <Modal
-        forceRender
-        title="Add active book"
-        open={isModalVisible}
-        onCancel={handleCancel}
-        footer={[
-          <Button
-            key="submit"
-            type="primary"
-            htmlType="submit"
-            loading={addActiveBookButtonLoading}
-            disabled={disabled}
-            onClick={() => {
-              form.validateFields().then((value) => {
-                handleSubmit(value);
-              });
-            }}
-          >
-            Submit
-          </Button>,
-          <Button key="back" onClick={handleCancel}>
-            Cancel
-          </Button>,
-        ]}
-      >
-        <Form id="addActiveBookForm" form={form} onFieldsChange={validateForm}>
-          <Form.Item
-            label="Total number pages"
-            name="totalNumberPages"
-            rules={[
-              { required: true, type: 'number', min: 1, message: 'Enter at least one page.' },
-              { type: 'integer', message: 'Enter a whole number.' },
-            ]}
-          >
-            <InputNumber min={1} precision={0} />
-          </Form.Item>
-          <Form.Item
-            label="Number pages read"
-            name="numberPagesRead"
-            rules={[
-              { required: true, type: 'number', min: 0, message: 'Enter pages read.' },
-              { type: 'integer', message: 'Enter a whole number.' },
-            ]}
-          >
-            <InputNumber min={0} precision={0} />
-          </Form.Item>
-        </Form>
-      </Modal>
-    </>
-  );
+      </> : <>
+        <p>Choose a PDF or EPUB file to add this book.</p>
+        <label>Book file <input type="file" accept=".pdf,.epub" onChange={event => { setFile(event.target.files?.[0] ?? null); setError(''); }} /></label>
+        {error && <Alert type="error" showIcon message={error} />}
+      </>}
+    </Modal>
+  </>;
 };
-
 export default AddActiveBook;

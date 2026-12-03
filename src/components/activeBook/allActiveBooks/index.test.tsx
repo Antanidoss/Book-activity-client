@@ -14,9 +14,8 @@ vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./filter', () => ({ default: () => null }));
 vi.mock('./pagination', () => ({ default: () => null }));
 vi.mock('./item', () => ({
-  default: ({ activeBook, onRemoveActiveBook, onUpdateActiveBook }: any) => (
-    <><button onClick={() => onRemoveActiveBook(activeBook.id)}>Remove {activeBook.id}</button>
-    <button onClick={() => onUpdateActiveBook?.()}>Finish {activeBook.id}</button></>
+  default: ({ activeBook, onRemoveActiveBook }: any) => (
+    <button onClick={() => onRemoveActiveBook(activeBook.id)}>Remove {activeBook.id}</button>
   ),
 }));
 vi.mock('antd', () => {
@@ -35,9 +34,10 @@ it('refreshes the reading filter after a book is finished', async () => {
     .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } } })
     .mockResolvedValueOnce({ data: { activeBooks: { items: [], totalCount: 0 } } });
   render(<Provider store={store}><MemoryRouter><AllActiveBooks /></MemoryRouter></Provider>);
-  await screen.findByText('Finish book');
+  await screen.findByText('Remove book');
   fireEvent.click(screen.getByText('Reading'));
-  fireEvent.click(await screen.findByText('Finish book'));
+  await screen.findByText('Remove book');
+  fireEvent.focus(window);
   expect(await screen.findByText('No books match your filters')).toBeTruthy();
   expect(mocks.get.mock.calls.at(-1)?.[0].variables.withFullRead).toBe(false);
   expect(store.getState().activeBooks.allActiveBooksPage.totalCount).toBe(0);
@@ -69,4 +69,13 @@ it('returns to the last existing page after deleting its final book', async () =
   expect(store.getState().activeBooks.allActiveBooksPage.pageNumber).toBe(1);
   expect(store.getState().activeBooks.allActiveBooksPage.totalCount).toBe(10);
   expect(mocks.get.mock.calls.at(-1)?.[0].variables.skip).toBe(0);
+});
+
+it('refreshes books when returning from the reader tab', async () => {
+  mocks.get.mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'before' }], totalCount: 1 } } })
+    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'after' }], totalCount: 1 } } });
+  render(<Provider store={store}><MemoryRouter><AllActiveBooks /></MemoryRouter></Provider>);
+  await screen.findByText('Remove before');
+  fireEvent.focus(window);
+  expect(await screen.findByText('Remove after')).toBeTruthy();
 });

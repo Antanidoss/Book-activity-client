@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Col, Tooltip } from 'antd';
 import date from 'date-and-time';
 import './styles.css';
-import { ActiveBooksStatistic, NumberOfPagesReadPerDay } from 'api';
+import { ActiveBooksStatistic } from 'api';
 import StatisticsPerDay from './StatisticsPerDay';
 
 const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({
@@ -33,21 +33,21 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
 
   const createRowStatistics = (currentDate: Date) => {
     const rowStatistics: Array<JSX.Element> = [];
-    let numberOfPagesReadPerDay: NumberOfPagesReadPerDay | undefined;
+    let progress: { date: string; progress: number } | undefined;
     let formatDate: string;
 
     for (let j = 0; j < 52; j++) {
       formatDate = date.format(currentDate, 'DD-MM-YYYY');
-      numberOfPagesReadPerDay = statistic.readingCalendar?.find((n) => n.date === formatDate);
+      progress = statistic.readingProgressCalendar?.find((n) => n.date === formatDate);
 
       let tooltipTitle: string;
       let backgroundColor: string;
 
-      if (numberOfPagesReadPerDay === undefined) {
-        tooltipTitle = `0 pages read on ${currentDate.toDateString()}`;
+      if (progress === undefined) {
+        tooltipTitle = `No reading progress on ${currentDate.toDateString()}`;
         backgroundColor = '#ebedf0';
       } else {
-        tooltipTitle = `${numberOfPagesReadPerDay.countPagesRead} pages read on ${currentDate.toDateString()}`;
+        tooltipTitle = `${progress.progress.toFixed(1)} percentage points on ${currentDate.toDateString()}`;
         backgroundColor = '#4096ff';
       }
 
@@ -106,7 +106,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
       <Col style={{ textAlign: 'center', overflowX: 'auto' }}>
         <div style={{ width: '100%', maxWidth: '1000px', margin: '0 auto' }}>
           <div style={{ textAlign: 'left', paddingBottom: '10px' }}>
-            {statistic.numberPagesReadPerYear} pages read in the last 364 days
+            {(statistic.progressPerYear ?? 0).toFixed(1)} percentage points read in the last 364 days
           </div>
           <table id="calendarStatistics-table">
             <thead>

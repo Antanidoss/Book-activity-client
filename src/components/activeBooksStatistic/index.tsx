@@ -49,9 +49,9 @@ const ActiveBooksStatistic: React.FC = () => {
           Averages include only days, weeks and months with recorded progress. The calendar shows
           the last 52 weeks (UTC).
         </p>
-        <h3>Average number of pages read per day: {statistic?.averagePagesReadPerDay}</h3>
-        <h3>Average number of pages read per week: {statistic?.averagePagesReadPerWeek}</h3>
-        <h3>Average number of pages read per month: {statistic?.averagePagesReadPerMouth}</h3>
+        <h3>Average progress per active day: {(statistic.averageProgressPerDay ?? 0).toFixed(1)} percentage points</h3>
+        <h3>Average progress per active week: {(statistic.averageProgressPerWeek ?? 0).toFixed(1)} percentage points</h3>
+        <h3>Average progress per active month: {(statistic.averageProgressPerMonth ?? 0).toFixed(1)} percentage points</h3>
       </div>
     </>
   );

@@ -4,9 +4,10 @@ export type ReaderState = { version: string; fileName: string; position: string 
 export type ReaderNote = { id: string; version: string; text: string; fileVersion: string | null; position: string | null; updatedAt: string };
 const base = (id: string) => `/api/reader/${encodeURIComponent(id)}`;
 export const readerApi = {
+  create: async (bookId: string, file: File) => { const body = new FormData(); body.append("bookId", bookId); body.append("file", file); return (await instanceAxios.post<{ activeBookId: string }>("/api/reader", body)).data; },
   state: async (id: string) => { const response = await instanceAxios.get<ReaderState>(`${base(id)}/position`, { validateStatus: status => status === 404 || (status >= 200 && status < 300) }); return response.status === 404 ? null : response.data; },
   file: async (id: string, version: string) => (await instanceAxios.get<ArrayBuffer>(`${base(id)}/file`, { responseType: 'arraybuffer', params: { version } })).data,
-  upload: async (id: string, file: File) => { const body = new FormData(); body.append('file', file); return instanceAxios.post(`${base(id)}/file`, body); },
+  upload: async (id: string, file: File) => { const body = new FormData(); body.append('file', file); return instanceAxios.post(`${base(id)}/file`, body, { params: { createOnly: true } }); },
   deleteFile: async (id: string, version: string) => instanceAxios.delete(base(id) + "/file", { params: { version } }),
   position: async (id: string, state: ReaderState, position: string, fraction: number) =>
     (await instanceAxios.put<{ positionVersion: string }>(`${base(id)}/position`, { fileVersion: state.version, positionVersion: state.positionVersion, position, fraction, page: position.startsWith('page:') ? Number(position.slice(5)) : undefined })).data,

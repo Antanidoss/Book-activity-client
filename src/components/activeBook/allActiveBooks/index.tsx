@@ -90,6 +90,12 @@ const AllCurUserActiveBooks: React.FC = () => {
     };
   }, [variables, getActiveBooks, dispatch, attempt, pageSize, paginationSkip]);
 
+  useEffect(() => {
+    const refresh = () => setAttempt(value => value + 1);
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+
   const onRemoveActiveBook = useCallback(() => setAttempt((value) => value + 1), []);
 
   if (loading) return <CustomSpin loading={loading} />;
@@ -129,7 +135,7 @@ const AllCurUserActiveBooks: React.FC = () => {
                 key={a.id}
                 activeBook={a}
                 onRemoveActiveBook={onRemoveActiveBook}
-                onUpdateActiveBook={onRemoveActiveBook}
+
               />
             ))}
           </Row>
