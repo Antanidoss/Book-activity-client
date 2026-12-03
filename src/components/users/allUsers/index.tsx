@@ -109,7 +109,7 @@ const AllUser: React.FC = () => {
                 <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${user.id}`}>
                   <Avatar
                     className={styles.avatar}
-                    size={72}
+                    size={96}
                     shape="square"
                     src={user.avatarDataBase64 ? `data:image/png;base64,${user.avatarDataBase64}` : undefined}
                     icon={<UserOutlined />}
