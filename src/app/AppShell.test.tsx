@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
@@ -20,7 +20,8 @@ vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./routes', () => ({ appRoutes: [{ path: '/activeBooks', element: <div>Private activity</div> }, { path: '/reader/:activeBookId', element: <div>Private reader</div> }] }));
 vi.mock('antd', () => {
   const Box = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
-  return { Button: Box, Drawer: Box, Grid: { useBreakpoint: () => ({ lg: true }) }, Layout: Object.assign(Box, { Sider: Box, Header: Box, Content: Box }), message: { error: vi.fn() } };
+  const Select = ({ options, onChange, value, ...props }: any) => <select aria-label={props['aria-label']} value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>;
+  return { Button: Box, Drawer: Box, Select, Grid: { useBreakpoint: () => ({ lg: true }) }, Layout: Object.assign(Box, { Sider: Box, Header: Box, Content: Box }), message: { error: vi.fn() } };
 });
 import { AppShell } from './AppShell';
 
@@ -77,6 +78,20 @@ it('offers the guest sign-in link in Russian', () => {
   store.dispatch(updateAppInitialized(true));
   render(<LanguageProvider><Provider store={store}><MemoryRouter initialEntries={['/reader/book-id']}><AppShell /></MemoryRouter></Provider></LanguageProvider>);
   expect(screen.getByRole('link', { name: 'Войти' }).getAttribute('href')).toBe('/login');
+  localStorage.removeItem('language');
+  document.documentElement.lang = 'en';
+});
+
+
+it('switches the interface language from the header', () => {
+  localStorage.removeItem('language');
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(updateAppInitialized(true));
+  render(<LanguageProvider><Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider></LanguageProvider>);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'ru' } });
+  expect((screen.getByRole('combobox', { name: 'Язык' }) as HTMLSelectElement).value).toBe('ru');
+  expect(screen.getByRole('link', { name: 'Войти' })).toBeTruthy();
+  expect(localStorage.getItem('language')).toBe('ru');
   localStorage.removeItem('language');
   document.documentElement.lang = 'en';
 });
