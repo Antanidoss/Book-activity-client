@@ -65,9 +65,9 @@ const ActiveBookForList: React.FC<{
           onOk: onClickRemoveActiveBook,
         }),
       label: (
-        <span>
+        <Space size={8}>
           <DeleteOutlined />{translate("Remove")}
-        </span>
+        </Space>
       ),
     },
     activeBookState.book.hasOpinion
@@ -76,9 +76,9 @@ const ActiveBookForList: React.FC<{
           label: (
             <BookOpinionView
               trigger={
-                <>
+                <Space size={8}>
                   <CommentOutlined />{translate("View review")}
-                </>
+                </Space>
               }
               bookId={activeBook.book.id}
             />
@@ -90,9 +90,9 @@ const ActiveBookForList: React.FC<{
             <AddBookOpinion
               onAddBookOpinion={onAddBookOpinion}
               trigger={
-                <>
+                <Space size={8}>
                   <CommentOutlined />{translate("Add review")}
-                </>
+                </Space>
               }
               bookId={activeBook.book.id}
             />
@@ -104,9 +104,9 @@ const ActiveBookForList: React.FC<{
         <AddBookNote
           publicQuote
           trigger={
-            <>
+            <Space size={8}>
               <PushpinOutlined />{translate("Publish quote")}
-            </>
+            </Space>
           }
           activeBookId={activeBookState.id}
         />
