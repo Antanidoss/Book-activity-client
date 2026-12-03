@@ -2,6 +2,7 @@ import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { Button, Empty, Input, Modal, Pagination, Spin, Typography } from 'antd';
 import { gql, useQuery } from '@apollo/client';
+import { quoteStyle } from 'components/common/quoteStyle';
 
 const NOTES = gql`
   query BookNotesForActiveBook($skip: Int!, $take: Int!, $filter: BookNoteFilterInput) {
@@ -10,14 +11,12 @@ const NOTES = gql`
       items {
         id
         note
-        noteColor
-        noteTextColor
       }
     }
   }
 `;
 
-type Note = { id: string; note: string; noteColor: string; noteTextColor: string };
+type Note = { id: string; note: string };
 
 const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
   useLanguage();
@@ -58,13 +57,7 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
           {data.bookNotes.items.map((note) => (
             <Typography.Paragraph
               key={note.id}
-              style={{
-                whiteSpace: 'pre-wrap',
-                background: note.noteColor,
-                color: note.noteTextColor,
-                padding: 16,
-                marginTop: 16,
-              }}
+              style={{ ...quoteStyle, marginTop: 16 }}
             >
               {note.note}
             </Typography.Paragraph>

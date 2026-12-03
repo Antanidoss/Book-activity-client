@@ -27,3 +27,13 @@ it('warns before publishing a quote', () => {
  fireEvent.click(screen.getByText('Publish quote'));
  expect(screen.getByText('This quote will be visible to other users.')).toBeTruthy();
 });
+
+it('publishes without color controls without sending colors', async () => {
+ mocks.add.mockResolvedValueOnce({ status: 200, data: { success: true } });
+ render(<AddBookNote activeBookId="book" trigger="Publish quote" publicQuote />);
+ fireEvent.click(screen.getByText('Publish quote'));
+ expect(screen.queryByText('Note color')).toBeNull();
+ expect(screen.queryByText('Text color')).toBeNull();
+ fireEvent.click(screen.getByText('Publish'));
+ await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('book', 'My note'));
+});

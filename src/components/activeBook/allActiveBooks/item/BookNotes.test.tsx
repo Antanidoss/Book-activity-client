@@ -14,7 +14,7 @@ vi.mock('antd', () => {
     Empty: ({ description }: any) => <div>{description}</div>,
     Pagination: () => null,
     Spin: () => <div>Loading</div>,
-    Typography: { Paragraph: ({ children }: any) => <p>{children}</p> },
+    Typography: { Paragraph: ({ children, style }: any) => <p style={style}>{children}</p> },
   };
 });
 import BookNotes from './BookNotes';
@@ -36,4 +36,18 @@ it('searches notes belonging to the selected active book', () => {
     filter: { activeBookId: { eq: 'book-id' }, note: { contains: 'quote' } },
   });
   expect(screen.getByText('No public posts match your search')).toBeTruthy();
+});
+
+it('uses the same neutral style for previously colored quotes', () => {
+  mocks.query.mockReturnValue({ data: { bookNotes: { items: [
+    { id: '1', note: 'First quote', noteColor: '#ff0000', noteTextColor: '#ffffff' },
+    { id: '2', note: 'Second quote', noteColor: '#000000', noteTextColor: '#ff0000' },
+  ], totalCount: 2 } }, loading: false });
+  render(<BookNotes activeBookId="book-id" />);
+  fireEvent.click(screen.getByText('View public posts'));
+  const first = screen.getByText('First quote');
+  const second = screen.getByText('Second quote');
+  expect(first.style.backgroundColor).toBe(second.style.backgroundColor);
+  expect(first.style.color).toBe(second.style.color);
+  expect(first.style.backgroundColor).toBe('rgb(246, 243, 237)');
 });
