@@ -1,6 +1,6 @@
 import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
-import { Alert, Button, Input, Modal } from 'antd';
+import { Alert, Button, Modal, Upload } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
 import { readerApi } from 'components/reader/api';
@@ -42,7 +42,10 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
 
       </> : <>
         <p>{translate('Choose a PDF or EPUB file to add this book.')}</p>
-        <label>{translate('Book file')} <Input type="file" accept=".pdf,.epub" onChange={event => { setFile(event.target.files?.[0] ?? null); setError(''); }} /></label>
+        <Upload accept=".pdf,.epub" showUploadList={false} beforeUpload={selected => { setFile(selected); setError(''); return false; }}>
+          <Button>{translate('Book file')}</Button>
+        </Upload>
+        {file && <p>{file.name}</p>}
         {error && <Alert type="error" showIcon message={error} />}
       </>}
     </Modal>

@@ -105,7 +105,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
       </div>
     );
 
-  if (!bookOpinions?.length) return null;
+  if (!bookOpinions?.length) return <div><Title level={4}>{translate("Comments")}</Title>{translate("No reviews yet.")}</div>;
 
   const data = bookOpinions.map((o) => ({
     key: o.user.id,
