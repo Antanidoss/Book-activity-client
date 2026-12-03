@@ -5,7 +5,6 @@ import { userApi } from 'api';
 import { MenuClickEventHandler, MenuInfo } from 'rc-menu/lib/interface';
 import {
   UserOutlined,
-  BarChartOutlined,
   TeamOutlined,
   BookOutlined,
   LoginOutlined,
@@ -85,12 +84,6 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
       ru ? 'Мои книги' : 'Active Books',
       ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
       React.createElement(BookOutlined),
-      onClickMenuItem,
-    ),
-    getItem(
-      ru ? 'Статистика' : 'Statistics',
-      ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
-      React.createElement(BarChartOutlined),
       onClickMenuItem,
     ),
     getItem(

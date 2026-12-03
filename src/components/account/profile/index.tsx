@@ -10,6 +10,7 @@ import { useLazyQuery } from '@apollo/client';
 import { GetUserProfile } from 'query/users/models';
 import { GET_USER_PROFILE } from 'query';
 import ReadingCalendarStatistic from '../../activeBooksStatistic/ReadingCalendarStatistic';
+import DetailedStatistics from '../../activeBooksStatistic/DetailedStatistics';
 import { CustomSpin, SubUnsubButton } from 'commonComponents';
 import EditProfile from './editProfile/EditProfile';
 import AboutMe from './aboutMe/AboutMe';
@@ -208,6 +209,7 @@ const Profile: React.FC = () => {
               statistic={activeBooksStatistic as ActiveBooksStatistic}
               userId={profile?.id}
             />
+            <DetailedStatistics key={profile?.id} statistic={activeBooksStatistic as ActiveBooksStatistic} />
           </Space>
         </Card>
       </div>

@@ -347,5 +347,15 @@
   "Could not load quotes.": "Не удалось загрузить цитаты.",
   "No quotes yet.": "Цитат пока нет.",
   "Remove like": "Убрать лайк",
-  "Like": "Нравится"
+  "Like": "Нравится",
+  "Detailed statistics": "Подробная статистика",
+  "Progress by month": "Прогресс по месяцам",
+  "Percentage points over the last 12 calendar months (UTC).": "Процентные пункты за последние 12 календарных месяцев (UTC).",
+  "Progress": "Прогресс",
+  "Choose a book": "Выберите книгу",
+  "Recorded progress:": "Зафиксированный прогресс:",
+  "Recorded pages:": "Зафиксировано страниц:",
+  "Active days:": "Дней чтения:",
+  "No active or completed books yet.": "Пока нет активных или прочитанных книг.",
+  "Show chart data": "Показать данные графика"
 }
