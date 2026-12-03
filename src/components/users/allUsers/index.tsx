@@ -1,5 +1,5 @@
 import { translate, useLanguage } from 'app/language';
-import { Avatar, Button, Empty, Pagination, Typography } from 'antd';
+import { Avatar, Button, Empty, Input, Pagination, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOutlined, CommentOutlined, UserOutlined } from '@ant-design/icons';
@@ -21,6 +21,8 @@ const AllUser: React.FC = () => {
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [name, setName] = useState('');
+  const [completedBook, setCompletedBook] = useState('');
   const currentUserId = useAppSelector(userSelectors.userId);
 
   const [getUsers] = useLazyQuery<GetUsers>(GET_USERS, {
@@ -35,6 +37,8 @@ const AllUser: React.FC = () => {
       variables: {
         skip: (page - 1) * 20,
         take: 20,
+        name,
+        completedBook,
         filter: currentUserId ? { id: { neq: currentUserId } } : undefined,
       },
     })
@@ -54,14 +58,7 @@ const AllUser: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [getUsers, attempt, page, currentUserId]);
-
-  if (loading) return <CustomSpin loading={loading} />;
-  if (error)
-    return (
-      <div>{translate("Could not load readers.")} <Button onClick={() => setAttempt((n) => n + 1)}>{translate("Try again")}</Button>
-      </div>
-    );
+  }, [getUsers, attempt, page, currentUserId, name, completedBook]);
 
   const visibleUsers =
     currentUserId !== undefined ? users?.filter((u) => u.id !== currentUserId) : users;
@@ -97,7 +94,14 @@ const AllUser: React.FC = () => {
         </Paragraph>
       </div>
 
-      {visibleUsers?.length ? (
+      <div className={styles.filters}>
+        <Input.Search aria-label={translate('Search readers by name')} placeholder={translate('Search readers by name')} allowClear enterButton={translate('Search')} onSearch={(value) => { setPage(1); setName(value); }} />
+        <Input.Search aria-label={translate('Search by completed book')} placeholder={translate('Search by completed book')} allowClear enterButton={translate('Search')} onSearch={(value) => { setPage(1); setCompletedBook(value); }} />
+      </div>
+
+      {loading ? <CustomSpin loading /> : error ? (
+        <div>{translate("Could not load readers.")} <Button onClick={() => setAttempt((n) => n + 1)}>{translate("Try again")}</Button></div>
+      ) : visibleUsers?.length ? (
         <div className={styles.list}>
           {visibleUsers.map((user) => (
             <div className={styles.card} key={user.id}>
@@ -144,13 +148,13 @@ const AllUser: React.FC = () => {
           <Empty description={translate("No readers found")} />
         </div>
       )}
-      <Pagination
+      {!loading && !error && <Pagination
         current={page}
         pageSize={20}
         total={totalCount}
         onChange={setPage}
         showSizeChanger={false}
-      />
+      />}
     </div>
   );
 };

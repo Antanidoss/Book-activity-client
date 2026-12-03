@@ -47,5 +47,7 @@ CI runs `npm ci`, all client tests, the Docker production build, nginx configura
 
 ## Reading and community updates
 
+The readers page searches by name and by the title of a completed book. Both filters apply together across all pages; a book is completed when its pages read reach its total pages. Search is applied with Enter or the search button.
+
 Reviews, readers and notifications have page navigation. The notification badge shows the server's full count; live events refresh the current page without reconnecting the notification socket. Deleting the last active book or notification on a page moves to an existing page. Profile subscription buttons and follower counts update only after a successful request. Book details and reviews reload after writes, and reactions on different reviews can be saved concurrently without overwriting each other in the UI.
 GitHub Actions runs `npm test` on every push and on pull requests targeting `master`.
