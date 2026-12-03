@@ -104,6 +104,10 @@
     border-radius: 20px;
   }
 
+  .brandBlock {
+    flex-wrap: wrap;
+  }
+
   .brandTitle {
     font-size: 1.2rem;
   }
@@ -116,7 +120,7 @@
     padding: 0 12px 20px;
   }
 
-  .headerActions { margin-left: auto; }
+  .headerActions { margin-left: auto; max-width: 100%; flex-wrap: wrap; }
 }
 
 .headerActions { display: flex; align-items: center; gap: 8px; }
