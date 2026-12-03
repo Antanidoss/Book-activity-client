@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Button, Modal, Rate, Space, Typography } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import React, { ReactNode, useEffect, useState } from 'react';
@@ -14,6 +15,7 @@ import { CustomSpin } from 'commonComponents';
 const { Paragraph } = Typography;
 
 const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ bookId, trigger }) => {
+  useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [bookOpinion, setBookOpinion] = useState<GetBookOpinionByUserIdItem>();
   const [loading, setLoading] = useState(bookOpinion === undefined);
@@ -48,12 +50,11 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
     <>
       <span onClick={showModal}>{trigger}</span>
       <Modal
-        title="Book opinion"
+        title={translate("Book opinion")}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
-          <Button key="back" onClick={handleCancel}>
-            Cancel
+          <Button key="back" onClick={handleCancel}>{translate("Cancel")}
           </Button>,
         ]}
       >
@@ -61,8 +62,7 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
           <CustomSpin loading={loading} />
         ) : (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Paragraph style={{ marginBottom: 0 }}>
-              Review details for your current reading account.
+            <Paragraph style={{ marginBottom: 0 }}>{translate("Review details for your current reading account.")}
             </Paragraph>
             <TextArea
               value={bookOpinion?.description}

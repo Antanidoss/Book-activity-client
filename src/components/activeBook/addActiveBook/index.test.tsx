@@ -41,3 +41,13 @@ test('requires a supported file before adding the book', async () => {
   expect(await screen.findByText('Choose a PDF or EPUB file up to 50 MB.')).toBeTruthy();
   expect(mocks.create).not.toHaveBeenCalled();
 });
+
+test('shows the file upload flow in Russian', async () => {
+  localStorage.setItem('language', 'ru');
+  const { LanguageProvider } = await import('app/language');
+  render(<LanguageProvider><MemoryRouter><AddActiveBook bookId="book-id" /></MemoryRouter></LanguageProvider>);
+  fireEvent.click(screen.getByText('Добавить в мои книги'));
+  expect(screen.getByText('Выберите файл PDF или EPUB для добавления книги.')).toBeTruthy();
+  expect(screen.getByLabelText('Файл книги')).toBeTruthy();
+  localStorage.removeItem('language'); document.documentElement.lang = 'en';
+});

@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Button, Form, Input, Space, message } from 'antd';
 import { EDIT_PROFILE_FIELD_NAMES } from './constants';
 import { useState } from 'react';
@@ -12,6 +13,7 @@ const EditProfile: React.FC<{
   description?: string;
   onEditProfile: (userName: string, description: string) => void;
 }> = ({ userName, description, onEditProfile }) => {
+  useLanguage();
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
   const currentUser = useAppSelector(userSelectors.curUser);
@@ -35,16 +37,16 @@ const EditProfile: React.FC<{
 
     userApi.updateUser(values.userName, values.description).then((res) => {
       if (!isBadStatusCode(res.status)) {
-        message.success('Profile changes have been saved successfully', 6);
+        message.success(translate("Profile changes have been saved successfully"), 6);
         setShowForm(false);
         onEditProfile(values.userName, values.description);
         dispatch(setCurrentUser({ ...currentUser, userName: values.userName } as CurrentUserType));
       } else {
-        message.error('The profile could not be changed', 6);
+        message.error(translate("The profile could not be changed"), 6);
       }
 
     }).catch(() => {
-      message.error('The profile could not be changed', 6);
+      message.error(translate("The profile could not be changed"), 6);
     }).finally(() => setLoading(false));
   };
 
@@ -56,8 +58,7 @@ const EditProfile: React.FC<{
           type="primary"
           size="large"
           onClick={() => setShowForm(true)}
-        >
-          Edit profile
+        >{translate("Edit profile")}
         </Button>
       </div>
 
@@ -70,20 +71,19 @@ const EditProfile: React.FC<{
         style={{ textAlign: 'left', marginTop: 16 }}
       >
         <Form.Item
-          label="Name"
+          label={translate("Name")}
           name={EDIT_PROFILE_FIELD_NAMES.USER_NAME}
-          rules={[{ required: true, message: 'Please input your name!' }]}
+          rules={[{ required: true, message: translate("Please input your name!") }]}
         >
           <Input type="text" size="large" />
         </Form.Item>
-        <Form.Item label="About me" name={EDIT_PROFILE_FIELD_NAMES.DESCRIPTION}>
+        <Form.Item label={translate("About me")} name={EDIT_PROFILE_FIELD_NAMES.DESCRIPTION}>
           <TextArea maxLength={100} rows={4} />
         </Form.Item>
 
         <Space>
           <Form.Item style={{ marginBottom: 0 }}>
-            <Button type="primary" htmlType="submit" shape="round" loading={loading} size="large">
-              Save
+            <Button type="primary" htmlType="submit" shape="round" loading={loading} size="large">{translate("Save")}
             </Button>
           </Form.Item>
 
@@ -94,8 +94,7 @@ const EditProfile: React.FC<{
               shape="round"
               size="large"
               onClick={() => setShowForm(false)}
-            >
-              Cancel
+            >{translate("Cancel")}
             </Button>
           </Form.Item>
         </Space>

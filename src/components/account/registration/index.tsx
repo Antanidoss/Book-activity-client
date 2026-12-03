@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Button, Card, Form, Input, Typography } from 'antd';
 import type { UploadChangeParam, UploadFile } from 'antd/es/upload';
 import React, { useState } from 'react';
@@ -9,6 +10,7 @@ import { ROUT_PAGE_NAME } from 'common';
 const { Paragraph, Title } = Typography;
 
 const Registration: React.FC = () => {
+  useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo =
@@ -51,11 +53,9 @@ const Registration: React.FC = () => {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}>
       <Card className="page-card" style={{ width: '100%', maxWidth: 720, padding: 12 }}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
-          Create your reader profile
+        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Create your reader profile")}
         </Title>
-        <Paragraph style={{ marginBottom: 28 }}>
-          Join the app to track books, write notes, rate titles, and connect with other readers.
+        <Paragraph style={{ marginBottom: 28 }}>{translate("Join the app to track books, write notes, rate titles, and connect with other readers.")}
         </Paragraph>
 
         <Form layout="vertical" onFinish={onFinish}>
@@ -71,25 +71,25 @@ const Registration: React.FC = () => {
           >
             <div>
               <Form.Item
-                label="Name"
+                label={translate("Name")}
                 name="userName"
-                rules={[{ required: true, message: 'Please input your name!' }]}
+                rules={[{ required: true, message: translate("Please input your name!") }]}
               >
                 <Input size="large" />
               </Form.Item>
 
               <Form.Item
-                label="Email"
+                label={translate("Email")}
                 name="email"
-                rules={[{ required: true, message: 'Please input your email!' }]}
+                rules={[{ required: true, message: translate("Please input your email!") }]}
               >
                 <Input type="email" size="large" />
               </Form.Item>
 
               <Form.Item
-                label="Password"
+                label={translate("Password")}
                 name="password"
-                rules={[{ required: true, message: 'Please input your password!' }, { min: 12, message: 'Use at least 12 characters.' }]}
+                rules={[{ required: true, message: translate("Please input your password!") }, { min: 12, message: translate("Use at least 12 characters.") }]}
               >
                 <Input.Password size="large" />
               </Form.Item>
@@ -98,8 +98,8 @@ const Registration: React.FC = () => {
             <div>
               <UploadImage
                 fieldName="avatarImage"
-                fieldLabel="Avatar"
-                uploadButtonTitle="Upload avatar"
+                fieldLabel={translate("Avatar")}
+                uploadButtonTitle={translate("Upload avatar")}
                 uploadListType="picture-card"
               />
             </div>
@@ -113,14 +113,12 @@ const Registration: React.FC = () => {
               loading={loading}
               block
               size="large"
-            >
-              Register
+            >{translate("Register")}
             </Button>
           </Form.Item>
 
           <Form.Item style={{ textAlign: 'center', marginBottom: 0 }}>
-            <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={{ returnTo }}>
-              I already have an account
+            <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={{ returnTo }}>{translate("I already have an account")}
             </Link>
           </Form.Item>
         </Form>

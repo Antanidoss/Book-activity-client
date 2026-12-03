@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Avatar, Button, Empty, Pagination, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,6 +14,7 @@ import styles from './index.module.css';
 const { Paragraph, Title } = Typography;
 
 const AllUser: React.FC = () => {
+  useLanguage();
   const [users, setUsers] = useState<GetUsersItem[]>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -57,8 +59,7 @@ const AllUser: React.FC = () => {
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
     return (
-      <div>
-        Could not load readers. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+      <div>{translate("Could not load readers.")} <Button onClick={() => setAttempt((n) => n + 1)}>{translate("Try again")}</Button>
       </div>
     );
 
@@ -90,12 +91,9 @@ const AllUser: React.FC = () => {
   return (
     <div className={styles.page}>
       <div className={`page-card ${styles.hero}`}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
-          Meet other readers
+        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Meet other readers")}
         </Title>
-        <Paragraph style={{ marginBottom: 0 }}>
-          Browse the community, jump into profiles, and follow readers whose activity you want to
-          keep up with.
+        <Paragraph style={{ marginBottom: 0 }}>{translate("Browse the community, jump into profiles, and follow readers whose activity you want to keep up with.")}
         </Paragraph>
       </div>
 
@@ -123,10 +121,10 @@ const AllUser: React.FC = () => {
                   </Link>
                   <div className={styles.chips}>
                     <span className={styles.chip}>
-                      <BookOutlined /> {user.activeBookCount} active books
+                      <BookOutlined /> {user.activeBookCount}{' '}{translate("active books")}
                     </span>
                     <span className={styles.chip}>
-                      <CommentOutlined /> {user.bookOpinionCount} reviews
+                      <CommentOutlined /> {user.bookOpinionCount}{' '}{translate("reviews")}
                     </span>
                   </div>
                 </div>
@@ -143,7 +141,7 @@ const AllUser: React.FC = () => {
         </div>
       ) : (
         <div className="page-card" style={{ padding: 32 }}>
-          <Empty description="No readers found" />
+          <Empty description={translate("No readers found")} />
         </div>
       )}
       <Pagination

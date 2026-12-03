@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { ColProps, Form, message, Upload } from 'antd';
 import type { Rule } from 'antd/es/form';
 import type { RcFile, UploadChangeParam, UploadFile, UploadListType } from 'antd/es/upload/interface';
@@ -5,6 +6,7 @@ import React, { useState } from 'react';
 import { LoadingOutlined, PlusOutlined } from '@ant-design/icons';
 
 export const UploadImage: React.FC<PropsType> = (props) => {
+  useLanguage();
   const [loading, setLoading] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
 
@@ -18,7 +20,7 @@ export const UploadImage: React.FC<PropsType> = (props) => {
     const isJpgOrPng = file.type === 'image/jpeg' || file.type === 'image/png';
 
     if (!isJpgOrPng) {
-      message.error('You can only upload JPG/PNG file!');
+      message.error(translate("You can only upload JPG/PNG file!"));
     }
 
     return isJpgOrPng || Upload.LIST_IGNORE;
@@ -44,7 +46,7 @@ export const UploadImage: React.FC<PropsType> = (props) => {
     <div>
       {React.createElement(loading ? LoadingOutlined : PlusOutlined)}
       <div style={{ marginTop: 8 }}>
-        {props.uploadButtonTitle === undefined ? 'Upload' : props.uploadButtonTitle}
+        {props.uploadButtonTitle === undefined ? translate("Upload") : props.uploadButtonTitle}
       </div>
     </div>
   );
@@ -68,7 +70,7 @@ export const UploadImage: React.FC<PropsType> = (props) => {
         }}
       >
         {imageUrl && (props.showUploadImage === undefined || props.showUploadImage) ? (
-          <img src={imageUrl} style={{ width: '100%' }} alt="Uploaded preview" />
+          <img src={imageUrl} style={{ width: '100%' }} alt={translate("Uploaded preview")} />
         ) : (
           uploadButton
         )}

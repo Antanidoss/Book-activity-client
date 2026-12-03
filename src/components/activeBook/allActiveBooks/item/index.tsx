@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Button, Card, Col, Dropdown, Modal, Progress, Space, Typography, message } from 'antd';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -21,8 +22,8 @@ const { Text, Title } = Typography;
 const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
   onRemoveActiveBook: (activeBookId: string) => void;
-
 }> = ({ activeBook, onRemoveActiveBook }) => {
+  useLanguage();
   const [activeBookState, setActiveBook] = useState(activeBook);
 
   useEffect(() => { setActiveBook(activeBook); }, [activeBook]);
@@ -30,10 +31,10 @@ const ActiveBookForList: React.FC<{
   const onClickRemoveActiveBook = useCallback(() => {
     return activeBookApi.removeActiveBook(activeBookState.id).then((res) => {
       if (isBadStatusCode(res.status)) {
-        message.error('The active book could not be deleted, please try again', 6);
+        message.error(translate("The active book could not be deleted, please try again"), 6);
       } else {
         onRemoveActiveBook(activeBookState.id);
-        message.success('Active book has been successfully deleted', 6);
+        message.success(translate("Active book has been successfully deleted"), 6);
       }
     });
   }, [activeBookState.id, onRemoveActiveBook]);
@@ -55,16 +56,17 @@ const ActiveBookForList: React.FC<{
       key: '2',
       onClick: () =>
         Modal.confirm({
-          title: `Remove ${activeBookState.book.title}?`,
+          title: `${translate('Remove')} ${activeBookState.book.title}?`,
           content:
-            'Your reading progress and its history will be removed. Notes may also be affected.',
-          okText: 'Remove',
+            translate('Your reading progress and its history will be removed. Notes may also be affected.'),
+          okText: translate('Remove'),
+          cancelText: translate('Cancel'),
           okButtonProps: { danger: true },
           onOk: onClickRemoveActiveBook,
         }),
       label: (
         <span>
-          <DeleteOutlined /> Remove
+          <DeleteOutlined />{translate("Remove")}
         </span>
       ),
     },
@@ -75,7 +77,7 @@ const ActiveBookForList: React.FC<{
             <BookOpinionView
               trigger={
                 <>
-                  <CommentOutlined /> View review
+                  <CommentOutlined />{translate("View review")}
                 </>
               }
               bookId={activeBook.book.id}
@@ -89,7 +91,7 @@ const ActiveBookForList: React.FC<{
               onAddBookOpinion={onAddBookOpinion}
               trigger={
                 <>
-                  <CommentOutlined /> Add review
+                  <CommentOutlined />{translate("Add review")}
                 </>
               }
               bookId={activeBook.book.id}
@@ -103,7 +105,7 @@ const ActiveBookForList: React.FC<{
           publicQuote
           trigger={
             <>
-              <PushpinOutlined /> Publish quote
+              <PushpinOutlined />{translate("Publish quote")}
             </>
           }
           activeBookId={activeBookState.id}
@@ -139,14 +141,14 @@ const ActiveBookForList: React.FC<{
           <div className={styles.progressRow}>
             <Progress percent={progressPercent} style={{ flex: 1, marginBottom: 0 }} />
             <Dropdown menu={{ items: actionItems }} trigger={['click']}>
-              <Button aria-label="More book actions" icon={<EllipsisOutlined />} />
+              <Button aria-label={translate("More book actions")} icon={<EllipsisOutlined />} />
             </Dropdown>
           </div>
 
-          <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer"><Button>Open reader</Button></Link>
+          <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer"><Button>{translate('Open reader')}</Button></Link>
           <BookNotes activeBookId={activeBookState.id} />
           <Text type="secondary">
-            {progressPercent}% read
+            {progressPercent}% {translate('read')}
           </Text>
         </Space>
       </Card>

@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Avatar, Button, List, Pagination, Rate, Space, Typography } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
@@ -12,6 +13,7 @@ import { ROUT_PAGE_NAME } from 'common';
 const { Title } = Typography;
 
 const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
+  useLanguage();
   const navigate = useNavigate();
 
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
@@ -99,8 +101,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
     return (
-      <div>
-        Could not load reviews. <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+      <div>{translate("Could not load reviews.")} <Button onClick={() => setAttempt((n) => n + 1)}>{translate("Try again")}</Button>
       </div>
     );
 
@@ -154,7 +155,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
 
   return (
     <div style={{ marginTop: '32px', alignItems: 'center' }}>
-      <Title level={4}>Comments</Title>
+      <Title level={4}>{translate("Comments")}</Title>
       <List
         bordered
         itemLayout="vertical"

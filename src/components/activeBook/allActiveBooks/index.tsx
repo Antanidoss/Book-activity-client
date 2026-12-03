@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Button, Empty, Row, Segmented, Space, Typography } from 'antd';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FrownOutlined } from '@ant-design/icons';
@@ -21,6 +22,7 @@ import { clearActiveBookFilter } from 'store';
 const { Paragraph, Title } = Typography;
 
 const AllCurUserActiveBooks: React.FC = () => {
+  useLanguage();
   const activeBookFilter = useAppSelector(activeBookSelectors.filter);
   const pageSize = useAppSelector(activeBookSelectors.pageSize);
   const paginationSkip = useAppSelector(activeBookSelectors.paginationSkip);
@@ -103,18 +105,15 @@ const AllCurUserActiveBooks: React.FC = () => {
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
       <div className="page-card" style={{ padding: 28 }}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
-          Active reading flow
+        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Active reading flow")}
         </Title>
-        <Paragraph style={{ marginBottom: 0 }}>
-          Stay close to what you are reading now, adjust filters quickly, and manage ongoing
-          progress.
+        <Paragraph style={{ marginBottom: 0 }}>{translate("Stay close to what you are reading now, adjust filters quickly, and manage ongoing progress.")}
         </Paragraph>
       </div>
 
       <Segmented
-        aria-label="Reading status"
-        options={['All', 'Reading', 'Finished']}
+        aria-label={translate("Reading status")}
+        options={(['All', 'Reading', 'Finished'] as const).map(value => ({ value, label: translate(value) }))}
         value={status}
         onChange={(value) => {
           setStatus(value as 'All' | 'Reading' | 'Finished');
@@ -124,8 +123,8 @@ const AllCurUserActiveBooks: React.FC = () => {
       <ActiveBookFilter />
 
       {error ? (
-        <Empty description="Could not load your books.">
-          <Button onClick={() => setAttempt(attempt + 1)}>Try again</Button>
+        <Empty description={translate("Could not load your books.")}>
+          <Button onClick={() => setAttempt(attempt + 1)}>{translate("Try again")}</Button>
         </Empty>
       ) : activeBooks?.length ? (
         <>
@@ -145,22 +144,21 @@ const AllCurUserActiveBooks: React.FC = () => {
         <Empty
           description={
             isActiveBookDefaultFilter(activeBookFilter) && status === 'All'
-              ? 'You have no books yet'
-              : 'No books match your filters'
+              ? translate("You have no books yet")
+              : translate("No books match your filters")
           }
           image={React.createElement(FrownOutlined)}
           imageStyle={{ fontSize: '30px', display: 'inline' }}
         >
           {isActiveBookDefaultFilter(activeBookFilter) && status === 'All' ? (
-            <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>Explore the library</Link>
+            <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate("Explore the library")}</Link>
           ) : (
             <Button
               onClick={() => {
                 dispatch(clearActiveBookFilter());
                 setStatus('All');
               }}
-            >
-              Clear filters
+            >{translate("Clear filters")}
             </Button>
           )}
         </Empty>

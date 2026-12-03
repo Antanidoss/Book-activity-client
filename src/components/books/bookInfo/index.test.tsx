@@ -13,6 +13,7 @@ import { MemoryRouter, Link } from 'react-router-dom';
 const mocks = vi.hoisted(() => ({ added: false }));
 vi.mock('store', () => ({
   bookSelectors: { filter: 'filter' },
+  userSelectors: { curUser: 'user' },
   useAppSelector: () => ({}),
   useAppDispatch: () => vi.fn(),
 }));

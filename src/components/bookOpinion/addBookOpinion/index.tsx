@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import { Button, Form, Modal, Rate, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import React, { ReactNode, useState } from 'react';
@@ -15,6 +16,7 @@ type Props = {
 };
 
 const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) => {
+  useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
@@ -33,15 +35,15 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
       .update(bookId, addOpinion.grade, addOpinion.description)
       .then((res) => {
         if (!isBadStatusCode(res.status) && res.data?.success !== false) {
-          message.success('The review was added successfully');
+          message.success(translate("The review was added successfully"));
           onAddBookOpinion?.(addOpinion.grade, addOpinion.description);
           setIsModalVisible(false);
           form.resetFields();
         } else {
-          message.error("Couldn't add a review, try again");
+          message.error(translate("Couldn't add a review, try again"));
         }
       })
-      .catch(() => message.error("Couldn't add a review, try again"))
+      .catch(() => message.error(translate("Couldn't add a review, try again")))
       .finally(() => setSaving(false));
   };
 
@@ -63,7 +65,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
       <span onClick={showModal}>{trigger}</span>
 
       <Modal
-        title="Add book opinion"
+        title={translate("Add book opinion")}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
@@ -77,26 +79,22 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
                 handleSubmit(value);
               });
             }}
-          >
-            Submit
+          >{translate("Submit")}
           </Button>,
-          <Button key="back" onClick={handleCancel}>
-            Cancel
+          <Button key="back" onClick={handleCancel}>{translate("Cancel")}
           </Button>,
         ]}
       >
         <Form id="addBookOpinionForm" form={form}>
-          <Paragraph>
-            Leave a short review so other readers can quickly understand what you thought about the
-            book.
+          <Paragraph>{translate("Leave a short review so other readers can quickly understand what you thought about the book.")}
           </Paragraph>
           <Form.Item
             name="description"
-            rules={[{ required: true, message: 'Please enter your review.' }]}
+            rules={[{ required: true, message: translate("Please enter your review.") }]}
           >
-            <TextArea placeholder="Description" rows={10} autoSize style={{ maxHeight: '700px' }} />
+            <TextArea placeholder={translate("Description")} rows={10} autoSize style={{ maxHeight: '700px' }} />
           </Form.Item>
-          <Form.Item label="Grade" name="grade">
+          <Form.Item label={translate("Grade")} name="grade">
             <Rate allowHalf />
           </Form.Item>
         </Form>

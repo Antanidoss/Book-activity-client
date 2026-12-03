@@ -41,6 +41,7 @@ export const GET_BOOK_INFO = gql`
       bookOpinionsCount
       bookAuthors {
         author {
+          id
           surname
           firstName
         }

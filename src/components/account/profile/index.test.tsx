@@ -28,6 +28,7 @@ vi.mock('commonComponents', async () => ({
 }));
 vi.mock('../../activeBooksStatistic/ReadingCalendarStatistic', () => ({ default: () => null }));
 vi.mock('./editProfile/EditProfile', () => ({ default: () => null }));
+vi.mock('./FollowUsers', () => ({ default: ({ list, onClose }: any) => <button onClick={onClose}>Opened {list}</button> }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   return {
@@ -84,4 +85,8 @@ it('updates subscription state and follower count after successful writes only',
   fireEvent.click(screen.getByText('Unsubscribe'));
   await screen.findByText('Subscribe');
   expect(screen.getByText(/3 followers/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '3 followers' }));
+  fireEvent.click(screen.getByText('Opened followers'));
+  fireEvent.click(screen.getByRole('button', { name: '0 following' }));
+  expect(screen.getByText('Opened following')).toBeTruthy();
 });

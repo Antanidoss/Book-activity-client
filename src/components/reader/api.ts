@@ -1,6 +1,6 @@
 import { instanceAxios } from 'api';
 
-export type ReaderState = { version: string; fileName: string; position: string | null; positionVersion: string };
+export type ReaderState = { version: string; fileName: string; position: string | null; positionVersion: string; progressRestorePending?: boolean };
 export type ReaderNote = { id: string; version: string; text: string; fileVersion: string | null; position: string | null; updatedAt: string };
 const base = (id: string) => `/api/reader/${encodeURIComponent(id)}`;
 export const readerApi = {

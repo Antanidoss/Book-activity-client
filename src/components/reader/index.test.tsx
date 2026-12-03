@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ state: vi.fn(), file: vi.fn(), notes: vi.fn(), upload: vi.fn(), deleteFile: vi.fn(), position: vi.fn(), addNote: vi.fn(), updateNote: vi.fn(), deleteNote: vi.fn() }));
 vi.mock('./api', () => ({ readerApi: mocks }));
 vi.mock('./EpubJsViewer', () => ({ default: ({ onLocation }: { onLocation: (p: string, f: number) => void }) => <button onClick={() => onLocation('epub:1:3', .4)}>Read EPUB passage</button> }));
-vi.mock('./PdfViewer', () => ({ default: ({ onPage }: { onPage: (p: number, t: number) => void }) => <><button onClick={() => onPage(5, 10)}>Read page five</button><button onClick={() => onPage(2, 10)}>Return to page two</button></> }));
+vi.mock('./PdfViewer', () => ({ default: ({ onPage }: { onPage: (p: number, t: number) => void }) => <><div className="reader-viewer-toolbar"><label><input type="checkbox" /> Scroll through pages</label><button onClick={() => onPage(1, 10)}>Previous</button><button onClick={() => onPage(3, 10)}>Next</button></div><div className="reader-pdf-pages">Selectable passage</div><button onClick={() => onPage(5, 10)}>Read page five</button><button onClick={() => onPage(2, 10)}>Return to page two</button></> }));
 import Reader from './index';
 
 afterEach(() => { Modal.destroyAll(); cleanup(); });
@@ -22,6 +22,54 @@ beforeEach(() => {
   mocks.deleteFile.mockResolvedValue({});
 });
 function open() { return render(<MemoryRouter initialEntries={['/reader/book-id']}><Routes><Route path="/reader/:activeBookId" element={<Reader />} /></Routes></MemoryRouter>); }
+async function openNotes() {
+  const passage = await screen.findByText('Selectable passage');
+  const selection = { rangeCount: 1, toString: () => 'Passage', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
+  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
+  fireEvent.mouseUp(passage);
+  fireEvent.click(screen.getByLabelText('Selection actions'));
+  fireEvent.click(screen.getByRole('button', { name: 'View private notes' }));
+  mock.mockRestore();
+}
+
+test('explains controls once and supports keyboard, wheel and hidden panels', async () => {
+  localStorage.removeItem('reader-navigation-help');
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Start reading' }));
+  expect(localStorage.getItem('reader-navigation-help')).toBe('seen');
+  fireEvent.keyDown(document, { key: 'ArrowRight' });
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+  fireEvent.wheel(document, { deltaY: -100 });
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:1');
+  fireEvent.click(screen.getByLabelText('Hide panels (Ctrl to show)'));
+  expect(document.querySelector('.reader-panels-hidden')).toBeTruthy();
+  fireEvent.keyDown(document, { key: 'Control' });
+  expect(document.querySelector('.reader-panels-hidden')).toBeNull();
+});
+
+test('mobile taps and swipes navigate while the centre toggles controls', async () => {
+  open();
+  const page = await screen.findByText('Selectable passage');
+  const gesture = (from: number, to: number) => {
+    fireEvent.touchStart(page, { touches: [{ clientX: from, clientY: 50 }] });
+    fireEvent.touchEnd(page, { changedTouches: [{ clientX: to, clientY: 50 }] });
+  };
+  gesture(900, 900);
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+  gesture(700, 100);
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+  gesture(512, 512);
+  expect(document.querySelector('.reader-panels-hidden')).toBeTruthy();
+});
+
+test('keeps wheel scrolling in scroll mode and leaves form arrow keys alone', async () => {
+  open();
+  await screen.findByText('Selectable passage');
+  fireEvent.click(screen.getByLabelText('Scroll through pages'));
+  fireEvent.wheel(document, { deltaY: 100 });
+  fireEvent.keyDown(screen.getByLabelText('Note text'), { key: 'ArrowRight' });
+  expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
+});
 
 test('saves page progress with the file version', async () => {
   open();
@@ -120,7 +168,7 @@ test('does not submit the same note twice while the first request is pending', a
   let complete!: () => void;
   mocks.addNote.mockReturnValueOnce(new Promise<void>(resolve => { complete = resolve; }));
   open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Notes' }));
+  await openNotes();
   const input = await screen.findByLabelText('Note text');
   fireEvent.change(input, { target: { value: 'A private note' } });
   const button = screen.getByRole('button', { name: 'Add note at current position' });
@@ -165,7 +213,7 @@ test('does not clear a different note selected while saving', async () => {
     { id: 'two', text: 'Second note', fileVersion: 'file-v1', position: 'page:2' },
   ]);
   open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Notes' }));
+  await openNotes();
   await screen.findByText('First note');
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
   fireEvent.change(screen.getByLabelText('Note text'), { target: { value: 'Edited first' } });
@@ -183,7 +231,7 @@ test('preserves the draft on a note version conflict and reloads before retrying
   mocks.notes.mockResolvedValueOnce([original]).mockResolvedValue([latest]);
   mocks.updateNote.mockRejectedValueOnce({ response: { status: 409 } }).mockResolvedValue({});
   open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Notes' }));
+  await openNotes();
   await screen.findByText('Original note');
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   fireEvent.change(screen.getByLabelText('Note text'), { target: { value: 'My draft' } });
@@ -245,17 +293,43 @@ test('does not offer uploads or notes for an unavailable active book', async () 
 });
 
 
-test('opens and closes the private notes panel', async () => {
+test('opens saved notes from the selection menu and closes the panel', async () => {
   open();
-  const notes = await screen.findByRole('button', { name: 'Notes' });
-  expect(notes.getAttribute('aria-expanded')).toBe('false');
-  fireEvent.click(notes);
-  expect(screen.getByRole('button', { name: 'Close notes' }).getAttribute('aria-expanded')).toBe('true');
+  await openNotes();
+  expect(screen.queryByRole('button', { name: 'Notes' })).toBeNull();
   expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close notes' }));
   expect(screen.queryByRole('region', { name: 'Private notes' })).toBeNull();
 });
 
+test('offers actions for selected PDF text and preserves a private draft', async () => {
+  open();
+  const passage = await screen.findByText('Selectable passage');
+  const input = screen.getByLabelText('Note text');
+  fireEvent.change(input, { target: { value: 'Existing thought' } });
+  const selection = { rangeCount: 1, toString: () => 'Selected passage', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
+  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
+  fireEvent.mouseUp(passage);
+  fireEvent.click(screen.getByLabelText('Selection actions'));
+  fireEvent.click(screen.getByText('Add private note'));
+  expect(input).toHaveProperty('value', 'Existing thought\n\nSelected passage');
+  mock.mockRestore();
+});
+
+
+test('prefills a public quote with selected text', async () => {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  open();
+  const passage = await screen.findByText('Selectable passage');
+  const selection = { rangeCount: 1, toString: () => 'A public passage', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
+  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
+  fireEvent.mouseUp(passage);
+  fireEvent.click(screen.getByLabelText('Selection actions'));
+  fireEvent.click(screen.getByRole('button', { name: 'Publish a quote' }));
+  expect(await screen.findByLabelText('Quote')).toHaveProperty('value', 'A public passage');
+  expect(screen.getByText('This quote will be visible to other users.')).toBeTruthy();
+  mock.mockRestore();
+});
 test('does not show routine progress statuses while saving', async () => {
   let finish!: (value: { positionVersion: string }) => void;
   mocks.position.mockReturnValue(new Promise(resolve => { finish = resolve; }));
@@ -267,4 +341,50 @@ test('does not show routine progress statuses while saving', async () => {
   finish({ positionVersion: 'next' });
   await waitFor(() => expect(sessionStorage.getItem('reader-position:book-id')).toBeNull());
   expect(screen.queryByText('Saved')).toBeNull();
+});
+
+
+test('keeps private notes accessible without a book file', async () => {
+  mocks.state.mockResolvedValue(null);
+  open();
+  await screen.findByText('Upload a PDF or EPUB to get started.');
+  expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Close notes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'View private notes' }));
+  expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
+});
+
+
+test.each(['page', 'outside'])('dismisses the selection actions on %s', async (action) => {
+  open();
+  const passage = await screen.findByText('Selectable passage');
+  const selection = { rangeCount: 1, toString: () => 'Selected passage', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
+  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
+  fireEvent.mouseUp(passage);
+  expect(screen.getByRole('button', { name: 'Selection actions' })).toBeTruthy();
+  if (action === 'page') fireEvent.click(screen.getByText('Read page five'));
+  else fireEvent.pointerDown(screen.getByText('← Active books'));
+  expect(screen.queryByRole('button', { name: 'Selection actions' })).toBeNull();
+  mock.mockRestore();
+});
+
+
+test('keeps selection actions open when pressing the menu', async () => {
+  open();
+  const passage = await screen.findByText('Selectable passage');
+  const selection = { rangeCount: 1, toString: () => 'Text', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
+  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
+  fireEvent.mouseUp(passage);
+  const button = screen.getByRole('button', { name: 'Selection actions' });
+  fireEvent.pointerDown(button);
+  fireEvent.click(button);
+  expect(screen.getByRole('button', { name: 'Add private note' })).toBeTruthy();
+  mock.mockRestore();
+});
+
+test('restores the percentage for a migrated EPUB even when its position has not changed', async () => {
+  mocks.state.mockResolvedValue({ version: 'epub-v1', fileName: 'book.epub', position: 'epub:1:3', positionVersion: 'position-v1', progressRestorePending: true });
+  open();
+  fireEvent.click(await screen.findByText('Read EPUB passage'));
+  await waitFor(() => expect(mocks.position).toHaveBeenCalledWith('book-id', expect.objectContaining({ progressRestorePending: true }), 'epub:1:3', .4), { timeout: 2500 });
 });

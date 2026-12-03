@@ -31,6 +31,9 @@
 
 .statChip {
   padding: 10px 14px;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
   border-radius: 999px;
   background: rgba(31, 111, 235, 0.08);
   color: #1f6feb;

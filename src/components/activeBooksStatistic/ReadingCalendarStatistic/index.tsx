@@ -1,3 +1,4 @@
+import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { Col, Tooltip } from 'antd';
 import date from 'date-and-time';
@@ -9,6 +10,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   statistic,
   userId,
 }) => {
+  useLanguage();
   const [curDaySelected, setCurDaySelected] = useState('');
   const [showStatisticsPerDay, setShowStatisticsPerDay] = useState(false);
 
@@ -40,14 +42,17 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
       formatDate = date.format(currentDate, 'DD-MM-YYYY');
       progress = statistic.readingProgressCalendar?.find((n) => n.date === formatDate);
 
+      const dayLabel = document.documentElement.lang === 'ru'
+        ? currentDate.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' })
+        : currentDate.toDateString();
       let tooltipTitle: string;
       let backgroundColor: string;
 
       if (progress === undefined) {
-        tooltipTitle = `No reading progress on ${currentDate.toDateString()}`;
+        tooltipTitle = `${translate('No reading progress on')} ${dayLabel}`;
         backgroundColor = '#ebedf0';
       } else {
-        tooltipTitle = `${progress.progress.toFixed(1)} percentage points on ${currentDate.toDateString()}`;
+        tooltipTitle = `${progress.progress.toFixed(1)} ${translate('percentage points on')} ${dayLabel}`;
         backgroundColor = '#4096ff';
       }
 
@@ -99,14 +104,14 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   };
 
   const getMonthStrByNumber = (monthNumber: number) =>
-    ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][monthNumber];
+    translate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][monthNumber]);
 
   return (
     <>
       <Col style={{ textAlign: 'center', overflowX: 'auto' }}>
         <div style={{ width: '100%', maxWidth: '1000px', margin: '0 auto' }}>
           <div style={{ textAlign: 'left', paddingBottom: '10px' }}>
-            {(statistic.progressPerYear ?? 0).toFixed(1)} percentage points read in the last 364 days
+            {(statistic.progressPerYear ?? 0).toFixed(1)} {translate('percentage points read in the last year')}
           </div>
           <table id="calendarStatistics-table">
             <thead>

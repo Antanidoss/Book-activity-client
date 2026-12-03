@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
+import { LanguageProvider } from 'app/language';
 import { store } from 'store/redux-store';
 import { clearActiveBookFilter, updateActiveBookPageNumber } from 'store';
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
@@ -23,7 +24,7 @@ vi.mock('antd', () => {
   return {
     Row: Box,
     Space: Box,
-    Segmented: ({ onChange }: any) => <button onClick={() => onChange('Reading')}>Reading</button>,
+    Segmented: ({ onChange, options }: any) => <>{options.map((option: any) => <button key={option.value} onClick={() => onChange(option.value)}>{option.label}</button>)}</>,
     Empty: ({ description }: any) => <div>{description}</div>,
     Button: Box,
     Typography: { Title: Box, Paragraph: Box },
@@ -71,6 +72,7 @@ it('returns to the last existing page after deleting its final book', async () =
   expect(mocks.get.mock.calls.at(-1)?.[0].variables.skip).toBe(0);
 });
 
+
 it('refreshes books when returning from the reader tab', async () => {
   mocks.get.mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'before' }], totalCount: 1 } } })
     .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'after' }], totalCount: 1 } } });
@@ -78,4 +80,16 @@ it('refreshes books when returning from the reader tab', async () => {
   await screen.findByText('Remove before');
   fireEvent.focus(window);
   expect(await screen.findByText('Remove after')).toBeTruthy();
+});
+
+
+it('uses the original reading filter value when the labels are Russian', async () => {
+  localStorage.setItem('language', 'ru');
+  mocks.get.mockResolvedValue({ data: { activeBooks: { items: [], totalCount: 0 } } });
+  render(<LanguageProvider><Provider store={store}><MemoryRouter><AllActiveBooks /></MemoryRouter></Provider></LanguageProvider>);
+  fireEvent.click(await screen.findByText('Читаю'));
+  await vi.waitFor(() => expect(mocks.get.mock.calls.at(-1)?.[0].variables.withFullRead).toBe(false));
+  localStorage.removeItem('language');
+  document.documentElement.lang = 'en';
+
 });
