@@ -338,5 +338,10 @@
   "Average progress per active day:": "Средний прогресс за день чтения:",
   "Average progress per active week:": "Средний прогресс за неделю чтения:",
   "Average progress per active month:": "Средний прогресс за месяц чтения:",
-  "percentage points": "процентных пунктов"
+  "percentage points": "процентных пунктов",
+  "Quotes": "Цитаты",
+  "Could not load quotes.": "Не удалось загрузить цитаты.",
+  "No quotes yet.": "Цитат пока нет.",
+  "Remove like": "Убрать лайк",
+  "Like": "Нравится"
 }

@@ -41,7 +41,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
     setAddNoteButtonLoading(true);
 
     bookNoteApi
-      .addBookNote(activeBookId, addBookNote.note)
+      .addBookNote(activeBookId, addBookNote.note, publicQuote)
       .then((isSuccess) => {
         if (isSuccess.status >= 200 && isSuccess.status < 300 && isSuccess.data?.success !== false) {
           setIsModalVisible(false);
