@@ -14,6 +14,7 @@ import AddActiveBook from '../../activeBook/addActiveBook';
 import BookOpinionView from '../../bookOpinion/bookOpinionView';
 import AddBookOpinion from '../../bookOpinion/addBookOpinion';
 import BookComments from './bookComments';
+import Quotes from 'components/common/Quotes';
 import { CustomSpin } from 'commonComponents';
 import styles from './index.module.css';
 
@@ -181,6 +182,7 @@ const BookInfo: React.FC = () => {
         </div>
       </Card>
 
+      <Card className={`page-card ${styles.description}`}><Quotes key={bookInfo.id} bookId={bookInfo.id} /></Card>
       <Card className={`page-card ${styles.description}`}>
         <div id="reviews">
           <BookComments key={bookInfo.id} bookId={bookInfo.id} />

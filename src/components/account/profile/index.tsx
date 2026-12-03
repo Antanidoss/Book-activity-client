@@ -2,13 +2,13 @@ import { translate, useLanguage } from 'app/language';
 import { Avatar, Button, Card, Image, Space, Typography, message } from 'antd';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
-import BookNotes from './bookNotes/BookNotes';
+import Quotes from 'components/common/Quotes';
 import { useQuery } from '../../../hoc/useQuery';
 import { activeBooksStatisticApi, userApi, ActiveBooksStatistic, isBadStatusCode } from 'api';
 import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
 import { useLazyQuery } from '@apollo/client';
 import { GetUserProfile } from 'query/users/models';
-import { GetLastBookNotesType, GET_USER_PROFILE, GET_LAST_BOOK_NOTES } from 'query';
+import { GET_USER_PROFILE } from 'query';
 import ReadingCalendarStatistic from '../../activeBooksStatistic/ReadingCalendarStatistic';
 import { CustomSpin, SubUnsubButton } from 'commonComponents';
 import EditProfile from './editProfile/EditProfile';
@@ -33,10 +33,8 @@ const Profile: React.FC = () => {
   const [attempt, setAttempt] = useState(0);
   const [activeBooksStatistic, setActiveBooksStatistic] = useState<ActiveBooksStatistic>();
   const [userProfile, setUserProfile] = useState<GetUserProfile>();
-  const [bookNotes, setBookNotes] = useState<GetLastBookNotesType>();
 
   const [getUserProfile] = useLazyQuery<GetUserProfile>(GET_USER_PROFILE);
-  const [getBookNotes] = useLazyQuery<GetLastBookNotesType>(GET_LAST_BOOK_NOTES);
 
   useEffect(() => {
     const userId = query.get('userId') ?? currentUser?.id;
@@ -52,21 +50,17 @@ const Profile: React.FC = () => {
     Promise.all([
       activeBooksStatisticApi.getActiveBooksStatistic(userId),
       getUserProfile({ variables: { userId }, fetchPolicy: 'network-only' }),
-      getBookNotes({ variables: { userId, take: 4 }, fetchPolicy: 'network-only' }),
     ])
-      .then(([resGetActiveBooksStatistic, resGetUserProfile, resGetBookNotes]) => {
+      .then(([resGetActiveBooksStatistic, resGetUserProfile]) => {
         if (!active) return;
         if (
           resGetUserProfile.error ||
-          resGetBookNotes.error ||
-          !resGetUserProfile.data?.userById ||
-          !resGetBookNotes.data
+          !resGetUserProfile.data?.userById
         ) {
           throw new Error('Profile unavailable');
         }
         setActiveBooksStatistic(resGetActiveBooksStatistic.data);
         setUserProfile(resGetUserProfile.data);
-        setBookNotes(resGetBookNotes.data);
         setLoading(false);
       })
       .catch(() => {
@@ -78,7 +72,7 @@ const Profile: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [currentUser?.id, getBookNotes, getUserProfile, query, attempt]);
+  }, [currentUser?.id, getUserProfile, query, attempt]);
 
   const changeSubscription = async (userId: string, isSubscribed: boolean) => {
     const res = await (isSubscribed
@@ -227,7 +221,7 @@ const Profile: React.FC = () => {
       </Card>
 
       <Card className={`page-card ${styles.notesCard}`}>
-        <BookNotes getLastBookNotes={bookNotes as GetLastBookNotesType} />
+        {profile && <Quotes key={profile.id} userId={profile.id} />}
       </Card>
     </div>
   );

@@ -1,7 +1,9 @@
 import { instanceAxios } from '../instanceAxios';
 
 export const bookNoteApi = {
-  addBookNote(activeBookId: string, note: string) {
-    return instanceAxios.post('/bookNote/add', { activeBookId, note });
+  addBookNote(activeBookId: string, note: string, isQuote = false) {
+    return instanceAxios.post('/bookNote/add', { activeBookId, note, isQuote });
   },
+  addLike(id: string) { return instanceAxios.post(`/bookNote/${id}/like`); },
+  removeLike(id: string) { return instanceAxios.delete(`/bookNote/${id}/like`); },
 };

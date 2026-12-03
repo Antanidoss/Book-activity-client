@@ -35,5 +35,5 @@ it('publishes without color controls without sending colors', async () => {
  expect(screen.queryByText('Note color')).toBeNull();
  expect(screen.queryByText('Text color')).toBeNull();
  fireEvent.click(screen.getByText('Publish'));
- await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('book', 'My note'));
+ await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('book', 'My note', true));
 });
