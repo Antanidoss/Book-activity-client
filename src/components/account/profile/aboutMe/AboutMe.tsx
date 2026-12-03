@@ -3,13 +3,12 @@ import { Typography } from 'antd';
 
 const { Paragraph, Title } = Typography;
 
-const AboutMe: React.FC<{ aboutMe?: string }> = ({ aboutMe }) => {
+const AboutMe: React.FC<{ aboutMe?: string; edit?: React.ReactNode }> = ({ aboutMe, edit }) => {
   useLanguage();
   if (!aboutMe) {
     return (
       <>
-        <Title level={3} style={{ marginTop: 0 }}>{translate("About")}
-        </Title>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><Title level={3} style={{ marginTop: 0 }}>{translate("About")}</Title>{edit}</div>
         <Paragraph style={{ marginBottom: 0 }}>{translate("This reader has not written an introduction yet.")}
         </Paragraph>
       </>
@@ -18,8 +17,7 @@ const AboutMe: React.FC<{ aboutMe?: string }> = ({ aboutMe }) => {
 
   return (
     <>
-      <Title level={3} style={{ marginTop: 0 }}>{translate("About")}
-      </Title>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><Title level={3} style={{ marginTop: 0 }}>{translate("About")}</Title>{edit}</div>
       <Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-line' }}>{aboutMe}</Paragraph>
     </>
   );

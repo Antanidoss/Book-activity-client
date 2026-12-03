@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Button, Menu, Image, MenuProps } from 'antd';
 import { userApi } from 'api';
 import { MenuClickEventHandler, MenuInfo } from 'rc-menu/lib/interface';
@@ -69,19 +69,12 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   };
 
   const items: MenuProps['items'] = [
-    currentUser !== null
-      ? getItem(
-          ru ? 'Профиль' : 'Profile',
-          ROUT_PAGE_NAME.USER_PROFILE,
-          React.createElement(UserOutlined),
-          onClickMenuItem,
-        )
-      : getItem(
+    !currentUser ? getItem(
           ru ? 'Войти' : 'Login',
           ROUT_PAGE_NAME.USER_LOGIN,
           React.createElement(LoginOutlined),
           onClickMenuItem,
-        ),
+        ) : null,
     getItem(
       ru ? 'Библиотека' : 'Library',
       ROUT_PAGE_NAME.ALL_BOOKS,
@@ -116,17 +109,8 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
       : null,
   ];
 
-  return (
-    <div className={styles.nav}>
-      <div className={styles.hero}>
-        <p className={styles.eyebrow}>{ru ? 'Книжный клуб' : 'Reading Hub'}</p>
-        <h2 className={styles.title}>{ru ? 'Читайте с удовольствием.' : 'Shape a better reading routine.'}</h2>
-        <p className={styles.description}>
-          {ru ? 'Выбирайте книги, следите за прогрессом и узнавайте, что читают другие.' : 'Browse books, keep your progress moving, and see what the community is reading.'}
-        </p>
-      </div>
-
-      <div className={styles.profileCard}>
+  const accountCard = (
+    <>
         {currentUser?.avatarImage ? (
           <Avatar size={52} className={styles.avatar}>
             <Image
@@ -147,7 +131,30 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
             {currentUser ? (ru ? 'Ваши книги, заметки и статистика' : 'Personal shelves, notes, and stats') : (ru ? 'Войдите, чтобы сохранить прогресс' : 'Sign in to save progress')}
           </p>
         </div>
+    </>
+  );
+
+  return (
+    <div className={styles.nav}>
+      <div className={styles.hero}>
+        <p className={styles.eyebrow}>{ru ? 'Книжный клуб' : 'Reading Hub'}</p>
+        <h2 className={styles.title}>{ru ? 'Читайте с удовольствием.' : 'Shape a better reading routine.'}</h2>
+        <p className={styles.description}>
+          {ru ? 'Выбирайте книги, следите за прогрессом и узнавайте, что читают другие.' : 'Browse books, keep your progress moving, and see what the community is reading.'}
+        </p>
       </div>
+
+      {currentUser ? (
+        <Link
+          to={ROUT_PAGE_NAME.USER_PROFILE}
+          className={`${styles.profileCard} ${styles.profileLink}`}
+          aria-label={ru ? 'Открыть профиль' : 'Open profile'}
+          aria-current={location.pathname === ROUT_PAGE_NAME.USER_PROFILE && (!new URLSearchParams(location.search).get('userId') || new URLSearchParams(location.search).get('userId') === currentUser.id) ? 'page' : undefined}
+          onClick={onNavigate}
+        >
+          {accountCard}
+        </Link>
+      ) : <div className={styles.profileCard}>{accountCard}</div>}
 
       <Menu
         theme="dark"
