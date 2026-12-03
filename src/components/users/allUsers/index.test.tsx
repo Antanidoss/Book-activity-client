@@ -20,6 +20,7 @@ vi.mock('antd', () => {
     Avatar: ({ src, icon, alt }: any) => src ? <img src={src} alt={alt} /> : icon,
     Empty: Box,
     Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>,
+    Input: { Search: ({ onSearch, ...props }: any) => <input aria-label={props['aria-label']} onKeyDown={(e: any) => { if (e.key === 'Enter') onSearch(e.currentTarget.value); }} /> },
     Pagination: ({ current, total, pageSize, onChange }: any) => (
       <button disabled={current * pageSize >= total} onClick={() => onChange(current + 1)}>
         Next page
@@ -27,6 +28,20 @@ vi.mock('antd', () => {
     ),
     Typography: { Paragraph: Box, Title: Box },
   };
+});
+it('applies both searches on the first page', async () => {
+  mocks.get.mockResolvedValue({ data: { users: { totalCount: 21, items: [{ id: '1', userName: 'Reader' }] } } });
+  render(<AllUsers />);
+  await screen.findByText('Reader');
+  fireEvent.click(screen.getByText('Next page'));
+  await screen.findByText('Reader');
+  const name = screen.getByLabelText('Search readers by name');
+  fireEvent.change(name, { target: { value: 'Ann' } });
+  fireEvent.keyDown(name, { key: 'Enter' });
+  const book = screen.getByLabelText('Search by completed book');
+  fireEvent.change(book, { target: { value: 'Dune' } });
+  fireEvent.keyDown(book, { key: 'Enter' });
+  await vi.waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith(expect.objectContaining({ variables: expect.objectContaining({ skip: 0, name: 'Ann', completedBook: 'Dune' }) })));
 });
 import AllUsers from './index';
 afterEach(() => {

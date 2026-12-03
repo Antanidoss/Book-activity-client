@@ -183,7 +183,7 @@ export const AppShell: React.FC = () => {
         </Header>
 
         <Content className={styles.pageContent}>
-          <div className={styles.pageInner}>
+          <div className={matchPath(ROUT_PAGE_NAME.ALL_USERS, location.pathname) ? undefined : styles.pageInner}>
             {routeContent}
           </div>
         </Content>
