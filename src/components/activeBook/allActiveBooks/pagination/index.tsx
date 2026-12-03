@@ -13,7 +13,7 @@ const ActiveBookPagination: React.FC = () => {
   };
 
   return (
-    <Pagination
+    <Pagination hideOnSinglePage
       style={{ display: 'flex', justifyContent: 'center', marginTop: '8px', marginBottom: '12px' }}
       current={currentPage}
       total={totalBookCount}

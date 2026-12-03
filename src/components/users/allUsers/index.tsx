@@ -148,7 +148,7 @@ const AllUser: React.FC = () => {
           <Empty description={translate("No readers found")} />
         </div>
       )}
-      {!loading && !error && <Pagination
+      {!loading && !error && <Pagination hideOnSinglePage
         current={page}
         pageSize={20}
         total={totalCount}

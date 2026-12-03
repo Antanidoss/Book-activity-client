@@ -39,7 +39,7 @@ export default function FollowUsers({ userId, list, onClose }: {
             ))}
           </Space>
           ) : <Empty description={translate('No readers found')} />}
-          {data.followUsers.totalCount > 0 && <Pagination current={page} pageSize={20} total={data.followUsers.totalCount} onChange={setPage} showSizeChanger={false} />}
+          {data.followUsers.totalCount > 0 && <Pagination hideOnSinglePage current={page} pageSize={20} total={data.followUsers.totalCount} onChange={setPage} showSizeChanger={false} />}
         </>
       )}
     </Modal>

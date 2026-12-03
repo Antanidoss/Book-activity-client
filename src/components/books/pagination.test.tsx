@@ -16,3 +16,14 @@ it.each([BookPagination, ActiveBookPagination])('does not offer a page size that
   expect(screen.queryByRole('combobox')).toBeNull();
   expect(screen.getByTitle('10')).toBeTruthy();
 });
+
+it.each([BookPagination, ActiveBookPagination])('hides pagination until a second page exists', Component => {
+  store.dispatch(updateBookTotalCount(10));
+  store.dispatch(updateActiveBookTotalCount(10));
+  const { rerender } = render(<Provider store={store}><Component /></Provider>);
+  expect(screen.queryByTitle('1')).toBeNull();
+  store.dispatch(updateBookTotalCount(11));
+  store.dispatch(updateActiveBookTotalCount(11));
+  rerender(<Provider store={store}><Component /></Provider>);
+  expect(screen.getByTitle('2')).toBeTruthy();
+});

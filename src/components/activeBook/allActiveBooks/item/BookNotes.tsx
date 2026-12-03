@@ -69,7 +69,7 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
               {note.note}
             </Typography.Paragraph>
           ))}
-          <Pagination
+          <Pagination hideOnSinglePage
             current={page}
             pageSize={20}
             total={data.bookNotes.totalCount}

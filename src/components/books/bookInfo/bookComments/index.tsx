@@ -154,7 +154,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
   }));
 
   return (
-    <div style={{ marginTop: '32px', alignItems: 'center' }}>
+    <div>
       <Title level={4}>{translate("Comments")}</Title>
       <List
         bordered
@@ -172,7 +172,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
           </List.Item>
         )}
       />
-      <Pagination
+      <Pagination hideOnSinglePage
         current={page}
         pageSize={8}
         total={totalCount}

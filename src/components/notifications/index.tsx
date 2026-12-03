@@ -111,7 +111,7 @@ const Notifications: React.FC = () => {
     </div>
   ) : notifications.length ? (
     <>
-      <Pagination
+      <Pagination hideOnSinglePage
         current={page}
         pageSize={20}
         total={totalCount}
