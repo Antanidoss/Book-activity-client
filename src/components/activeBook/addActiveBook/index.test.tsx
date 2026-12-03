@@ -14,7 +14,8 @@ function open() { const done = vi.fn(); render(<MemoryRouter><AddActiveBook book
 test.each(['book.pdf', 'book.epub'])('adds %s without page fields or automatic navigation', async name => {
   const done = open();
   const file = new File(['file'], name);
-  fireEvent.change(screen.getByLabelText('Book file'), { target: { files: [file] } });
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  expect(await screen.findByText(name)).toBeTruthy();
   expect(screen.queryByLabelText('Pages read')).toBeNull();
   expect(screen.queryByLabelText('Total pages')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
@@ -27,7 +28,8 @@ test.each(['book.pdf', 'book.epub'])('adds %s without page fields or automatic n
 test('shows a failed upload and allows retry', async () => {
   mocks.create.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ activeBookId: 'active-id' });
   open(); const file = new File(['pdf'], 'book.pdf');
-  fireEvent.change(screen.getByLabelText('Book file'), { target: { files: [file] } });
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  expect(await screen.findByText('book.pdf')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
   expect(await screen.findByText('File upload failed. Try again.')).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('button', { name: /Retry upload/ })).toHaveProperty('disabled', false));
@@ -48,6 +50,6 @@ test('shows the file upload flow in Russian', async () => {
   render(<LanguageProvider><MemoryRouter><AddActiveBook bookId="book-id" /></MemoryRouter></LanguageProvider>);
   fireEvent.click(screen.getByText('Добавить в мои книги'));
   expect(screen.getByText('Выберите файл PDF или EPUB для добавления книги.')).toBeTruthy();
-  expect(screen.getByLabelText('Файл книги')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Файл книги' })).toBeTruthy();
   localStorage.removeItem('language'); document.documentElement.lang = 'en';
 });
