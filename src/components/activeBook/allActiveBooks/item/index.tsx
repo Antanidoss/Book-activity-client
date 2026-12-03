@@ -17,7 +17,7 @@ import BookNotes from './BookNotes';
 import { ROUT_PAGE_NAME } from 'common';
 import styles from './index.module.css';
 
-const { Text, Title } = Typography;
+const { Title } = Typography;
 
 const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
@@ -147,9 +147,6 @@ const ActiveBookForList: React.FC<{
 
           <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer"><Button>{translate('Open reader')}</Button></Link>
           <BookNotes activeBookId={activeBookState.id} />
-          <Text type="secondary">
-            {progressPercent}% {translate('read')}
-          </Text>
         </Space>
       </Card>
     </Col>
