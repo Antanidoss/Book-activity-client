@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
-import { Button, Drawer, Grid, Layout } from 'antd';
+import { Button, Drawer, Grid, Layout, Select } from 'antd';
 import { MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import Navbar from 'components/navbar';
@@ -172,9 +172,12 @@ export const AppShell: React.FC = () => {
             </div>
           </div>
           <div className={styles.headerActions}>
-            <select aria-label={ru ? 'Язык' : 'Language'} value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'ru')}>
-              <option value="en">English</option><option value="ru">Русский</option>
-            </select>
+            <Select
+              aria-label={ru ? 'Язык' : 'Language'}
+              value={language}
+              onChange={setLanguage}
+              options={[{ value: 'en', label: 'English' }, { value: 'ru', label: 'Русский' }]}
+            />
             <Notifications />
           </div>
         </Header>
