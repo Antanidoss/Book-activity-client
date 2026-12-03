@@ -23,13 +23,7 @@ beforeEach(() => {
 });
 function open() { return render(<MemoryRouter initialEntries={['/reader/book-id']}><Routes><Route path="/reader/:activeBookId" element={<Reader />} /></Routes></MemoryRouter>); }
 async function openNotes() {
-  const passage = await screen.findByText('Selectable passage');
-  const selection = { rangeCount: 1, toString: () => 'Passage', getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }) };
-  const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
-  fireEvent.mouseUp(passage);
-  fireEvent.click(screen.getByLabelText('Selection actions'));
-  fireEvent.click(screen.getByRole('button', { name: 'View private notes' }));
-  mock.mockRestore();
+  fireEvent.click(await screen.findByRole('button', { name: 'View private notes' }));
 }
 
 test('explains controls once and supports keyboard, wheel and hidden panels', async () => {
@@ -197,6 +191,7 @@ test('does not show a previous book or its notes after changing reader routes', 
     : null);
   function Jump() { const navigate = useNavigate(); return <button onClick={() => navigate('/reader/other-book')}>Other book</button>; }
   render(<MemoryRouter initialEntries={['/reader/book-id']}><Jump /><Routes><Route path="/reader/:activeBookId" element={<Reader />} /></Routes></MemoryRouter>);
+  await openNotes();
   expect(await screen.findByText('Previous book note')).toBeTruthy();
   fireEvent.click(screen.getByText('Other book'));
   expect(await screen.findByText('Current book note')).toBeTruthy();
@@ -293,10 +288,10 @@ test('does not offer uploads or notes for an unavailable active book', async () 
 });
 
 
-test('opens saved notes from the selection menu and closes the panel', async () => {
+test('opens saved notes from the header and closes the panel', async () => {
   open();
   await openNotes();
-  expect(screen.queryByRole('button', { name: 'Notes' })).toBeNull();
+  expect(screen.getByRole('banner').contains(screen.getByRole('button', { name: 'View private notes' }))).toBe(true);
   expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close notes' }));
   expect(screen.queryByRole('region', { name: 'Private notes' })).toBeNull();
