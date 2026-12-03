@@ -9,7 +9,7 @@
 }
 
 .filters { display: flex; flex-wrap: wrap; gap: 12px; }
-.filters > * { flex: 1 1 260px; }
+.filters > * { flex: 1 1 260px; min-width: 0; max-width: 100%; }
 
 .list {
   display: grid;
@@ -38,6 +38,7 @@
 }
 
 .meta > div { min-width: 0; overflow-wrap: anywhere; }
+.meta > a { flex-shrink: 0; }
 
 .avatar {
   width: 72px;
@@ -59,12 +60,11 @@
   background: rgba(31, 111, 235, 0.08);
   color: #1f6feb;
   font-size: 0.9rem;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 767px) {
-  .card {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+  .hero { padding: 20px; }
+  .card { padding: 18px; }
 }

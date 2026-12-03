@@ -9,7 +9,7 @@ export const GET_USERS = gql`
         avatarDataBase64
         isSubscribed
         isSubscription
-        activeBookCount
+        completedBookCount
         bookOpinionCount
       }
       totalCount

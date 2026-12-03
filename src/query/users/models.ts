@@ -23,6 +23,6 @@ export type GetUsersItem = {
   avatarDataBase64: string | null;
   isSubscriber: boolean;
   isSubscription: boolean;
-  activeBookCount: number;
+  completedBookCount: number;
   bookOpinionCount: number;
 };

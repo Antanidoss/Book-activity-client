@@ -90,3 +90,12 @@ it('shows reader images and a fallback for missing avatars', async () => {
   expect((await screen.findByRole('img', { name: 'First' }) as HTMLImageElement).src).toBe('data:image/png;base64,AQID');
   expect(screen.getByText('Default avatar')).toBeTruthy();
 });
+
+it('shows the number of completed books', async () => {
+  mocks.get.mockResolvedValue({ data: { users: { totalCount: 1, items: [
+    { id: '1', userName: 'Reader', completedBookCount: 2, activeBookCount: 3, bookOpinionCount: 0 },
+  ] } } });
+  render(<AllUsers />);
+  expect(await screen.findByText('2 books read')).toBeTruthy();
+  expect(screen.queryByText('3 active books')).toBeNull();
+});
