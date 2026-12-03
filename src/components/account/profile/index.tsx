@@ -1,11 +1,11 @@
 import { translate, useLanguage } from 'app/language';
-import { Avatar, Button, Card, Image, Space, Typography } from 'antd';
-import React, { useCallback, useEffect, useState } from 'react';
-import { UserOutlined } from '@ant-design/icons';
+import { Avatar, Button, Card, Image, Space, Typography, message } from 'antd';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { EditOutlined, UserOutlined } from '@ant-design/icons';
 import BookNotes from './bookNotes/BookNotes';
 import { useQuery } from '../../../hoc/useQuery';
 import { activeBooksStatisticApi, userApi, ActiveBooksStatistic, isBadStatusCode } from 'api';
-import { userSelectors, useAppSelector } from 'store';
+import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
 import { useLazyQuery } from '@apollo/client';
 import { GetUserProfile } from 'query/users/models';
 import { GetLastBookNotesType, GET_USER_PROFILE, GET_LAST_BOOK_NOTES } from 'query';
@@ -22,6 +22,10 @@ const Profile: React.FC = () => {
   useLanguage();
   const query = useQuery();
   const currentUser = useAppSelector(userSelectors.curUser);
+  const dispatch = useAppDispatch();
+  const avatarInput = useRef<HTMLInputElement>(null);
+  const [avatarLoading, setAvatarLoading] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const [followList, setFollowList] = useState<'followers' | 'following'>();
   const [loading, setLoading] = useState(true);
@@ -114,6 +118,32 @@ const Profile: React.FC = () => {
     [userProfile],
   );
 
+  const changeAvatar = async (file?: File) => {
+    if (!file || !userProfile || !currentUser) return;
+    if (!file.type.startsWith('image/') || file.size === 0 || file.size > 5 * 1024 * 1024) {
+      message.error(translate('Please select an image up to 5 MB'));
+      return;
+    }
+    setAvatarLoading(true);
+    try {
+      const image = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      const res = await userApi.updateUser(userProfile.userById.userName, userProfile.userById.description, file);
+      if (isBadStatusCode(res.status)) throw new Error();
+      setUserProfile(previous => previous ? { ...previous, userById: { ...previous.userById, avatarDataBase64: image } } : previous);
+      dispatch(setCurrentUser({ ...currentUser, avatarImage: image }));
+      message.success(translate('Profile changes have been saved successfully'), 6);
+    } catch {
+      message.error(translate('The profile could not be changed'), 6);
+    } finally {
+      setAvatarLoading(false);
+    }
+  };
+
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
     return (
@@ -139,9 +169,15 @@ const Profile: React.FC = () => {
             <Avatar size={170} icon={<UserOutlined />} className={styles.avatar} />
           )}
 
-          <Title level={2} style={{ marginBottom: 8 }}>
-            {profile?.userName}
-          </Title>
+          {currentUser?.id === profile?.id && <>
+            <input ref={avatarInput} type="file" accept="image/*" hidden onChange={e => { void changeAvatar(e.target.files?.[0]); e.target.value = ''; }} />
+            <Button type="text" icon={<EditOutlined />} aria-label={translate("Edit avatar")} loading={avatarLoading} disabled={editing} onClick={() => avatarInput.current?.click()} />
+          </>}
+
+          <div className={styles.nameRow}>
+            <Title level={2} style={{ marginBottom: 8 }}>{profile?.userName}</Title>
+            {profile && currentUser?.id === profile.id && <EditProfile field="userName" userName={profile.userName} description={profile.description} onEditProfile={onEditProfile} disabled={editing || avatarLoading} onEditing={setEditing} />}
+          </div>
           <Paragraph>{profile?.description || translate("This reader has not added a bio yet.")}</Paragraph>
 
           <div className={styles.stats}>
@@ -154,18 +190,12 @@ const Profile: React.FC = () => {
           </div>
 
           <div style={{ marginTop: 20 }}>
-            {currentUser?.id === profile?.id ? (
-              <EditProfile
-                userName={profile!.userName}
-                description={profile!.description}
-                onEditProfile={onEditProfile}
-              />
-            ) : (
+            {profile && currentUser?.id !== profile.id && (
               <SubUnsubButton
-                userId={profile!.id}
+                userId={profile.id}
                 unsubscribeUser={(userId) => changeSubscription(userId, false)}
                 subscribeToUser={(userId) => changeSubscription(userId, true)}
-                isSubscription={profile!.isSubscribed}
+                isSubscription={profile.isSubscribed}
               />
             )}
           </div>
@@ -193,7 +223,7 @@ const Profile: React.FC = () => {
       )}
 
       <Card className={`page-card ${styles.aboutCard}`}>
-        <AboutMe aboutMe={profile?.description} />
+        <AboutMe aboutMe={profile?.description} edit={profile && currentUser?.id === profile.id ? <EditProfile field="description" userName={profile.userName} description={profile.description} onEditProfile={onEditProfile} disabled={editing || avatarLoading} onEditing={setEditing} /> : undefined} />
       </Card>
 
       <Card className={`page-card ${styles.notesCard}`}>

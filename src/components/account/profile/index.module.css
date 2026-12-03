@@ -54,3 +54,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.nameRow {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}

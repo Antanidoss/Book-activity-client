@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   notes: vi.fn(),
   subscribe: vi.fn(),
   unsubscribe: vi.fn(),
+  update: vi.fn(),
+  dispatch: vi.fn(),
 }));
 vi.mock('@apollo/client', () => ({
   useLazyQuery: (query: string) => [query === 'profile' ? mocks.profile : mocks.notes],
@@ -16,10 +18,12 @@ vi.mock('query', () => ({ GET_USER_PROFILE: 'profile', GET_LAST_BOOK_NOTES: 'not
 vi.mock('store', () => ({
   userSelectors: { curUser: 'user', isAuthenticated: 'auth' },
   useAppSelector: (key: string) => (key === 'user' ? { id: 'me' } : true),
+  useAppDispatch: () => mocks.dispatch,
+  setCurrentUser: (user: unknown) => user,
 }));
 vi.mock('api', () => ({
   activeBooksStatisticApi: { getActiveBooksStatistic: async () => ({ data: {} }) },
-  userApi: { subscribeToUser: mocks.subscribe, unsubscribeUser: mocks.unsubscribe },
+  userApi: { subscribeToUser: mocks.subscribe, unsubscribeUser: mocks.unsubscribe, updateUser: mocks.update },
   isBadStatusCode: (status: number) => status > 204,
 }));
 vi.mock('commonComponents', async () => ({
@@ -27,7 +31,7 @@ vi.mock('commonComponents', async () => ({
   SubUnsubButton: (await import('../../common/SubUnsubButton')).SubUnsubButton,
 }));
 vi.mock('../../activeBooksStatistic/ReadingCalendarStatistic', () => ({ default: () => null }));
-vi.mock('./editProfile/EditProfile', () => ({ default: () => null }));
+vi.mock('./editProfile/EditProfile', () => ({ default: ({ field }: any) => <button>Edit {field}</button> }));
 vi.mock('./FollowUsers', () => ({ default: ({ list, onClose }: any) => <button onClick={onClose}>Opened {list}</button> }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
@@ -89,4 +93,19 @@ it('updates subscription state and follower count after successful writes only',
   fireEvent.click(screen.getByText('Opened followers'));
   fireEvent.click(screen.getByRole('button', { name: '0 following' }));
   expect(screen.getByText('Opened following')).toBeTruthy();
+});
+
+
+it('shows owner controls and uploads a new avatar without changing text', async () => {
+  mocks.profile.mockResolvedValue({ data: { userById: { id: 'me', userName: 'Jane', description: 'Bio', subscribersCount: 0, subscriptionsCount: 0, isSubscribed: false } } });
+  mocks.notes.mockResolvedValue({ data: { bookNotes: { items: [] } } });
+  mocks.update.mockResolvedValue({ status: 200 });
+  const view = render(<MemoryRouter initialEntries={['/profile']}><Profile /></MemoryRouter>);
+  await screen.findByText('Jane');
+  expect(screen.getByText('Edit userName')).toBeTruthy();
+  expect(screen.getByText('Edit description')).toBeTruthy();
+  const file = new File(['picture'], 'avatar.png', { type: 'image/png' });
+  fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledWith('Jane', 'Bio', file));
+  await vi.waitFor(() => expect(mocks.dispatch).toHaveBeenCalled());
 });

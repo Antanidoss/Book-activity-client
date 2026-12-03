@@ -51,10 +51,11 @@ export const userApi = {
   unsubscribeUser(userId: string) {
     return instanceAxios.delete(`/user/unsubscribe?unsubscribedUserId=${userId}`);
   },
-  updateUser(userName: string, description?: string) {
+  updateUser(userName: string, description?: string, avatarImage?: File) {
     const formData = new FormData();
     formData.append('name', userName);
     formData.append('description', description ?? '');
+    if (avatarImage) formData.append('avatarImage', avatarImage);
 
     return instanceAxios.put<ResponseType>('/user/update', formData);
   },
