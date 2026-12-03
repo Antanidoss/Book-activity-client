@@ -1,139 +1,52 @@
 import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
-import { Col, Tooltip } from 'antd';
+import { Col, Select, Tooltip } from 'antd';
 import date from 'date-and-time';
 import './styles.css';
 import { ActiveBooksStatistic } from 'api';
 import StatisticsPerDay from './StatisticsPerDay';
 
-const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({
-  statistic,
-  userId,
-}) => {
+const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({ statistic, userId }) => {
   useLanguage();
-  const [curDaySelected, setCurDaySelected] = useState('');
-  const [showStatisticsPerDay, setShowStatisticsPerDay] = useState(false);
-
-  const createCalendarStatistics = () => {
-    const result: Array<JSX.Element> = [];
-    const rowCount = 7;
-
-    const now = new Date();
-    const currentDate = new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    for (let i = 0; i < rowCount; i++) {
-      result.push(
-        <tr key={i} style={{ height: '10px' }}>
-          {createRowStatistics(new Date(currentDate))}
-        </tr>,
-      );
-
-      currentDate.setDate(currentDate.getDate() - 1);
-    }
-
-    return result.reverse();
-  };
-
-  const createRowStatistics = (currentDate: Date) => {
-    const rowStatistics: Array<JSX.Element> = [];
-    let progress: { date: string; progress: number } | undefined;
-    let formatDate: string;
-
-    for (let j = 0; j < 52; j++) {
-      formatDate = date.format(currentDate, 'DD-MM-YYYY');
-      progress = statistic.readingProgressCalendar?.find((n) => n.date === formatDate);
-
-      const dayLabel = document.documentElement.lang === 'ru'
-        ? currentDate.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' })
-        : currentDate.toDateString();
-      let tooltipTitle: string;
-      let backgroundColor: string;
-
-      if (progress === undefined) {
-        tooltipTitle = `${translate('No reading progress on')} ${dayLabel}`;
-        backgroundColor = '#ebedf0';
-      } else {
-        tooltipTitle = `${progress.progress.toFixed(1)} ${translate('percentage points on')} ${dayLabel}`;
-        backgroundColor = '#4096ff';
-      }
-
-      const formatDateForDayStatistic = date.format(currentDate, 'MM.DD.YYYY');
-
-      rowStatistics.unshift(
-        <Tooltip key={formatDate} title={tooltipTitle}>
-          <td
-            key={formatDate}
-            data-date={formatDate}
-            tabIndex={-1}
-            onClick={() => onClickDayStatistics(formatDateForDayStatistic)}
-            className="calendarReading-day"
-            style={{ backgroundColor: backgroundColor }}
-          />
-        </Tooltip>,
-      );
-
-      currentDate.setDate(currentDate.getDate() - 7);
-    }
-
-    return rowStatistics;
-  };
-
-  const createMonthsLabels = () => {
-    const result: Array<JSX.Element> = [];
-    let colSpan: number;
-    const now = new Date();
-    const currentDate = new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    const monthsCount = 12;
-
-    for (let i = monthsCount - 1; i >= 0; i--) {
-      colSpan = i < 4 ? 5 : 4;
-
-      result.push(
-        <td key={i} colSpan={colSpan} style={{ position: 'relative' }}>
-          <span>{getMonthStrByNumber(date.addMonths(currentDate, -i).getMonth())}</span>
-          <span aria-hidden style={{ position: 'absolute', top: '0' }} />
-        </td>,
-      );
-    }
-
-    return result;
-  };
-
-  const onClickDayStatistics = (day: string) => {
-    setCurDaySelected(day);
-    setShowStatisticsPerDay(!showStatisticsPerDay);
-  };
-
-  const getMonthStrByNumber = (monthNumber: number) =>
-    translate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][monthNumber]);
-
-  return (
-    <>
-      <Col style={{ textAlign: 'center', overflowX: 'auto' }}>
-        <div style={{ width: '100%', maxWidth: '1000px', margin: '0 auto' }}>
-          <div style={{ textAlign: 'left', paddingBottom: '10px' }}>
-            {(statistic.progressPerYear ?? 0).toFixed(1)} {translate('percentage points read in the last year')}
-          </div>
-          <table id="calendarStatistics-table">
-            <thead>
-              <tr style={{ height: '13px' }}>
-                {createMonthsLabels()}
-              </tr>
-            </thead>
-            <tbody>{createCalendarStatistics()}</tbody>
-          </table>
-        </div>
-      </Col>
-
-      <StatisticsPerDay
-        day={curDaySelected}
-        show={showStatisticsPerDay}
-        userId={userId}
-        onClose={() => {
-          setShowStatisticsPerDay(false);
-        }}
-      />
-    </>
-  );
+  const now = new Date();
+  const currentYear = now.getUTCFullYear();
+  const [year, setYear] = useState(currentYear);
+  const [day, setDay] = useState('');
+  const firstYear = Math.min(currentYear - 9, ...(statistic.readingProgressCalendar ?? []).map(item => Number(item.date.slice(-4))).filter(value => Number.isInteger(value) && value > 0 && value <= currentYear));
+  const years = Array.from({ length: currentYear - firstYear + 1 }, (_, i) => currentYear - i);
+  const progress = new Map((statistic.readingProgressCalendar ?? []).map(item => [item.date, item.progress]));
+  const start = new Date(Date.UTC(year, 0, 1));
+  const offset = (start.getUTCDay() + 6) % 7;
+  const days = (Date.UTC(year + 1, 0, 1) - start.getTime()) / 86400000;
+  const weeks = Math.ceil((offset + days) / 7);
+  const total = (statistic.readingProgressCalendar ?? []).filter(item => item.date.endsWith(`-${year}`)).reduce((sum, item) => sum + item.progress, 0);
+  const months = Array.from({ length: 12 }, (_, month) => translate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month]));
+  return <>
+    <Col style={{ textAlign: 'center', overflowX: 'auto' }}>
+      <div style={{ width: '100%', maxWidth: '1000px', margin: '0 auto', textAlign: 'left' }}>
+        <label htmlFor="calendar-year">{translate('Year')}</label>{' '}
+        <Select id="calendar-year" aria-label={translate('Year')} value={year} onChange={setYear} options={years.map(value => ({ value, label: String(value) }))} />
+        <div style={{ padding: '10px 0' }}>{total.toFixed(1)} {translate('percentage points in the selected year')}</div>
+        <table id="calendarStatistics-table"><thead><tr>{Array.from({ length: weeks }, (_, week) => {
+          const first = Math.max(0, week * 7 - offset);
+          const last = Math.min(days - 1, week * 7 + 6 - offset);
+          const firstDate = new Date(start.getTime() + first * 86400000);
+          const lastDate = new Date(start.getTime() + last * 86400000);
+          const month = firstDate.getUTCDate() === 1 ? firstDate.getUTCMonth() : lastDate.getUTCDate() <= 7 ? lastDate.getUTCMonth() : -1;
+          return <td key={week}>{month >= 0 ? months[month] : ''}</td>;
+        })}</tr></thead><tbody>{Array.from({ length: 7 }, (_, weekday) => <tr key={weekday} style={{ height: 10 }}>{Array.from({ length: weeks }, (_, week) => {
+          const index = week * 7 + weekday - offset;
+          if (index < 0 || index >= days) return <td key={week} />;
+          const value = new Date(start.getTime() + index * 86400000);
+          const localDate = new Date(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+          const key = date.format(localDate, 'DD-MM-YYYY');
+          const amount = progress.get(key);
+          const label = `${localDate.toLocaleDateString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US')}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
+          return <Tooltip key={week} title={label}><td className="calendarReading-day" data-date={key} style={{ backgroundColor: amount === undefined ? '#ebedf0' : '#4096ff' }}><button type="button" aria-label={label} onClick={() => setDay(date.format(localDate, 'MM.DD.YYYY'))} style={{ width: '100%', height: '100%', minHeight: 10, border: 0, padding: 0, background: 'transparent', cursor: 'pointer' }} /></td></Tooltip>;
+        })}</tr>)}</tbody></table>
+      </div>
+    </Col>
+    <StatisticsPerDay day={day} show={!!day} userId={userId} onClose={() => setDay('')} />
+  </>;
 };
-
 export default ReadingCalendarStatistic;

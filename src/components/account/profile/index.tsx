@@ -209,7 +209,7 @@ const Profile: React.FC = () => {
               statistic={activeBooksStatistic as ActiveBooksStatistic}
               userId={profile?.id}
             />
-            <DetailedStatistics key={profile?.id} statistic={activeBooksStatistic as ActiveBooksStatistic} />
+            <DetailedStatistics key={profile?.id} statistic={activeBooksStatistic as ActiveBooksStatistic} userId={profile?.id} isOwner={currentUser?.id === profile?.id} />
           </Space>
         </Card>
       </div>

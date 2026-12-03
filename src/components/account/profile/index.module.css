@@ -7,6 +7,7 @@
 .hero {
   display: grid;
   grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+  align-items: start;
   gap: 24px;
 }
 

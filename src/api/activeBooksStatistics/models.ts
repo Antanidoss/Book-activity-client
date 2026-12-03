@@ -1,5 +1,5 @@
 export type ActiveBooksStatistic = {
-  books?: Array<{ bookId: string; bookTitle: string; progress: number; countPagesRead: number; activeDays: number }>;
+  books?: Array<{ bookId: string; bookTitle: string; activeBookId: string; readingPercentage: number; dailyProgress: Array<{date: string; progress: number}>; progress: number; countPagesRead: number; activeDays: number }>;
   readingCalendar?: Array<NumberOfPagesReadPerDay>;
   readingProgressCalendar?: Array<{ date: string; progress: number }>;
   averageProgressPerDay?: number;
