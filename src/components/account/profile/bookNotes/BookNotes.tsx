@@ -33,11 +33,13 @@ const BookNotes: React.FC<{ getLastBookNotes: GetLastBookNotesType }> = (props) 
                 height: '100%',
                 borderRadius: 22,
                 borderColor: 'rgba(16, 37, 66, 0.08)',
+                backgroundColor: quoteStyle.backgroundColor,
+                borderLeft: quoteStyle.borderLeft,
               }}
               title={<Link to={`/book?bookId=${n.activeBook.book.id}`}>{n.activeBook.book.title}</Link>}
             >
               <Paragraph
-                style={{ ...quoteStyle, marginBottom: 0 }}
+                style={{ ...quoteStyle, backgroundColor: 'transparent', border: 0, padding: 0, marginBottom: 0 }}
               >
                 {n.note}
               </Paragraph>
