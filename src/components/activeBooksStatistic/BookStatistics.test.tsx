@@ -28,3 +28,9 @@ it('does not load or show private notes for another reader', () => {
   expect(screen.queryByText(/Notes:/)).toBeNull();
   expect(readerApi.notes).not.toHaveBeenCalled();
 });
+it('handles an older statistics response without book detail fields', () => {
+  vi.mocked(readerApi.notes).mockClear();
+  render(<BookStatistics book={{ bookId: 'book' }} userId="user" isOwner />);
+  expect(screen.getByText('Book details are unavailable. Update and restart the server.')).toBeTruthy();
+  expect(readerApi.notes).not.toHaveBeenCalled();
+});

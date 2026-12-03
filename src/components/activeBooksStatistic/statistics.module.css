@@ -1,0 +1,22 @@
+.statisticsContent { display: grid; gap: 24px; }
+.section { min-width: 0; }
+.sectionTitle { margin: 0 0 4px; color: #172b4d; font-size: 16px; }
+.description { margin: 0 0 12px; color: #687994; line-height: 1.5; }
+.chart { height: 230px; width: 100%; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.metric { padding: 16px; background: #f4f7fc; border: 1px solid #e4ebf5; border-radius: 12px; }
+.metricLabel { color: #62738c; font-size: 12px; line-height: 1.4; }
+.metricValue { margin-top: 6px; color: #1f6feb; font-size: 24px; font-weight: 700; line-height: 1.15; }
+.metricUnit { color: #62738c; font-size: 12px; }
+.bookSection { padding: 20px; background: #f7f9fd; border: 1px solid #e4ebf5; border-radius: 14px; }
+.bookSelect { display: block; width: min(100%, 380px); margin: 10px 0 0; }
+.bookStats { display: grid; gap: 16px; margin-top: 20px; }
+.bookSummary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.bookMetric { min-width: 0; padding: 14px; border: 1px solid #e4ebf5; border-radius: 10px; background: white; }
+.bookMetric p { margin: 0; }
+.bookMetric button { padding-left: 0; height: auto; margin-top: 5px; }
+.bookProgress { margin: 10px 0 0; }
+.chartPanel { padding: 16px; border: 1px solid #e4ebf5; border-radius: 12px; background: white; min-width: 0; }
+.dataTable { width: 100%; border-collapse: collapse; text-align: left; }
+.dataTable th, .dataTable td { padding: 6px 10px; border-bottom: 1px solid #e9eef6; }
+@media (max-width: 600px) { .metrics { grid-template-columns: 1fr; } .bookSection { padding: 14px; } }

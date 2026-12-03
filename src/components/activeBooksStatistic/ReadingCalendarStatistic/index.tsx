@@ -36,13 +36,13 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
           return <td key={week}>{month >= 0 ? months[month] : ''}</td>;
         })}</tr></thead><tbody>{Array.from({ length: 7 }, (_, weekday) => <tr key={weekday} style={{ height: 10 }}>{Array.from({ length: weeks }, (_, week) => {
           const index = week * 7 + weekday - offset;
-          if (index < 0 || index >= days) return <td key={week} />;
+          if (index < 0 || index >= days) return <td key={week} className="calendarReading-empty" aria-hidden="true" />;
           const value = new Date(start.getTime() + index * 86400000);
           const localDate = new Date(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
           const key = date.format(localDate, 'DD-MM-YYYY');
           const amount = progress.get(key);
           const label = `${localDate.toLocaleDateString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US')}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
-          return <Tooltip key={week} title={label}><td className="calendarReading-day" data-date={key} style={{ backgroundColor: amount === undefined ? '#ebedf0' : '#4096ff' }}><button type="button" aria-label={label} onClick={() => setDay(date.format(localDate, 'MM.DD.YYYY'))} style={{ width: '100%', height: '100%', minHeight: 10, border: 0, padding: 0, background: 'transparent', cursor: 'pointer' }} /></td></Tooltip>;
+          return <Tooltip key={week} title={label}><td className="calendarReading-day" data-date={key} style={{ backgroundColor: amount === undefined ? '#ebedf0' : '#4096ff' }}><button className="calendarReading-button" type="button" aria-label={label} onClick={() => setDay(date.format(localDate, 'MM.DD.YYYY'))} /></td></Tooltip>;
         })}</tr>)}</tbody></table>
       </div>
     </Col>

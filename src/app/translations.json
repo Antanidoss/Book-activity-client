@@ -377,5 +377,6 @@
   "Hide review": "Скрыть отзыв",
   "Could not load review.": "Не удалось загрузить отзыв.",
   "Reading by day": "Чтение по дням",
-  "No recorded progress for this book.": "По этой книге пока нет записей о прогрессе."
+  "No recorded progress for this book.": "По этой книге пока нет записей о прогрессе.",
+  "Book details are unavailable. Update and restart the server.": "Статистика книги недоступна. Обновите и перезапустите сервер."
 }
