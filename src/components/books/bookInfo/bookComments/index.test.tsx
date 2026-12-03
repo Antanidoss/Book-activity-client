@@ -164,3 +164,9 @@ it('shows an image when present and a default avatar when absent', async () => {
   expect((screen.getByRole('img', { name: 'avatar' }) as HTMLImageElement).src).toBe('data:image/png;base64,AQID');
   expect(screen.getByText('Default avatar')).toBeTruthy();
 });
+
+it('shows an empty reviews message when the book has no reviews', async () => {
+  mocks.get.mockResolvedValue({ data: { bookOpinions: { items: [], totalCount: 0 } } });
+  render(<BookComments bookId="book" />);
+  expect(await screen.findByText('No reviews yet.')).toBeTruthy();
+});

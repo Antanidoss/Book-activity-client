@@ -125,7 +125,7 @@ const AllUser: React.FC = () => {
                   </Link>
                   <div className={styles.chips}>
                     <span className={styles.chip}>
-                      <BookOutlined /> {user.activeBookCount}{' '}{translate("active books")}
+                      <BookOutlined /> {user.completedBookCount}{' '}{translate("books read")}
                     </span>
                     <span className={styles.chip}>
                       <CommentOutlined /> {user.bookOpinionCount}{' '}{translate("reviews")}

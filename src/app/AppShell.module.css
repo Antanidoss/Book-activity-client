@@ -98,6 +98,7 @@
 
 @media (max-width: 767px) {
   .header {
+    flex-wrap: wrap;
     margin: 12px;
     padding: 14px 16px;
     border-radius: 20px;
@@ -114,6 +115,8 @@
   .pageContent {
     padding: 0 12px 20px;
   }
+
+  .headerActions { margin-left: auto; }
 }
 
 .headerActions { display: flex; align-items: center; gap: 8px; }
