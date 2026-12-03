@@ -6,8 +6,6 @@ export const GET_LAST_BOOK_NOTES = gql`
       items {
         id
         note
-        noteColor
-        noteTextColor
         activeBook {
           book {
             id

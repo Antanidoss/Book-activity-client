@@ -3,8 +3,6 @@ export type GetLastBookNotesType = {
     items: Array<{
       id: string;
       note: string;
-      noteColor: string;
-      noteTextColor: string;
       activeBook: {
         book: {
           id: string;

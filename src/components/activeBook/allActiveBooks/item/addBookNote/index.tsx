@@ -1,8 +1,7 @@
 import { translate, useLanguage } from 'app/language';
 import React, { ReactNode, useEffect, useRef, useState } from 'react';
-import { Button, ColorPicker, Form, Modal, Row, Typography, UploadFile, message } from 'antd';
+import { Button, Form, Modal, Row, Typography, UploadFile, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
-import { Color } from 'antd/es/color-picker';
 import type { UploadChangeParam } from 'antd/es/upload';
 import { bookNoteApi, ocrApi } from 'api';
 import { UploadImage } from 'commonComponents';
@@ -18,8 +17,6 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
 }) => {
   useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [selectedColor, setSelectedColor] = useState('#FFFFFF');
-  const [selectedTextColor, setSelectedTextColor] = useState('#000000');
   const [form] = Form.useForm();
   const [addNoteButtonLoading, setAddNoteButtonLoading] = useState(false);
   const ocrVersion = useRef(0);
@@ -44,7 +41,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
     setAddNoteButtonLoading(true);
 
     bookNoteApi
-      .addBookNote(activeBookId, addBookNote.note, selectedColor, selectedTextColor)
+      .addBookNote(activeBookId, addBookNote.note)
       .then((isSuccess) => {
         if (isSuccess.status >= 200 && isSuccess.status < 300 && isSuccess.data?.success !== false) {
           setIsModalVisible(false);
@@ -55,14 +52,6 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
         }
       }).catch(() => message.error(translate("Failed to add note. Try again"), 6))
       .finally(() => setAddNoteButtonLoading(false));
-  };
-
-  const onSelectColor = (color: Color) => {
-    setSelectedColor(color.toHexString());
-  };
-
-  const onSelectTextColor = (color: Color) => {
-    setSelectedTextColor(color.toHexString());
   };
 
   const onSelectImage = (fileInfo: UploadChangeParam<UploadFile>) => {
@@ -103,25 +92,14 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
         <Form
           id="addBookNoteForm"
           form={form}
-          initialValues={{ 
-            [ADD_BOOK_NOTE_FIELD_NAMES.COLOR]: selectedColor, 
-            [ADD_BOOK_NOTE_FIELD_NAMES.TEXT_COLOR]: selectedTextColor
-          }}
         >
           <Paragraph>
-            {publicQuote ? translate("This quote will be visible to other users.") : translate("Capture a quick note, tune the colors, or extract text from an uploaded image using OCR.")}
+            {publicQuote ? translate("This quote will be visible to other users.") : translate("Capture a quick note or extract text from an uploaded image using OCR.")}
           </Paragraph>
           <Row>
-            <Form.Item label={translate("Note color")} name={ADD_BOOK_NOTE_FIELD_NAMES.COLOR}>
-              <ColorPicker onChangeComplete={onSelectColor} />
-            </Form.Item>
-            <Form.Item style={{ marginLeft: '30px' }} label={translate("Text color")} name="textColor">
-              <ColorPicker onChangeComplete={onSelectTextColor} />
-            </Form.Item>
             <UploadImage
               showUploadImage={false}
               fieldName={ADD_BOOK_NOTE_FIELD_NAMES.IMAGE}
-              style={{ marginLeft: '50px' }}
               onChange={onSelectImage}
             />
           </Row>
@@ -129,8 +107,6 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
             <TextArea
               onChange={() => { ocrVersion.current++; }}
               style={{
-                backgroundColor: selectedColor,
-                color: selectedTextColor,
                 maxHeight: '700px',
               }}
               autoSize

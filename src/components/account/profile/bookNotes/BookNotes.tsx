@@ -3,6 +3,7 @@ import React from 'react';
 import { Card, Col, Empty, Row, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import { GetLastBookNotesType } from 'query';
+import { quoteStyle } from 'components/common/quoteStyle';
 
 const { Paragraph, Title } = Typography;
 
@@ -36,18 +37,9 @@ const BookNotes: React.FC<{ getLastBookNotes: GetLastBookNotesType }> = (props) 
               title={<Link to={`/book?bookId=${n.activeBook.book.id}`}>{n.activeBook.book.title}</Link>}
             >
               <Paragraph
-                style={{
-                  marginBottom: 0,
-                  minHeight: 180,
-                  padding: 18,
-                  borderRadius: 18,
-                  backgroundColor: n.noteColor,
-                  color: n.noteTextColor,
-                  whiteSpace: 'pre-line',
-                  fontSize: '1rem',
-                }}
+                style={{ ...quoteStyle, marginBottom: 0 }}
               >
-                "{n.note}"
+                {n.note}
               </Paragraph>
             </Card>
           </Col>
