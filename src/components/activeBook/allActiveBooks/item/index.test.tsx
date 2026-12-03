@@ -12,7 +12,8 @@ afterEach(cleanup);
 test('shows percentage without page controls for an EPUB with no page count', () => {
   const book = { id: 'id', totalNumberPages: null, numberPagesRead: 0, readingFraction: .35, book: { id: 'b', title: 'An EPUB', imageDataBase64: '', averageRating: 0, hasOpinion: false, bookOpinionCount: 0 } };
   render(<MemoryRouter><ActiveBookForList activeBook={book} onRemoveActiveBook={() => {}} /></MemoryRouter>);
-  expect(screen.getByText('35% read')).toBeTruthy();
+  expect(screen.getAllByText('35%')).toHaveLength(1);
+  expect(screen.queryByText('35% read')).toBeNull();
   expect(screen.queryByText('Update progress')).toBeNull();
   expect(screen.queryByText(/pages read/)).toBeNull();
 });
