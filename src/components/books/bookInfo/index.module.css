@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .hero {
@@ -52,5 +54,23 @@
 @media (max-width: 991px) {
   .hero {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .page :global(.ant-card-body) {
+    padding: 16px;
+  }
+
+  .description {
+    padding: 0;
+  }
+
+  .hero :global(.ant-space-item) {
+    min-width: 0;
+  }
+
+  .coverWrap {
+    padding: 12px;
   }
 }

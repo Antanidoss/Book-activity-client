@@ -163,7 +163,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
         renderItem={(opinion) => (
           <List.Item key={opinion.key}>
             <List.Item.Meta avatar={opinion.avatar} title={opinion.title} />
-            {opinion.description}
+            <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{opinion.description}</p>
             <Space style={{ marginTop: 12 }} wrap>
               {opinion.grade}
               {opinion.likes}

@@ -170,3 +170,12 @@ it('shows an empty reviews message when the book has no reviews', async () => {
   render(<BookComments bookId="book" />);
   expect(await screen.findByText('No reviews yet.')).toBeTruthy();
 });
+
+it('places the review text in its own block before the rating and reactions', async () => {
+  mocks.get.mockResolvedValue({ data: { bookOpinions: { items: [opinion('A')], totalCount: 1 } } });
+  render(<BookComments bookId="book" />);
+  const review = await screen.findByText('Review A');
+  const like = screen.getByRole('button', { name: 'Like 0' });
+  expect(review.tagName).toBe('P');
+  expect(review.compareDocumentPosition(like) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
