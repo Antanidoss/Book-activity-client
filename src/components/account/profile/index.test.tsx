@@ -31,12 +31,14 @@ vi.mock('commonComponents', async () => ({
   CustomSpin: () => <div>Loading</div>,
   SubUnsubButton: (await import('../../common/SubUnsubButton')).SubUnsubButton,
 }));
+vi.mock('../../activeBooksStatistic/DetailedStatistics', () => ({ default: () => null }));
 vi.mock('../../activeBooksStatistic/ReadingCalendarStatistic', () => ({ default: () => null }));
 vi.mock('./editProfile/EditProfile', () => ({ default: ({ field }: any) => <button>Edit {field}</button> }));
 vi.mock('./FollowUsers', () => ({ default: ({ list, onClose }: any) => <button onClick={onClose}>Opened {list}</button> }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   return {
+    Upload: Object.assign(({ children, beforeUpload }: any) => <div><input type="file" onChange={e => beforeUpload(e.target.files?.[0])} />{children}</div>, { LIST_IGNORE: 'ignore' }),
     Avatar: Box,
     Image: Box,
     Card: Box,

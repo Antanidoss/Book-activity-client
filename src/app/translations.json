@@ -357,5 +357,6 @@
   "Recorded pages:": "Зафиксировано страниц:",
   "Active days:": "Дней чтения:",
   "No active or completed books yet.": "Пока нет активных или прочитанных книг.",
-  "Show chart data": "Показать данные графика"
+  "Show chart data": "Показать данные графика",
+  "Progress is measured in percentage points: each update adds the increase in the percentage of a book read. Progress across books is added together, so totals can exceed 100.": "Прогресс измеряется в процентных пунктах: каждое обновление добавляет изменение процента прочитанного в книге. Прогресс по разным книгам складывается, поэтому сумма может превышать 100."
 }

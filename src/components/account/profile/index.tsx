@@ -1,6 +1,6 @@
 import { translate, useLanguage } from 'app/language';
-import { Avatar, Button, Card, Image, Space, Typography, message } from 'antd';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 'antd';
+import React, { useCallback, useEffect, useState } from 'react';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
 import Quotes from 'components/common/Quotes';
 import { useQuery } from '../../../hoc/useQuery';
@@ -24,7 +24,6 @@ const Profile: React.FC = () => {
   const query = useQuery();
   const currentUser = useAppSelector(userSelectors.curUser);
   const dispatch = useAppDispatch();
-  const avatarInput = useRef<HTMLInputElement>(null);
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -165,8 +164,9 @@ const Profile: React.FC = () => {
           )}
 
           {currentUser?.id === profile?.id && <>
-            <input ref={avatarInput} type="file" accept="image/*" hidden onChange={e => { void changeAvatar(e.target.files?.[0]); e.target.value = ''; }} />
-            <Button type="text" icon={<EditOutlined />} aria-label={translate("Edit avatar")} loading={avatarLoading} disabled={editing} onClick={() => avatarInput.current?.click()} />
+            <Upload accept="image/*" showUploadList={false} disabled={editing || avatarLoading} beforeUpload={file => { void changeAvatar(file); return Upload.LIST_IGNORE; }}>
+              <Button type="text" icon={<EditOutlined />} aria-label={translate("Edit avatar")} loading={avatarLoading} disabled={editing} />
+            </Upload>
           </>}
 
           <div className={styles.nameRow}>
