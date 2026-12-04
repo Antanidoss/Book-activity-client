@@ -1,10 +1,8 @@
 import { translate, useLanguage } from 'app/language';
-import React, { ReactNode, useEffect, useRef, useState } from 'react';
-import { Button, Form, Modal, Row, Typography, UploadFile, message } from 'antd';
+import React, { ReactNode, useState } from 'react';
+import { Button, Form, Modal, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
-import type { UploadChangeParam } from 'antd/es/upload';
-import { bookNoteApi, ocrApi } from 'api';
-import { UploadImage } from 'commonComponents';
+import { bookNoteApi } from 'api';
 import { ADD_BOOK_NOTE_FIELD_NAMES } from './constants';
 
 const { Paragraph } = Typography;
@@ -19,16 +17,13 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
   const [addNoteButtonLoading, setAddNoteButtonLoading] = useState(false);
-  const ocrVersion = useRef(0);
-  useEffect(() => () => { ocrVersion.current++; }, []);
 
   const showModal = () => {
-    if (initialText !== undefined && !form.getFieldValue('note')) form.setFieldValue('note', initialText);
+    if (initialText !== undefined) form.setFieldValue('note', initialText);
     setIsModalVisible(true);
   };
 
   const handleCancel = () => {
-    ocrVersion.current++;
     setIsModalVisible(false);
   };
 
@@ -37,7 +32,6 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
   };
 
   const handleSubmit = (addBookNote: AddBookNoteType) => {
-    ocrVersion.current++;
     setAddNoteButtonLoading(true);
 
     bookNoteApi
@@ -52,15 +46,6 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
         }
       }).catch(() => message.error(translate("Failed to add note. Try again"), 6))
       .finally(() => setAddNoteButtonLoading(false));
-  };
-
-  const onSelectImage = (fileInfo: UploadChangeParam<UploadFile>) => {
-    const version = ++ocrVersion.current;
-    ocrApi.getTextOnImage(fileInfo).then((d) => {
-      if (d.success && version === ocrVersion.current) {
-        form.setFieldValue('note', d.result);
-      }
-    }).catch(() => { /* The API interceptor reports the failure; keep the draft. */ });
   };
 
   return (
@@ -94,18 +79,11 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
           form={form}
         >
           <Paragraph>
-            {publicQuote ? translate("This quote will be visible to other users.") : translate("Capture a quick note or extract text from an uploaded image using OCR.")}
+            {publicQuote ? translate("This quote will be visible to other users.") : translate("Add book note")}
           </Paragraph>
-          <Row>
-            <UploadImage
-              showUploadImage={false}
-              fieldName={ADD_BOOK_NOTE_FIELD_NAMES.IMAGE}
-              onChange={onSelectImage}
-            />
-          </Row>
           <Form.Item label={publicQuote ? translate("Quote") : translate("Note")} name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
             <TextArea
-              onChange={() => { ocrVersion.current++; }}
+              readOnly={publicQuote && initialText !== undefined}
               style={{
                 maxHeight: '700px',
               }}

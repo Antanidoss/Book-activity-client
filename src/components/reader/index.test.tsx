@@ -324,6 +324,8 @@ test('prefills a public quote with selected text', async () => {
   fireEvent.click(screen.getByLabelText('Selection actions'));
   fireEvent.click(screen.getByRole('button', { name: 'Publish a quote' }));
   expect(await screen.findByLabelText('Quote')).toHaveProperty('value', 'A public passage');
+  expect(screen.getByLabelText('Quote')).toHaveProperty('readOnly', true);
+  expect(document.querySelector('input[type=file]')).toBeNull();
   expect(screen.getByText('This quote will be visible to other users.')).toBeTruthy();
   mock.mockRestore();
 });
