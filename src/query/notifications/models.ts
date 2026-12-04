@@ -10,6 +10,6 @@ export type GetNotificationsItem = {
   description: string;
   fromUser?: {
     id: string;
-    avatarDataBase64?: string;
-  };
+    avatarDataBase64: string | null;
+  } | null;
 };

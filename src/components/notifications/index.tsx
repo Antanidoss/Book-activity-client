@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   Empty,
-  Image,
   List,
   Popover,
   Pagination,
@@ -14,7 +13,7 @@ import {
   Typography,
   notification,
 } from 'antd';
-import { BellOutlined, CloseOutlined } from '@ant-design/icons';
+import { BellOutlined, CloseOutlined, UserOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { notificationApi, isBadStatusCode } from 'api';
 import { GetNotifications, GetNotificationsItem, GET_NOTIFICATIONS } from 'query';
@@ -138,15 +137,11 @@ const Notifications: React.FC = () => {
           >
             <List.Item.Meta
               avatar={
-                <Link to={`/profile?userId=${item.fromUser?.id}`}>
-                  <Avatar>
-                    <Image
-                      preview={false}
-                      width={32}
-                      src={`data:image/png;base64,${item.fromUser?.avatarDataBase64}`}
-                    />
-                  </Avatar>
-                </Link>
+                item.fromUser ? (
+                  <Link to={`/profile?userId=${item.fromUser.id}`}>
+                    <Avatar src={item.fromUser.avatarDataBase64 ? `data:image/png;base64,${item.fromUser.avatarDataBase64}` : undefined} icon={<UserOutlined />} />
+                  </Link>
+                ) : <Avatar icon={<UserOutlined />} />
               }
               title={<Typography.Text strong>{translate("Reader update")}</Typography.Text>}
               description={translateNotification(item.description)}
