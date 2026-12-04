@@ -353,3 +353,6 @@ MigrationBackup/
 
 build/
 dist/
+test-results/
+playwright-report/
+coverage/

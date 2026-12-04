@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test';
+
+const pages = [
+  ['/books', 'Explore the library'],
+  ['/login', 'Welcome back'],
+  ['/registration', 'Create your reader profile'],
+  ['/activeBooks', 'Active reading flow'],
+  ['/users', 'Meet other readers'],
+  ['/book?bookId=00000000-0000-0000-0000-000000000001', 'Book not found.'],
+  ['/administration', 'Administration'],
+  ['/profile', 'Reader'],
+];
+
+for (const [path, heading] of pages) {
+  test(`${path} remains usable on mobile`, async ({ page }) => {
+    await page.route('**/user/getCurrentUser', route => route.fulfill({ json: { success: true, result: ['/login', '/registration'].includes(path) ? null : { id: '00000000-0000-0000-0000-000000000001', userName: 'Reader', roles: ['Admin'] } } }));
+    await page.route('**/graphql', route => route.fulfill({ json: { data: {
+      books: { items: [], totalCount: 0 }, activeBooks: { items: [], totalCount: 0 },
+      users: { items: [], totalCount: 0 }, notifications: { items: [], totalCount: 0 },
+      quotes: { items: [], totalCount: 0 }, bookNotes: { items: [] },
+      bookById: [], categories: { items: [], totalCount: 0 }, authors: { items: [], totalCount: 0 },
+      userById: { id: '00000000-0000-0000-0000-000000000001', userName: 'Reader', description: '', avatarDataBase64: null, subscribersCount: 0, subscriptionsCount: 0, isSubscribed: false, activeBooks: [] },
+    } } }));
+    await page.route('**/activeBookStatistic/getActiveBooksStatic**', route => route.fulfill({ json: { readingCalendar: [], readingProgressCalendar: [], books: [], averagePagesReadPerDay: 0, averagePagesReadPerWeek: 0, averagePagesReadPerMouth: 0, numberPagesReadPerYear: 0 } }));
+    await page.goto(path);
+    await expect(page.locator('main').getByText(heading).first()).toBeVisible({ timeout: 15000 });
+    const viewport = page.viewportSize().width;
+    for (const element of await page.locator('main button, main input, main a, main h1, main h2').all()) {
+      if (!await element.isVisible()) continue;
+      if (await element.evaluate(el => Boolean(el.closest('#calendarStatistics-table')))) continue;
+      const box = await element.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(-1);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport + 1);
+    }
+  });
+}
