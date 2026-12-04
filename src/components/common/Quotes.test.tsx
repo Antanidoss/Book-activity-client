@@ -4,14 +4,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn(), refetch: vi.fn(), query: vi.fn() }));
+const mocks = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn(), refetch: vi.fn(), query: vi.fn(), deleteQuote: vi.fn(), userId: 'u1' }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useQuery: (...args: unknown[]) => mocks.query(...args) }));
-vi.mock('store', () => ({ userSelectors: { isAuthenticated: 'auth' }, useAppSelector: () => true }));
-vi.mock('api', () => ({ bookNoteApi: { addLike: mocks.add, removeLike: mocks.remove }, isBadStatusCode: (status: number) => status >= 400 }));
+vi.mock('store', () => ({ userSelectors: { isAuthenticated: 'auth', userId: 'id' }, useAppSelector: (selector: string) => selector === 'auth' ? true : mocks.userId }));
+vi.mock('api', () => ({ bookNoteApi: { addLike: mocks.add, removeLike: mocks.remove, deleteQuote: mocks.deleteQuote }, isBadStatusCode: (status: number) => status >= 400 }));
 vi.mock('app/language', () => ({ translate: (text: string) => text, useLanguage: () => {} }));
 vi.mock('antd', () => {
   const List = Object.assign(({ dataSource, renderItem }: any) => <div>{dataSource.map(renderItem)}</div>, { Item: ({ children }: any) => <div>{children}</div> });
-  return { Button: ({ children, onClick, ...props }: any) => <button onClick={onClick} {...props}>{children}</button>, List, Pagination: ({ onChange }: any) => <button onClick={() => onChange(2)}>Next page</button>, Typography: { Title: ({ children }: any) => <h2>{children}</h2> } };
+  return { Modal: { confirm: (options: any) => options.onOk() }, Button: ({ children, onClick, ...props }: any) => <button onClick={onClick} {...props}>{children}</button>, List, Pagination: ({ onChange }: any) => <button onClick={() => onChange(2)}>Next page</button>, Typography: { Title: ({ children }: any) => <h2>{children}</h2> } };
 });
 import Quotes from './Quotes';
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -26,4 +26,27 @@ it('likes a quote and loads ten quotes per page', async () => {
   await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
   fireEvent.click(screen.getByText('Next page'));
   expect(mocks.query.mock.lastCall?.[1].variables).toMatchObject({ bookId: 'b1', skip: 10, take: 10 });
+});
+
+it('allows only the owner to delete a quote and reloads the list', async () => {
+  mocks.query.mockReturnValue({ data: { quotes: { totalCount: 1, items: [{ id: 'q1', note: 'Passage', userId: 'u1', userName: 'Reader', bookId: 'b1', bookTitle: 'Book', hasLike: false, likesCount: 0 }] } }, refetch: mocks.refetch });
+  mocks.deleteQuote.mockResolvedValue({ status: 200, data: { success: true } });
+  const view = render(<MemoryRouter><Quotes userId="u1" /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete quote' }));
+  await waitFor(() => expect(mocks.deleteQuote).toHaveBeenCalledWith('q1'));
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
+  mocks.userId = 'other';
+  view.rerender(<MemoryRouter><Quotes userId="u1" /></MemoryRouter>);
+  expect(screen.queryByRole('button', { name: 'Delete quote' })).toBeNull();
+  mocks.userId = 'u1';
+});
+
+it('keeps the list unchanged when deletion fails', async () => {
+  mocks.query.mockReturnValue({ data: { quotes: { totalCount: 1, items: [{ id: 'q1', note: 'Passage', userId: 'u1', userName: 'Reader', bookId: 'b1', bookTitle: 'Book', hasLike: false, likesCount: 0 }] } }, refetch: mocks.refetch });
+  mocks.deleteQuote.mockRejectedValue(new Error('failed'));
+  render(<MemoryRouter><Quotes userId="u1" /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete quote' }));
+  await waitFor(() => expect(mocks.deleteQuote).toHaveBeenCalled());
+  expect(mocks.refetch).not.toHaveBeenCalled();
+  expect(screen.getByText('Passage')).toBeTruthy();
 });

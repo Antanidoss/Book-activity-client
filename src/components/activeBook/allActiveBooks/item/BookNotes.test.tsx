@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock('components/common/DeleteQuote', () => ({ default: ({ id }: any) => <button>Delete {id}</button> }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useQuery: mocks.query }));
 vi.mock('antd', () => {
   const Search = ({ onSearch }: any) => <button onClick={() => onSearch('quote')}>Search</button>;
@@ -50,4 +51,14 @@ it('uses the same neutral style for previously colored quotes', () => {
   expect(first.style.backgroundColor).toBe(second.style.backgroundColor);
   expect(first.style.color).toBe(second.style.color);
   expect(first.style.backgroundColor).toBe('rgb(246, 243, 237)');
+});
+
+it('offers deletion only for published quotes in the active book', () => {
+  mocks.query.mockReturnValue({ data: { bookNotes: { items: [
+    { id: 'q1', note: 'Quote', isQuote: true }, { id: 'n1', note: 'Note', isQuote: false },
+  ], totalCount: 2 } }, loading: false });
+  render(<BookNotes activeBookId="book-id" />);
+  fireEvent.click(screen.getByText('View public posts'));
+  expect(screen.getByText('Delete q1')).toBeTruthy();
+  expect(screen.queryByText('Delete n1')).toBeNull();
 });

@@ -4,6 +4,7 @@ import { Button, List, Pagination, Typography } from 'antd';
 import { bookNoteApi, isBadStatusCode } from 'api';
 import { translate, useLanguage } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
+import DeleteQuote from 'components/common/DeleteQuote';
 import { quoteStyle } from 'components/common/quoteStyle';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -20,10 +21,11 @@ const GET_QUOTES = gql`
 
 type Quote = { id: string; note: string; bookId: string; bookTitle: string; userId: string; userName: string; likesCount: number; hasLike: boolean };
 
-export default function Quotes({ bookId, userId }: { bookId?: string; userId?: string }) {
+export default function Quotes({ bookId, userId, onDeleted }: { bookId?: string; userId?: string; onDeleted?: () => void }) {
   useLanguage();
   const navigate = useNavigate();
   const authenticated = useAppSelector(userSelectors.isAuthenticated);
+  const currentUserId = useAppSelector(userSelectors.userId);
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState<string[]>([]);
   const { data, loading, error, refetch } = useQuery<{ quotes: { items: Quote[]; totalCount: number } }>(GET_QUOTES, {
@@ -52,6 +54,11 @@ export default function Quotes({ bookId, userId }: { bookId?: string; userId?: s
             <Button aria-label={translate(quote.hasLike ? 'Remove like' : 'Like')} aria-pressed={quote.hasLike} disabled={pending.includes(quote.id)} onClick={() => void toggle(quote)}>
               {quote.hasLike ? <LikeTwoTone /> : <LikeOutlined />} {quote.likesCount}
             </Button>
+            {authenticated && currentUserId === quote.userId && <DeleteQuote id={quote.id} onDeleted={() => {
+              onDeleted?.();
+              if (page > 1 && data?.quotes.items.length === 1) setPage(page - 1);
+              else void refetch();
+            }} />}
           </div></List.Item>} />
         <Pagination hideOnSinglePage current={page} pageSize={10} total={data?.quotes.totalCount ?? 0} onChange={setPage} showSizeChanger={false} />
       </>}
