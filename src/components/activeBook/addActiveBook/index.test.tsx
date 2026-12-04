@@ -3,12 +3,12 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-const mocks = vi.hoisted(() => ({ create: vi.fn() }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), completed: vi.fn() }));
 vi.mock('store', () => ({ userSelectors: { isAuthenticated: () => true }, useAppSelector: () => true }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 import AddActiveBook from './index';
 afterEach(cleanup);
-beforeEach(() => { Object.defineProperty(window, 'matchMedia', { writable: true, value: () => ({ matches: false, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {} }) }); vi.clearAllMocks(); mocks.create.mockResolvedValue({ activeBookId: 'active-id' }); });
+beforeEach(() => { Object.defineProperty(window, 'matchMedia', { writable: true, value: () => ({ matches: false, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {} }) }); vi.clearAllMocks(); mocks.create.mockResolvedValue({ activeBookId: 'active-id' }); mocks.completed.mockResolvedValue({ activeBookId: 'active-id' }); });
 function open() { const done = vi.fn(); render(<MemoryRouter><AddActiveBook bookId="book-id" onAddActiveBookSuccess={done} /></MemoryRouter>); fireEvent.click(screen.getByText('Add to my books')); return done; }
 
 test.each(['book.pdf', 'book.epub'])('adds %s without page fields or automatic navigation', async name => {
@@ -52,4 +52,25 @@ test('shows the file upload flow in Russian', async () => {
   expect(screen.getByText('Выберите файл PDF или EPUB для добавления книги.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Файл книги' })).toBeTruthy();
   localStorage.removeItem('language'); document.documentElement.lang = 'en';
+});
+
+ test('adds an already read book without a file', async () => {
+  open();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
+  expect(await screen.findByText('Book added as read.')).toBeTruthy();
+  expect(mocks.completed).toHaveBeenCalledWith('book-id');
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+test('retries adding a read book after an error', async () => {
+  mocks.completed.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ activeBookId: 'active-id' });
+  open();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
+  expect(await screen.findByText('Could not add the book. Try again.')).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('button', { name: /Add book/ })).toHaveProperty('disabled', false));
+  fireEvent.click(screen.getByRole('button', { name: /Add book/ }));
+  expect(await screen.findByText('Book added as read.')).toBeTruthy();
 });
