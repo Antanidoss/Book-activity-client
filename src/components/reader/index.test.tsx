@@ -326,8 +326,16 @@ test('prefills a public quote with selected text', async () => {
   expect(await screen.findByLabelText('Quote')).toHaveProperty('value', 'A public passage');
   expect(screen.getByLabelText('Quote')).toHaveProperty('readOnly', true);
   expect(document.querySelector('input[type=file]')).toBeNull();
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Publish' }));
+  expect(screen.getByLabelText('Quote')).toHaveProperty('value', 'A public passage');
   expect(screen.getByText('This quote will be visible to other users.')).toBeTruthy();
   mock.mockRestore();
+});
+test('does not offer an empty quote form in private notes', async () => {
+  open();
+  await openNotes();
+  expect(screen.queryByRole('button', { name: 'Publish a quote' })).toBeNull();
+  expect(screen.getByLabelText('Note text')).toHaveProperty('readOnly', false);
 });
 test('does not show routine progress statuses while saving', async () => {
   let finish!: (value: { positionVersion: string }) => void;

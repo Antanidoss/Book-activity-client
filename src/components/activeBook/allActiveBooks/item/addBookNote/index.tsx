@@ -19,11 +19,9 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
   const [form] = Form.useForm();
   const [addNoteButtonLoading, setAddNoteButtonLoading] = useState(false);
   const [savedLocation, setSavedLocation] = useState(location);
-  const [selectedQuote, setSelectedQuote] = useState(false);
 
   const showModal = () => {
     setSavedLocation(location);
-    setSelectedQuote(publicQuote && initialText !== undefined);
     if (initialText !== undefined) form.setFieldValue('note', initialText);
     setIsModalVisible(true);
   };
@@ -88,7 +86,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
           </Paragraph>
           <Form.Item label={publicQuote ? translate("Quote") : translate("Note")} name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
             <TextArea
-              readOnly={selectedQuote}
+              readOnly={publicQuote}
               style={{
                 maxHeight: '700px',
               }}
