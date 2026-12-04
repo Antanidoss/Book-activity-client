@@ -27,7 +27,7 @@ function BookDetails({ book, userId, isOwner }: { book: Book & { activeBookId: s
   const [showReview, setShowReview] = useState(false);
   const [readerNoteCount, setReaderNoteCount] = useState<number>();
   const [notesError, setNotesError] = useState(false);
-  const { data, loading, error } = useQuery<{ quotes: { totalCount: number }; bookNotes?: { totalCount: number } }>(COUNTS, { variables: { bookId: book.bookId, userId, activeBookId: book.activeBookId, own: isOwner }, fetchPolicy: 'network-only' });
+  const { data, loading, error, refetch } = useQuery<{ quotes: { totalCount: number }; bookNotes?: { totalCount: number } }>(COUNTS, { variables: { bookId: book.bookId, userId, activeBookId: book.activeBookId, own: isOwner }, fetchPolicy: 'network-only' });
   const review = useQuery<{ bookOpinions: { items: Array<{ grade: number; description: string }> } }>(GET_BOOK_OPINION_BY_USER_ID, { variables: { bookId: book.bookId, userId }, fetchPolicy: 'network-only' });
   useEffect(() => {
     if (!isOwner) return;
@@ -45,7 +45,7 @@ function BookDetails({ book, userId, isOwner }: { book: Book & { activeBookId: s
       {isOwner && <div className={styles.bookMetric}><p>{translate('Notes:')} {notesError || error ? translate('Could not load notes.') : readerNoteCount === undefined || loading ? translate('Loading...') : (data?.bookNotes?.totalCount ?? 0) + readerNoteCount}</p></div>}
       <div className={styles.bookMetric}>{review.loading ? <p>{translate('Loading...')}</p> : review.error ? <p>{translate('Could not load review.')}</p> : <p>{translate('Review:')} {translate(opinion ? 'Written' : 'Not written')} {opinion && <Button type="link" onClick={() => setShowReview(!showReview)}>{translate(showReview ? 'Hide review' : 'View review')}</Button>}</p>}</div>
     </div>
-    {showQuotes && <Quotes bookId={book.bookId} userId={userId} />}
+    {showQuotes && <Quotes bookId={book.bookId} userId={userId} onDeleted={() => void refetch()} />}
     {showReview && opinion && <p>{opinion.grade}/5 — {opinion.description}</p>}
     <div className={styles.chartPanel}>
       <h4 className={styles.sectionTitle}>{translate('Reading by day')}</h4>

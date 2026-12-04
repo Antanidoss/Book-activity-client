@@ -2,6 +2,7 @@ import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { Button, Empty, Input, Modal, Pagination, Spin, Typography } from 'antd';
 import { gql, useQuery } from '@apollo/client';
+import DeleteQuote from 'components/common/DeleteQuote';
 import { quoteStyle } from 'components/common/quoteStyle';
 
 const NOTES = gql`
@@ -11,12 +12,13 @@ const NOTES = gql`
       items {
         id
         note
+        isQuote
       }
     }
   }
 `;
 
-type Note = { id: string; note: string };
+type Note = { id: string; note: string; isQuote: boolean };
 
 const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
   useLanguage();
@@ -55,12 +57,13 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
       ) : data?.bookNotes.items.length ? (
         <>
           {data.bookNotes.items.map((note) => (
-            <Typography.Paragraph
-              key={note.id}
-              style={{ ...quoteStyle, marginTop: 16 }}
-            >
-              {note.note}
-            </Typography.Paragraph>
+            <div key={note.id}>
+              <Typography.Paragraph style={{ ...quoteStyle, marginTop: 16 }}>{note.note}</Typography.Paragraph>
+              {note.isQuote && <DeleteQuote id={note.id} onDeleted={() => {
+                if (page > 1 && data.bookNotes.items.length === 1) setPage(page - 1);
+                else void refetch();
+              }} />}
+            </div>
           ))}
           <Pagination hideOnSinglePage
             current={page}
