@@ -289,7 +289,6 @@
   "Reload notes": "Обновить заметки",
   "Notes reloaded. Review the latest version before deleting.": "Заметки обновлены. Просмотрите последнюю версию перед удалением.",
   "Reload notes after deletion conflict": "Обновить заметки после конфликта удаления",
-  "Go to position": "Перейти к месту",
   "Edit": "Изменить",
   "Delete note?": "Удалить заметку?",
   "This note changed elsewhere and was not deleted. Reload notes before trying again.": "Заметка изменена в другом месте и не удалена. Обновите заметки перед повторной попыткой.",

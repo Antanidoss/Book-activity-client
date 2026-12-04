@@ -28,6 +28,16 @@ async function openNotes() {
   fireEvent.click(await screen.findByRole('button', { name: 'View private notes' }));
 }
 
+test('shows private notes without a link to a book position', async () => {
+  localStorage.setItem('reader-navigation-help', 'seen');
+  mocks.notes.mockResolvedValue([{ id: 'note', text: 'My note', fileVersion: 'file-v1', position: 'page:2' }]);
+  open();
+  await openNotes();
+  expect(await screen.findByText('My note')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Go to position' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+});
+
 test('explains controls once and supports keyboard, wheel and hidden panels', async () => {
   localStorage.removeItem('reader-navigation-help');
   open();
