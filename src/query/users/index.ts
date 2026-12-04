@@ -45,7 +45,7 @@ export * from './models';
 export const GET_FOLLOW_USERS = gql`
   query ($userId: UUID!, $followers: Boolean!, $skip: Int, $take: Int) {
     followUsers(userId: $userId, followers: $followers, skip: $skip, take: $take) {
-      items { id userName avatarDataBase64 }
+      items { id userName avatarDataBase64 isSubscribed }
       totalCount
     }
   }

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), refetch: vi.fn() }));
 vi.mock('@apollo/client', () => ({ useQuery: mocks.query }));
+vi.mock('commonComponents', () => ({ SubUnsubButton: ({ userId, isSubscription, subscribeToUser, unsubscribeUser }: any) => <button onClick={() => isSubscription ? unsubscribeUser(userId) : subscribeToUser(userId)}>{isSubscription ? 'Unsubscribe' : 'Subscribe'} {userId}</button> }));
 vi.mock('query', () => ({ GET_FOLLOW_USERS: 'followUsers' }));
 vi.mock('common', () => ({ ROUT_PAGE_NAME: { USER_PROFILE: '/profile' } }));
 vi.mock('antd', () => ({
@@ -23,7 +24,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 it('loads the requested direction, links readers and requests the next page', () => {
   mocks.query.mockReturnValue({ data: { followUsers: { items: [{ id: 'reader', userName: 'Jane' }], totalCount: 21 } } });
   const onClose = vi.fn();
-  render(<MemoryRouter><FollowUsers userId="owner" list="followers" onClose={onClose} /></MemoryRouter>);
+  render(<MemoryRouter><FollowUsers changeSubscription={vi.fn()} userId="owner" list="followers" onClose={onClose} /></MemoryRouter>);
   expect(mocks.query.mock.calls[0][1].variables).toEqual({ userId: 'owner', followers: true, skip: 0, take: 20 });
   expect(screen.getByText('Jane').closest('a')?.getAttribute('href')).toBe('/profile?userId=reader');
   fireEvent.click(screen.getByText('Next'));
@@ -35,17 +36,44 @@ it('loads the requested direction, links readers and requests the next page', ()
 it('shows empty and failed requests with a retry', () => {
   mocks.query.mockReturnValueOnce({ data: { followUsers: { items: [], totalCount: 0 } } })
     .mockReturnValue({ error: new Error('offline'), refetch: mocks.refetch });
-  const view = render(<MemoryRouter><FollowUsers userId="owner" list="following" onClose={() => {}} /></MemoryRouter>);
+  const view = render(<MemoryRouter><FollowUsers changeSubscription={vi.fn()} userId="owner" list="following" onClose={() => {}} /></MemoryRouter>);
   expect(mocks.query.mock.calls[0][1].variables.followers).toBe(false);
   expect(screen.getByText('No readers found')).toBeTruthy();
-  view.rerender(<MemoryRouter><FollowUsers userId="owner" list="following" onClose={() => {}} /></MemoryRouter>);
+  view.rerender(<MemoryRouter><FollowUsers changeSubscription={vi.fn()} userId="owner" list="following" onClose={() => {}} /></MemoryRouter>);
   fireEvent.click(screen.getByText('Try again'));
   expect(mocks.refetch).toHaveBeenCalled();
 });
 
 it('keeps pagination available when a page becomes empty', () => {
   mocks.query.mockReturnValue({ data: { followUsers: { items: [], totalCount: 20 } } });
-  render(<MemoryRouter><FollowUsers userId="owner" list="followers" onClose={() => {}} /></MemoryRouter>);
+  render(<MemoryRouter><FollowUsers changeSubscription={vi.fn()} userId="owner" list="followers" onClose={() => {}} /></MemoryRouter>);
   expect(screen.getByText('No readers found')).toBeTruthy();
   expect(screen.getByText('Next')).toBeTruthy();
+});
+
+
+it('updates the chosen reader after success and hides the action for the current user', async () => {
+  const previous = { followUsers: { items: [
+    { id: 'me', userName: 'Me', isSubscribed: false },
+    { id: 'reader', userName: 'Jane', isSubscribed: false },
+  ], totalCount: 2 } };
+  const updateQuery = vi.fn();
+  const changeSubscription = vi.fn().mockResolvedValue(true);
+  mocks.query.mockReturnValue({ data: previous, updateQuery });
+  render(<MemoryRouter><FollowUsers userId="owner" list="followers" currentUserId="me" changeSubscription={changeSubscription} onClose={() => {}} /></MemoryRouter>);
+  expect(screen.queryByText('Subscribe me')).toBeNull();
+  fireEvent.click(screen.getByText('Subscribe reader'));
+  await waitFor(() => expect(updateQuery).toHaveBeenCalled());
+  expect(changeSubscription).toHaveBeenCalledWith('reader', true);
+  expect(updateQuery.mock.calls[0][0](previous).followUsers.items[1].isSubscribed).toBe(true);
+});
+
+it('keeps the subscription state when the request fails', async () => {
+  const updateQuery = vi.fn();
+  const changeSubscription = vi.fn().mockResolvedValue(false);
+  mocks.query.mockReturnValue({ data: { followUsers: { items: [{ id: 'reader', userName: 'Jane', isSubscribed: true }], totalCount: 1 } }, updateQuery });
+  render(<MemoryRouter><FollowUsers userId="owner" list="following" changeSubscription={changeSubscription} onClose={() => {}} /></MemoryRouter>);
+  fireEvent.click(screen.getByText('Unsubscribe reader'));
+  await waitFor(() => expect(changeSubscription).toHaveBeenCalledWith('reader', false));
+  expect(updateQuery).not.toHaveBeenCalled();
 });
