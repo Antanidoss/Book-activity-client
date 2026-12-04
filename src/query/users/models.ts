@@ -21,8 +21,7 @@ export type GetUsersItem = {
   id: string;
   userName: string;
   avatarDataBase64: string | null;
-  isSubscriber: boolean;
-  isSubscription: boolean;
+  isSubscribed: boolean;
   completedBookCount: number;
   bookOpinionCount: number;
 };

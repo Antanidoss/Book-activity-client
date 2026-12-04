@@ -73,7 +73,7 @@ const AllUser: React.FC = () => {
         setUsers((previous) =>
           previous?.map((u) => {
             if (u.id === userId) {
-              return { ...u, isSubscription };
+              return { ...u, isSubscribed: isSubscription };
             }
 
             return u;
@@ -138,7 +138,7 @@ const AllUser: React.FC = () => {
                 userId={user.id}
                 unsubscribeUser={(userId) => subUnsubUser(userId, false)}
                 subscribeToUser={(userId) => subUnsubUser(userId, true)}
-                isSubscription={user.isSubscription}
+                isSubscription={user.isSubscribed}
               />
             </div>
           ))}
