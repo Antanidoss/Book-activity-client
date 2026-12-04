@@ -80,6 +80,9 @@ const Profile: React.FC = () => {
       : userApi.unsubscribeUser(userId));
     if (isBadStatusCode(res.status)) return false;
     setUserProfile((previous) => {
+      if (previous && previous.userById.id === currentUser?.id && userId !== currentUser.id) {
+        return { ...previous, userById: { ...previous.userById, subscriptionsCount: previous.userById.subscriptionsCount + (isSubscribed ? 1 : -1) } };
+      }
       if (
         !previous ||
         previous.userById.id !== userId ||
@@ -215,7 +218,7 @@ const Profile: React.FC = () => {
       </div>
 
       {followList && profile && (
-        <FollowUsers userId={profile.id} list={followList} onClose={() => setFollowList(undefined)} />
+        <FollowUsers userId={profile.id} list={followList} currentUserId={currentUser?.id} changeSubscription={changeSubscription} onClose={() => setFollowList(undefined)} />
       )}
 
       <Card className={`page-card ${styles.aboutCard}`}>
