@@ -2,15 +2,19 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn() }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
 vi.mock('query', () => ({ GET_USERS: {} }));
 vi.mock('store', () => ({ userSelectors: { userId: 'id' }, useAppSelector: () => undefined }));
-vi.mock('api', () => ({ userApi: {}, isBadStatusCode: vi.fn() }));
+vi.mock('api', () => ({ userApi: { subscribeToUser: mocks.subscribe, unsubscribeUser: mocks.unsubscribe }, isBadStatusCode: (status: number) => status > 204 }));
 vi.mock('common', () => ({ ROUT_PAGE_NAME: {} }));
 vi.mock('commonComponents', () => ({
   CustomSpin: () => <div>Loading</div>,
-  SubUnsubButton: () => null,
+  SubUnsubButton: ({ userId, isSubscription, subscribeToUser, unsubscribeUser }: any) => (
+    <button onClick={() => isSubscription ? unsubscribeUser(userId) : subscribeToUser(userId)}>
+      {isSubscription ? 'Unsubscribe' : 'Subscribe'} {userId}
+    </button>
+  ),
 }));
 vi.mock('react-router-dom', () => ({ Link: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@ant-design/icons', () => ({ BookOutlined: () => null, CommentOutlined: () => null, UserOutlined: () => <span>Default avatar</span> }));
@@ -98,4 +102,20 @@ it('shows the number of completed books', async () => {
   render(<AllUsers />);
   expect(await screen.findByText('2 books read')).toBeTruthy();
   expect(screen.queryByText('3 active books')).toBeNull();
+});
+
+it('shows and updates the current reader’s subscriptions independently of followers', async () => {
+  mocks.get.mockResolvedValue({ data: { users: { totalCount: 2, items: [
+    { id: '1', userName: 'Following', isSubscribed: true, isSubscription: false },
+    { id: '2', userName: 'Follower', isSubscribed: false, isSubscription: true },
+  ] } } });
+  mocks.unsubscribe.mockResolvedValue({ status: 200 });
+  mocks.subscribe.mockResolvedValue({ status: 200 });
+  render(<AllUsers />);
+  fireEvent.click(await screen.findByText('Unsubscribe 1'));
+  await screen.findByText('Subscribe 1');
+  fireEvent.click(screen.getByText('Subscribe 2'));
+  await screen.findByText('Unsubscribe 2');
+  expect(mocks.unsubscribe).toHaveBeenCalledWith('1');
+  expect(mocks.subscribe).toHaveBeenCalledWith('2');
 });

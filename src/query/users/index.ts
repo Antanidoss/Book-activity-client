@@ -8,7 +8,6 @@ export const GET_USERS = gql`
         userName
         avatarDataBase64
         isSubscribed
-        isSubscription
         completedBookCount
         bookOpinionCount
       }
