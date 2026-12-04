@@ -8,7 +8,7 @@ vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.search] }));
 vi.mock('query', () => ({ GET_CATEGORIES_BY_TITLE: 'categories' }));
 vi.mock('api', () => ({ userApi: { updateFavoriteCategories: mocks.save }, isBadStatusCode: (status: number) => status >= 400 }));
 vi.mock('antd', () => ({
-  Button: ({ children, onClick, ...props }: any) => <button onClick={onClick} aria-label={props['aria-label']} disabled={props.disabled}>{children}</button>,
+  Button: ({ children, onClick, icon, ...props }: any) => <button onClick={onClick} aria-label={props['aria-label']} disabled={props.disabled}>{icon}{children}</button>,
   Space: ({ children }: any) => <div>{children}</div>,
   Tag: ({ children }: any) => <span>{children}</span>,
   Select: ({ onChange, maxCount }: any) => <button onClick={() => onChange([{ value: '2', label: 'Fantasy' }])}>Select, max {maxCount}</button>,
@@ -41,5 +41,9 @@ it('saves a selection and retains it on failure', async () => {
 
 it('offers to edit existing categories for their owner', () => {
   render(<FavoriteCategories categories={[{ id: '1', title: 'History' }]} isOwner onChange={vi.fn()} />);
-  expect(screen.getByRole('button', { name: 'Edit favorite categories' })).toBeTruthy();
+  const button = screen.getByRole('button', { name: 'Edit favorite categories' });
+  expect(button.textContent).toBe('');
+  mocks.search.mockResolvedValue({ data: { categories: { items: [] } } });
+  fireEvent.click(button);
+  expect(screen.getByText('Select, max 3')).toBeTruthy();
 });
