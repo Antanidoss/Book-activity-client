@@ -1,6 +1,6 @@
 import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
-import { Alert, Button, Modal, Upload } from 'antd';
+import { Alert, Button, Checkbox, Modal, Upload } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
 import { readerApi } from 'components/reader/api';
@@ -8,6 +8,7 @@ import { readerApi } from 'components/reader/api';
 const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => void }> = ({ bookId, onAddActiveBookSuccess }) => {
   useLanguage();
   const [open, setOpen] = useState(false);
+  const [completed, setCompleted] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -18,17 +19,17 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
   const close = () => {
     if (busy) return;
-    setOpen(false); setFile(null); setError(''); setCreatedId(null); setUploadResult(null);
+    setOpen(false); setCompleted(false); setFile(null); setError(''); setCreatedId(null); setUploadResult(null);
     if (createdId) onAddActiveBookSuccess?.();
   };
   const submit = async () => {
     if (busy) return;
-    if (!file || !/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024) { setError(translate('Choose a PDF or EPUB file up to 50 MB.')); return; }
+    if (!completed && (!file || !/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024)) { setError(translate('Choose a PDF or EPUB file up to 50 MB.')); return; }
     setBusy(true); setError('');
     try {
-      const result = await readerApi.create(bookId, file);
+      const result = completed ? await readerApi.completed(bookId) : await readerApi.create(bookId, file!);
       setCreatedId(result.activeBookId); setUploadResult('success');
-    } catch { setUploadResult('error'); setError(translate('File upload failed. Try again.')); }
+    } catch { setUploadResult('error'); setError(translate(completed ? 'Could not add the book. Try again.' : 'File upload failed. Try again.')); }
     finally { setBusy(false); }
   };
   return <>
@@ -36,16 +37,17 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
       {translate(isAuthenticated ? 'Add to my books' : 'Sign in to add')}
     </Button>
     <Modal title={translate('Add active book')} open={open} onCancel={close} closable={!busy} maskClosable={!busy} keyboard={!busy}
-      footer={createdId ? <Button onClick={close}>{translate('Close')}</Button> : <><Button onClick={close} disabled={busy}>{translate('Cancel')}</Button><Button type="primary" loading={busy} onClick={() => void submit()}>{translate(uploadResult === 'error' ? 'Retry upload' : 'Add book')}</Button></>}>
+      footer={createdId ? <Button onClick={close}>{translate('Close')}</Button> : <><Button onClick={close} disabled={busy}>{translate('Cancel')}</Button><Button type="primary" loading={busy} onClick={() => void submit()}>{translate(uploadResult === 'error' && !completed ? 'Retry upload' : 'Add book')}</Button></>}>
       {createdId ? <>
-        {uploadResult === 'success' && <><Alert type="success" showIcon message={translate('File uploaded successfully.')} /><p><Link to={`/reader/${createdId}`} target="_blank" rel="noopener noreferrer">{translate('Open book')}</Link></p></>}
+        {uploadResult === 'success' && <><Alert type="success" showIcon message={translate(completed ? 'Book added as read.' : 'File uploaded successfully.')} />{!completed && <p><Link to={`/reader/${createdId}`} target="_blank" rel="noopener noreferrer">{translate('Open book')}</Link></p>}</>}
 
       </> : <>
-        <p>{translate('Choose a PDF or EPUB file to add this book.')}</p>
+        <Checkbox disabled={busy} checked={completed} onChange={event => { setCompleted(event.target.checked); setError(''); setUploadResult(null); }}>{translate('Already read')}</Checkbox>
+        {!completed && <><p>{translate('Choose a PDF or EPUB file to add this book.')}</p>
         <Upload accept=".pdf,.epub" showUploadList={false} beforeUpload={selected => { setFile(selected); setError(''); return false; }}>
           <Button>{translate('Book file')}</Button>
         </Upload>
-        {file && <p>{file.name}</p>}
+        {file && <p>{file.name}</p>}</>}
         {error && <Alert type="error" showIcon message={error} />}
       </>}
     </Modal>
