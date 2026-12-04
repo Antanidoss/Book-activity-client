@@ -1,3 +1,4 @@
+import { Button, Checkbox, Input } from 'antd';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
@@ -31,7 +32,7 @@ type OutlineItem = { title: string; dest: string | unknown[] | null; items: Outl
 function OutlineItems({ items, onNavigate }: { items: OutlineItem[]; onNavigate: (destination: string | unknown[]) => void }) {
   useLanguage();
   return <ul>{items.map((item, index) => <li key={index}>
-    <button type="button" disabled={!item.dest} onClick={() => { if (item.dest) onNavigate(item.dest); }}>{item.title || translate("Untitled")}</button>
+    <Button disabled={!item.dest} onClick={() => { if (item.dest) onNavigate(item.dest); }}>{item.title || translate("Untitled")}</Button>
     {item.items?.length > 0 && <OutlineItems items={item.items} onNavigate={onNavigate} />}
   </li>)}</ul>;
 }
@@ -187,14 +188,14 @@ export default function PdfViewer({ data, initialPage, targetPage, onPage }: { d
   const updateScale = (next: number) => { const value = Math.round(Math.max(0.5, Math.min(3, next)) * 100) / 100; setScale(value); writeSetting('reader-pdf-scale', String(value)); };
   return <section ref={reader} className="reader-pdf">
     <style>{textLayerStyles}</style>
-    <div className="reader-viewer-toolbar"><label><input type="checkbox" checked={scroll} onChange={e => { setScroll(e.target.checked); writeSetting('reader-scroll', String(e.target.checked)); }} />{translate("Scroll through pages")}</label>
-    <div><button type="button" onClick={() => go(page - 1)} disabled={page <= 1}>{translate("Previous")}</button> <span>{translate("Page")} {page} {translate('of')} {doc.numPages}</span> <button type="button" onClick={() => go(page + 1)} disabled={page >= doc.numPages}>{translate("Next")}</button></div>
+    <div className="reader-viewer-toolbar"><Checkbox checked={scroll} onChange={e => { setScroll(e.target.checked); writeSetting('reader-scroll', String(e.target.checked)); }} >{translate("Scroll through pages")}</Checkbox>
+    <div><Button onClick={() => go(page - 1)} disabled={page <= 1}>{translate("Previous")}</Button> <span>{translate("Page")} {page} {translate('of')} {doc.numPages}</span> <Button onClick={() => go(page + 1)} disabled={page >= doc.numPages}>{translate("Next")}</Button></div>
     <form noValidate onSubmit={event => { event.preventDefault(); const value = Number(pageInput); if (!pageInput.trim() || !Number.isInteger(value) || value < 1 || value > doc.numPages) { setPageError(true); return; } setPageError(false); go(value); }}>
-      <label>{translate("Page number")} <input type="number" min={1} max={doc.numPages} step={1} value={pageInput} aria-invalid={pageError} onChange={event => { setPageInput(event.target.value); setPageError(false); }} /></label>
-      <button type="submit">{translate("Go to page")}</button>
+      <label>{translate("Page number")} <Input type="number" min={1} max={doc.numPages} step={1} value={pageInput} aria-invalid={pageError} onChange={event => { setPageInput(event.target.value); setPageError(false); }} /></label>
+      <Button htmlType="submit">{translate("Go to page")}</Button>
       {pageError && <span role="alert">{translate("Enter a page between 1 and")} {doc.numPages}.</span>}
     </form>
-    <div><button type="button" aria-label={translate("Zoom out")} disabled={scale <= 0.5} onClick={() => updateScale(scale - 0.25)}>−</button> <span>{Math.round(scale * 100)}%</span> <button type="button" aria-label={translate("Zoom in")} disabled={scale >= 3} onClick={() => updateScale(scale + 0.25)}>+</button></div>
+    <div><Button aria-label={translate("Zoom out")} disabled={scale <= 0.5} onClick={() => updateScale(scale - 0.25)}>−</Button> <span>{Math.round(scale * 100)}%</span> <Button aria-label={translate("Zoom in")} disabled={scale >= 3} onClick={() => updateScale(scale + 0.25)}>+</Button></div>
     {outline.length > 0 && <details><summary>{translate("Contents")}</summary><OutlineItems items={outline} onNavigate={navigateOutline} />{outlineError && <p role="alert">{translate("Could not open this section.")}</p>}</details>}
     </div>
     <div className="reader-pdf-pages">{scroll ? Array.from({ length: doc.numPages }, (_, i) => <PdfPage key={i} document={doc} number={i + 1} scale={scale} onVisible={scheduleVisible} />) : <PdfPage key={page} document={doc} number={page} scale={scale} onVisible={scheduleVisible} />}</div>

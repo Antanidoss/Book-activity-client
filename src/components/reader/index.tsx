@@ -1,6 +1,6 @@
 import { translate, useLanguage } from 'app/language';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Input, Modal, Space, Typography } from 'antd';
+import { Button, Checkbox, Input, Modal, Space, Typography } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
@@ -37,7 +37,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       const buttons = document.querySelectorAll<HTMLButtonElement>('.reader-viewer-toolbar button');
       Array.from(buttons).find(button => button.textContent === translate(direction) && !button.disabled)?.click();
     };
-    const interactive = (target: EventTarget | null) => !!(target as Element | null)?.closest?.('button, input, textarea, select, a, [contenteditable], .reader-notes, .reader-help');
+    const interactive = (target: EventTarget | null) => !!(target as Element | null)?.closest?.('button, input, textarea, select, a, [role="slider"], [role="option"], [role="listbox"], [contenteditable], .reader-notes, .reader-help');
     const key = (event: KeyboardEvent) => {
       if (document.querySelector('.reader-help')) return;
       if (event.key === 'Control' && !event.repeat) { setPanelsVisible(true); return; }
@@ -203,7 +203,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
   return <main className={panelsVisible ? 'reader-page' : 'reader-page reader-panels-hidden'}>
     <header className="reader-header">
       <Link to="/activeBooks">{translate("← Active books")}</Link>
-      <label className="reader-hide-panels"><input type="checkbox" checked={!panelsVisible} onChange={event => setPanelsVisible(!event.target.checked)} />{translate("Hide panels (Ctrl to show)")}</label>
+      <Checkbox className="reader-hide-panels" checked={!panelsVisible} onChange={event => setPanelsVisible(!event.target.checked)} >{translate("Hide panels (Ctrl to show)")}</Checkbox>
       <strong className="reader-filename">{state?.fileName ?? translate("Reader")}</strong>
       {(state || noFile) && <Button className="reader-open-notes" aria-label={translate("View private notes")} aria-controls="reader-notes" aria-expanded={notesOpen} icon={<FileTextOutlined />} onClick={() => setNotesOpen(true)}><span className="reader-notes-label">{translate("View private notes")}</span></Button>}
     </header>

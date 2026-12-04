@@ -11,9 +11,10 @@
 .reader-notes[hidden] { display: none; }
 .reader-viewer-toolbar { position: sticky; top: 64px; z-index: 5; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 18px; padding: 12px; background: #102542; color: #fffdf8; box-shadow: 0 4px 16px rgba(16, 37, 66, .08); }
 .reader-viewer-toolbar p { margin: 0; }
-.reader-viewer-toolbar form, .reader-viewer-toolbar div { display: flex; align-items: center; gap: 8px; }
+.reader-viewer-toolbar form, .reader-viewer-toolbar > div { display: flex; align-items: center; gap: 8px; }
 .reader-viewer-toolbar input[type=number] { width: 5em; }
-.reader-viewer-toolbar button, .reader-viewer-toolbar select, .reader-viewer-toolbar input[type=number] { color: #102542; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px 10px; }
+.reader-viewer-toolbar select { color: #102542; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px 10px; }
+.reader-viewer-toolbar .ant-checkbox-wrapper, .reader-header .ant-checkbox-wrapper { color: #fffdf8; }
 .reader-viewer-toolbar button:not(:disabled), .reader-viewer-toolbar select { cursor: pointer; }
 .reader-viewer-toolbar button:disabled { opacity: .5; }
 .reader-viewer-toolbar :focus-visible, .reader-upload :focus-visible { outline: 2px solid #1f6feb; outline-offset: 2px; }
@@ -61,3 +62,4 @@
 .reader-notes section > .ant-space .ant-btn:first-child:disabled { color: #10254280; background: #10254212; border-color: #10254220; }
 
 @media (max-width: 700px) { .reader-open-notes .reader-notes-label { display: none; } }
+.reader-font-size .ant-slider { width: 100px; }

@@ -20,13 +20,13 @@ test('shows and navigates the position across the whole EPUB in scroll mode', as
   mocks.cfiFromPercentage.mockReturnValue('epubcfi(/6/8!/4/2)');
   const onLocation = vi.fn();
   render(<EpubJsViewer data={new ArrayBuffer(1)} version="file" initialPosition={null} targetPosition={null} onLocation={onLocation} />);
-  const progress = await screen.findByLabelText('Book position') as HTMLInputElement;
-  await waitFor(() => expect(progress.disabled).toBe(false));
+  const progress = await screen.findByLabelText('Book position');
+  await waitFor(() => expect(progress.getAttribute('aria-disabled')).toBe('false'));
   const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
   act(() => relocated({ start: { cfi: 'epubcfi(/6/4!/4/2)' } }));
-  expect(progress.value).toBe('50');
-  fireEvent.change(progress, { target: { value: '75' } });
-  await waitFor(() => expect(mocks.cfiFromPercentage).toHaveBeenCalledWith(0.75));
+  expect(progress.getAttribute('aria-valuenow')).toBe('50');
+  fireEvent.keyDown(progress, { key: 'PageUp', keyCode: 33 });
+  await waitFor(() => expect(mocks.cfiFromPercentage).toHaveBeenCalledWith(0.502));
   await waitFor(() => expect(mocks.display).toHaveBeenCalledWith('epubcfi(/6/8!/4/2)'));
 });
 
@@ -80,7 +80,7 @@ test('control wheel adjusts EPUB text size and prevents browser zoom', async () 
   const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -100, bubbles: true, cancelable: true });
   act(() => window.dispatchEvent(event));
   expect(event.defaultPrevented).toBe(true);
-  expect((screen.getByLabelText('Text size') as HTMLInputElement).value).toBe('19');
+  expect(screen.getByLabelText('Text size').getAttribute('aria-valuenow')).toBe('19');
 });
 
 test('control wheel inside an EPUB chapter changes its text size', async () => {
@@ -94,7 +94,7 @@ test('control wheel inside an EPUB chapter changes its text size', async () => {
   const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -1, cancelable: true });
   act(() => chapter.dispatchEvent(event));
   expect(event.defaultPrevented).toBe(true);
-  expect((screen.getByLabelText('Text size') as HTMLInputElement).value).toBe('19');
+  expect(screen.getByLabelText('Text size').getAttribute('aria-valuenow')).toBe('19');
 });
 
 

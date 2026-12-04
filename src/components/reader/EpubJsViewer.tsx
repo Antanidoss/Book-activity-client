@@ -1,3 +1,4 @@
+import { Button, Checkbox, Select, Slider } from 'antd';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import ePub, { type Book, type Rendition, type Location, type NavItem } from 'epubjs';
@@ -134,22 +135,21 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
     }).catch(() => { if (live) { ready.current = true; setStatus('Could not find this saved position.'); } });
     return () => { live = false; };
   }, [targetPosition, opened]);
-  const outline = (items: NavItem[], depth = 0): React.ReactNode => items.flatMap(item => [<option key={`${depth}-${item.id}-${item.href}`} value={item.href}>{'　'.repeat(depth)}{item.label}</option>, ...(item.subitems?.length ? [outline(item.subitems, depth + 1)] : [])]);
+  const outline = (items: NavItem[], depth = 0): { value: string; label: string }[] => items.flatMap(item => [{ value: item.href, label: '　'.repeat(depth) + item.label }, ...outline(item.subitems ?? [], depth + 1)]);
   return <section className="reader-epub">
     <div className="reader-viewer-toolbar">
-      <label><input type="checkbox" checked={scroll} onChange={event => { clearTimeout(seekTimer.current); const value = event.target.checked; setScroll(value); write('reader-scroll', String(value)); renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated'); }} />{translate("Scroll through chapters")}</label>
-      <label>{translate("Text size")} <input type="range" min={14} max={30} value={font} onChange={event => { const value = Number(event.target.value); setFont(value); write('reader-font-size', String(value)); renditionRef.current?.themes.fontSize(`${Math.round(value / 18 * 100)}%`); }} /></label>
-      <button type="button" disabled={!opened} onClick={() => { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.prev(); }}>{translate("Previous")}</button>
-      {toc.length > 0 && <select aria-label={translate("Chapter")} value="" onChange={event => { const href = event.target.value; if (bookRef.current?.spine.get(href)) { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.display(href); } }}><option value="">{translate("Contents")}</option>{outline(toc)}</select>}
-      <button type="button" disabled={!opened} onClick={() => { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.next(); }}>{translate("Next")}</button>
+      <Checkbox checked={scroll} onChange={event => { clearTimeout(seekTimer.current); const value = event.target.checked; setScroll(value); write('reader-scroll', String(value)); renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated'); }} >{translate("Scroll through chapters")}</Checkbox>
+      <div className="reader-font-size"><span>{translate("Text size")}</span><Slider ariaLabelForHandle={translate("Text size")} min={14} max={30} value={font} onChange={value => { setFont(value); write('reader-font-size', String(value)); renditionRef.current?.themes.fontSize(`${Math.round(value / 18 * 100)}%`); }} /></div>
+      <Button disabled={!opened} onClick={() => { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.prev(); }}>{translate("Previous")}</Button>
+      {toc.length > 0 && <Select aria-label={translate("Chapter")} placeholder={translate("Contents")} value={undefined} options={outline(toc)} onChange={href => { if (bookRef.current?.spine.get(href)) { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.display(href); } }} />}
+      <Button disabled={!opened} onClick={() => { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.next(); }}>{translate("Next")}</Button>
     </div>
     <p role="status">{translate(status)}</p>
     <div className={scroll ? 'reader-epub-view reader-epub-scroll' : 'reader-epub-view'}>
       <div ref={host} className="reader-epub-pages" style={{ height: 'calc(100vh - 150px)', padding: 0 }} />
-      {scroll && <input className="reader-epub-progress" type="range" min="0" max="100" step="0.1" aria-label={translate("Book position")} aria-valuetext={`${Math.round(progress)}%`} value={progress} disabled={!opened} onChange={event => {
+      {scroll && <Slider vertical reverse className="reader-epub-progress" min={0} max={100} step={0.1} ariaLabelForHandle={translate("Book position")} ariaValueTextFormatterForHandle={value => `${Math.round(value)}%`} value={progress} disabled={!opened} onChange={value => {
         const book = bookRef.current, rendition = renditionRef.current;
         if (!book || !rendition) return;
-        const value = Number(event.target.value);
         setProgress(value);
         clearTimeout(seekTimer.current);
         seekTimer.current = setTimeout(() => {
