@@ -28,14 +28,6 @@ async function openNotes() {
   fireEvent.click(await screen.findByRole('button', { name: 'View private notes' }));
 }
 
-test('opens private notes directly from the book card', async () => {
-  localStorage.setItem('reader-navigation-help', 'seen');
-  mocks.notes.mockResolvedValue([{ id: 'note', text: 'My private note', fileVersion: null, position: null }]);
-  render(<MemoryRouter initialEntries={['/reader/book-id?notes=1']}><Routes><Route path="/reader/:activeBookId" element={<Reader />} /></Routes></MemoryRouter>);
-  expect(await screen.findByText('My private note')).toBeTruthy();
-  expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
-});
-
 test('explains controls once and supports keyboard, wheel and hidden panels', async () => {
   localStorage.removeItem('reader-navigation-help');
   open();

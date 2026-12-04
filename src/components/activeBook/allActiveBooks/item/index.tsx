@@ -15,6 +15,7 @@ import AddBookOpinion from '../../../bookOpinion/addBookOpinion';
 import BookOpinionView from '../../../bookOpinion/bookOpinionView';
 import AddBookNote from './addBookNote';
 import BookNotes from './BookNotes';
+import PrivateNotes from './PrivateNotes';
 import { ROUT_PAGE_NAME } from 'common';
 import styles from './index.module.css';
 import { readerApi } from 'components/reader/api';
@@ -31,6 +32,7 @@ const ActiveBookForList: React.FC<{
   const [fileError, setFileError] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [notesOpen, setNotesOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -67,7 +69,8 @@ const ActiveBookForList: React.FC<{
   const actionItems = [
     {
       key: 'notes',
-      label: <Link to={`/reader/${activeBookState.id}?notes=1`} target="_blank" rel="noopener noreferrer"><Space size={8}><FileTextOutlined aria-hidden />{translate('View private notes')}</Space></Link>,
+      onClick: () => setNotesOpen(true),
+      label: <Space size={8}><FileTextOutlined aria-hidden />{translate('View private notes')}</Space>,
     },
     {
       key: '2',
@@ -133,6 +136,7 @@ const ActiveBookForList: React.FC<{
 
   return (
     <Col xs={24} sm={12} xl={8}>
+      <PrivateNotes activeBookId={activeBookState.id} open={notesOpen} onClose={() => setNotesOpen(false)} />
       <Card
         className={styles.card}
         cover={

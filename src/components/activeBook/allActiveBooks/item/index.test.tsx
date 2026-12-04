@@ -3,9 +3,9 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-const mocks = vi.hoisted(() => ({ state: vi.fn(), upload: vi.fn() }));
+const mocks = vi.hoisted(() => ({ state: vi.fn(), upload: vi.fn(), notes: vi.fn() }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
-beforeEach(() => { mocks.state.mockReset().mockResolvedValue(null); mocks.upload.mockReset().mockResolvedValue({}); });
+beforeEach(() => { mocks.state.mockReset().mockResolvedValue(null); mocks.upload.mockReset().mockResolvedValue({}); mocks.notes.mockReset().mockResolvedValue([]); });
 vi.mock('./addBookNote', () => ({ default: () => null }));
 vi.mock('./BookNotes', () => ({ default: () => <button>View public posts</button> }));
 vi.mock('../../../bookOpinion/addBookOpinion', () => ({ default: () => null }));
@@ -25,10 +25,23 @@ const book = { id: 'id', totalNumberPages: null, numberPagesRead: 0, readingFrac
 const show = () => render(<MemoryRouter><ActiveBookForList activeBook={book} onRemoveActiveBook={() => {}} /></MemoryRouter>);
 
 test('offers private notes from the book actions even without a file', async () => {
+  mocks.notes.mockResolvedValue([{ id: 'note', text: 'My private note' }]);
   show();
   await screen.findByRole('button', { name: 'Add book file' });
   fireEvent.click(screen.getByRole('button', { name: 'More book actions' }));
-  expect((await screen.findByRole('link', { name: 'View private notes' })).getAttribute('href')).toBe('/reader/id?notes=1');
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'View private notes' }));
+  expect(await screen.findByText('My private note')).toBeTruthy();
+  expect(mocks.notes).toHaveBeenCalledWith('id');
+});
+
+test('shows a retry when private notes cannot be loaded', async () => {
+  mocks.notes.mockRejectedValueOnce(new Error('failed')).mockResolvedValueOnce([]);
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'More book actions' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'View private notes' }));
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('No private notes yet')).toBeTruthy();
 });
 
 test('keeps the same spacing before public posts with and without a file', async () => {
