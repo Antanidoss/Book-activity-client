@@ -205,7 +205,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       <Link to="/activeBooks">{translate("← Active books")}</Link>
       <label className="reader-hide-panels"><input type="checkbox" checked={!panelsVisible} onChange={event => setPanelsVisible(!event.target.checked)} />{translate("Hide panels (Ctrl to show)")}</label>
       <strong className="reader-filename">{state?.fileName ?? translate("Reader")}</strong>
-      {(state || noFile) && <Button className="reader-open-notes" aria-label={translate("View private notes")} aria-controls="reader-notes" aria-expanded={notesOpen} icon={<FileTextOutlined />} onClick={() => setNotesOpen(true)}><span>{translate("View private notes")}</span></Button>}
+      {(state || noFile) && <Button className="reader-open-notes" aria-label={translate("View private notes")} aria-controls="reader-notes" aria-expanded={notesOpen} icon={<FileTextOutlined />} onClick={() => setNotesOpen(true)}><span className="reader-notes-label">{translate("View private notes")}</span></Button>}
     </header>
     {state && data && help && <div className="reader-help" role="dialog" aria-modal="true" aria-label={translate("Reader controls")}>
       <div className="reader-help-card"><span className="reader-help-icon" aria-hidden="true">←　→</span><h2>{translate("Make reading your own")}</h2>

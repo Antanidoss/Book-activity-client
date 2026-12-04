@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import postcss from 'postcss';
 import { Modal } from 'antd';
 import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
@@ -383,3 +385,21 @@ test('restores the percentage for a migrated EPUB even when its position has not
   fireEvent.click(await screen.findByText('Read EPUB passage'));
   await waitFor(() => expect(mocks.position).toHaveBeenCalledWith('book-id', expect.objectContaining({ progressRestorePending: true }), 'epub:1:3', .4), { timeout: 2500 });
 });
+
+test('keeps the notes icon visible when the mobile label is hidden', async () => {
+  open();
+  const button = await screen.findByRole('button', { name: 'View private notes' });
+  const icon = button.querySelector('.ant-btn-icon')!;
+  const label = screen.getByText('View private notes');
+  const css = postcss.parse(readFileSync('src/components/reader/reader.css', 'utf8'));
+  const hiddenSelectors: string[] = [];
+  css.walkAtRules('media', media => {
+    if (media.params !== '(max-width: 700px)') return;
+    media.walkRules(rule => {
+      if (rule.nodes.some(node => node.type === 'decl' && node.prop === 'display' && node.value === 'none')) hiddenSelectors.push(rule.selector);
+    });
+  });
+  expect(hiddenSelectors.some(selector => label.matches(selector))).toBe(true);
+  expect(hiddenSelectors.some(selector => icon.matches(selector))).toBe(false);
+});
+

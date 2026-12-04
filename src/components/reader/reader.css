@@ -60,4 +60,4 @@
 @media (prefers-reduced-motion: reduce) { .reader-notes:not([hidden]) { animation: none; } }
 .reader-notes section > .ant-space .ant-btn:first-child:disabled { color: #10254280; background: #10254212; border-color: #10254220; }
 
-@media (max-width: 700px) { .reader-open-notes span:not(.anticon) { display: none; } }
+@media (max-width: 700px) { .reader-open-notes .reader-notes-label { display: none; } }
