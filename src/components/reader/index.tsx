@@ -276,7 +276,7 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
         catch { setStatus('Could not reload notes. Your draft is still available.'); }
       }}>{translate("Reload notes after deletion conflict")}</Button>}
       {notes.map(note => <article key={note.id} style={{ marginTop: 16 }}><p style={{ whiteSpace: 'pre-wrap' }}>{note.text}</p>
-        <Space>{state && note.position && note.fileVersion === state.version && <Button onClick={() => { if (note.position) setTargetPosition({ position: note.position }); if (note.position?.startsWith('page:')) setTargetPage({ page: Number(note.position.slice(5)) }); }}>{translate("Go to position")}</Button>}
+        <Space>
         <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(note); setText(note.text); }}>{translate("Edit")}</Button><Button danger onClick={() => Modal.confirm({ title: translate('Delete note?'), okText: translate('OK'), cancelText: translate('Cancel'), onOk: async () => {
           try { await readerApi.deleteNote(activeBookId, note.id, note.version); setNotes(await readerApi.notes(activeBookId)); }
           catch (error: any) {

@@ -1,6 +1,5 @@
 import { useLazyQuery } from '@apollo/client';
 import { Button, Select, Space, Tag, message } from 'antd';
-import { EditOutlined } from '@ant-design/icons';
 import { translate } from 'app/language';
 import { isBadStatusCode, userApi } from 'api';
 import { GET_CATEGORIES_BY_TITLE, GetCategoriesByTitle } from 'query';
@@ -60,7 +59,8 @@ export default function FavoriteCategories({ categories, isOwner, onChange }: { 
 
   return <div aria-label={translate('Favorite categories')}>
     {categories.map(category => <Tag key={category.id}>{category.title}</Tag>)}
-    {isOwner && <Button type="text" icon={<EditOutlined />} aria-label={translate('Edit favorite categories')}
-      onClick={() => { setSelected(categories); setEditing(true); void search(''); }} />}
+    {isOwner && <Button onClick={() => { setSelected(categories); setEditing(true); void search(''); }}>
+      {translate(categories.length ? 'Edit favorite categories' : 'Add favorite categories')}
+    </Button>}
   </div>;
 }
