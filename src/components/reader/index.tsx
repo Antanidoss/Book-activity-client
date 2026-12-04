@@ -2,7 +2,7 @@ import { translate, useLanguage } from 'app/language';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Input, Modal, Space, Typography } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
 import PdfViewer from './PdfViewer';
 import EpubJsViewer from './EpubJsViewer';
@@ -21,12 +21,13 @@ const draftStorage = {
 export default function Reader() {
   useLanguage();
   const { activeBookId = '' } = useParams();
-  return <ReaderForBook key={activeBookId} activeBookId={activeBookId} />;
+  const [searchParams] = useSearchParams();
+  return <ReaderForBook key={activeBookId} activeBookId={activeBookId} openNotes={searchParams.get('notes') === '1'} />;
 }
 
-function ReaderForBook({ activeBookId }: { activeBookId: string }) {
+function ReaderForBook({ activeBookId, openNotes }: { activeBookId: string; openNotes: boolean }) {
   useLanguage();
-  const [notesOpen, setNotesOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(openNotes);
   const [panelsVisible, setPanelsVisible] = useState(() => window.innerWidth > 700);
   const [help, setHelp] = useState(() => { try { return localStorage.getItem('reader-navigation-help') !== 'seen'; } catch { return true; } });
   const controls = useRef<(doc: Document) => void>(() => {});

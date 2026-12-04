@@ -24,6 +24,13 @@ test('shows percentage without page controls for an EPUB with no page count', ()
 const book = { id: 'id', totalNumberPages: null, numberPagesRead: 0, readingFraction: .35, book: { id: 'b', title: 'Book', imageDataBase64: '', averageRating: 0, hasOpinion: false, bookOpinionCount: 0 } };
 const show = () => render(<MemoryRouter><ActiveBookForList activeBook={book} onRemoveActiveBook={() => {}} /></MemoryRouter>);
 
+test('offers private notes from the book actions even without a file', async () => {
+  show();
+  await screen.findByRole('button', { name: 'Add book file' });
+  fireEvent.click(screen.getByRole('button', { name: 'More book actions' }));
+  expect((await screen.findByRole('link', { name: 'View private notes' })).getAttribute('href')).toBe('/reader/id?notes=1');
+});
+
 test('uploads a file from the active book and then opens the reader', async () => {
   show();
   await screen.findByRole('button', { name: 'Add book file' });
