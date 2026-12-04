@@ -105,6 +105,7 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   mocks.update.mockResolvedValue({ status: 200 });
   const view = render(<MemoryRouter initialEntries={['/profile']}><Profile /></MemoryRouter>);
   await screen.findByText('Jane');
+  expect(screen.getAllByText('Bio')).toHaveLength(1);
   expect(screen.getByText('Edit userName')).toBeTruthy();
   expect(screen.getByText('Edit description')).toBeTruthy();
   const file = new File(['picture'], 'avatar.png', { type: 'image/png' });

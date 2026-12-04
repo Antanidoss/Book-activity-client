@@ -46,7 +46,7 @@ const EditProfile: React.FC<{
     onEditing(true);
   }} />;
 
-  return <Form form={form} onFinish={save} layout="vertical" style={{ textAlign: 'left' }}>
+  return <Form form={form} onFinish={save} layout="vertical" style={{ textAlign: 'left', ...(field === 'description' && { width: '100%' }) }}>
     <Form.Item label={field === 'userName' ? translate('Name') : translate('About me')} name="value"
       rules={field === 'userName' ? [{ required: true, whitespace: true, message: translate('Please input your name!') }] : []}>
       {field === 'userName' ? <Input /> : <Input.TextArea maxLength={100} rows={4} />}
