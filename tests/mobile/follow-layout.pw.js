@@ -12,6 +12,13 @@ test('follow buttons align for short and long reader names', async ({ page }) =>
   } } }));
   await page.route('**/activeBookStatistic/getActiveBooksStatic**', route => route.fulfill({ json: { readingCalendar: [], readingProgressCalendar: [], books: [], averagePagesReadPerDay: 0, averagePagesReadPerWeek: 0, averagePagesReadPerMouth: 0, numberPagesReadPerYear: 0 } }));
   await page.goto('/profile');
+  const profileCard = page.getByRole('heading', { name: 'Reader', exact: true }).locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
+  const heightBefore = (await profileCard.boundingBox()).height;
+  const calendarCard = page.getByRole('heading', { name: 'Reading momentum' }).locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
+  const calendarHeightBefore = (await calendarCard.boundingBox()).height;
+  await page.getByRole('button', { name: 'Detailed statistics' }).click();
+  await expect.poll(async () => (await calendarCard.boundingBox()).height).toBeGreaterThan(calendarHeightBefore + 50);
+  expect((await profileCard.boundingBox()).height).toBe(heightBefore);
   await page.getByRole('button', { name: '2 following' }).click();
   const dialog = page.getByRole('dialog');
   const buttons = dialog.getByRole('button', { name: 'Unsubscribe' });

@@ -6,6 +6,7 @@ import {
   CommentOutlined,
   DeleteOutlined,
   EllipsisOutlined,
+  FileTextOutlined,
   PushpinOutlined,
 } from '@ant-design/icons';
 import { GetActiveBooksItem } from 'query';
@@ -64,6 +65,10 @@ const ActiveBookForList: React.FC<{
   const progressPercent = Math.round((activeBookState.readingFraction ?? 0) * 100);
 
   const actionItems = [
+    {
+      key: 'notes',
+      label: <Link to={`/reader/${activeBookState.id}?notes=1`} target="_blank" rel="noopener noreferrer"><Space size={8}><FileTextOutlined aria-hidden />{translate('View private notes')}</Space></Link>,
+    },
     {
       key: '2',
       onClick: () =>
