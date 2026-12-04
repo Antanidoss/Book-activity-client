@@ -45,3 +45,15 @@ it('validates the name and allows cancelling without saving', async () => {
   expect(mocks.update).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Cancel')); expect(onClose).toHaveBeenCalled();
 });
+
+it('prevents editing while saving', async () => {
+  let finish!: (response: { status: number }) => void;
+  mocks.update.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  mocks.categories.mockResolvedValue({ status: 200 });
+  setup();
+  fireEvent.click(screen.getByText('Save'));
+  await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(true));
+  expect((screen.getByLabelText('About me') as HTMLTextAreaElement).disabled).toBe(true);
+  finish({ status: 200 });
+  await waitFor(() => expect(mocks.categories).toHaveBeenCalled());
+});

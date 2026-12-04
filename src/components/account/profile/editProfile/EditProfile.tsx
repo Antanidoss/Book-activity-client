@@ -42,7 +42,7 @@ const EditProfile: React.FC<{
   };
   return <Card className="page-card" style={{ maxWidth: 600 }}>
     <Typography.Title level={2}>{translate('Edit profile')}</Typography.Title>
-    <Form onFinish={save} layout="vertical" initialValues={{ userName, description: description ?? '', categories }}>
+    <Form disabled={loading} onFinish={save} layout="vertical" initialValues={{ userName, description: description ?? '', categories }}>
       <Form.Item label={translate('Name')} name="userName" rules={[{ required: true, whitespace: true, message: translate('Please input your name!') }]}><Input /></Form.Item>
       <Form.Item label={translate('Favorite categories')} name="categories"><CategorySelect /></Form.Item>
       <Form.Item label={translate('About me')} name="description"><Input.TextArea maxLength={100} rows={4} /></Form.Item>
