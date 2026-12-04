@@ -6,6 +6,9 @@ import './styles.css';
 import { ActiveBooksStatistic } from 'api';
 import StatisticsPerDay from './StatisticsPerDay';
 
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const colors = ['#ebedf0', '#c6e0ff', '#80b8ff', '#4096ff', '#0958d9'];
+
 const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({ statistic, userId }) => {
   useLanguage();
   const now = new Date();
@@ -27,14 +30,14 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
         <label htmlFor="calendar-year">{translate('Year')}</label>{' '}
         <Select id="calendar-year" aria-label={translate('Year')} value={year} onChange={setYear} options={years.map(value => ({ value, label: String(value) }))} />
         <div style={{ padding: '10px 0' }}>{total.toFixed(1)} {translate('percentage points in the selected year')}</div>
-        <table id="calendarStatistics-table"><thead><tr>{Array.from({ length: weeks }, (_, week) => {
+        <table id="calendarStatistics-table"><thead><tr><td />{Array.from({ length: weeks }, (_, week) => {
           const first = Math.max(0, week * 7 - offset);
           const last = Math.min(days - 1, week * 7 + 6 - offset);
           const firstDate = new Date(start.getTime() + first * 86400000);
           const lastDate = new Date(start.getTime() + last * 86400000);
           const month = firstDate.getUTCDate() === 1 ? firstDate.getUTCMonth() : lastDate.getUTCDate() <= 7 ? lastDate.getUTCMonth() : -1;
           return <td key={week}>{month >= 0 ? months[month] : ''}</td>;
-        })}</tr></thead><tbody>{Array.from({ length: 7 }, (_, weekday) => <tr key={weekday} style={{ height: 10 }}>{Array.from({ length: weeks }, (_, week) => {
+        })}</tr></thead><tbody>{Array.from({ length: 7 }, (_, weekday) => <tr key={weekday} style={{ height: 10 }}><th scope="row">{translate(weekdays[weekday])}</th>{Array.from({ length: weeks }, (_, week) => {
           const index = week * 7 + weekday - offset;
           if (index < 0 || index >= days) return <td key={week} className="calendarReading-empty" aria-hidden="true" />;
           const value = new Date(start.getTime() + index * 86400000);
@@ -42,8 +45,12 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
           const key = date.format(localDate, 'DD-MM-YYYY');
           const amount = progress.get(key);
           const label = `${localDate.toLocaleDateString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US')}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
-          return <Tooltip key={week} title={label}><td className="calendarReading-day" data-date={key} style={{ backgroundColor: amount === undefined ? '#ebedf0' : '#4096ff' }}><button className="calendarReading-button" type="button" aria-label={label} onClick={() => setDay(date.format(localDate, 'MM.DD.YYYY'))} /></td></Tooltip>;
+          return <Tooltip key={week} title={label}><td className="calendarReading-day" data-date={key} style={{ backgroundColor: colors[amount && amount > 0 ? amount <= 1 ? 1 : amount <= 3 ? 2 : amount <= 5 ? 3 : 4 : 0] }}><button className="calendarReading-button" type="button" aria-label={label} onClick={() => setDay(date.format(localDate, 'MM.DD.YYYY'))} /></td></Tooltip>;
         })}</tr>)}</tbody></table>
+        <div className="calendarReading-legend" aria-label={translate('Daily progress in percentage points')}>
+          {translate('Daily progress in percentage points')}:
+          {['0', '>0–1', '>1–3', '>3–5', '>5'].map((range, index) => <span key={range}><span className="calendarReading-swatch" style={{ backgroundColor: colors[index] }} aria-hidden="true" />{range}</span>)}
+        </div>
       </div>
     </Col>
     <StatisticsPerDay day={day} show={!!day} userId={userId} onClose={() => setDay('')} />
