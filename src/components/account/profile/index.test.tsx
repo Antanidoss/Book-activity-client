@@ -33,7 +33,7 @@ vi.mock('commonComponents', async () => ({
 }));
 vi.mock('../../activeBooksStatistic/DetailedStatistics', () => ({ default: () => null }));
 vi.mock('../../activeBooksStatistic/ReadingCalendarStatistic', () => ({ default: () => null }));
-vi.mock('./editProfile/EditProfile', () => ({ default: ({ field }: any) => <button>Edit {field}</button> }));
+vi.mock('./editProfile/EditProfile', () => ({ default: ({ onClose }: any) => <button onClick={onClose}>Close editor</button> }));
 vi.mock('./FavoriteCategories', () => ({ default: () => null }));
 vi.mock('./FollowUsers', () => ({ default: ({ list, onClose }: any) => <button onClick={onClose}>Opened {list}</button> }));
 vi.mock('antd', () => {
@@ -107,8 +107,9 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   const view = render(<MemoryRouter initialEntries={['/profile']}><Profile /></MemoryRouter>);
   await screen.findByText('Jane');
   expect(screen.getAllByText('Bio')).toHaveLength(1);
-  expect(screen.getByText('Edit userName')).toBeTruthy();
-  expect(screen.getByText('Edit description')).toBeTruthy();
+  expect(screen.getByText('Edit profile')).toBeTruthy();
+  fireEvent.click(screen.getByText('Edit profile'));
+  fireEvent.click(screen.getByText('Close editor'));
   const file = new File(['picture'], 'avatar.png', { type: 'image/png' });
   fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [file] } });
   await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledWith('Jane', 'Bio', file));

@@ -402,5 +402,6 @@
   "Add favorite categories": "Добавить любимые категории",
   "Choose up to 3 categories": "Выберите до 3 категорий",
   "Could not save favorite categories": "Не удалось сохранить любимые категории",
-  "Could not load categories": "Не удалось загрузить категории"
+  "Could not load categories": "Не удалось загрузить категории",
+  "Profile saved, but favorite categories could not be saved": "Профиль сохранён, но любимые категории сохранить не удалось"
 }

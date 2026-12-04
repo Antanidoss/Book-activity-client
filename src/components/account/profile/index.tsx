@@ -1,6 +1,6 @@
 import { translate, useLanguage } from 'app/language';
 import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 'antd';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
 import Quotes from 'components/common/Quotes';
 import { useQuery } from '../../../hoc/useQuery';
@@ -102,19 +102,9 @@ const Profile: React.FC = () => {
     return true;
   };
 
-  const onEditProfile = useCallback(
-    (userName: string, description: string) => {
-      setUserProfile({
-        ...userProfile,
-        userById: {
-          ...userProfile!.userById,
-          userName,
-          description,
-        },
-      });
-    },
-    [userProfile],
-  );
+  const onEditProfile = (userName: string, description: string) => {
+    setUserProfile(previous => previous ? { ...previous, userById: { ...previous.userById, userName, description } } : previous);
+  };
 
   const changeAvatar = async (file?: File) => {
     if (!file || !userProfile || !currentUser) return;
@@ -151,6 +141,8 @@ const Profile: React.FC = () => {
 
   const profile = userProfile?.userById;
 
+  if (editing && profile && currentUser?.id === profile.id) return <EditProfile userName={profile.userName} description={profile.description} categories={profile.favoriteCategories ?? []} onEditProfile={onEditProfile} onEditCategories={categories => setUserProfile(previous => previous ? { ...previous, userById: { ...previous.userById, favoriteCategories: categories } } : previous)} onClose={() => setEditing(false)} />;
+
   return (
     <div className={styles.page}>
       <div className={styles.hero}>
@@ -173,12 +165,13 @@ const Profile: React.FC = () => {
             </Upload>
           </>}
 
+          {profile && currentUser?.id === profile.id && <Button disabled={avatarLoading} onClick={() => setEditing(true)}>{translate('Edit profile')}</Button>}
+
           <div className={styles.nameRow}>
             <Title level={2} style={{ marginBottom: 8 }}>{profile?.userName}</Title>
-            {profile && currentUser?.id === profile.id && <EditProfile field="userName" userName={profile.userName} description={profile.description} onEditProfile={onEditProfile} disabled={editing || avatarLoading} onEditing={setEditing} />}
           </div>
 
-          {profile && <FavoriteCategories categories={profile.favoriteCategories ?? []} isOwner={currentUser?.id === profile.id} onChange={categories => setUserProfile(previous => previous ? { ...previous, userById: { ...previous.userById, favoriteCategories: categories } } : previous)} />}
+          {profile && <FavoriteCategories categories={profile.favoriteCategories ?? []} />}
 
           <div className={styles.stats}>
             <button className={styles.statChip} onClick={() => setFollowList('followers')}>
@@ -224,7 +217,7 @@ const Profile: React.FC = () => {
       )}
 
       <Card className={`page-card ${styles.aboutCard}`}>
-        <AboutMe aboutMe={profile?.description} edit={profile && currentUser?.id === profile.id ? <EditProfile field="description" userName={profile.userName} description={profile.description} onEditProfile={onEditProfile} disabled={editing || avatarLoading} onEditing={setEditing} /> : undefined} />
+        <AboutMe aboutMe={profile?.description} />
       </Card>
 
       <Card className={`page-card ${styles.notesCard}`}>

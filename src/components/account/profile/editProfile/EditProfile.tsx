@@ -1,59 +1,54 @@
 import { translate, useLanguage } from 'app/language';
-import { Button, Form, Input, Space, message } from 'antd';
-import { EditOutlined } from '@ant-design/icons';
+import { Button, Card, Form, Input, Space, Typography, message } from 'antd';
 import { useState } from 'react';
 import { isBadStatusCode, userApi } from 'api';
 import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
+import { Category, CategorySelect } from '../FavoriteCategories';
 
+type Values = { userName: string; description: string; categories: Category[] };
 const EditProfile: React.FC<{
-  field: 'userName' | 'description';
   userName: string;
   description?: string;
+  categories: Category[];
   onEditProfile: (userName: string, description: string) => void;
-  disabled: boolean;
-  onEditing: (editing: boolean) => void;
-}> = ({ field, userName, description, onEditProfile, disabled, onEditing }) => {
+  onEditCategories: (categories: Category[]) => void;
+  onClose: () => void;
+}> = ({ userName, description, categories, onEditProfile, onEditCategories, onClose }) => {
   useLanguage();
-  const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [form] = Form.useForm();
   const currentUser = useAppSelector(userSelectors.curUser);
   const dispatch = useAppDispatch();
-  const label = translate(field === 'userName' ? 'Edit name' : 'Edit about me');
-
-  const save = async (values: { value: string }) => {
-    const name = field === 'userName' ? values.value : userName;
-    const bio = field === 'description' ? values.value ?? '' : description ?? '';
+  const save = async (values: Values) => {
     setLoading(true);
+    let profileSaved = false;
     try {
-      const res = await userApi.updateUser(name, bio);
+      const bio = values.description ?? '';
+      const res = await userApi.updateUser(values.userName, bio);
       if (isBadStatusCode(res.status)) throw new Error();
-      onEditProfile(name, bio);
-      if (currentUser) dispatch(setCurrentUser({ ...currentUser, userName: name }));
-      setEditing(false);
-      onEditing(false);
+      onEditProfile(values.userName, bio);
+      profileSaved = true;
+      if (currentUser) dispatch(setCurrentUser({ ...currentUser, userName: values.userName }));
+      const selected = values.categories ?? [];
+      const categoryResponse = await userApi.updateFavoriteCategories(selected.map(category => category.id));
+      if (isBadStatusCode(categoryResponse.status)) throw new Error();
+      onEditCategories(selected);
+      onClose();
       message.success(translate('Profile changes have been saved successfully'), 6);
     } catch {
-      message.error(translate('The profile could not be changed'), 6);
+      message.error(translate(profileSaved ? 'Profile saved, but favorite categories could not be saved' : 'The profile could not be changed'), 6);
     } finally {
       setLoading(false);
     }
   };
-
-  if (!editing) return <Button type="text" icon={<EditOutlined />} aria-label={label} disabled={disabled} onClick={() => {
-    form.setFieldsValue({ value: field === 'userName' ? userName : description ?? '' });
-    setEditing(true);
-    onEditing(true);
-  }} />;
-
-  return <Form form={form} onFinish={save} layout="vertical" style={{ textAlign: 'left', ...(field === 'description' && { width: '100%' }) }}>
-    <Form.Item label={field === 'userName' ? translate('Name') : translate('About me')} name="value"
-      rules={field === 'userName' ? [{ required: true, whitespace: true, message: translate('Please input your name!') }] : []}>
-      {field === 'userName' ? <Input /> : <Input.TextArea maxLength={100} rows={4} />}
-    </Form.Item>
-    <Space><Button type="primary" htmlType="submit" loading={loading}>{translate('Save')}</Button>
-      <Button disabled={loading} onClick={() => { setEditing(false); onEditing(false); }}>{translate('Cancel')}</Button></Space>
-  </Form>;
+  return <Card className="page-card" style={{ maxWidth: 600 }}>
+    <Typography.Title level={2}>{translate('Edit profile')}</Typography.Title>
+    <Form onFinish={save} layout="vertical" initialValues={{ userName, description: description ?? '', categories }}>
+      <Form.Item label={translate('Name')} name="userName" rules={[{ required: true, whitespace: true, message: translate('Please input your name!') }]}><Input /></Form.Item>
+      <Form.Item label={translate('Favorite categories')} name="categories"><CategorySelect /></Form.Item>
+      <Form.Item label={translate('About me')} name="description"><Input.TextArea maxLength={100} rows={4} /></Form.Item>
+      <Space><Button type="primary" htmlType="submit" loading={loading}>{translate('Save')}</Button>
+        <Button disabled={loading} onClick={onClose}>{translate('Cancel')}</Button></Space>
+    </Form>
+  </Card>;
 };
-
 export default EditProfile;
