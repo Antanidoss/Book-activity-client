@@ -19,6 +19,7 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [bookOpinion, setBookOpinion] = useState<GetBookOpinionByUserIdItem>();
   const [loading, setLoading] = useState(bookOpinion === undefined);
+  const [error, setError] = useState(false);
 
   const userId = useAppSelector(userSelectors.userId);
 
@@ -31,10 +32,17 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
 
   useEffect(() => {
     if (isModalVisible) {
+      let active = true;
+      setLoading(true);
+      setError(false);
       getBookOpinion().then((res) => {
-        setBookOpinion(res.data?.bookOpinions.items[0]);
-        setLoading(false);
-      });
+        if (!active) return;
+        const opinion = res.data?.bookOpinions.items[0];
+        if (res.error || !opinion) setError(true);
+        else setBookOpinion(opinion);
+      }).catch(() => { if (active) setError(true); })
+        .finally(() => { if (active) setLoading(false); });
+      return () => { active = false; };
     }
   }, [getBookOpinion, isModalVisible]);
 
@@ -60,6 +68,8 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
       >
         {loading ? (
           <CustomSpin loading={loading} />
+        ) : error ? (
+          <p role="alert">{translate('Could not load review.')}</p>
         ) : (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
             <Paragraph style={{ marginBottom: 0 }}>{translate("Review details for your current reading account.")}

@@ -13,11 +13,11 @@ const AddAuthor: React.FC = () => {
   };
 
   const handleSubmit = (addAuthorType: AddAuthorType) => {
-    authorApi.addAuthor(addAuthorType.firstName, addAuthorType.surname).then((isSuccess) => {
-      isSuccess
+    authorApi.addAuthor(addAuthorType.firstName, addAuthorType.surname).then((response) => {
+      response.success
         ? message.success(translate("Author added"))
         : message.error(translate("Failed to add author. Try again."));
-    });
+    }).catch(() => message.error(translate("Failed to add author. Try again.")));
   };
 
   return (

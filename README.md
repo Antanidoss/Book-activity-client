@@ -26,6 +26,8 @@ Frontend for a social reading app where users can browse books, track active rea
 - Set the server's `ClientAddress` to the exact frontend origin. The browser sends the required `Origin` header automatically. Prefer HTTPS on the same site for SPA and API to avoid third-party-cookie restrictions.
 - Registration redirects to sign-in. `Remember me` gives a fixed 7-day session; otherwise it lasts 30 minutes. “Sign out on all devices” revokes all sessions and clears local user state and Apollo cache.
 - Run `npm test` and `npm run build` to verify changes.
+- Run `npm run test:coverage` to measure client unit-test coverage across the source tree.
+- Browser checks use Chromium at mobile and desktop sizes: run `npx playwright install chromium` once, then `npm run test:mobile`. They use mocked API responses and exercise key screens and reader controls; they do not replace testing on physical devices.
 
 - The project was migrated away from Create React App / CRACO to Vite.
 - Path aliases are resolved through `tsconfig.json` and `vite-tsconfig-paths`.
@@ -52,4 +54,4 @@ The readers page shows each reader's completed book count and searches by name a
 Reviews, readers and notifications have page navigation. The notification badge shows the server's full count; live events refresh the current page without reconnecting the notification socket. Deleting the last active book or notification on a page moves to an existing page. Profile subscription buttons and follower counts update only after a successful request. Book details and reviews reload after writes, and reactions on different reviews can be saved concurrently without overwriting each other in the UI.
 
 Notifications show the sender's avatar, or a default icon when the avatar or sender is unavailable.
-GitHub Actions runs `npm test` on every push and on pull requests targeting `master`.
+GitHub Actions runs `npm run test:coverage` and `npm run test:mobile` on every push and on pull requests targeting `master`.

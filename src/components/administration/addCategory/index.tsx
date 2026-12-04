@@ -6,8 +6,9 @@ import { bookApi } from 'api';
 const AddCategory: React.FC<{ onAdded?: (category: { id: string; title: string }) => void }> = ({ onAdded }) => {
   useLanguage();
   const [form] = Form.useForm();
+  const formName = React.useId();
   const [loading, setLoading] = React.useState(false);
-  return <Form form={form} layout="vertical" onFinish={async ({ title }) => {
+  return <Form name={formName} form={form} layout="vertical" onFinish={async ({ title }) => {
     setLoading(true);
     try {
       const category = await bookApi.addCategory(title.trim());
