@@ -32,6 +32,7 @@ it('allows only the owner to delete a quote and reloads the list', async () => {
   mocks.query.mockReturnValue({ data: { quotes: { totalCount: 1, items: [{ id: 'q1', note: 'Passage', userId: 'u1', userName: 'Reader', bookId: 'b1', bookTitle: 'Book', hasLike: false, likesCount: 0 }] } }, refetch: mocks.refetch });
   mocks.deleteQuote.mockResolvedValue({ status: 200, data: { success: true } });
   const view = render(<MemoryRouter><Quotes userId="u1" /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Like' }).style.marginInlineEnd).toBe('8px');
   fireEvent.click(screen.getByRole('button', { name: 'Delete quote' }));
   await waitFor(() => expect(mocks.deleteQuote).toHaveBeenCalledWith('q1'));
   await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
