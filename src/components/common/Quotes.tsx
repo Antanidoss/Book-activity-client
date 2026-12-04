@@ -14,12 +14,12 @@ const GET_QUOTES = gql`
   query Quotes($bookId: UUID, $userId: UUID, $skip: Int!, $take: Int!) {
     quotes(bookId: $bookId, userId: $userId, skip: $skip, take: $take) {
       totalCount
-      items { id note bookId bookTitle userId userName likesCount hasLike }
+      items { id note bookId bookTitle userId userName likesCount hasLike activeBookId quoteFileVersion quoteLocation }
     }
   }
 `;
 
-type Quote = { id: string; note: string; bookId: string; bookTitle: string; userId: string; userName: string; likesCount: number; hasLike: boolean };
+type Quote = { id: string; note: string; bookId: string; bookTitle: string; userId: string; userName: string; likesCount: number; hasLike: boolean; activeBookId: string | null; quoteFileVersion: string | null; quoteLocation: string | null };
 
 export default function Quotes({ bookId, userId, onDeleted }: { bookId?: string; userId?: string; onDeleted?: () => void }) {
   useLanguage();
@@ -54,6 +54,7 @@ export default function Quotes({ bookId, userId, onDeleted }: { bookId?: string;
             <Button style={{ marginInlineEnd: 8 }} aria-label={translate(quote.hasLike ? 'Remove like' : 'Like')} aria-pressed={quote.hasLike} disabled={pending.includes(quote.id)} onClick={() => void toggle(quote)}>
               {quote.hasLike ? <LikeTwoTone /> : <LikeOutlined />} {quote.likesCount}
             </Button>
+            {authenticated && currentUserId === quote.userId && quote.activeBookId && quote.quoteFileVersion && quote.quoteLocation && <Link style={{ marginInlineEnd: 8 }} target="_blank" rel="noopener noreferrer" to={`/reader/${quote.activeBookId}?${new URLSearchParams({ quoteFileVersion: quote.quoteFileVersion, quoteLocation: quote.quoteLocation })}`}>{translate('Open quote in reader')}</Link>}
             {authenticated && currentUserId === quote.userId && <DeleteQuote id={quote.id} onDeleted={() => {
               onDeleted?.();
               if (page > 1 && data?.quotes.items.length === 1) setPage(page - 1);

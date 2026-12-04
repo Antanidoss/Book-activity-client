@@ -9,20 +9,23 @@ import { ADD_BOOK_NOTE_FIELD_NAMES } from './constants';
 
 const { Paragraph } = Typography;
 
-const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQuote?: boolean; initialText?: string }> = ({
+const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQuote?: boolean; initialText?: string; location?: { quoteFileVersion: string; quoteLocation: string } }> = ({
   activeBookId,
   trigger,
   publicQuote = false,
   initialText,
+  location,
 }) => {
   useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
   const [addNoteButtonLoading, setAddNoteButtonLoading] = useState(false);
+  const [savedLocation, setSavedLocation] = useState(location);
   const ocrVersion = useRef(0);
   useEffect(() => () => { ocrVersion.current++; }, []);
 
   const showModal = () => {
+    setSavedLocation(location);
     if (initialText !== undefined && !form.getFieldValue('note')) form.setFieldValue('note', initialText);
     setIsModalVisible(true);
   };
@@ -41,7 +44,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
     setAddNoteButtonLoading(true);
 
     bookNoteApi
-      .addBookNote(activeBookId, addBookNote.note, publicQuote)
+      .addBookNote(activeBookId, addBookNote.note, publicQuote, savedLocation)
       .then((isSuccess) => {
         if (isSuccess.status >= 200 && isSuccess.status < 300 && isSuccess.data?.success !== false) {
           setIsModalVisible(false);
@@ -96,15 +99,16 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
           <Paragraph>
             {publicQuote ? translate("This quote will be visible to other users.") : translate("Capture a quick note or extract text from an uploaded image using OCR.")}
           </Paragraph>
-          <Row>
+          {!savedLocation && <Row>
             <UploadImage
               showUploadImage={false}
               fieldName={ADD_BOOK_NOTE_FIELD_NAMES.IMAGE}
               onChange={onSelectImage}
             />
-          </Row>
+          </Row>}
           <Form.Item label={publicQuote ? translate("Quote") : translate("Note")} name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
             <TextArea
+              readOnly={!!savedLocation}
               onChange={() => { ocrVersion.current++; }}
               style={{
                 maxHeight: '700px',

@@ -12,11 +12,15 @@ async function book() {
 }
 
 function pdf() {
+  const content = 'BT /F1 20 Tf 40 520 Td (A selected passage in this book) Tj ET';
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Contents 4 0 R >>',
-    '<< /Length 0 >>\nstream\n\nendstream',
+    '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
+    `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
   ];
   let data = '%PDF-1.4\n';
   const offsets = [0];
@@ -68,4 +72,101 @@ for (const format of ['epub', 'pdf']) for (const width of [320, 200]) test(`${fo
     await page.locator('.reader-notes-close').click();
     await expect(page.locator('#reader-notes')).toBeHidden();
   }
+});
+
+test('publishes a PDF selection and reopens its highlighted location', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.addInitScript(() => { localStorage.setItem('language', 'en'); localStorage.setItem('reader-navigation-help', 'seen'); localStorage.setItem('reader-scroll', 'false'); });
+  await page.route('**/user/getCurrentUser', route => route.fulfill({ json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } } }));
+  await page.route('**/api/reader/book/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/notes')) return route.fulfill({ json: [] });
+    if (path.endsWith('/position')) return route.fulfill({ json: { version: 'v1', fileName: 'book.pdf', position: null, positionVersion: 'v1' } });
+    if (path.endsWith('/file')) return route.fulfill({ status: 200, contentType: 'application/pdf', body: pdf() });
+    return route.abort();
+  });
+  await page.route('**/bookNote/add', route => route.fulfill({ json: { success: true } }));
+  await page.goto('/reader/book');
+  const text = page.locator('.reader-pdf-text span').first();
+  await expect(text).toHaveText('A selected passage in this book');
+  await text.evaluate(span => {
+    const range = document.createRange(); range.setStart(span.firstChild, 2); range.setEnd(span.firstChild, 18);
+    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    span.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.getByRole('button', { name: 'Selection actions' }).click();
+  await page.getByRole('button', { name: 'Publish a quote' }).click();
+  await expect(page.getByRole('textbox', { name: 'Quote :' })).toHaveAttribute('readonly', '');
+  const request = page.waitForRequest(req => req.url().includes('/bookNote/add') && req.method() === 'POST');
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const payload = (await request).postDataJSON();
+  expect(payload.quoteLocation).toBe('pdf:1:2:18');
+  await page.goto('/reader/book?' + new URLSearchParams({ quoteFileVersion: 'v1', quoteLocation: payload.quoteLocation }));
+  await expect.poll(() => page.evaluate(() => [...(CSS.highlights.get('reader-quote') ?? [])][0]?.toString())).toBe('selected passage');
+});
+
+test('reopens a PDF quote spanning two pages', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 1600 });
+  await page.addInitScript(() => { localStorage.setItem('language', 'en'); localStorage.setItem('reader-navigation-help', 'seen'); localStorage.setItem('reader-scroll', 'true'); });
+  await page.route('**/user/getCurrentUser', route => route.fulfill({ json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } } }));
+  await page.route('**/api/reader/book/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/notes')) return route.fulfill({ json: [] });
+    if (path.endsWith('/position')) return route.fulfill({ json: { version: 'v1', fileName: 'book.pdf', position: null, positionVersion: 'v1' } });
+    if (path.endsWith('/file')) return route.fulfill({ status: 200, contentType: 'application/pdf', body: pdf() });
+    return route.abort();
+  });
+  await page.route('**/bookNote/add', route => route.fulfill({ json: { success: true } }));
+  await page.goto('/reader/book');
+  const spans = page.locator('.reader-pdf-text span');
+  await expect(spans).toHaveCount(2);
+  await spans.first().evaluate(first => {
+    const second = document.querySelectorAll('.reader-pdf-text span')[1];
+    const range = document.createRange(); range.setStart(first.firstChild, 2); range.setEnd(second.firstChild, 18);
+    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    first.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.getByRole('button', { name: 'Selection actions' }).click();
+  await page.getByRole('button', { name: 'Publish a quote' }).click();
+  const request = page.waitForRequest(req => req.url().includes('/bookNote/add') && req.method() === 'POST');
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const payload = (await request).postDataJSON();
+  expect(payload.quoteLocation).toBe('pdf:1:2:2:18');
+  await page.goto('/reader/book?' + new URLSearchParams({ quoteFileVersion: 'v1', quoteLocation: payload.quoteLocation }));
+  await expect.poll(() => page.evaluate(() => [...(CSS.highlights.get('reader-quote') ?? [])].map(range => range.toString()))).toEqual(['selected passage in this book', 'A selected passage']);
+});
+
+test('publishes an EPUB selection and reopens its highlighted location', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.addInitScript(() => { localStorage.setItem('language', 'en'); localStorage.setItem('reader-navigation-help', 'seen'); localStorage.setItem('reader-scroll', 'false'); });
+  await page.route('**/user/getCurrentUser', route => route.fulfill({ json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } } }));
+  const file = await book();
+  await page.route('**/api/reader/book/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/notes')) return route.fulfill({ json: [] });
+    if (path.endsWith('/position')) return route.fulfill({ json: { version: 'v1', fileName: 'book.epub', position: null, positionVersion: 'v1' } });
+    if (path.endsWith('/file')) return route.fulfill({ status: 200, contentType: 'application/epub+zip', body: file });
+    return route.abort();
+  });
+  await page.route('**/bookNote/add', route => route.fulfill({ json: { success: true } }));
+  await page.goto('/reader/book');
+  const frame = page.frameLocator('.reader-epub-pages iframe').first();
+  await expect(frame.locator('p')).toBeVisible();
+  await frame.locator('p').evaluate(p => {
+    const range = p.ownerDocument.createRange();
+    const text = p.ownerDocument.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode();
+    range.setStart(text, 0); range.setEnd(text, 10);
+    const selection = p.ownerDocument.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.getByRole('button', { name: 'Selection actions' }).click();
+  await page.getByRole('button', { name: 'Publish a quote' }).click();
+  const request = page.waitForRequest(req => req.url().includes('/bookNote/add') && req.method() === 'POST');
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const payload = (await request).postDataJSON();
+  expect(payload.quoteFileVersion).toBe('v1');
+  expect(payload.quoteLocation).toMatch(/^epubcfi\(/);
+  await page.goto('/reader/book?' + new URLSearchParams({ quoteFileVersion: 'v1', quoteLocation: payload.quoteLocation }));
+  await expect(page.locator('.reader-epub-pages iframe').first()).toBeVisible();
+  await expect(page.locator('.reader-epub-pages svg .quote-highlight')).toHaveCount(1);
 });

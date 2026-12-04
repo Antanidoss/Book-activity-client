@@ -35,5 +35,15 @@ it('publishes without color controls without sending colors', async () => {
  expect(screen.queryByText('Note color')).toBeNull();
  expect(screen.queryByText('Text color')).toBeNull();
  fireEvent.click(screen.getByText('Publish'));
- await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('book', 'My note', true));
+ await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('book', 'My note', true, undefined));
+});
+
+it('keeps the selected location after the selection is cleared', async () => {
+ mocks.add.mockResolvedValueOnce({ status: 200, data: { success: true } });
+ const location = { quoteFileVersion: 'v1', quoteLocation: 'pdf:2:0:7' };
+ const view = render(<AddBookNote activeBookId="book" trigger="Publish quote" publicQuote location={location} />);
+ fireEvent.click(screen.getByText('Publish quote'));
+ view.rerender(<AddBookNote activeBookId="book" trigger="Publish quote" publicQuote />);
+ fireEvent.click(screen.getByText('Publish'));
+ await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('book', 'My note', true, location));
 });
