@@ -42,18 +42,17 @@ export default function FollowUsers({ userId, list, onClose, currentUserId, chan
       ) : (
         <>
           {data.followUsers.items.length ? (
-          <Space direction="vertical" size="middle">
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             {data.followUsers.items.map((user) => (
-              <Space key={user.id} wrap>
-              <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${user.id}`} onClick={onClose}>
-                <Space>
-                  <Avatar src={user.avatarDataBase64 ? `data:image/png;base64,${user.avatarDataBase64}` : undefined} icon={<UserOutlined />} />
-                  {user.userName}
-                </Space>
-              </Link>
-              {user.id !== currentUserId && <SubUnsubButton userId={user.id} isSubscription={user.isSubscribed}
-                subscribeToUser={(id) => changeFollow(id, true)} unsubscribeUser={(id) => changeFollow(id, false)} />}
-              </Space>
+              <div key={user.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${user.id}`} onClick={onClose}
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <Avatar src={user.avatarDataBase64 ? `data:image/png;base64,${user.avatarDataBase64}` : undefined} icon={<UserOutlined />} style={{ flexShrink: 0 }} />
+                  <span>{user.userName}</span>
+                </Link>
+                {user.id !== currentUserId && <SubUnsubButton userId={user.id} isSubscription={user.isSubscribed} style={{ flexShrink: 0 }}
+                  subscribeToUser={(id) => changeFollow(id, true)} unsubscribeUser={(id) => changeFollow(id, false)} />}
+              </div>
             ))}
           </Space>
           ) : <Empty description={translate('No readers found')} />}
