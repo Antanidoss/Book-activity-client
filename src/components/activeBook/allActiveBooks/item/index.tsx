@@ -16,6 +16,7 @@ import AddBookNote from './addBookNote';
 import BookNotes from './BookNotes';
 import { ROUT_PAGE_NAME } from 'common';
 import styles from './index.module.css';
+import { readerApi } from 'components/reader/api';
 
 const { Title } = Typography;
 
@@ -25,6 +26,17 @@ const ActiveBookForList: React.FC<{
 }> = ({ activeBook, onRemoveActiveBook }) => {
   useLanguage();
   const [activeBookState, setActiveBook] = useState(activeBook);
+  const [hasFile, setHasFile] = useState<boolean | null>(null);
+  const [fileError, setFileError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setHasFile(null); setFileError('');
+    readerApi.state(activeBook.id).then(state => { if (active) setHasFile(!!state); }).catch(() => { if (active) setFileError('Could not check the book file.'); });
+    return () => { active = false; };
+  }, [activeBook.id, attempt]);
 
   useEffect(() => { setActiveBook(activeBook); }, [activeBook]);
 
@@ -145,7 +157,18 @@ const ActiveBookForList: React.FC<{
             </Dropdown>
           </div>
 
-          <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer"><Button>{translate('Open reader')}</Button></Link>
+          {hasFile === true && <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer"><Button>{translate('Open reader')}</Button></Link>}
+          {hasFile === false && <><Button loading={busy} disabled={busy} onClick={() => document.getElementById(`book-file-${activeBookState.id}`)?.click()}>{translate('Add book file')}</Button>
+            <input id={`book-file-${activeBookState.id}`} aria-label={translate('Add book file')} type="file" accept=".pdf,.epub" hidden onChange={async event => {
+              const file = event.target.files?.[0]; event.target.value = '';
+              if (!file) return;
+              if (!/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024) { setFileError('Choose a PDF or EPUB file up to 50 MB.'); return; }
+              setBusy(true); setFileError('');
+              try { await readerApi.upload(activeBookState.id, file); setHasFile(true); }
+              catch { setFileError('Upload failed. Check the file and try again.'); }
+              finally { setBusy(false); }
+            }} /></>}
+          {fileError && <div role="alert">{translate(fileError)} {hasFile === null && <Button onClick={() => setAttempt(value => value + 1)}>{translate('Try again')}</Button>}</div>}
           <BookNotes activeBookId={activeBookState.id} />
         </Space>
       </Card>

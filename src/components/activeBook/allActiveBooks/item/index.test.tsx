@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+const mocks = vi.hoisted(() => ({ state: vi.fn(), upload: vi.fn() }));
+vi.mock('components/reader/api', () => ({ readerApi: mocks }));
+beforeEach(() => { mocks.state.mockReset().mockResolvedValue(null); mocks.upload.mockReset().mockResolvedValue({}); });
 vi.mock('./addBookNote', () => ({ default: () => null }));
 vi.mock('./BookNotes', () => ({ default: () => null }));
 vi.mock('../../../bookOpinion/addBookOpinion', () => ({ default: () => null }));
@@ -16,4 +19,35 @@ test('shows percentage without page controls for an EPUB with no page count', ()
   expect(screen.queryByText('35% read')).toBeNull();
   expect(screen.queryByText('Update progress')).toBeNull();
   expect(screen.queryByText(/pages read/)).toBeNull();
+});
+
+const book = { id: 'id', totalNumberPages: null, numberPagesRead: 0, readingFraction: .35, book: { id: 'b', title: 'Book', imageDataBase64: '', averageRating: 0, hasOpinion: false, bookOpinionCount: 0 } };
+const show = () => render(<MemoryRouter><ActiveBookForList activeBook={book} onRemoveActiveBook={() => {}} /></MemoryRouter>);
+
+test('uploads a file from the active book and then opens the reader', async () => {
+  show();
+  await screen.findByRole('button', { name: 'Add book file' });
+  expect(screen.queryByText('Open reader')).toBeNull();
+  const file = new File(['pdf'], 'book.pdf', { type: 'application/pdf' });
+  fireEvent.change(screen.getByLabelText('Add book file', { selector: 'input' }), { target: { files: [file] } });
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith('id', file));
+  expect((await screen.findByText('Open reader')).closest('a')?.getAttribute('href')).toBe('/reader/id');
+});
+
+test('rejects invalid files and reports upload failures', async () => {
+  mocks.upload.mockRejectedValueOnce(new Error('failed'));
+  show(); await screen.findByRole('button', { name: 'Add book file' });
+  const input = screen.getByLabelText('Add book file', { selector: 'input' });
+  fireEvent.change(input, { target: { files: [new File(['x'], 'book.txt')] } });
+  expect(screen.getByRole('alert').textContent).toContain('Choose a PDF or EPUB');
+  expect(mocks.upload).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { files: [new File(['x'], 'book.epub')] } });
+  expect((await screen.findByRole('alert')).textContent).toContain('Upload failed');
+  expect(screen.getByText('Add book file')).toBeTruthy();
+});
+
+test('opens the reader when a file is already attached', async () => {
+  mocks.state.mockResolvedValue({ version: 'v1' }); show();
+  expect(await screen.findByText('Open reader')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add book file' })).toBeNull();
 });

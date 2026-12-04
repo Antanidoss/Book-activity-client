@@ -181,7 +181,6 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     else timer.current = setTimeout(() => { void save(); }, 800);
   }, [save, draftKey]);
   const onPage = useCallback((page: number, total: number) => onLocation('page:' + page, page / total), [onLocation]);
-  const upload = async (file: File) => { try { await readerApi.upload(activeBookId, file); stateRef.current = null; clearTimeout(timer.current); pending.current = null; recoveryRef.current = false; setRecovery(null); setTargetPage(null); setTargetPosition(null); draftStorage.remove(draftKey); await load(); } catch { setStatus('Upload failed. Check the file and try again.'); } };
   const saveNote = async () => {
     if (!text.trim() || noteSavingRef.current) return;
     noteSavingRef.current = true;
@@ -227,12 +226,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       <Button onClick={() => { recoveryRef.current = false; setRecovery(null); pending.current = null; draftStorage.remove(draftKey); void load(); }}>{translate("Use server position")}</Button>
     </div>}
     </div>
-    {noFile && <div className="reader-upload"><p>{translate("Upload a PDF or EPUB to get started.")}</p>
-      <label>{translate("Upload book")} <input type="file" accept=".pdf,.epub" onChange={e => {
-        const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; if (!/\.(pdf|epub)$/i.test(file.name)) { setStatus('Choose a PDF or EPUB file.'); return; }
-        void upload(file);
-      }} /></label>
-    </div>}
+    {noFile && <div className="reader-upload"><p>{translate('Add a book file on the active books page.')}</p></div>}
     <div className="reader-content"><div className="reader-document" onMouseUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onKeyUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onTouchEnd={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }}>
     {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} onSelectionClear={() => setSelection(null)} onDocument={doc => controls.current(doc)} />)}
     </div>

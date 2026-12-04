@@ -132,19 +132,9 @@ test('shows the upload prompt and existing private notes when no file is attache
   mocks.state.mockResolvedValue(null);
   mocks.notes.mockResolvedValue([{ id: 'note', text: 'Kept after removal', fileVersion: null, position: null }]);
   open();
-  expect(await screen.findByText('Upload a PDF or EPUB to get started.')).toBeTruthy();
+  expect(await screen.findByText('Add a book file on the active books page.')).toBeTruthy();
   expect(screen.getByText('Kept after removal')).toBeTruthy();
   expect(mocks.file).not.toHaveBeenCalled();
-});
-
-test('uploads the first book file', async () => {
-  mocks.state.mockResolvedValueOnce(null).mockResolvedValue({ version: 'file-v1', fileName: 'book.pdf', position: null, positionVersion: 'position-v1' });
-  mocks.upload.mockResolvedValueOnce({});
-  open();
-  const file = new File(['pdf'], 'book.pdf', { type: 'application/pdf' });
-  fireEvent.change(await screen.findByLabelText('Upload book'), { target: { files: [file] } });
-  await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith('book-id', file));
-  expect(await screen.findByText('Read page five')).toBeTruthy();
 });
 
 test('preserves edits made while a note is saving', async () => {
@@ -199,7 +189,7 @@ test('does not show a previous book or its notes after changing reader routes', 
   expect(await screen.findByText('Current book note')).toBeTruthy();
   expect(screen.queryByText('Previous book note')).toBeNull();
   expect(screen.queryByText('Read page five')).toBeNull();
-  expect(screen.getByText('Upload a PDF or EPUB to get started.')).toBeTruthy();
+  expect(screen.getByText('Add a book file on the active books page.')).toBeTruthy();
 });
 
 test('does not clear a different note selected while saving', async () => {
@@ -285,7 +275,7 @@ test('does not offer uploads or notes for an unavailable active book', async () 
   mocks.notes.mockRejectedValueOnce({ response: { status: 404 } });
   open();
   expect(await screen.findByText('This book is unavailable. Return to your active books.')).toBeTruthy();
-  expect(screen.queryByText('Upload a PDF or EPUB to get started.')).toBeNull();
+  expect(screen.queryByText('Add a book file on the active books page.')).toBeNull();
   expect(screen.queryByLabelText('Note text')).toBeNull();
 });
 
@@ -344,7 +334,7 @@ test('does not show routine progress statuses while saving', async () => {
 test('keeps private notes accessible without a book file', async () => {
   mocks.state.mockResolvedValue(null);
   open();
-  await screen.findByText('Upload a PDF or EPUB to get started.');
+  await screen.findByText('Add a book file on the active books page.');
   expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close notes' }));
   fireEvent.click(screen.getByRole('button', { name: 'View private notes' }));
