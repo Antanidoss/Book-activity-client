@@ -5,7 +5,22 @@ import { afterEach, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ getDocument: vi.fn(), TextLayer: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({ getDocument: mocks.getDocument, TextLayer: mocks.TextLayer, GlobalWorkerOptions: {} }));
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'worker' }));
-import PdfViewer from './PdfViewer';
+import PdfViewer, { quoteRange } from './PdfViewer';
+
+test('reconstructs a quote spanning PDF text spans and rejects invalid offsets', () => {
+  const layer = document.createElement('div');
+  layer.innerHTML = '<span>Hello </span><span>world</span>';
+  expect(quoteRange(layer, 3, 9)?.toString()).toBe('lo wor');
+  expect(quoteRange(layer, 3, 99)).toBeNull();
+  expect(quoteRange(layer, 5, 5)).toBeNull();
+});
+
+test('opens the page stored with a PDF quote', async () => {
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  mocks.getDocument.mockReturnValue({ promise: Promise.resolve({ numPages: 10 }), destroy: () => Promise.resolve() });
+  render(<PdfViewer data={new ArrayBuffer(1)} initialPage={1} targetPage={null} quoteLocation="pdf:7:2:9" onPage={() => {}} />);
+  expect(await screen.findByText(/Page.*7.*of.*10/)).toBeTruthy();
+});
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
 test('ignores cancellation of the first load in StrictMode', async () => {

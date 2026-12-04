@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('components/common/DeleteQuote', () => ({ default: ({ id }: any) => <button>Delete {id}</button> }));
@@ -34,9 +35,17 @@ it('searches notes belonging to the selected active book', () => {
   expect(mocks.query.mock.lastCall?.[1].variables).toEqual({
     skip: 0,
     take: 20,
+    activeBookId: 'book-id',
     filter: { activeBookId: { eq: 'book-id' }, note: { contains: 'quote' } },
   });
   expect(screen.getByText('No public posts match your search')).toBeTruthy();
+});
+
+it('links a quote with a saved location to the reader', () => {
+  mocks.query.mockReturnValue({ data: { bookNotes: { items: [{ id: 'q1', note: 'Quote', isQuote: true }], totalCount: 1 }, quoteLocations: [{ id: 'q1', quoteFileVersion: 'v1', quoteLocation: 'pdf:2:1:4' }] }, loading: false });
+  render(<MemoryRouter><BookNotes activeBookId="book-id" /></MemoryRouter>);
+  fireEvent.click(screen.getByText('View public posts'));
+  expect(screen.getByRole('link', { name: 'Open quote in reader' }).getAttribute('href')).toContain('/reader/book-id?quoteFileVersion=v1&quoteLocation=pdf%3A2%3A1%3A4');
 });
 
 it('uses the same neutral style for previously colored quotes', () => {

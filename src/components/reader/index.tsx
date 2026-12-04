@@ -2,7 +2,7 @@ import { translate, useLanguage } from 'app/language';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Input, Modal, Space, Typography } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
 import PdfViewer from './PdfViewer';
 import EpubJsViewer from './EpubJsViewer';
@@ -21,10 +21,11 @@ const draftStorage = {
 export default function Reader() {
   useLanguage();
   const { activeBookId = '' } = useParams();
-  return <ReaderForBook key={activeBookId} activeBookId={activeBookId} />;
+  const [params] = useSearchParams();
+  return <ReaderForBook key={activeBookId} activeBookId={activeBookId} quoteFileVersion={params.get('quoteFileVersion')} quoteLocation={params.get('quoteLocation')} />;
 }
 
-function ReaderForBook({ activeBookId }: { activeBookId: string }) {
+function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { activeBookId: string; quoteFileVersion: string | null; quoteLocation: string | null }) {
   useLanguage();
   const [notesOpen, setNotesOpen] = useState(false);
   const [panelsVisible, setPanelsVisible] = useState(() => window.innerWidth > 700);
@@ -71,7 +72,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     controls.current(document);
     return () => { documents.forEach(detach); controls.current = () => {}; };
   }, []);
-  const [selection, setSelection] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [selection, setSelection] = useState<{ text: string; x: number; y: number; location?: string } | null>(null);
   const [selectionMenu, setSelectionMenu] = useState(false);
   const selectionRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -79,15 +80,29 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     document.addEventListener('pointerdown', dismiss);
     return () => document.removeEventListener('pointerdown', dismiss);
   }, []);
-  const showSelection = (selected: string, rect: DOMRect) => {
+  const showSelection = (selected: string, rect: DOMRect, location?: string) => {
     if (!selected.trim()) { setSelection(null); return; }
-    setSelection({ text: selected, x: Math.max(8, Math.min(window.innerWidth - 200, rect.left)), y: Math.max(8, rect.top - 44) });
+    setSelection({ text: selected, x: Math.max(8, Math.min(window.innerWidth - 200, rect.left)), y: Math.max(8, rect.top - 44), location: location && location.length <= 2048 ? location : undefined });
     setSelectionMenu(false);
   };
   const selectPdf = () => {
     const selected = window.getSelection();
     if (!selected || !selected.rangeCount || !selected.toString().trim()) { setSelection(null); return; }
-    showSelection(selected.toString(), selected.getRangeAt(0).getBoundingClientRect());
+    const range = selected.getRangeAt(0);
+    const element = (node: Node | undefined) => (node?.nodeType === Node.ELEMENT_NODE ? node as Element : node?.parentElement);
+    const layer = element(range.startContainer)?.closest('.reader-pdf-text');
+    const page = layer?.closest<HTMLElement>('[data-reader-page]');
+    const endLayer = element(range.endContainer)?.closest('.reader-pdf-text');
+    const endPage = endLayer?.closest<HTMLElement>('[data-reader-page]');
+    let location: string | undefined;
+    if (layer && page && endLayer && endPage) {
+      const prefix = range.cloneRange(); prefix.selectNodeContents(layer); prefix.setEnd(range.startContainer, range.startOffset);
+      const start = prefix.toString().length;
+      const suffix = range.cloneRange(); suffix.selectNodeContents(endLayer); suffix.setEnd(range.endContainer, range.endOffset);
+      const end = suffix.toString().length;
+      location = page === endPage ? `pdf:${page.dataset.readerPage}:${start}:${end}` : `pdf:${page.dataset.readerPage}:${start}:${endPage.dataset.readerPage}:${end}`;
+    }
+    showSelection(selected.toString(), range.getBoundingClientRect(), location);
   };
   const [state, setState] = useState<ReaderState | null>(null);
   const stateRef = useRef<ReaderState | null>(null);
@@ -131,7 +146,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       const draft = draftStorage.read(draftKey);
       if (draft) {
         try { const saved = JSON.parse(draft); if (Number.isInteger(saved.page) && Number.isInteger(saved.total) && saved.page > 0 && saved.total >= saved.page) { saved.position = 'page:' + saved.page; saved.fraction = saved.page / saved.total; } if (typeof saved.position === 'string' && saved.position.length <= 2048 && Number.isFinite(saved.fraction) && saved.fraction >= 0 && saved.fraction <= 1 && typeof saved.fileVersion === 'string') { recoveryRef.current = true; setRecovery(saved); setStatus('An unsaved position was found. Choose which position to use.'); } else { draftStorage.remove(draftKey); setStatus(''); } } catch { draftStorage.remove(draftKey); setStatus(''); }
-      } else setStatus('');
+      } else setStatus(quoteFileVersion && quoteLocation && next.version !== quoteFileVersion ? 'This quote belongs to a different version of the book file.' : '');
     } catch (error: any) {
       stateRef.current = null;
       setState(null);
@@ -139,7 +154,7 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
       setNoFile(false);
       setStatus(error.response?.status === 404 && !bookExists ? 'This book is unavailable. Return to your active books.' : 'Could not load the reader.');
     }
-  }, [activeBookId, draftKey]);
+  }, [activeBookId, draftKey, quoteFileVersion, quoteLocation]);
   useEffect(() => { void load(); return () => clearTimeout(timer.current); }, [load]);
   const save = useCallback(async () => {
     if (saving.current || !pending.current || !stateRef.current) return;
@@ -228,13 +243,13 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     </div>
     {noFile && <div className="reader-upload"><p>{translate('Add a book file on the active books page.')}</p></div>}
     <div className="reader-content"><div className="reader-document" onMouseUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onKeyUp={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }} onTouchEnd={event => { if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf(); }}>
-    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} onSelectionClear={() => setSelection(null)} onDocument={doc => controls.current(doc)} />)}
+    {state && data && (state.fileName.toLowerCase().endsWith('.pdf') ? <PdfViewer key={state.version} data={data} targetPage={targetPage} quoteLocation={state.version === quoteFileVersion ? quoteLocation : null} initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)} onPage={onPage} /> : <EpubJsViewer key={state.version} version={state.version} data={data} initialPosition={state.position} quoteLocation={state.version === quoteFileVersion ? quoteLocation : null} targetPosition={targetPosition} onLocation={onLocation} onSelection={showSelection} onSelectionClear={() => setSelection(null)} onDocument={doc => controls.current(doc)} />)}
     </div>
     <div ref={selectionRef} className="reader-selection" hidden={!selection} style={{ left: selection?.x, top: selection?.y }}>
       <Button aria-label={translate("Selection actions")} icon={<FileTextOutlined />} onClick={() => setSelectionMenu(value => !value)} aria-expanded={selectionMenu} />
       <div className="reader-selection-menu" hidden={!selectionMenu}>
         <Button onClick={() => { noteDraftVersion.current++; setText(value => value ? value + '\n\n' + (selection?.text ?? '') : selection?.text ?? ''); setNotesOpen(true); setSelection(null); }}>{translate("Add private note")}</Button>
-        <AddBookNote activeBookId={activeBookId} publicQuote initialText={selection?.text} trigger={<Button>{translate("Publish a quote")}</Button>} />
+        <AddBookNote activeBookId={activeBookId} publicQuote initialText={selection?.text} location={state && selection?.location ? { quoteFileVersion: state.version, quoteLocation: selection.location } : undefined} trigger={<Button>{translate("Publish a quote")}</Button>} />
         <Button onClick={() => setSelection(null)}>{translate("Close")}</Button>
       </div>
     </div>

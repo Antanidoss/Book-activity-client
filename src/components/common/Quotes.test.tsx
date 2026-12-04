@@ -51,3 +51,13 @@ it('keeps the list unchanged when deletion fails', async () => {
   expect(mocks.refetch).not.toHaveBeenCalled();
   expect(screen.getByText('Passage')).toBeTruthy();
 });
+
+it('offers the reader link only to the quote owner when a location exists', () => {
+  mocks.query.mockReturnValue({ data: { quotes: { totalCount: 1, items: [{ id: 'q1', note: 'Passage', userId: 'u1', bookId: 'b1', bookTitle: 'Book', activeBookId: 'active', quoteFileVersion: 'v1', quoteLocation: 'pdf:4:2:8' }] } }, refetch: mocks.refetch });
+  const view = render(<MemoryRouter><Quotes userId="u1" /></MemoryRouter>);
+  expect(screen.getByRole('link', { name: 'Open quote in reader' }).getAttribute('href')).toContain('/reader/active?quoteFileVersion=v1&quoteLocation=pdf%3A4%3A2%3A8');
+  mocks.userId = 'other';
+  view.rerender(<MemoryRouter><Quotes userId="u1" /></MemoryRouter>);
+  expect(screen.queryByRole('link', { name: 'Open quote in reader' })).toBeNull();
+  mocks.userId = 'u1';
+});

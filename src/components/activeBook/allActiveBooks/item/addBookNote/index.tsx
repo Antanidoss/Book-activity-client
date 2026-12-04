@@ -7,18 +7,21 @@ import { ADD_BOOK_NOTE_FIELD_NAMES } from './constants';
 
 const { Paragraph } = Typography;
 
-const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQuote?: boolean; initialText?: string }> = ({
+const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQuote?: boolean; initialText?: string; location?: { quoteFileVersion: string; quoteLocation: string } }> = ({
   activeBookId,
   trigger,
   publicQuote = false,
   initialText,
+  location,
 }) => {
   useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
   const [addNoteButtonLoading, setAddNoteButtonLoading] = useState(false);
+  const [savedLocation, setSavedLocation] = useState(location);
 
   const showModal = () => {
+    setSavedLocation(location);
     if (initialText !== undefined) form.setFieldValue('note', initialText);
     setIsModalVisible(true);
   };
@@ -35,7 +38,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
     setAddNoteButtonLoading(true);
 
     bookNoteApi
-      .addBookNote(activeBookId, addBookNote.note, publicQuote)
+      .addBookNote(activeBookId, addBookNote.note, publicQuote, savedLocation)
       .then((isSuccess) => {
         if (isSuccess.status >= 200 && isSuccess.status < 300 && isSuccess.data?.success !== false) {
           setIsModalVisible(false);

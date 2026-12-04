@@ -9,9 +9,10 @@ function read(key: string, fallback: string) { try { return localStorage.getItem
 function write(key: string, value: string) { try { localStorage.setItem(key, value); } catch { /* Settings still apply to this session. */ } }
 const blocked = () => '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>' + translate('Unable to safely display this chapter.') + '</body></html>';
 
-export default function EpubJsViewer({ data, version, initialPosition, targetPosition, onLocation, onSelection, onDocument, onSelectionClear }: {
+export default function EpubJsViewer({ data, version, initialPosition, quoteLocation, targetPosition, onLocation, onSelection, onDocument, onSelectionClear }: {
   data: ArrayBuffer; version: string; initialPosition: string | null;
-  onSelection?: (text: string, rect: DOMRect) => void;
+  quoteLocation?: string | null;
+  onSelection?: (text: string, rect: DOMRect, location?: string) => void;
   onDocument?: (doc: Document) => void;
   onSelectionClear?: () => void;
   targetPosition: { position: string } | null; onLocation: (position: string, fraction: number) => void;
@@ -87,7 +88,7 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
         setToc(book.navigation?.toc ?? []);
         rendition = book.renderTo(host.current, { width: '100%', height: '100%', manager: 'continuous', flow: scrollRef.current ? 'scrolled-continuous' : 'paginated', spread: 'none', allowScriptedContent: false });
         rendition.hooks.content.register((contents: { document: Document }) => contents.document.addEventListener('wheel', wheel.current, { passive: false }));
-        rendition.hooks.content.register((contents: { document: Document }) => {
+        rendition.hooks.content.register((contents: { document: Document; cfiFromRange: (range: Range) => string }) => {
           documentCallback.current?.(contents.document);
           const select = () => {
             const selection = contents.document.getSelection();
@@ -95,7 +96,9 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
             if (!selection || !selection.toString().trim() || !selection.rangeCount || !frame) return;
             const rect = selection.getRangeAt(0).getBoundingClientRect();
             const offset = frame.getBoundingClientRect();
-            selectionCallback.current?.(selection.toString(), new DOMRect(rect.left + offset.left, rect.top + offset.top, rect.width, rect.height));
+            let location: string | undefined;
+            try { location = contents.cfiFromRange(selection.getRangeAt(0)); } catch { /* The quote can still be published without a location. */ }
+            selectionCallback.current?.(selection.toString(), new DOMRect(rect.left + offset.left, rect.top + offset.top, rect.width, rect.height), location);
           };
           contents.document.addEventListener('pointerdown', () => clearSelection.current?.());
           contents.document.addEventListener('mouseup', select);
@@ -109,13 +112,15 @@ export default function EpubJsViewer({ data, version, initialPosition, targetPos
           const fraction = location.atEnd ? 1 : book.locations.percentageFromCfi(location.start.cfi);
           if (Number.isFinite(fraction)) { const value = Math.max(0, Math.min(1, fraction)); setProgress(value * 100); callback.current(location.start.cfi, value); }
         });
-        const restored = initialPosition ? await goRef.current(book, rendition, initialPosition) : false;
+        const startPosition = quoteLocation?.startsWith('epubcfi(') ? quoteLocation : initialPosition;
+        const restored = startPosition ? await goRef.current(book, rendition, startPosition) : false;
         if (!restored) await rendition.display();
+        if (quoteLocation?.startsWith('epubcfi(') && restored) rendition.annotations.highlight(quoteLocation, {}, undefined, 'quote-highlight', { fill: '#ffdb4d', 'fill-opacity': '0.45', 'mix-blend-mode': 'multiply' });
         if (!live) return;
-        ready.current = !initialPosition || restored;
+        ready.current = !startPosition || restored;
         setOpened(true);
         if (ready.current) void rendition.reportLocation();
-        setStatus(initialPosition && !restored ? 'Could not restore this position. Navigate to a chapter to resume saving progress.' : '');
+        setStatus(startPosition && !restored ? 'Could not restore this position. Navigate to a chapter to resume saving progress.' : '');
       } catch { if (live) setStatus('Could not open this EPUB. It may be damaged or protected.'); }
     };
     void start();

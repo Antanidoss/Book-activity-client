@@ -101,6 +101,8 @@
   "Could not check the book file.": "Не удалось проверить наличие файла книги.",
   "Add a book file on the active books page.": "Добавьте файл книги на странице активных книг.",
   "Open reader": "Открыть читалку",
+  "Open quote in reader": "Перейти к цитате в книге",
+  "This quote belongs to a different version of the book file.": "Цитата относится к другой версии файла книги.",
   "pages read": "страниц прочитано",
   "Quote published": "Цитата опубликована",
   "Book note has been successfully added": "Заметка добавлена",

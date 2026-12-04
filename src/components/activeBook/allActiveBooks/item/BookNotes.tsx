@@ -4,9 +4,11 @@ import { Button, Empty, Input, Modal, Pagination, Spin, Typography } from 'antd'
 import { gql, useQuery } from '@apollo/client';
 import DeleteQuote from 'components/common/DeleteQuote';
 import { quoteStyle } from 'components/common/quoteStyle';
+import { Link } from 'react-router-dom';
 
 const NOTES = gql`
-  query BookNotesForActiveBook($skip: Int!, $take: Int!, $filter: BookNoteFilterInput) {
+  query BookNotesForActiveBook($skip: Int!, $take: Int!, $filter: BookNoteFilterInput, $activeBookId: UUID!) {
+    quoteLocations(activeBookId: $activeBookId) { id quoteFileVersion quoteLocation }
     bookNotes(skip: $skip, take: $take, where: $filter, order: { timeOfCreation: DESC }) {
       totalCount
       items {
@@ -26,10 +28,12 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
   const [page, setPage] = useState(1);
   const { data, loading, error, refetch } = useQuery<{
     bookNotes: { totalCount: number; items: Note[] };
+    quoteLocations: { id: string; quoteFileVersion: string; quoteLocation: string }[];
   }>(NOTES, {
     variables: {
       skip: (page - 1) * 20,
       take: 20,
+      activeBookId,
       filter: {
         activeBookId: { eq: activeBookId },
         ...(search ? { note: { contains: search } } : {}),
@@ -56,15 +60,18 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
         </div>
       ) : data?.bookNotes.items.length ? (
         <>
-          {data.bookNotes.items.map((note) => (
+          {data.bookNotes.items.map((note) => {
+            const location = data.quoteLocations?.find(item => item.id === note.id);
+            return (
             <div key={note.id}>
               <Typography.Paragraph style={{ ...quoteStyle, marginTop: 16 }}>{note.note}</Typography.Paragraph>
+              {note.isQuote && location && <Link style={{ marginInlineEnd: 8 }} target="_blank" rel="noopener noreferrer" to={`/reader/${activeBookId}?${new URLSearchParams({ quoteFileVersion: location.quoteFileVersion, quoteLocation: location.quoteLocation })}`}>{translate('Open quote in reader')}</Link>}
               {note.isQuote && <DeleteQuote id={note.id} onDeleted={() => {
                 if (page > 1 && data.bookNotes.items.length === 1) setPage(page - 1);
                 else void refetch();
               }} />}
             </div>
-          ))}
+          ); })}
           <Pagination hideOnSinglePage
             current={page}
             pageSize={20}
