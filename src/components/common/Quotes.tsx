@@ -51,7 +51,7 @@ export default function Quotes({ bookId, userId, onDeleted }: { bookId?: string;
           renderItem={quote => <List.Item key={quote.id}><div style={{ width: '100%' }}>
             <div><Link to={bookId ? `${ROUT_PAGE_NAME.USER_PROFILE}?userId=${quote.userId}` : `/book?bookId=${quote.bookId}`}>{bookId ? quote.userName : quote.bookTitle}</Link></div>
             <p style={quoteStyle}>{quote.note}</p>
-            <Button aria-label={translate(quote.hasLike ? 'Remove like' : 'Like')} aria-pressed={quote.hasLike} disabled={pending.includes(quote.id)} onClick={() => void toggle(quote)}>
+            <Button style={{ marginInlineEnd: 8 }} aria-label={translate(quote.hasLike ? 'Remove like' : 'Like')} aria-pressed={quote.hasLike} disabled={pending.includes(quote.id)} onClick={() => void toggle(quote)}>
               {quote.hasLike ? <LikeTwoTone /> : <LikeOutlined />} {quote.likesCount}
             </Button>
             {authenticated && currentUserId === quote.userId && <DeleteQuote id={quote.id} onDeleted={() => {
