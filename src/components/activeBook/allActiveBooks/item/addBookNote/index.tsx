@@ -83,7 +83,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
           </Paragraph>
           <Form.Item label={publicQuote ? translate("Quote") : translate("Note")} name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
             <TextArea
-              readOnly={publicQuote && initialText !== undefined}
+              readOnly={publicQuote}
               style={{
                 maxHeight: '700px',
               }}

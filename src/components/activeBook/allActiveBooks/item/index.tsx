@@ -7,13 +7,11 @@ import {
   DeleteOutlined,
   EllipsisOutlined,
   FileTextOutlined,
-  PushpinOutlined,
 } from '@ant-design/icons';
 import { GetActiveBooksItem } from 'query';
 import { activeBookApi, isBadStatusCode } from 'api';
 import AddBookOpinion from '../../../bookOpinion/addBookOpinion';
 import BookOpinionView from '../../../bookOpinion/bookOpinionView';
-import AddBookNote from './addBookNote';
 import BookNotes from './BookNotes';
 import PrivateNotes from './PrivateNotes';
 import { ROUT_PAGE_NAME } from 'common';
@@ -118,20 +116,6 @@ const ActiveBookForList: React.FC<{
             />
           ),
         },
-    {
-      key: '5',
-      label: (
-        <AddBookNote
-          publicQuote
-          trigger={
-            <Space size={8}>
-              <PushpinOutlined />{translate("Publish quote")}
-            </Space>
-          }
-          activeBookId={activeBookState.id}
-        />
-      ),
-    },
   ];
 
   return (

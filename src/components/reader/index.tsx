@@ -240,7 +240,6 @@ function ReaderForBook({ activeBookId }: { activeBookId: string }) {
     </div>
     <aside id="reader-notes" className="reader-notes" hidden={!notesOpen}>
     <Button className="reader-notes-close" onClick={() => setNotesOpen(false)} aria-label={translate("Close notes")}>×</Button>
-    {state && <p><AddBookNote activeBookId={activeBookId} publicQuote trigger={<Button>{translate("Publish a quote")}</Button>} /></p>}
     {(state || noFile) && <section aria-label={translate("Private notes")}><Typography.Title level={3}>{translate("Private notes")}</Typography.Title>
       <Input.TextArea aria-label={translate("Note text")} value={text} maxLength={30000} onChange={e => { noteDraftVersion.current++; setText(e.target.value); }} rows={4} />
       <Space><Button onClick={() => void saveNote()} disabled={!text.trim() || noteSaving || !!noteConflict} loading={noteSaving}>{editing ? translate("Save changes") : state ? translate("Add note at current position") : translate("Add private note")}</Button>{editing && <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(null); setText(''); }}>{translate("Cancel editing")}</Button>}</Space>
