@@ -176,7 +176,6 @@ const Profile: React.FC = () => {
             <Title level={2} style={{ marginBottom: 8 }}>{profile?.userName}</Title>
             {profile && currentUser?.id === profile.id && <EditProfile field="userName" userName={profile.userName} description={profile.description} onEditProfile={onEditProfile} disabled={editing || avatarLoading} onEditing={setEditing} />}
           </div>
-          <Paragraph>{profile?.description || translate("This reader has not added a bio yet.")}</Paragraph>
 
           <div className={styles.stats}>
             <button className={styles.statChip} onClick={() => setFollowList('followers')}>
