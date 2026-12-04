@@ -397,6 +397,7 @@
   "Book details are unavailable. Update and restart the server.": "Статистика книги недоступна. Обновите и перезапустите сервер.",
   "Favorite categories": "Любимые категории",
   "Edit favorite categories": "Изменить любимые категории",
+  "Add favorite categories": "Добавить любимые категории",
   "Choose up to 3 categories": "Выберите до 3 категорий",
   "Could not save favorite categories": "Не удалось сохранить любимые категории",
   "Could not load categories": "Не удалось загрузить категории"

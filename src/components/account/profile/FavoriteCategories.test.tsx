@@ -21,7 +21,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 it('shows public categories without editing controls', () => {
   render(<FavoriteCategories categories={[{ id: '1', title: 'History' }]} isOwner={false} onChange={vi.fn()} />);
   expect(screen.getByText('History')).toBeTruthy();
-  expect(screen.queryByLabelText('Edit favorite categories')).toBeNull();
+  expect(screen.queryByRole('button', { name: /favorite categories/i })).toBeNull();
 });
 
 it('saves a selection and retains it on failure', async () => {
@@ -29,7 +29,7 @@ it('saves a selection and retains it on failure', async () => {
   mocks.search.mockResolvedValue({ data: { categories: { items: [] } } });
   mocks.save.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ status: 204 });
   render(<FavoriteCategories categories={[]} isOwner onChange={onChange} />);
-  fireEvent.click(screen.getByLabelText('Edit favorite categories'));
+  fireEvent.click(screen.getByRole('button', { name: 'Add favorite categories' }));
   fireEvent.click(screen.getByText('Select, max 3'));
   fireEvent.click(screen.getByText('Save'));
   await waitFor(() => expect(mocks.error).toHaveBeenCalled());
@@ -37,4 +37,9 @@ it('saves a selection and retains it on failure', async () => {
   fireEvent.click(screen.getByText('Save'));
   await waitFor(() => expect(onChange).toHaveBeenCalledWith([{ id: '2', title: 'Fantasy' }]));
   expect(mocks.save).toHaveBeenLastCalledWith(['2']);
+});
+
+it('offers to edit existing categories for their owner', () => {
+  render(<FavoriteCategories categories={[{ id: '1', title: 'History' }]} isOwner onChange={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'Edit favorite categories' })).toBeTruthy();
 });
