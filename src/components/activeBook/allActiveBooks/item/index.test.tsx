@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ state: vi.fn(), upload: vi.fn() }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 beforeEach(() => { mocks.state.mockReset().mockResolvedValue(null); mocks.upload.mockReset().mockResolvedValue({}); });
 vi.mock('./addBookNote', () => ({ default: () => null }));
-vi.mock('./BookNotes', () => ({ default: () => null }));
+vi.mock('./BookNotes', () => ({ default: () => <button>View public posts</button> }));
 vi.mock('../../../bookOpinion/addBookOpinion', () => ({ default: () => null }));
 vi.mock('../../../bookOpinion/bookOpinionView', () => ({ default: () => null }));
 import ActiveBookForList from './index';
@@ -23,6 +23,21 @@ test('shows percentage without page controls for an EPUB with no page count', ()
 
 const book = { id: 'id', totalNumberPages: null, numberPagesRead: 0, readingFraction: .35, book: { id: 'b', title: 'Book', imageDataBase64: '', averageRating: 0, hasOpinion: false, bookOpinionCount: 0 } };
 const show = () => render(<MemoryRouter><ActiveBookForList activeBook={book} onRemoveActiveBook={() => {}} /></MemoryRouter>);
+
+test('keeps the same spacing before public posts with and without a file', async () => {
+  const { unmount } = show();
+  const fileButton = await screen.findByRole('button', { name: 'Add book file' });
+  const postsButton = screen.getByRole('button', { name: 'View public posts' });
+  const fileItem = fileButton.closest('.ant-space-item')!;
+  const postsItem = postsButton.closest('.ant-space-item')!;
+  const distance = Array.from(fileItem.parentElement!.children).indexOf(postsItem) - Array.from(fileItem.parentElement!.children).indexOf(fileItem);
+  unmount();
+  mocks.state.mockResolvedValue({ version: 'v1' });
+  show();
+  const readerItem = (await screen.findByRole('button', { name: 'Open reader' })).closest('.ant-space-item')!;
+  const readerPostsItem = screen.getByRole('button', { name: 'View public posts' }).closest('.ant-space-item')!;
+  expect(Array.from(readerItem.parentElement!.children).indexOf(readerPostsItem) - Array.from(readerItem.parentElement!.children).indexOf(readerItem)).toBe(distance);
+});
 
 test('uploads a file from the active book and then opens the reader', async () => {
   show();
