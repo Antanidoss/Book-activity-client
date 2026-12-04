@@ -51,6 +51,9 @@ export const userApi = {
   unsubscribeUser(userId: string) {
     return instanceAxios.delete(`/user/unsubscribe?unsubscribedUserId=${userId}`);
   },
+  updateFavoriteCategories(ids: string[]) {
+    return instanceAxios.put('/user/favorite-categories', ids);
+  },
   updateUser(userName: string, description?: string, avatarImage?: File) {
     const formData = new FormData();
     formData.append('name', userName);

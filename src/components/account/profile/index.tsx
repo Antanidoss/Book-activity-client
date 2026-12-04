@@ -15,6 +15,7 @@ import { CustomSpin, SubUnsubButton } from 'commonComponents';
 import EditProfile from './editProfile/EditProfile';
 import AboutMe from './aboutMe/AboutMe';
 import FollowUsers from './FollowUsers';
+import FavoriteCategories from './FavoriteCategories';
 import styles from './index.module.css';
 
 const { Paragraph, Title } = Typography;
@@ -176,6 +177,8 @@ const Profile: React.FC = () => {
             <Title level={2} style={{ marginBottom: 8 }}>{profile?.userName}</Title>
             {profile && currentUser?.id === profile.id && <EditProfile field="userName" userName={profile.userName} description={profile.description} onEditProfile={onEditProfile} disabled={editing || avatarLoading} onEditing={setEditing} />}
           </div>
+
+          {profile && <FavoriteCategories categories={profile.favoriteCategories ?? []} isOwner={currentUser?.id === profile.id} onChange={categories => setUserProfile(previous => previous ? { ...previous, userById: { ...previous.userById, favoriteCategories: categories } } : previous)} />}
 
           <div className={styles.stats}>
             <button className={styles.statChip} onClick={() => setFollowList('followers')}>

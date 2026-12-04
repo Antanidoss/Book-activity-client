@@ -26,6 +26,7 @@ export const GET_USER_PROFILE = gql`
       subscribersCount
       isSubscribed
       description
+      favoriteCategories { id title }
       activeBooks {
         id
         totalNumberPages

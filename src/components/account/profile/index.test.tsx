@@ -34,6 +34,7 @@ vi.mock('commonComponents', async () => ({
 vi.mock('../../activeBooksStatistic/DetailedStatistics', () => ({ default: () => null }));
 vi.mock('../../activeBooksStatistic/ReadingCalendarStatistic', () => ({ default: () => null }));
 vi.mock('./editProfile/EditProfile', () => ({ default: ({ field }: any) => <button>Edit {field}</button> }));
+vi.mock('./FavoriteCategories', () => ({ default: () => null }));
 vi.mock('./FollowUsers', () => ({ default: ({ list, onClose }: any) => <button onClick={onClose}>Opened {list}</button> }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;

@@ -3,6 +3,7 @@ export type GetUserProfile = {
     id: string;
     userName: string;
     description: string;
+    favoriteCategories: { id: string; title: string }[];
     avatarDataBase64: string | null;
     subscriptionsCount: number;
     subscribersCount: number;
