@@ -163,7 +163,7 @@ const ActiveBookForList: React.FC<{
           </div>
 
           {hasFile === true && <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer"><Button>{translate('Open reader')}</Button></Link>}
-          {hasFile === false && <><Button loading={busy} disabled={busy} onClick={() => document.getElementById(`book-file-${activeBookState.id}`)?.click()}>{translate('Add book file')}</Button>
+          {hasFile === false && <div><Button loading={busy} disabled={busy} onClick={() => document.getElementById(`book-file-${activeBookState.id}`)?.click()}>{translate('Add book file')}</Button>
             <input id={`book-file-${activeBookState.id}`} aria-label={translate('Add book file')} type="file" accept=".pdf,.epub" hidden onChange={async event => {
               const file = event.target.files?.[0]; event.target.value = '';
               if (!file) return;
@@ -172,7 +172,7 @@ const ActiveBookForList: React.FC<{
               try { await readerApi.upload(activeBookState.id, file); setHasFile(true); }
               catch { setFileError('Upload failed. Check the file and try again.'); }
               finally { setBusy(false); }
-            }} /></>}
+            }} /></div>}
           {fileError && <div role="alert">{translate(fileError)} {hasFile === null && <Button onClick={() => setAttempt(value => value + 1)}>{translate('Try again')}</Button>}</div>}
           <BookNotes activeBookId={activeBookState.id} />
         </Space>

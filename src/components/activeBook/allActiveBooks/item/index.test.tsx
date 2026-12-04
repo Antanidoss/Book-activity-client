@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ state: vi.fn(), upload: vi.fn() }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 beforeEach(() => { mocks.state.mockReset().mockResolvedValue(null); mocks.upload.mockReset().mockResolvedValue({}); });
 vi.mock('./addBookNote', () => ({ default: () => null }));
-vi.mock('./BookNotes', () => ({ default: () => null }));
+vi.mock('./BookNotes', () => ({ default: () => <button>View public posts</button> }));
 vi.mock('../../../bookOpinion/addBookOpinion', () => ({ default: () => null }));
 vi.mock('../../../bookOpinion/bookOpinionView', () => ({ default: () => null }));
 import ActiveBookForList from './index';
@@ -29,6 +29,21 @@ test('offers private notes from the book actions even without a file', async () 
   await screen.findByRole('button', { name: 'Add book file' });
   fireEvent.click(screen.getByRole('button', { name: 'More book actions' }));
   expect((await screen.findByRole('link', { name: 'View private notes' })).getAttribute('href')).toBe('/reader/id?notes=1');
+});
+
+test('keeps the same spacing before public posts with and without a file', async () => {
+  const { unmount } = show();
+  const fileButton = await screen.findByRole('button', { name: 'Add book file' });
+  const postsButton = screen.getByRole('button', { name: 'View public posts' });
+  const fileItem = fileButton.closest('.ant-space-item')!;
+  const postsItem = postsButton.closest('.ant-space-item')!;
+  const distance = Array.from(fileItem.parentElement!.children).indexOf(postsItem) - Array.from(fileItem.parentElement!.children).indexOf(fileItem);
+  unmount();
+  mocks.state.mockResolvedValue({ version: 'v1' });
+  show();
+  const readerItem = (await screen.findByRole('button', { name: 'Open reader' })).closest('.ant-space-item')!;
+  const readerPostsItem = screen.getByRole('button', { name: 'View public posts' }).closest('.ant-space-item')!;
+  expect(Array.from(readerItem.parentElement!.children).indexOf(readerPostsItem) - Array.from(readerItem.parentElement!.children).indexOf(readerItem)).toBe(distance);
 });
 
 test('uploads a file from the active book and then opens the reader', async () => {
