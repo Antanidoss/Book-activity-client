@@ -176,3 +176,12 @@ it('returns to an existing page after deleting the last notification on a page',
   expect(await screen.findByText('First page')).toBeTruthy();
   expect(screen.getByText('Total: 20')).toBeTruthy();
 });
+
+it('shows an accessible notification button without visible text', async () => {
+  mocks.connect.mockReturnValue(mocks.disconnect);
+  mocks.get.mockResolvedValue({ data: { notifications: { totalCount: 0, items: [] } } });
+  render(<Notifications />);
+  const button = screen.getByRole('button', { name: 'Updates' });
+  expect(button.textContent).toBe('');
+  await screen.findByText('Total: 0');
+});

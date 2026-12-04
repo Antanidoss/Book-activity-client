@@ -9,7 +9,6 @@ import {
   Popover,
   Pagination,
   Spin,
-  Space,
   Typography,
   notification,
 } from 'antd';
@@ -164,12 +163,7 @@ const Notifications: React.FC = () => {
       styles={{ body: { padding: 8 } }}
     >
       <Badge count={totalCount} size="small">
-        <Button shape="round" size="large" type="text">
-          <Space size={8}>
-            <BellOutlined />
-            <span>{translate("Updates")}</span>
-          </Space>
-        </Button>
+        <Button shape="round" size="large" type="text" aria-label={translate("Updates")} icon={<BellOutlined />} />
       </Badge>
     </Popover>
   );
