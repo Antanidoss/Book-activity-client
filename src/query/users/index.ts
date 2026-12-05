@@ -58,7 +58,7 @@ export const GET_PROFILE_SHELVES = gql`
 export const GET_WANTED_BOOKS = gql`
   query ($userId: UUID!, $skip: Int!, $take: Int!) {
     wantedBooks(userId: $userId, skip: $skip, take: $take) {
-      totalCount items { id title imageDataBase64 }
+      totalCount items { id title imageDataBase64 isActiveBook }
     }
   }
 `;

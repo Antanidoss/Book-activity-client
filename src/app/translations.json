@@ -1,4 +1,6 @@
 {
+  "Started reading": "Начал читать",
+  "Retry moving book": "Повторить перенос книги",
   "Already read": "Уже прочитана",
   "Book added as read.": "Книга добавлена как прочитанная.",
   "Could not add the book. Try again.": "Не удалось добавить книгу. Попробуйте ещё раз.",
