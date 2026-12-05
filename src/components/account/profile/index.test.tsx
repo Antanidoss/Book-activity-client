@@ -117,3 +117,4 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledWith('Jane', 'Bio', file));
   await vi.waitFor(() => expect(mocks.dispatch).toHaveBeenCalled());
 });
+vi.mock('components/feed', () => ({ ProfilePosts: () => null }));

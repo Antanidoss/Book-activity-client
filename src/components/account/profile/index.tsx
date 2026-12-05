@@ -3,6 +3,7 @@ import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 
 import React, { useEffect, useState } from 'react';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
 import Quotes from 'components/common/Quotes';
+import { ProfilePosts } from 'components/feed';
 import { useQuery } from '../../../hoc/useQuery';
 import { activeBooksStatisticApi, userApi, ActiveBooksStatistic, isBadStatusCode } from 'api';
 import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
@@ -213,6 +214,7 @@ const Profile: React.FC = () => {
       </div>
 
       {profile && <ProfileBooks key={profile.id} userId={profile.id} />}
+      {profile && <ProfilePosts key={profile.id} userId={profile.id} />}
 
       {followList && profile && (
         <FollowUsers userId={profile.id} list={followList} currentUserId={currentUser?.id} changeSubscription={changeSubscription} onClose={() => setFollowList(undefined)} />

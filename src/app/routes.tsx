@@ -11,8 +11,12 @@ const Profile = lazy(() => import('components/account/profile'));
 const AllUsers = lazy(() => import('components/users/allUsers'));
 const Reader = lazy(() => import('components/reader'));
 const BookInfo = lazy(() => import('components/books/bookInfo'));
+const Feed = lazy(() => import('components/feed'));
+const PostPage = lazy(() => import('components/feed').then(module => ({ default: module.PostPage })));
 
 export const appRoutes = [
+  { path: ROUT_PAGE_NAME.FEED, element: <Feed /> },
+  { path: '/post/:id', element: <PostPage /> },
   { path: ROUT_PAGE_NAME.READER, element: <Reader /> },
   { path: ROUT_PAGE_NAME.ALL_BOOKS, element: <AllBooks /> },
   { path: ROUT_PAGE_NAME.USER_LOGIN, element: <Login /> },
