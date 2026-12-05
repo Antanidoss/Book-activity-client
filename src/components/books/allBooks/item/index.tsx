@@ -6,6 +6,7 @@ import { CheckOutlined, StarFilled } from '@ant-design/icons';
 import { ROUT_PAGE_NAME } from 'common';
 import { GetBooksItem } from 'query';
 import AddActiveBook from '../../../activeBook/addActiveBook';
+import titleStyles from 'components/common/bookTitle.module.css';
 import styles from './index.module.css';
 
 const { Text, Title } = Typography;
@@ -27,7 +28,7 @@ const BookOfList: React.FC<GetBooksItem> = (book) => {
       </Link>
 
       <Link to={bookUrl} className={styles.titleLink} title={bookState.title}>
-        <Title level={4} className={styles.title}>
+        <Title level={4} className={titleStyles.title}>
           {bookState.title}
         </Title>
       </Link>

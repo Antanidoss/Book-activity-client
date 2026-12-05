@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
 import { readerApi } from 'components/reader/api';
 
-const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => void }> = ({ bookId, onAddActiveBookSuccess }) => {
+const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => void; buttonLabel?: string }> = ({ bookId, onAddActiveBookSuccess, buttonLabel }) => {
   useLanguage();
   const [open, setOpen] = useState(false);
   const [completed, setCompleted] = useState(false);
@@ -34,7 +34,7 @@ const AddActiveBook: React.FC<{ bookId: string; onAddActiveBookSuccess?: () => v
   };
   return <>
     <Button shape="round" type="primary" onClick={() => { if (!isAuthenticated) navigate('/login', { state: { returnTo: location.pathname + location.search } }); else setOpen(true); }}>
-      {translate(isAuthenticated ? 'Add to my books' : 'Sign in to add')}
+      {translate(isAuthenticated ? buttonLabel ?? 'Add to my books' : 'Sign in to add')}
     </Button>
     <Modal title={translate('Add active book')} open={open} onCancel={close} closable={!busy} maskClosable={!busy} keyboard={!busy}
       footer={createdId ? <Button onClick={close}>{translate('Close')}</Button> : <><Button onClick={close} disabled={busy}>{translate('Cancel')}</Button><Button type="primary" loading={busy} onClick={() => void submit()}>{translate(uploadResult === 'error' && !completed ? 'Retry upload' : 'Add book')}</Button></>}>

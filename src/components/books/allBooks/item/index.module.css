@@ -35,18 +35,6 @@
   outline-offset: 4px;
 }
 
-.title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  min-height: 2.8em;
-  margin: 0 !important;
-  font-size: 15px !important;
-  line-height: 1.4 !important;
-}
-
 .metaRow {
   display: flex;
   align-items: baseline;
