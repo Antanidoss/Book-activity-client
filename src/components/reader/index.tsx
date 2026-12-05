@@ -1,6 +1,6 @@
 import { translate, useLanguage } from 'app/language';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, Input, Modal, Space, Typography } from 'antd';
+import { Button, Card, Checkbox, Input, Modal, Space } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
@@ -219,7 +219,7 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
       <Link to="/activeBooks">{translate("← Active books")}</Link>
       <Checkbox className="reader-hide-panels" checked={!panelsVisible} onChange={event => setPanelsVisible(!event.target.checked)} >{translate("Hide panels (Ctrl to show)")}</Checkbox>
       <strong className="reader-filename">{state?.fileName ?? translate("Reader")}</strong>
-      {(state || noFile) && <Button className="reader-open-notes" aria-label={translate("View private notes")} aria-controls="reader-notes" aria-expanded={notesOpen} icon={<FileTextOutlined />} onClick={() => setNotesOpen(true)}><span className="reader-notes-label">{translate("View private notes")}</span></Button>}
+      {(state || noFile) && <Button className="reader-open-notes" aria-label={translate("View private notes")} aria-expanded={notesOpen} icon={<FileTextOutlined />} onClick={() => setNotesOpen(true)}><span className="reader-notes-label">{translate("View private notes")}</span></Button>}
     </header>
     {state && data && help && <div className="reader-help" role="dialog" aria-modal="true" aria-label={translate("Reader controls")}>
       <div className="reader-help-card"><span className="reader-help-icon" aria-hidden="true">←　→</span><h2>{translate("Make reading your own")}</h2>
@@ -228,7 +228,7 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
         <Button autoFocus type="primary" onClick={() => { try { localStorage.setItem('reader-navigation-help', 'seen'); } catch { /* Reading remains available without storage. */ } setHelp(false); }}>{translate("Start reading")}</Button>
       </div></div>}
     <div className="reader-status">
-    <p role="status">{translate(status)} {status.includes('Retry') && <Button onClick={() => void save()}>{translate("Retry")}</Button>}{status === 'Could not load the reader.' && <Button onClick={() => void load()}>{translate("Retry loading")}</Button>}</p>
+    <p role="status">{!notesOpen && translate(status)} {status.includes('Retry') && <Button onClick={() => void save()}>{translate("Retry")}</Button>}{status === 'Could not load the reader.' && <Button onClick={() => void load()}>{translate("Retry loading")}</Button>}</p>
     {recovery && <div role="alert">{translate("An unsaved reading position exists.")}
       {state && recovery.fileVersion === state.version && <Button onClick={async () => {
         try {
@@ -253,11 +253,10 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
         <Button onClick={() => setSelection(null)}>{translate("Close")}</Button>
       </div>
     </div>
-    <aside id="reader-notes" className="reader-notes" hidden={!notesOpen}>
-    <Button className="reader-notes-close" onClick={() => setNotesOpen(false)} aria-label={translate("Close notes")}>×</Button>
-    {(state || noFile) && <section aria-label={translate("Private notes")}><Typography.Title level={3}>{translate("Private notes")}</Typography.Title>
+    <Modal title={translate("Private notes")} open={notesOpen} onCancel={() => setNotesOpen(false)} footer={null} forceRender className="reader-notes">
+    {(state || noFile) && <section aria-label={translate("Private notes")}><p role="status">{notesOpen && translate(status)} {notesOpen && status.includes('Retry') && <Button onClick={() => void save()}>{translate("Retry")}</Button>}</p>
       <Input.TextArea aria-label={translate("Note text")} value={text} maxLength={30000} onChange={e => { noteDraftVersion.current++; setText(e.target.value); }} rows={4} />
-      <Space><Button onClick={() => void saveNote()} disabled={!text.trim() || noteSaving || !!noteConflict} loading={noteSaving}>{editing ? translate("Save changes") : state ? translate("Add note at current position") : translate("Add private note")}</Button>{editing && <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(null); setText(''); }}>{translate("Cancel editing")}</Button>}</Space>
+      <Space><Button onClick={() => void saveNote()} disabled={!text.trim() || noteSaving || !!noteConflict} loading={noteSaving}>{editing ? translate("Save changes") : translate("Add private note")}</Button>{editing && <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(null); setText(''); }}>{translate("Cancel editing")}</Button>}</Space>
       {noteConflict && <Button onClick={async () => {
         const draftVersion = noteDraftVersion.current;
         try {
@@ -274,7 +273,7 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
         try { setNotes(await readerApi.notes(activeBookId)); setDeleteNoteConflict(false); setStatus('Notes reloaded. Review the latest version before deleting.'); }
         catch { setStatus('Could not reload notes. Your draft is still available.'); }
       }}>{translate("Reload notes after deletion conflict")}</Button>}
-      {notes.map(note => <article key={note.id} style={{ marginTop: 16 }}><p style={{ whiteSpace: 'pre-wrap' }}>{note.text}</p>
+      {notes.map(note => <Card key={note.id} size="small" style={{ marginTop: 16 }}><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note.text}</p>
         <Space>
         <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(note); setText(note.text); }}>{translate("Edit")}</Button><Button danger onClick={() => Modal.confirm({ title: translate('Delete note?'), okText: translate('OK'), cancelText: translate('Cancel'), onOk: async () => {
           try { await readerApi.deleteNote(activeBookId, note.id, note.version); setNotes(await readerApi.notes(activeBookId)); }
@@ -282,8 +281,8 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
             if (error.response?.status === 409) { setDeleteNoteConflict(true); setStatus('This note changed elsewhere and was not deleted. Reload notes before trying again.'); }
             else setStatus('Could not delete the note. Try again.');
           }
-        } })}>{translate("Delete")}</Button></Space></article>)}
+        } })}>{translate("Delete")}</Button></Space></Card>)}
     </section>}
-    </aside></div>
+    </Modal></div>
   </main>;
 }

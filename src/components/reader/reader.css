@@ -7,8 +7,6 @@
 .reader-upload { padding: 8px 24px; }
 .reader-content { display: flex; align-items: flex-start; min-height: calc(100vh - 100px); }
 .reader-document { flex: 1; min-width: 0; }
-.reader-notes { position: sticky; top: 64px; width: min(400px, 100%); max-height: calc(100vh - 64px); overflow: auto; flex: none; padding: 20px; background: #fffdf8; color: #102542; border-left: 1px solid rgba(16, 37, 66, .1); }
-.reader-notes[hidden] { display: none; }
 .reader-viewer-toolbar { position: sticky; top: 64px; z-index: 5; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 18px; padding: 12px; background: #102542; color: #fffdf8; box-shadow: 0 4px 16px rgba(16, 37, 66, .08); }
 .reader-viewer-toolbar p { margin: 0; }
 .reader-viewer-toolbar form, .reader-viewer-toolbar > div { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; gap: 8px; }
@@ -28,7 +26,7 @@
 .reader-epub-progress:focus-visible { outline: 2px solid #1f6feb; outline-offset: 2px; }
 .reader-epub-scroll .epub-container { scrollbar-width: none; }
 .reader-epub-scroll .epub-container::-webkit-scrollbar { display: none; }
-@media (max-width: 700px) { .reader-header { gap: 10px; padding-inline: 12px; } .reader-notes { position: fixed; inset: 64px 0 0 auto; z-index: 15; height: calc(100vh - 64px); max-height: none; box-shadow: 0 4px 16px #0003; } .reader-epub-pages { margin: 0; } }
+@media (max-width: 700px) { .reader-header { gap: 10px; padding-inline: 12px; } .reader-epub-pages { margin: 0; } }
 
 .reader-selection { position: fixed; z-index: 20; }
 .reader-selection-menu { display: flex; flex-direction: column; align-items: stretch; padding: 6px; background: #fffdf8; border-radius: 8px; box-shadow: 0 4px 16px #0003; }
@@ -51,14 +49,10 @@
 .reader-selection-menu .ant-btn:hover, .reader-notes .ant-btn:hover { color: #1f6feb; border-color: #1f6feb; }
 .reader-selection-menu > button:first-child, .reader-notes section > .ant-space .ant-btn:first-child { background: #102542; border-color: #102542; color: #fffdf8; }
 .reader-selection-menu > button:first-child:hover, .reader-notes section > .ant-space .ant-btn:first-child:not(:disabled):hover { background: #1f6feb; border-color: #1f6feb; color: #fff; }
-.reader-notes-close { float: right; }
 .reader-notes .ant-input { margin-bottom: 12px; }
 @keyframes reader-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .reader-selection-menu { animation: none; } }
 
-.reader-notes:not([hidden]) { animation: reader-notes-in 200ms ease-out; }
-@keyframes reader-notes-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
-@media (prefers-reduced-motion: reduce) { .reader-notes:not([hidden]) { animation: none; } }
 .reader-notes section > .ant-space .ant-btn:first-child:disabled { color: #10254280; background: #10254212; border-color: #10254220; }
 
 @media (max-width: 700px) { .reader-open-notes .reader-notes-label { display: none; } }

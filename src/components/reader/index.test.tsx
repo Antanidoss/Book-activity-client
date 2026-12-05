@@ -33,7 +33,8 @@ test('shows private notes without a link to a book position', async () => {
   mocks.notes.mockResolvedValue([{ id: 'note', text: 'My note', fileVersion: 'file-v1', position: 'page:2' }]);
   open();
   await openNotes();
-  expect(await screen.findByText('My note')).toBeTruthy();
+  expect(await screen.findByRole('dialog', { name: 'Private notes' })).toBeTruthy();
+  expect(screen.getByText('My note').closest('.ant-card')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Go to position' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
 });
@@ -73,6 +74,7 @@ test('keeps wheel scrolling in scroll mode and leaves form arrow keys alone', as
   await screen.findByText('Selectable passage');
   fireEvent.click(screen.getByLabelText('Scroll through pages'));
   fireEvent.wheel(document, { deltaY: 100 });
+  await openNotes();
   fireEvent.keyDown(screen.getByLabelText('Note text'), { key: 'ArrowRight' });
   expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
 });
@@ -88,9 +90,10 @@ test('saves page progress with the file version', async () => {
 test('keeps a note in the form when saving fails', async () => {
   mocks.addNote.mockRejectedValue(new Error('network'));
   open();
+  await openNotes();
   const input = await screen.findByLabelText('Note text');
   fireEvent.change(input, { target: { value: 'A private thought' } });
-  fireEvent.click(screen.getByText('Add note at current position'));
+  fireEvent.click(screen.getByRole('button', { name: 'Add private note' }));
   expect(await screen.findByText('Note not saved. Your text is still available.')).toBeTruthy();
   expect(input).toHaveProperty('value', 'A private thought');
 });
@@ -123,8 +126,9 @@ test('saves EPUB location and attaches private note to it', async () => {
   open();
   fireEvent.click(await screen.findByText('Read EPUB passage'));
   await waitFor(() => expect(mocks.position).toHaveBeenCalledWith('book-id', expect.objectContaining({ version: 'epub-v1' }), 'epub:1:3', .4), { timeout: 2500 });
+  await openNotes();
   fireEvent.change(screen.getByLabelText('Note text'), { target: { value: 'private passage note' } });
-  fireEvent.click(screen.getByText('Add note at current position'));
+  fireEvent.click(screen.getByRole('button', { name: 'Add private note' }));
   await waitFor(() => expect(mocks.addNote).toHaveBeenCalledWith('book-id', 'private passage note', 'epub-v1', 'epub:1:3'));
 });
 
@@ -151,9 +155,10 @@ test('preserves edits made while a note is saving', async () => {
   let complete!: () => void;
   mocks.addNote.mockReturnValueOnce(new Promise<void>(resolve => { complete = resolve; }));
   open();
+  await openNotes();
   const input = await screen.findByLabelText('Note text');
   fireEvent.change(input, { target: { value: 'First version' } });
-  fireEvent.click(screen.getByText('Add note at current position'));
+  fireEvent.click(screen.getByRole('button', { name: 'Add private note' }));
   fireEvent.change(input, { target: { value: 'New draft' } });
   complete();
   await waitFor(() => expect(mocks.notes).toHaveBeenCalledTimes(2));
@@ -167,7 +172,7 @@ test('does not submit the same note twice while the first request is pending', a
   await openNotes();
   const input = await screen.findByLabelText('Note text');
   fireEvent.change(input, { target: { value: 'A private note' } });
-  const button = screen.getByRole('button', { name: 'Add note at current position' });
+  const button = screen.getByRole('button', { name: 'Add private note' });
   fireEvent.click(button);
   fireEvent.click(button);
   expect(mocks.addNote).toHaveBeenCalledTimes(1);
@@ -295,8 +300,8 @@ test('opens saved notes from the header and closes the panel', async () => {
   await openNotes();
   expect(screen.getByRole('banner').contains(screen.getByRole('button', { name: 'View private notes' }))).toBe(true);
   expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Close notes' }));
-  expect(screen.queryByRole('region', { name: 'Private notes' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Private notes' })).toBeNull());
 });
 
 test('offers actions for selected PDF text and preserves a private draft', async () => {
@@ -308,7 +313,7 @@ test('offers actions for selected PDF text and preserves a private draft', async
   const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
   fireEvent.mouseUp(passage);
   fireEvent.click(screen.getByLabelText('Selection actions'));
-  fireEvent.click(screen.getByText('Add private note'));
+  fireEvent.click(screen.getByRole('button', { name: 'Add private note' }));
   expect(input).toHaveProperty('value', 'Existing thought\n\nSelected passage');
   mock.mockRestore();
 });
@@ -356,7 +361,7 @@ test('keeps private notes accessible without a book file', async () => {
   open();
   await screen.findByText('Add a book file on the active books page.');
   expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Close notes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   fireEvent.click(screen.getByRole('button', { name: 'View private notes' }));
   expect(screen.getByRole('region', { name: 'Private notes' })).toBeTruthy();
 });
