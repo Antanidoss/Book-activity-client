@@ -166,8 +166,6 @@ const Profile: React.FC = () => {
             </Upload>
           </>}
 
-          {profile && currentUser?.id === profile.id && <Button disabled={avatarLoading} onClick={() => setEditing(true)}>{translate('Edit profile')}</Button>}
-
           <div className={styles.nameRow}>
             <Title level={2} style={{ marginBottom: 8 }}>{profile?.userName}</Title>
           </div>
@@ -184,6 +182,7 @@ const Profile: React.FC = () => {
           </div>
 
           <div style={{ marginTop: 20 }}>
+            {profile && currentUser?.id === profile.id && <Button disabled={avatarLoading} onClick={() => setEditing(true)}>{translate('Edit profile')}</Button>}
             {profile && currentUser?.id !== profile.id && (
               <SubUnsubButton
                 userId={profile.id}
