@@ -84,6 +84,51 @@ export function ProfilePosts({ userId }: { userId: string }) {
   return <Space direction="vertical" style={{ width: '100%' }}><Typography.Title level={4}>{language === 'ru' ? 'Посты' : 'Posts'}</Typography.Title>{current?.id === userId && <Composer onCreated={() => load()} />}{items.map(item => <FeedCard key={item.id} item={item} currentUserId={current?.id} onDeleted={() => load()} />)}{hasMore && <Button loading={loading} onClick={() => load(items[items.length - 1])}>{language === 'ru' ? 'Показать ещё' : 'Load more'}</Button>}</Space>;
 }
 
+function GuestFeed() {
+  const { language } = useLanguage();
+  const ru = language === 'ru';
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const loadingRef = useRef(false);
+  const more = useRef<HTMLDivElement>(null);
+  const load = useCallback(async (cursor?: Item) => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setLoading(true);
+    setFailed(false);
+    try {
+      const params = cursor ? { before: cursor.createdAt, afterId: cursor.id, afterType: cursor.type } : {};
+      const response = await instanceAxios.get<Item[]>('/api/feed/guest', { params });
+      setItems(previous => cursor ? [...previous, ...response.data] : response.data);
+      setFinished(response.data.length < 20);
+    } catch {
+      setFailed(true);
+    } finally {
+      loadingRef.current = false;
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (finished || loading || failed || !items.length || !more.current) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) void load(items[items.length - 1]);
+    }, { rootMargin: '300px' });
+    observer.observe(more.current);
+    return () => observer.disconnect();
+  }, [items, loading, finished, failed, load]);
+  return <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Typography.Title level={2}>{ru ? 'Лента' : 'Feed'}</Typography.Title>
+    <Card><Link to="/login" state={{ returnTo: '/feed' }}>{ru ? 'Войдите, чтобы подписываться и публиковать посты' : 'Sign in to follow readers and publish posts'}</Link></Card>
+    {items.map(item => <FeedCard key={`${item.type}:${item.id}`} item={item} />)}
+    {failed ? <div>{ru ? 'Не удалось загрузить ленту.' : 'Could not load feed.'} <Button loading={loading} onClick={() => void load(items[items.length - 1])}>{ru ? 'Повторить' : 'Try again'}</Button></div> :
+      finished ? <Typography.Text>{ru ? 'Пока больше публикаций нет' : 'No more posts for now'}</Typography.Text> :
+        <div ref={more}><Button loading={loading} onClick={() => void load(items[items.length - 1])}>{ru ? 'Показать ещё' : 'Load more'}</Button></div>}
+  </Space>;
+}
+
 export default function Feed() {
   const current = useAppSelector(userSelectors.curUser); const { language } = useLanguage(); const ru = language === 'ru';
   const [items, setItems] = useState<Item[]>([]); const [seenMode, setSeenMode] = useState(false); const [loading, setLoading] = useState(false); const [finished, setFinished] = useState(false); const [failed, setFailed] = useState(false);
@@ -101,6 +146,6 @@ export default function Feed() {
   const load = async (reset = false, mode = seenMode) => { if (loadingRef.current) return; retryRequest.current = { reset, mode }; const generation = sessionGeneration.current; loadingRef.current = true; setLoading(true); setFailed(false); if (reset) { feedSession.current = crypto.randomUUID(); snapshot.current = null; lastPage.current = []; } try { await flush(); if (generation !== sessionGeneration.current) return; if (!mode && pending.current.size > 100) throw new Error('Pending views must be sent first'); const exclude = [...lastPage.current, ...(mode ? [] : Array.from(pending.current.values()))]; const response = await instanceAxios.post<{ items: Item[]; before: string }>('/api/feed/list', { seen: mode, exclude, sessionId: feedSession.current, before: snapshot.current }); if (generation !== sessionGeneration.current) return; snapshot.current = response.data.before; lastPage.current = response.data.items.map(({ type, id }) => ({ type, id })); setItems(previous => reset ? response.data.items : [...previous, ...response.data.items]); if (reset) setSeenMode(mode); setFinished(response.data.items.length < 20); } catch { if (generation === sessionGeneration.current) setFailed(true); } finally { if (generation === sessionGeneration.current) { loadingRef.current = false; setLoading(false); } } };
   useEffect(() => { sessionGeneration.current++; if (current) { sent.current.clear(); pending.current.clear(); try { const prefix = `${storageKey}:`; for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (!key?.startsWith(prefix)) continue; const [type, id] = key.slice(prefix.length).split(':'); if (type && id) pending.current.set(`${type}:${id}`, { type, id }); } const legacy = JSON.parse(localStorage.getItem(storageKey) ?? '[]') as Key[]; for (const item of legacy) { pending.current.set(`${item.type}:${item.id}`, item); localStorage.setItem(`${prefix}${item.type}:${item.id}`, '1'); } localStorage.removeItem(storageKey); } catch { /* Keep any views already recovered. */ } void load(true); } return () => { sessionGeneration.current++; loadingRef.current = false; if (timer.current) clearTimeout(timer.current); }; }, [current?.id]);
   useEffect(() => { if (!current || finished || loading || failed || !more.current) return; const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) void load(); }, { rootMargin: '300px' }); observer.observe(more.current); return () => observer.disconnect(); }, [current?.id, finished, loading, failed, items, seenMode]);
-  if (!current) return <Card><Link to="/login" state={{ returnTo: '/feed' }}>{ru ? 'Войдите, чтобы открыть ленту' : 'Sign in to view the feed'}</Link></Card>;
+  if (!current) return <GuestFeed />;
   return <Space direction="vertical" size="middle" style={{ width: '100%' }}><Typography.Title level={2}>{ru ? 'Лента' : 'Feed'}</Typography.Title><Composer onCreated={() => void load(true)} />{items.map(item => <FeedCard key={`${item.type}:${item.id}`} item={item} onSeen={seenMode ? undefined : mark} currentUserId={current.id} onDeleted={() => void load(true)} />)}{failed ? <div>{ru ? 'Не удалось загрузить ленту.' : 'Could not load feed.'} <Button loading={loading} onClick={() => void load(retryRequest.current.reset, retryRequest.current.mode)}>{ru ? 'Повторить' : 'Try again'}</Button></div> : finished ? <><Typography.Text>{ru ? 'Вы всё посмотрели' : 'You are all caught up'}</Typography.Text><Button disabled={loading} onClick={() => void load(true, !seenMode)}>{seenMode ? (ru ? 'Новые публикации' : 'New posts') : (ru ? 'Посмотреть просмотренное' : 'View seen posts')}</Button></> : <div ref={more}><Button loading={loading} onClick={() => void load()}>{ru ? 'Показать ещё' : 'Load more'}</Button></div>}</Space>;
 }

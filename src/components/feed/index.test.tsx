@@ -4,10 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ post: vi.fn(), user: { id: 'me' } }));
+const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn(), user: { id: 'me' } as { id: string } | null }));
 vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: () => mocks.user }));
 vi.mock('app/language', () => ({ useLanguage: () => ({ language: 'en' }) }));
-vi.mock('api/instanceAxios', () => ({ instanceAxios: { post: mocks.post, get: vi.fn(), delete: vi.fn() } }));
+vi.mock('api/instanceAxios', () => ({ instanceAxios: { post: mocks.post, get: mocks.get, delete: vi.fn() } }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
@@ -15,7 +15,30 @@ vi.mock('antd', () => {
 });
 import Feed, { FeedCard } from './index';
 
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); mocks.user = { id: 'me' }; vi.clearAllMocks(); });
+
+it('shows public activity to guests without saving views', async () => {
+  mocks.user = null;
+  mocks.get.mockResolvedValue({ data: [{ type: 'quote', id: 'q1', userId: 'u1', userName: 'Jane', content: 'A public quote', createdAt: '2026-01-01T00:00:00Z', following: false }] });
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  render(<MemoryRouter><Feed /></MemoryRouter>);
+  expect(await screen.findByText('A public quote')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Sign in to follow readers and publish posts' })).toBeTruthy();
+  expect(mocks.get).toHaveBeenCalledWith('/api/feed/guest', { params: {} });
+  expect(mocks.post).not.toHaveBeenCalled();
+});
+
+it('loads the next guest page using the last public item as a cursor', async () => {
+  mocks.user = null;
+  const items = Array.from({ length: 20 }, (_, i) => ({ type: 'post', id: `p${i}`, userId: 'u1', userName: 'Jane', content: '[{"text":"Post"}]', createdAt: '2026-01-01T00:00:00Z', following: false }));
+  mocks.get.mockResolvedValueOnce({ data: items }).mockResolvedValueOnce({ data: [] });
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  render(<MemoryRouter><Feed /></MemoryRouter>);
+  await waitFor(() => expect(screen.getAllByText('Post').length).toBeGreaterThanOrEqual(20));
+  fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  await waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/guest', { params: { before: items[19].createdAt, afterId: 'p19', afterType: 'post' } }));
+  expect(await screen.findByText('No more posts for now')).toBeTruthy();
+});
 
 it('renders suggested posts safely and offers the viewed history when caught up', async () => {
   mocks.post.mockResolvedValue({ data: { items: [{ type: 'post', id: 'p1', userId: 'u1', userName: 'Jane', content: '[{"text":"Hello","bold":true}]', createdAt: '2026-01-01T00:00:00Z', following: false }], before: '2026-01-02T00:00:00Z' } });
