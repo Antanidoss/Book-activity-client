@@ -3,7 +3,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import postcss from 'postcss';
 import { Modal } from 'antd';
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, cleanup, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -15,7 +15,7 @@ import Reader from './index';
 
 afterEach(() => { Modal.destroyAll(); cleanup(); });
 beforeEach(() => {
-  vi.clearAllMocks(); sessionStorage.clear();
+  vi.clearAllMocks(); sessionStorage.clear(); localStorage.clear();
   mocks.state.mockResolvedValue({ version: 'file-v1', fileName: 'book.pdf', position: 'page:2', positionVersion: 'position-v1' });
   mocks.file.mockResolvedValue(new ArrayBuffer(1));
   mocks.notes.mockResolvedValue([]);
@@ -24,6 +24,105 @@ beforeEach(() => {
   mocks.deleteFile.mockResolvedValue({});
 });
 function open() { return render(<MemoryRouter initialEntries={['/reader/book-id']}><Routes><Route path="/reader/:activeBookId" element={<Reader />} /></Routes></MemoryRouter>); }
+
+test('opens the book if notes fail, and retries notes without losing a draft', async () => {
+  const note = { id: 'one', version: 'v1', text: 'Saved note', fileVersion: null, position: null };
+  mocks.notes.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([note]);
+  open();
+  expect(await screen.findByText('Read page five')).toBeTruthy();
+  await openNotes();
+  expect(screen.getByText('Could not load private notes.')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Note text'), { target: { value: 'Draft' } });
+  fireEvent.click(screen.getByText('Retry loading notes'));
+  expect(await screen.findByText('Saved note')).toBeTruthy();
+  expect(screen.queryByText('Could not load private notes.')).toBeNull();
+  expect(screen.getByLabelText('Note text')).toHaveProperty('value', 'Draft');
+});
+
+test('opens the book while the notes request is still pending', async () => {
+  mocks.notes.mockReturnValueOnce(new Promise(() => {}));
+  open();
+  expect(await screen.findByText('Read page five')).toBeTruthy();
+});
+
+test.each([401, 403, 404])('closes the book if a delayed notes response denies access (%i)', async (status) => {
+  let reject!: (error: unknown) => void;
+  mocks.notes.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+  open();
+  await screen.findByText('Read page five');
+  await act(async () => reject({ response: { status } }));
+  await waitFor(() => expect(screen.queryByText('Read page five')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'View private notes' })).toBeNull();
+});
+
+test('ignores an obsolete notes error after a newer successful refresh', async () => {
+  let reject!: (error: unknown) => void;
+  mocks.notes.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; })).mockResolvedValueOnce([]);
+  open();
+  await screen.findByText('Read page five');
+  await openNotes();
+  fireEvent.change(screen.getByLabelText('Note text'), { target: { value: 'Draft' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add note at current position' }));
+  await waitFor(() => expect(mocks.notes).toHaveBeenCalledTimes(2));
+  await act(async () => reject({ response: { status: 404 } }));
+  expect(screen.getByText('Read page five')).toBeTruthy();
+});
+
+test('does not offer upload for an unverified book when both notes and file state are unavailable', async () => {
+  mocks.notes.mockRejectedValueOnce(new Error('offline'));
+  mocks.state.mockResolvedValueOnce(null);
+  open();
+  expect(await screen.findByText('Could not load the reader.')).toBeTruthy();
+  expect(screen.queryByText('Add a book file on the active books page.')).toBeNull();
+});
+
+test('saves a pending reading position when leaving the reader', async () => {
+  const reader = open();
+  fireEvent.click(await screen.findByText('Read page five'));
+  reader.unmount();
+  await waitFor(() => expect(mocks.position).toHaveBeenCalledWith('book-id', expect.objectContaining({ positionVersion: 'position-v1' }), 'page:5', .5));
+});
+
+test('flushes a pending position when the page is hidden for navigation', async () => {
+  open();
+  fireEvent.click(await screen.findByText('Read page five'));
+  fireEvent(window, new Event('pagehide'));
+  await waitFor(() => expect(mocks.position).toHaveBeenCalledWith('book-id', expect.objectContaining({ positionVersion: 'position-v1' }), 'page:5', .5));
+});
+
+test('recovers a position after its tab closes while offline', async () => {
+  mocks.position.mockRejectedValue(new Error('offline'));
+  const reader = open();
+  fireEvent.click(await screen.findByText('Read page five'));
+  reader.unmount();
+  sessionStorage.clear();
+  open();
+  expect(await screen.findByText('Use unsaved position')).toBeTruthy();
+});
+
+test('clears a saved durable draft when session storage is unavailable', async () => {
+  const setItem = Storage.prototype.setItem;
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (this === sessionStorage) throw new Error('disabled');
+    setItem.call(this, key, value);
+  });
+  try {
+    const reader = open();
+    fireEvent.click(await screen.findByText('Read page five'));
+    expect(localStorage.getItem('reader-position:book-id')).toContain('page:5');
+    reader.unmount();
+    await waitFor(() => expect(localStorage.getItem('reader-position:book-id')).toBeNull());
+  } finally { spy.mockRestore(); }
+});
+
+test('does not clear a newer draft written in another tab', async () => {
+  const reader = open();
+  fireEvent.click(await screen.findByText('Read page five'));
+  localStorage.setItem('reader-position:book-id', JSON.stringify({ position: 'page:7', fraction: .7, fileVersion: 'file-v1' }));
+  reader.unmount();
+  await waitFor(() => expect(mocks.position).toHaveBeenCalled());
+  expect(localStorage.getItem('reader-position:book-id')).toContain('page:7');
+});
 async function openNotes() {
   fireEvent.click(await screen.findByRole('button', { name: 'View private notes' }));
 }
@@ -240,6 +339,56 @@ test('preserves the draft on a note version conflict and reloads before retrying
   fireEvent.click(screen.getByText('Save changes'));
   await waitFor(() => expect(mocks.updateNote).toHaveBeenCalledTimes(2));
   expect(mocks.updateNote.mock.calls[1][1]).toMatchObject({ id: 'one', version: 'v2' });
+});
+
+test('removes a deleted note even when refreshing the list fails', async () => {
+  const note = { id: 'one', version: 'v1', text: 'Original note', fileVersion: null, position: null };
+  mocks.notes.mockResolvedValueOnce([note]).mockRejectedValueOnce(new Error('offline'));
+  mocks.deleteNote.mockResolvedValueOnce({});
+  open();
+  await openNotes();
+  await screen.findByText('Original note');
+  fireEvent.click(screen.getByText('Delete'));
+  fireEvent.click(await screen.findByRole('button', { name: 'OK' }));
+  expect(await screen.findByText('Note deleted, but the list could not be refreshed.')).toBeTruthy();
+  expect(screen.queryByText('Original note')).toBeNull();
+  expect(screen.queryByText('Could not delete the note. Try again.')).toBeNull();
+});
+
+test.each([false, true])('does not restore deleted notes when an older refresh completes last (new refresh fails: %s)', async (failLatest) => {
+  const first = { id: 'one', version: 'v1', text: 'First note', fileVersion: null, position: null };
+  const second = { id: 'two', version: 'v1', text: 'Second note', fileVersion: null, position: null };
+  let finishOld!: (notes: typeof first[]) => void;
+  mocks.notes.mockResolvedValueOnce([first, second])
+    .mockReturnValueOnce(new Promise(resolve => { finishOld = resolve; }));
+  if (failLatest) mocks.notes.mockRejectedValueOnce(new Error('offline'));
+  else mocks.notes.mockResolvedValueOnce([]);
+  mocks.deleteNote.mockResolvedValue({});
+  open();
+  await openNotes();
+  await screen.findByText('First note');
+  fireEvent.click(screen.getAllByText('Delete')[0]);
+  fireEvent.click(await screen.findByRole('button', { name: 'OK' }));
+  await waitFor(() => expect(screen.queryByText('First note')).toBeNull());
+  fireEvent.click(screen.getByText('Delete'));
+  fireEvent.click(await screen.findByRole('button', { name: 'OK' }));
+  await waitFor(() => expect(screen.queryByText('Second note')).toBeNull());
+  await act(async () => finishOld([second]));
+  expect(screen.queryByText('Second note')).toBeNull();
+});
+
+test('keeps a note when deleting it fails', async () => {
+  const note = { id: 'one', version: 'v1', text: 'Original note', fileVersion: null, position: null };
+  mocks.notes.mockResolvedValueOnce([note]);
+  mocks.deleteNote.mockRejectedValueOnce(new Error('offline'));
+  open();
+  await openNotes();
+  await screen.findByText('Original note');
+  fireEvent.click(screen.getByText('Delete'));
+  fireEvent.click(await screen.findByRole('button', { name: 'OK' }));
+  expect(await screen.findByText('Could not delete the note. Try again.')).toBeTruthy();
+  expect(screen.getByText('Original note')).toBeTruthy();
+  expect(mocks.notes).toHaveBeenCalledTimes(1);
 });
 
 test('keeps a note and draft when deletion conflicts with a newer version', async () => {

@@ -13,7 +13,7 @@ const AddCategory: React.FC<{ onAdded?: (category: { id: string; title: string }
     try {
       const category = await bookApi.addCategory(title.trim());
       onAdded?.(category);
-      form.resetFields();
+      if (form.getFieldValue('title') === title) form.resetFields();
       message.success(translate('Category added or already exists'));
     } catch { message.error(translate('Could not add category')); }
     finally { setLoading(false); }

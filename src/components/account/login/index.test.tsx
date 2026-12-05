@@ -3,7 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), navigate: vi.fn(), dispatch: vi.fn() }));
-vi.mock('api', () => ({ userApi: { auth: mocks.auth } }));
+vi.mock('api', () => ({ userApi: { auth: mocks.auth }, apiErrorKey: () => 'Something went wrong. Please try again.' }));
 vi.mock('store', () => ({ setCurrentUser: vi.fn(), userSelectors: { isAuthenticated: 'auth' }, useAppDispatch: () => mocks.dispatch, useAppSelector: () => false }));
 vi.mock('common', () => ({ ROUT_PAGE_NAME: { ALL_BOOKS: '/books', USER_REGISTRATION: '/registration' } }));
 vi.mock('commonComponents', () => ({ FormErrorMessage: ({ errorMessage }: any) => <div>{errorMessage}</div> }));
@@ -30,6 +30,6 @@ it('lets the user retry after a network error', async () => {
   mocks.auth.mockRejectedValueOnce(new Error('offline'));
   render(<Login />);
   fireEvent.submit(screen.getByText('Login').closest('form')!);
-  await screen.findByText('Could not sign in. Please try again.');
+  await screen.findByText('Something went wrong. Please try again.');
   expect((screen.getByText('Login') as HTMLButtonElement).disabled).toBe(false);
 });

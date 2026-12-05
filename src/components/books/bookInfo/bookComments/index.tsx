@@ -44,6 +44,11 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
       .then((res) => {
         if (!active) return;
         if (res.error) throw res.error;
+        const lastPage = Math.max(1, Math.ceil((res.data?.bookOpinions.totalCount ?? 0) / 8));
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
         setBookOpinions(res.data?.bookOpinions.items);
         setTotalCount(res.data?.bookOpinions.totalCount ?? 0);
         setLoading(false);

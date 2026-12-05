@@ -23,6 +23,8 @@ const { Paragraph, Title } = Typography;
 
 const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ book, onSaved }) => {
   useLanguage();
+  const saving = React.useRef(false);
+  const [loading, setLoading] = React.useState(false);
   const [form] = Form.useForm();
   const [getAuthorsByName] = useLazyQuery<GetAuthorsByName>(GET_AUTHORS_BY_NAME);
   const [getCategoriesByTitle] = useLazyQuery<GetCategoriesByTitle>(GET_CATEGORIES_BY_TITLE, { fetchPolicy: 'network-only' });
@@ -33,7 +35,10 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
         take: 4,
         name: authorName,
       },
-    }).then((res) => res.data?.authors.items ?? []);
+    }).then((res) => {
+      if (res.error || !res.data?.authors?.items) throw res.error ?? new Error('Could not load authors');
+      return res.data.authors.items;
+    });
   };
 
   const getCategories = (categoryTitle: string) => {
@@ -42,7 +47,10 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
         take: 4,
         title: categoryTitle,
       },
-    }).then((res) => res.data?.categories.items ?? []);
+    }).then((res) => {
+      if (res.error || !res.data?.categories?.items) throw res.error ?? new Error('Could not load categories');
+      return res.data.categories.items;
+    });
   };
 
   type AddBookModelType = {
@@ -54,9 +62,12 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
   };
 
   const handleSubmit = async (model: AddBookModelType) => {
-    const authorIds = model.authors.map(o => o.value as string);
-    const categoryIds = model.categories.map(o => o.value as string);
+    if (saving.current) return;
+    saving.current = true;
+    setLoading(true);
     try {
+      const authorIds = model.authors.map(o => o.value as string);
+      const categoryIds = model.categories.map(o => o.value as string);
       if (book) {
         const file = model.image?.file?.originFileObj;
         let image: string | undefined;
@@ -76,6 +87,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
       message.success(translate(book ? 'Book updated' : 'Book added'));
       onSaved?.();
     } catch { message.error(translate('Could not save book. Try again')); }
+    finally { saving.current = false; setLoading(false); }
   };
 
   const selectAuthrosProps: SelectProps<GetAuthorsByNameItem> = {
@@ -168,7 +180,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
             />
           </Col>
           <Col xs={24} md={8}>
-            <Button key="submit" type="primary" htmlType="submit" size="large" shape="round">{translate("Submit")}
+            <Button key="submit" type="primary" htmlType="submit" size="large" shape="round" loading={loading}>{translate("Submit")}
             </Button>
           </Col>
         </Row>

@@ -1,7 +1,7 @@
 import { translate, useLanguage } from 'app/language';
 import { Button, Form, Modal, Rate, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
-import React, { ReactNode, useState } from 'react';
+import React, { ReactNode, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { bookOpinionApi, isBadStatusCode } from 'api';
 import { userSelectors, useAppSelector } from 'store';
@@ -20,6 +20,9 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const dialogVersion = useRef(0);
+  const draftVersion = useRef(0);
   const navigate = useNavigate();
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
@@ -28,26 +31,42 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
     description: string;
   };
 
-  const handleSubmit = (addOpinion: AddOpinionType) => {
-    if (saving) return;
+  const handleSubmit = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    const version = dialogVersion.current;
+    const draft = draftVersion.current;
     setSaving(true);
-    bookOpinionApi
-      .update(bookId, addOpinion.grade, addOpinion.description)
-      .then((res) => {
-        if (!isBadStatusCode(res.status) && res.data?.success !== false) {
-          message.success(translate("The review was added successfully"));
+    try {
+      let addOpinion: AddOpinionType;
+      try {
+        addOpinion = await form.validateFields();
+      } catch {
+        return;
+      }
+      if (version !== dialogVersion.current) return;
+      const res = await bookOpinionApi.update(bookId, addOpinion.grade, addOpinion.description);
+      if (version !== dialogVersion.current) return;
+      if (!isBadStatusCode(res.status) && res.data?.success !== false) {
+        message.success(translate("The review was added successfully"));
+        if (draft === draftVersion.current) {
           onAddBookOpinion?.(addOpinion.grade, addOpinion.description);
           setIsModalVisible(false);
           form.resetFields();
-        } else {
-          message.error(translate("Couldn't add a review, try again"));
         }
-      })
-      .catch(() => message.error(translate("Couldn't add a review, try again")))
-      .finally(() => setSaving(false));
+      } else {
+        message.error(translate("Couldn't add a review, try again"));
+      }
+    } catch {
+      if (version === dialogVersion.current) message.error(translate("Couldn't add a review, try again"));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   const handleCancel = () => {
+    dialogVersion.current++;
     setIsModalVisible(false);
   };
 
@@ -74,18 +93,14 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
             type="primary"
             htmlType="submit"
             loading={saving}
-            onClick={() => {
-              form.validateFields().then((value) => {
-                handleSubmit(value);
-              });
-            }}
+            onClick={() => { void handleSubmit(); }}
           >{translate("Submit")}
           </Button>,
           <Button key="back" onClick={handleCancel}>{translate("Cancel")}
           </Button>,
         ]}
       >
-        <Form id="addBookOpinionForm" form={form}>
+        <Form id="addBookOpinionForm" form={form} onValuesChange={() => { draftVersion.current++; }}>
           <Paragraph>{translate("Leave a short review so other readers can quickly understand what you thought about the book.")}
           </Paragraph>
           <Form.Item

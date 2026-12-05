@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Avatar, Button, Empty, Modal, Pagination, Space } from 'antd';
 import { UserOutlined } from '@ant-design/icons';
@@ -17,16 +17,32 @@ export default function FollowUsers({ userId, list, onClose, currentUserId, chan
 }) {
   useLanguage();
   const [page, setPage] = useState(1);
+  const pageList = useRef({ userId, list });
   const { data, loading, error, refetch, updateQuery } = useQuery<{
     followUsers: { items: { id: string; userName: string; avatarDataBase64: string | null; isSubscribed: boolean }[]; totalCount: number };
   }>(GET_FOLLOW_USERS, {
     variables: { userId, followers: list === 'followers', skip: (page - 1) * 20, take: 20 },
     fetchPolicy: 'network-only',
   });
+  const lastPage = Math.max(1, Math.ceil((data?.followUsers.totalCount ?? 0) / 20));
+  useEffect(() => {
+    if (pageList.current.userId !== userId || pageList.current.list !== list) {
+      pageList.current = { userId, list };
+      setPage(1);
+      return;
+    }
+    if (!loading && !error && data && page > lastPage) setPage(lastPage);
+  }, [data, error, lastPage, list, loading, page, userId]);
 
   const changeFollow = async (id: string, isSubscribed: boolean) => {
     const success = await changeSubscription(id, isSubscribed);
-    if (success) updateQuery(previous => ({
+    if (success && !isSubscribed && list === 'following' && userId === currentUserId) {
+      if (page > 1 && data && data.followUsers.totalCount <= (page - 1) * 20 + 1) {
+        setPage(page - 1);
+      } else {
+        void refetch().catch(() => {});
+      }
+    } else if (success) updateQuery(previous => ({
       ...previous,
       followUsers: { ...previous.followUsers, items: previous.followUsers.items.map(user =>
         user.id === id ? { ...user, isSubscribed } : user
@@ -37,7 +53,7 @@ export default function FollowUsers({ userId, list, onClose, currentUserId, chan
 
   return (
     <Modal open title={translate(list === 'followers' ? 'Followers' : 'Following')} onCancel={onClose} footer={null}>
-      {loading ? <p>{translate('Loading readers...')}</p> : error || !data ? (
+      {loading || (!error && data && page > lastPage) ? <p>{translate('Loading readers...')}</p> : error || !data ? (
         <p>{translate('Could not load readers.')} <Button onClick={() => refetch()}>{translate('Try again')}</Button></p>
       ) : (
         <>

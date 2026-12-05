@@ -1,17 +1,22 @@
 import type { UploadChangeParam, UploadFile } from 'antd/es/upload';
-import { instanceAxios, ResponseType } from '../instanceAxios';
+import { apiErrorKey, instanceAxios, ResponseType } from '../instanceAxios';
 import { apolloClient } from '../../query/apolloClient';
-import { endSession, notifyOtherTabs } from '../../session';
+import { endSession, getSessionGeneration, notifyOtherTabs, recheckSession } from '../../session';
 import { AuthUser, GetCurrentUser } from './models';
 
 export const userApi = {
   auth(email: string, password: string, rememberMe: boolean) {
+    const generation = getSessionGeneration();
     return instanceAxios
       .post<ResponseType<AuthUser>>('/user/authentication', { email, password, rememberMe })
       .then(async (r) => {
+        if (!r.data.success) return { ...r.data, errorMessage: apiErrorKey(r.data) };
         if (r.data.success && r.data.result) {
-          await apolloClient.clearStore();
+          if (generation !== getSessionGeneration()) return { ...r.data, success: false, errorMessage: apiErrorKey(undefined) };
           notifyOtherTabs();
+          const loginGeneration = getSessionGeneration();
+          await apolloClient.clearStore();
+          if (loginGeneration !== getSessionGeneration()) return { ...r.data, success: false, errorMessage: apiErrorKey(undefined) };
         }
 
         return r.data;
@@ -21,9 +26,17 @@ export const userApi = {
     return instanceAxios.get<ResponseType<GetCurrentUser>>('/user/getCurrentUser').then((r) => r.data);
   },
   async logout() {
+    const generation = getSessionGeneration();
     await instanceAxios.post('/user/logout');
-    endSession();
+    if (generation === getSessionGeneration()) {
+      endSession();
+      notifyOtherTabs();
+      return true;
+    }
+
     notifyOtherTabs();
+    recheckSession();
+    return false;
   },
   addUser(
     userName: string,
@@ -43,7 +56,7 @@ export const userApi = {
     return instanceAxios
       .post<ResponseType>('/user/add', formData)
       .then(() => ({ success: true, errorMessage: '' }))
-      .catch((error) => ({ success: false, errorMessage: error.response?.data ?? '' }));
+      .catch((error) => ({ success: false, errorMessage: apiErrorKey(error.response?.data) }));
   },
   subscribeToUser(userId: string) {
     return instanceAxios.put(`/user/subscribeUser?subscribedUserId=${userId}`);

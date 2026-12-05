@@ -7,17 +7,24 @@ const { Paragraph, Title } = Typography;
 
 const AddAuthor: React.FC = () => {
   useLanguage();
+  const saving = React.useRef(false);
+  const [loading, setLoading] = React.useState(false);
   type AddAuthorType = {
     firstName: string;
     surname: string;
   };
 
-  const handleSubmit = (addAuthorType: AddAuthorType) => {
-    authorApi.addAuthor(addAuthorType.firstName, addAuthorType.surname).then((response) => {
+  const handleSubmit = async (addAuthorType: AddAuthorType) => {
+    if (saving.current) return;
+    saving.current = true;
+    setLoading(true);
+    try {
+      const response = await authorApi.addAuthor(addAuthorType.firstName, addAuthorType.surname);
       response.success
         ? message.success(translate("Author added"))
         : message.error(translate("Failed to add author. Try again."));
-    }).catch(() => message.error(translate("Failed to add author. Try again.")));
+    } catch { message.error(translate("Failed to add author. Try again.")); }
+    finally { saving.current = false; setLoading(false); }
   };
 
   return (
@@ -44,7 +51,7 @@ const AddAuthor: React.FC = () => {
         >
           <Input size="large" />
         </Form.Item>
-        <Button key="submit" type="primary" htmlType="submit" size="large" shape="round">{translate("Submit")}
+        <Button key="submit" type="primary" htmlType="submit" size="large" shape="round" loading={loading}>{translate("Submit")}
         </Button>
       </Form>
     </Space>

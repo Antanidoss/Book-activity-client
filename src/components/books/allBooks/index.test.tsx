@@ -3,13 +3,14 @@ import React from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ getBooks: vi.fn(), dispatch: vi.fn(), filter: { categories: [], averageRatingFrom: 0, averageRatingTo: 5, bookTitle: 'missing' } }));
+const mocks = vi.hoisted(() => ({ getBooks: vi.fn(), dispatch: vi.fn(), skip: 0, filter: { categories: [], averageRatingFrom: 0, averageRatingTo: 5, bookTitle: 'missing' } }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
 vi.mock('query', () => ({ GET_BOOKS: {} }));
 vi.mock('store', () => ({
   bookSelectors: { filter: 'filter', pageSize: 'size', paginationSkip: 'skip' },
-  useAppSelector: (selector: string) => selector === 'filter' ? mocks.filter : selector === 'size' ? 10 : 0,
+  useAppSelector: (selector: string) => selector === 'filter' ? mocks.filter : selector === 'size' ? 10 : mocks.skip,
   useAppDispatch: () => mocks.dispatch, updateBookTotalCount: (n: number) => n,
+  updateBookPageNumber: (n: number) => ({ type: 'page', payload: n }),
   updateBookFilter: () => ({}), clearBookFilter: () => ({}),
 }));
 vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
@@ -26,7 +27,29 @@ vi.mock('antd', () => {
   return { Button, Empty, Input: { Search }, Row: Box, Space: Box, Typography: { Paragraph: Box, Title: Box } };
 });
 import AllBooks from './index';
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.skip = 0; });
+
+it('returns to the last existing catalogue page after the list shrinks', async () => {
+  mocks.skip = 20;
+  mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 10 } } });
+  render(<AllBooks />);
+  await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledWith({ type: 'page', payload: 1 }));
+});
+
+it.each([[0, 1], [15, 2]])('chooses the last page for %i catalogue results', async (total, page) => {
+  mocks.skip = 20;
+  mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: total } } });
+  render(<AllBooks />);
+  await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledWith({ type: 'page', payload: page }));
+});
+
+it('keeps the page on a failed request', async () => {
+  mocks.skip = 20;
+  mocks.getBooks.mockRejectedValue(new Error('offline'));
+  render(<AllBooks />);
+  await screen.findByText('Could not load books.');
+  expect(mocks.dispatch).not.toHaveBeenCalled();
+});
 
 it('keeps the filter available when no books match', async () => {
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });

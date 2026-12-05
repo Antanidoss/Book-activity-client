@@ -1,7 +1,7 @@
 import { translate } from 'app/language';
 import axios from 'axios';
 import { message } from 'antd';
-import { endSession } from '../session';
+import { endSession, getSessionGeneration } from '../session';
 
 export const SERVER_ADDRESS = import.meta.env.VITE_SERVER_ADDRESS;
 export const instanceAxios = axios.create({
@@ -9,20 +9,40 @@ export const instanceAxios = axios.create({
   baseURL: SERVER_ADDRESS,
 });
 
+export const apiErrorKey = (data: unknown): string => {
+  const code = typeof data === 'object' && data !== null && 'errorCode' in data ? data.errorCode : undefined;
+  if (code === 4001) return 'Select a non-empty image.';
+  if (code === 4002) return 'Enter note text from 1 to 3000 characters.';
+  if (code === 4003) return 'Invalid email or password.';
+  if (code === 4004) return 'Enter an author first name and surname, each up to 50 characters.';
+  if (code === 4005) return 'Enter a valid note or position.';
+  if (code === 4006) return 'Enter a valid category of up to 100 characters.';
+  return 'Something went wrong. Please try again.';
+};
+export const apiErrorMessage = (data: unknown): string => translate(apiErrorKey(data));
+
+instanceAxios.interceptors.request.use((config) => {
+  (config as typeof config & { sessionGeneration?: number }).sessionGeneration = getSessionGeneration();
+  return config;
+});
+
 instanceAxios.interceptors.response.use(
   (response) => {
     if (response.data?.success === false) {
-      message.error(translate("Something went wrong. Please try again."));
+      message.error(apiErrorMessage(response.data));
     }
     return response;
   },
   (error) => {
     if (error.response?.status === 401) {
-      if (error.config?.url !== '/user/getCurrentUser') endSession();
+      const requestSession = error.config?.sessionGeneration;
+      if (error.config?.url !== '/user/getCurrentUser' && (requestSession === undefined || requestSession === getSessionGeneration())) endSession();
     } else if (error.response?.status === 403) {
       message.error(translate("You do not have permission to perform this action."));
     } else if (error.response?.status === 429) {
       message.error(translate("Too many attempts. Please try again later."));
+    } else if (error.response?.status === 400) {
+      message.error(apiErrorMessage(error.response?.data));
     } else {
       message.error(translate("Something went wrong. Please try again."));
     }

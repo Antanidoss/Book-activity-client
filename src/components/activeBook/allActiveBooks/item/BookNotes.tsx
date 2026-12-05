@@ -1,5 +1,5 @@
 import { translate, useLanguage } from 'app/language';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, Empty, Input, Modal, Pagination, Spin, Typography } from 'antd';
 import { gql, useQuery } from '@apollo/client';
 import DeleteQuote from 'components/common/DeleteQuote';
@@ -41,6 +41,10 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
     },
     fetchPolicy: 'network-only',
   });
+  const lastPage = Math.max(1, Math.ceil((data?.bookNotes.totalCount ?? 0) / 20));
+  useEffect(() => {
+    if (!loading && !error && data && page > lastPage) setPage(lastPage);
+  }, [data, error, lastPage, loading, page]);
   return (
     <>
       <Input.Search
@@ -53,7 +57,7 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
           setPage(1);
         }}
       />
-      {loading ? (
+      {loading || (!error && data && page > lastPage) ? (
         <Spin />
       ) : error ? (
         <div>{translate("Could not load public posts.")} <Button onClick={() => refetch()}>{translate("Try again")}</Button>
@@ -100,7 +104,7 @@ const BookNotes: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
         footer={null}
         destroyOnHidden
       >
-        {open && <NotesContent activeBookId={activeBookId} />}
+        {open && <NotesContent key={activeBookId} activeBookId={activeBookId} />}
       </Modal>
     </>
   );

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'antd/es/form/Form';
 import { ROUT_PAGE_NAME } from 'common';
-import { userApi } from 'api';
+import { apiErrorKey, userApi } from 'api';
 import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
 import { FormErrorMessage } from 'commonComponents';
 import { LOGIN_FIELD_NAMES } from './constants';
@@ -64,8 +64,8 @@ const Login: React.FC = () => {
         setFormError(response.errorMessage);
         setLoading(false);
       })
-      .catch(() => {
-        setFormError('Could not sign in. Please try again.');
+      .catch((error) => {
+        setFormError(apiErrorKey(error?.response?.data));
         setLoading(false);
       });
   };

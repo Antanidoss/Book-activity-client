@@ -52,6 +52,47 @@ it('keeps the list unchanged when deletion fails', async () => {
   expect(screen.getByText('Passage')).toBeTruthy();
 });
 
+it('returns to the last available page if quotes disappear elsewhere', async () => {
+  mocks.query.mockImplementation((_query, options) => {
+    const second = options.variables.skip === 10;
+    return { data: { quotes: { totalCount: second ? 10 : 11, items: second ? [] : [{ id: 'q1', note: 'Remaining', userId: 'u1', bookId: 'b1', bookTitle: 'Book', likesCount: 0, hasLike: false }] } }, refetch: mocks.refetch };
+  });
+  render(<MemoryRouter><Quotes bookId="b1" /></MemoryRouter>);
+  fireEvent.click(screen.getByText('Next page'));
+  await waitFor(() => expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0));
+  expect(screen.getByText('Remaining')).toBeTruthy();
+});
+
+it('starts the new book on its first page', async () => {
+  mocks.query.mockReturnValue({ data: { quotes: { totalCount: 21, items: [] } }, refetch: mocks.refetch });
+  const view = render(<MemoryRouter><Quotes bookId="b1" /></MemoryRouter>);
+  fireEvent.click(screen.getByText('Next page'));
+  expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(10);
+  view.rerender(<MemoryRouter><Quotes bookId="b2" /></MemoryRouter>);
+  await waitFor(() => expect(mocks.query.mock.lastCall?.[1].variables).toMatchObject({ bookId: 'b2', skip: 0 }));
+});
+
+it('returns to the first page when the quote list becomes empty', async () => {
+  mocks.query.mockImplementation((_query, options) => ({
+    data: { quotes: { totalCount: options.variables.skip ? 0 : 11, items: [] } }, refetch: mocks.refetch,
+  }));
+  render(<MemoryRouter><Quotes userId="u1" /></MemoryRouter>);
+  fireEvent.click(screen.getByText('Next page'));
+  await waitFor(() => expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0));
+});
+
+it('retains the selected page and offers retry after an error', async () => {
+  mocks.query.mockImplementation((_query, options) => options.variables.skip
+    ? { error: new Error('offline'), refetch: mocks.refetch }
+    : { data: { quotes: { totalCount: 21, items: [] } }, refetch: mocks.refetch });
+  render(<MemoryRouter><Quotes userId="u1" /></MemoryRouter>);
+  fireEvent.click(screen.getByText('Next page'));
+  expect(screen.getByText('Could not load quotes.')).toBeTruthy();
+  fireEvent.click(screen.getByText('Try again'));
+  expect(mocks.refetch).toHaveBeenCalled();
+  expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(10);
+});
+
 it('offers the reader link only to the quote owner when a location exists', () => {
   mocks.query.mockReturnValue({ data: { quotes: { totalCount: 1, items: [{ id: 'q1', note: 'Passage', userId: 'u1', bookId: 'b1', bookTitle: 'Book', activeBookId: 'active', quoteFileVersion: 'v1', quoteLocation: 'pdf:4:2:8' }] } }, refetch: mocks.refetch });
   const view = render(<MemoryRouter><Quotes userId="u1" /></MemoryRouter>);

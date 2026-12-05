@@ -23,19 +23,14 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
 
   const userId = useAppSelector(userSelectors.userId);
 
-  const [getBookOpinion] = useLazyQuery<GetBookOpinionByUserId>(GET_BOOK_OPINION_BY_USER_ID, {
-    variables: {
-      bookId,
-      userId,
-    },
-  });
+  const [getBookOpinion] = useLazyQuery<GetBookOpinionByUserId>(GET_BOOK_OPINION_BY_USER_ID);
 
   useEffect(() => {
-    if (isModalVisible) {
+    if (isModalVisible && userId) {
       let active = true;
       setLoading(true);
       setError(false);
-      getBookOpinion().then((res) => {
+      getBookOpinion({ variables: { bookId, userId } }).then((res) => {
         if (!active) return;
         const opinion = res.data?.bookOpinions.items[0];
         if (res.error || !opinion) setError(true);
@@ -44,7 +39,7 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
         .finally(() => { if (active) setLoading(false); });
       return () => { active = false; };
     }
-  }, [getBookOpinion, isModalVisible]);
+  }, [getBookOpinion, isModalVisible, bookId, userId]);
 
   const handleCancel = () => {
     setIsModalVisible(false);
@@ -66,7 +61,9 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
           </Button>,
         ]}
       >
-        {loading ? (
+        {!userId ? (
+          <p role="alert">{translate('Could not load review.')}</p>
+        ) : loading ? (
           <CustomSpin loading={loading} />
         ) : error ? (
           <p role="alert">{translate('Could not load review.')}</p>

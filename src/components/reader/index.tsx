@@ -1,5 +1,5 @@
 import { translate, useLanguage } from 'app/language';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, Input, Modal, Space, Typography } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -12,10 +12,30 @@ import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 type Location = { position: string; fraction: number };
 type Draft = Location & { fileVersion: string };
 
-const draftStorage = {
-  read(key: string): string | null { try { return sessionStorage.getItem(key); } catch { return null; } },
-  write(key: string, value: string): void { try { sessionStorage.setItem(key, value); } catch { /* Progress can still be saved over the network. */ } },
-  remove(key: string): void { try { sessionStorage.removeItem(key); } catch { /* Storage may be unavailable. */ } },
+const createDraftStorage = () => {
+  const ownedDrafts = new Map<string, string>();
+  return {
+    read(key: string): string | null {
+      let value: string | null = null;
+      try { value = sessionStorage.getItem(key); } catch { /* Storage may be unavailable. */ }
+      if (!value) {
+        try { value = localStorage.getItem(key); } catch { /* Storage may be unavailable. */ }
+        if (value) try { sessionStorage.setItem(key, value); } catch { /* Storage may be unavailable. */ }
+      }
+      if (value) ownedDrafts.set(key, value);
+      return value;
+    },
+    write(key: string, value: string): void {
+      ownedDrafts.set(key, value);
+      try { sessionStorage.setItem(key, value); } catch { /* Storage may be unavailable. */ }
+      try { localStorage.setItem(key, value); } catch { /* Progress can still be saved over the network. */ }
+    },
+    remove(key: string): void {
+      try { if (localStorage.getItem(key) === ownedDrafts.get(key)) localStorage.removeItem(key); } catch { /* Storage may be unavailable. */ }
+      ownedDrafts.delete(key);
+      try { sessionStorage.removeItem(key); } catch { /* Storage may be unavailable. */ }
+    },
+  };
 };
 
 export default function Reader() {
@@ -27,6 +47,7 @@ export default function Reader() {
 
 function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { activeBookId: string; quoteFileVersion: string | null; quoteLocation: string | null }) {
   useLanguage();
+  const draftStorage = useMemo(createDraftStorage, []);
   const [notesOpen, setNotesOpen] = useState(false);
   const [panelsVisible, setPanelsVisible] = useState(() => window.innerWidth > 700);
   const [help, setHelp] = useState(() => { try { return localStorage.getItem('reader-navigation-help') !== 'seen'; } catch { return true; } });
@@ -108,6 +129,26 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
   const stateRef = useRef<ReaderState | null>(null);
   const [data, setData] = useState<ArrayBuffer>();
   const [notes, setNotes] = useState<ReaderNote[]>([]);
+  const [notesError, setNotesError] = useState(false);
+  const [notesLoading, setNotesLoading] = useState(true);
+  const notesRequest = useRef(0);
+  const refreshNotes = useCallback(async () => {
+    const request = ++notesRequest.current;
+    setNotesLoading(true);
+    try {
+      const latest = await readerApi.notes(activeBookId);
+      if (request !== notesRequest.current) return null;
+      setNotes(latest);
+      setNotesError(false);
+      return latest;
+    } catch (error) {
+      if (request !== notesRequest.current) return null;
+      setNotesError(true);
+      throw error;
+    } finally {
+      if (request === notesRequest.current) setNotesLoading(false);
+    }
+  }, [activeBookId]);
   const [text, setText] = useState('');
   const [editing, setEditing] = useState<ReaderNote | null>(null);
   const editingRef = useRef(editing);
@@ -131,31 +172,55 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const activeBookRef = useRef(activeBookId);
   activeBookRef.current = activeBookId;
+  const loadRequest = useRef(0);
   const load = useCallback(async () => {
+    const request = ++loadRequest.current;
     setStatus('Loading…'); setNoFile(false);
     let bookExists = false;
-    try {
-      const noteList = await readerApi.notes(activeBookId);
+    let denied = false;
+    const notesLoaded = refreshNotes().then((notes) => {
+      if (request !== loadRequest.current || !notes) return false;
       bookExists = true;
-      setNotes(noteList);
+      return true;
+    }).catch((error: any) => {
+      if (request !== loadRequest.current) return false;
+      if ([401, 403, 404].includes(error.response?.status)) {
+        denied = true;
+        stateRef.current = null;
+        setState(null);
+        setData(undefined);
+        setNoFile(false);
+        setStatus(error.response?.status === 404 ? 'This book is unavailable. Return to your active books.' : 'Could not load the reader.');
+      }
+      return false;
+    });
+    try {
       const next = await readerApi.state(activeBookId);
-      if (!next) { setNoFile(true); setNotesOpen(true); setStatus(''); return; }
+      if (!next) {
+        const verified = await notesLoaded;
+        if (denied || request !== loadRequest.current) return;
+        if (!verified) throw new Error('Unable to verify active book');
+        setNoFile(true); setNotesOpen(true); setStatus(''); return;
+      }
+      bookExists = true;
       const bytes = await readerApi.file(activeBookId, next.version);
-      stateRef.current = next; setState(next); setData(bytes); setNotes(noteList);
+      if (denied || request !== loadRequest.current) return;
+      stateRef.current = next; setState(next); setData(bytes);
       setCurrent(next.position ?? (next.fileName.toLowerCase().endsWith('.pdf') ? 'page:1' : 'epub:0:0'));
       const draft = draftStorage.read(draftKey);
       if (draft) {
         try { const saved = JSON.parse(draft); if (Number.isInteger(saved.page) && Number.isInteger(saved.total) && saved.page > 0 && saved.total >= saved.page) { saved.position = 'page:' + saved.page; saved.fraction = saved.page / saved.total; } if (typeof saved.position === 'string' && saved.position.length <= 2048 && Number.isFinite(saved.fraction) && saved.fraction >= 0 && saved.fraction <= 1 && typeof saved.fileVersion === 'string') { recoveryRef.current = true; setRecovery(saved); setStatus('An unsaved position was found. Choose which position to use.'); } else { draftStorage.remove(draftKey); setStatus(''); } } catch { draftStorage.remove(draftKey); setStatus(''); }
       } else setStatus(quoteFileVersion && quoteLocation && next.version !== quoteFileVersion ? 'This quote belongs to a different version of the book file.' : '');
     } catch (error: any) {
+      if (denied || request !== loadRequest.current) return;
       stateRef.current = null;
       setState(null);
       setData(undefined);
       setNoFile(false);
       setStatus(error.response?.status === 404 && !bookExists ? 'This book is unavailable. Return to your active books.' : 'Could not load the reader.');
     }
-  }, [activeBookId, draftKey, quoteFileVersion, quoteLocation]);
-  useEffect(() => { void load(); return () => clearTimeout(timer.current); }, [load]);
+  }, [activeBookId, draftKey, draftStorage, quoteFileVersion, quoteLocation, refreshNotes]);
+  useEffect(() => { void load(); }, [load]);
   const save = useCallback(async () => {
     if (saving.current || !pending.current || !stateRef.current) return;
     saving.current = true;
@@ -178,7 +243,12 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
       saving.current = false;
       if (!failed && pending.current && stateRef.current && activeBookRef.current === activeBookId && !recoveryRef.current) void save();
     }
-  }, [activeBookId, draftKey]);
+  }, [activeBookId, draftKey, draftStorage]);
+  useEffect(() => {
+    const flush = () => { clearTimeout(timer.current); if (!recoveryRef.current) void save(); };
+    window.addEventListener('pagehide', flush);
+    return () => { window.removeEventListener('pagehide', flush); flush(); };
+  }, [save]);
   useEffect(() => {
     const retry = () => { if (!recoveryRef.current) void save(); };
     window.addEventListener('online', retry);
@@ -194,7 +264,7 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
     clearTimeout(timer.current);
     if (stateRef.current.progressRestorePending) void save();
     else timer.current = setTimeout(() => { void save(); }, 800);
-  }, [save, draftKey]);
+  }, [save, draftKey, draftStorage]);
   const onPage = useCallback((page: number, total: number) => onLocation('page:' + page, page / total), [onLocation]);
   const saveNote = async () => {
     if (!text.trim() || noteSavingRef.current) return;
@@ -205,7 +275,7 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
       if (editing) await readerApi.updateNote(activeBookId, editing, text);
       else await readerApi.addNote(activeBookId, text, state?.version ?? null, state ? current : null);
       if (noteDraftVersion.current === submittedVersion) { setText(''); setEditing(null); }
-      try { setNotes(await readerApi.notes(activeBookId)); } catch { setStatus('Note saved, but the list could not be refreshed.'); }
+      try { await refreshNotes(); } catch { setStatus('Note saved, but the list could not be refreshed.'); }
     } catch (error: any) {
       if (editing && error.response?.status === 409 && editingRef.current?.id === editing.id) {
         setNoteConflict(editing.id);
@@ -256,13 +326,15 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
     <aside id="reader-notes" className="reader-notes" hidden={!notesOpen}>
     <Button className="reader-notes-close" onClick={() => setNotesOpen(false)} aria-label={translate("Close notes")}>×</Button>
     {(state || noFile) && <section aria-label={translate("Private notes")}><Typography.Title level={3}>{translate("Private notes")}</Typography.Title>
+      {notesLoading && <p role="status">{translate('Loading…')}</p>}
+      {notesError && <div role="alert">{translate('Could not load private notes.')} <Button onClick={() => { void refreshNotes().catch(() => {}); }}>{translate('Retry loading notes')}</Button></div>}
       <Input.TextArea aria-label={translate("Note text")} value={text} maxLength={30000} onChange={e => { noteDraftVersion.current++; setText(e.target.value); }} rows={4} />
       <Space><Button onClick={() => void saveNote()} disabled={!text.trim() || noteSaving || !!noteConflict} loading={noteSaving}>{editing ? translate("Save changes") : state ? translate("Add note at current position") : translate("Add private note")}</Button>{editing && <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(null); setText(''); }}>{translate("Cancel editing")}</Button>}</Space>
       {noteConflict && <Button onClick={async () => {
         const draftVersion = noteDraftVersion.current;
         try {
-          const latest = await readerApi.notes(activeBookId);
-          setNotes(latest);
+          const latest = await refreshNotes();
+          if (!latest) return;
           if (noteDraftVersion.current !== draftVersion) return;
           const updated = latest.find(note => note.id === noteConflict);
           setEditing(updated ?? null);
@@ -271,13 +343,17 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
         } catch { setStatus('Could not reload notes. Your draft is still available.'); }
       }}>{translate("Reload notes")}</Button>}
       {deleteNoteConflict && <Button onClick={async () => {
-        try { setNotes(await readerApi.notes(activeBookId)); setDeleteNoteConflict(false); setStatus('Notes reloaded. Review the latest version before deleting.'); }
+        try { if (!await refreshNotes()) return; setDeleteNoteConflict(false); setStatus('Notes reloaded. Review the latest version before deleting.'); }
         catch { setStatus('Could not reload notes. Your draft is still available.'); }
       }}>{translate("Reload notes after deletion conflict")}</Button>}
       {notes.map(note => <article key={note.id} style={{ marginTop: 16 }}><p style={{ whiteSpace: 'pre-wrap' }}>{note.text}</p>
         <Space>
         <Button onClick={() => { noteDraftVersion.current++; setNoteConflict(null); setEditing(note); setText(note.text); }}>{translate("Edit")}</Button><Button danger onClick={() => Modal.confirm({ title: translate('Delete note?'), okText: translate('OK'), cancelText: translate('Cancel'), onOk: async () => {
-          try { await readerApi.deleteNote(activeBookId, note.id, note.version); setNotes(await readerApi.notes(activeBookId)); }
+          try {
+            await readerApi.deleteNote(activeBookId, note.id, note.version);
+            setNotes(previous => previous.filter(item => item.id !== note.id));
+            try { await refreshNotes(); } catch { setStatus('Note deleted, but the list could not be refreshed.'); }
+          }
           catch (error: any) {
             if (error.response?.status === 409) { setDeleteNoteConflict(true); setStatus('This note changed elsewhere and was not deleted. Reload notes before trying again.'); }
             else setStatus('Could not delete the note. Try again.');

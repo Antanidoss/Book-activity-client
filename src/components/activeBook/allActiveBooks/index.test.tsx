@@ -14,6 +14,7 @@ vi.mock('query', () => ({ GET_ACTIVE_BOOKS: {}, Order: { ASC: 'ASC', DESC: 'DESC
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./filter', () => ({ default: () => null }));
 vi.mock('./pagination', () => ({ default: () => null }));
+vi.mock('./WantedBooks', () => ({ default: () => <div>Wanted list</div> }));
 vi.mock('./item', () => ({
   default: ({ activeBook, onRemoveActiveBook }: any) => (
     <button onClick={() => onRemoveActiveBook(activeBook.id)}>Remove {activeBook.id}</button>
@@ -44,6 +45,19 @@ it('refreshes the reading filter after a book is finished', async () => {
   expect(store.getState().activeBooks.allActiveBooksPage.totalCount).toBe(0);
 });
 import AllActiveBooks from './index';
+
+it('opens wanted books even while the active books request is pending', async () => {
+  mocks.get.mockReturnValue(new Promise(() => {}));
+  render(<Provider store={store}><MemoryRouter><AllActiveBooks /></MemoryRouter></Provider>);
+  fireEvent.click(screen.getByText('Want to read'));
+  expect(screen.getByText('Wanted list')).toBeTruthy();
+  expect(screen.getByText('All')).toBeTruthy();
+  fireEvent.focus(window);
+  expect(mocks.get).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText('All'));
+  expect(screen.getByText('Loading')).toBeTruthy();
+  expect(mocks.get).toHaveBeenCalledTimes(2);
+});
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();

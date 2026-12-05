@@ -45,7 +45,7 @@ const Registration: React.FC = () => {
         setLoading(false);
       })
       .catch(() => {
-        setFormError('Could not register. Please try again.');
+        setFormError('Something went wrong. Please try again.');
         setLoading(false);
       });
   };

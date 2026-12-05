@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -14,7 +14,7 @@ vi.mock('antd', () => {
     Input: { Search },
     Modal: ({ children, open }: any) => (open ? <div>{children}</div> : null),
     Empty: ({ description }: any) => <div>{description}</div>,
-    Pagination: () => null,
+    Pagination: ({ current, onChange }: any) => <button onClick={() => onChange(current + 1)}>Next page</button>,
     Spin: () => <div>Loading</div>,
     Typography: { Paragraph: ({ children, style }: any) => <p style={style}>{children}</p> },
   };
@@ -70,4 +70,55 @@ it('offers deletion only for published quotes in the active book', () => {
   fireEvent.click(screen.getByText('View public posts'));
   expect(screen.getByText('Delete q1')).toBeTruthy();
   expect(screen.queryByText('Delete n1')).toBeNull();
+});
+
+it('returns to the last page if posts disappear in another session', async () => {
+  let deleted = false;
+  mocks.query.mockImplementation((_query, { variables }) => {
+    const second = variables.skip === 20;
+    if (second) deleted = true;
+    return { data: { bookNotes: { totalCount: deleted ? 20 : 21, items: second ? [] : [{ id: 'q', note: 'Remaining quote', isQuote: false }] } }, loading: false };
+  });
+  render(<BookNotes activeBookId="book-id" />);
+  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Next page'));
+  await waitFor(() => expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0));
+  expect(screen.getByText('Remaining quote')).toBeTruthy();
+});
+
+it('returns to page one when the list becomes empty', async () => {
+  let deleted = false;
+  mocks.query.mockImplementation((_query, { variables }) => {
+    if (variables.skip === 20) deleted = true;
+    return { data: { bookNotes: { totalCount: deleted ? 0 : 21, items: deleted ? [] : [{ id: 'q', note: 'Quote', isQuote: false }] } }, loading: false };
+  });
+  render(<BookNotes activeBookId="book-id" />);
+  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Next page'));
+  await waitFor(() => expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0));
+  expect(screen.getByText('No public posts yet')).toBeTruthy();
+});
+
+it('starts on page one when the selected book changes', () => {
+  mocks.query.mockReturnValue({ data: { bookNotes: { totalCount: 21, items: [{ id: 'q', note: 'Quote', isQuote: false }] } }, loading: false });
+  const { rerender } = render(<BookNotes activeBookId="first" />);
+  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Next page'));
+  expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(20);
+  rerender(<BookNotes activeBookId="second" />);
+  expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0);
+  expect(mocks.query.mock.lastCall?.[1].variables.activeBookId).toBe('second');
+});
+
+it('keeps the page and offers retry when loading fails', () => {
+  const refetch = vi.fn();
+  mocks.query.mockImplementation((_query, { variables }) => variables.skip === 20
+    ? { error: new Error('offline'), loading: false, refetch }
+    : { data: { bookNotes: { totalCount: 21, items: [{ id: 'q', note: 'Quote', isQuote: false }] } }, loading: false, refetch });
+  render(<BookNotes activeBookId="book-id" />);
+  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Next page'));
+  fireEvent.click(screen.getByText('Try again'));
+  expect(refetch).toHaveBeenCalledOnce();
+  expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(20);
 });

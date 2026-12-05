@@ -25,6 +25,9 @@ Frontend for a social reading app where users can browse books, track active rea
 - Authentication uses the API's HTTPS-only HttpOnly cookie; JWT/localStorage credentials are no longer used. Deploy the matching client and server together and sign in again after upgrading.
 - Set the server's `ClientAddress` to the exact frontend origin. The browser sends the required `Origin` header automatically. Prefer HTTPS on the same site for SPA and API to avoid third-party-cookie restrictions.
 - Registration redirects to sign-in. `Remember me` gives a fixed 7-day session; otherwise it lasts 30 minutes. “Sign out on all devices” revokes all sessions and clears local user state and Apollo cache.
+- If a delayed sign-out response arrives after the session changes, the app checks the current cookie before updating the displayed account and does not navigate away from the new session.
+- Expired responses from requests started before a session change cannot sign the new session out. Other tabs recheck their cookie session when notified.
+- Delayed sign-in and profile-edit results are ignored after the session changes; a stale profile save cannot update favorite categories for a later session. Profile changes update the displayed name, biography and categories only while the edited profile is open.
 - Run `npm test` and `npm run build` to verify changes.
 - Run `npm run test:coverage` to measure client unit-test coverage across the source tree.
 - Browser checks use Chromium at mobile and desktop sizes: run `npx playwright install chromium` once, then `npm run test:mobile`. They use mocked API responses and exercise key screens and reader controls; they do not replace testing on physical devices.
@@ -49,9 +52,31 @@ CI runs `npm ci`, all client tests, the Docker production build, nginx configura
 
 ## Reading and community updates
 
+The category form keeps edits made while an earlier save is in progress. Invalid category titles and note text or positions receive localized errors.
+
+Author names and surnames must each contain non-blank text of at most 50 characters. If author or category search fails while editing a book, the form shows a retryable search error.
+
+Sign-in and registration display localized error messages and do not display diagnostic text returned by the server. Public notes and quotes require non-blank text of at most 3000 characters.
+
+The reader can open a book while private notes are unavailable and offers a separate retry for notes. Author, book, review and public note forms block repeated submission until the current request finishes. New drafts in note and review forms are preserved when an earlier request finishes.
+
+Paginated lists return to the last available page when items disappear while browsing; filters and the selected profile keep their own results.
+
+Profile shelf lists return to the last available page if books are removed, and open on the first page when the profile or shelf changes.
+
+The reader attempts to save a pending position when the page closes or is left. If saving fails or the browser stops the request, the position remains on this device and the reader offers recovery when the book is reopened. Position drafts use browser storage; clearing it removes unsaved drafts.
+
+After deleting a private reader note, it disappears immediately even if refreshing the remaining notes fails; the reader is told when the list could not be refreshed. When note-list requests overlap, older responses cannot replace a newer list.
+
+The reading-status selector remains available while active books load. The “Want to read” list loads independently, so a slow active-books request does not block it.
+
+If books are removed elsewhere while the “Want to read” list is open, it returns to the last available page; changing accounts starts on the first page.
+
 The readers page shows each reader's completed book count and searches by name and by the title of a completed book. Both filters apply together across all pages; a book is completed when its reading progress reaches 100%, including EPUB books without a page count. Search is applied with Enter or the search button.
 
 Reviews, readers and notifications have page navigation. The notification badge shows the server's full count; live events refresh the current page without reconnecting the notification socket. Deleting the last active book or notification on a page moves to an existing page. Profile subscription buttons and follower counts update only after a successful request. Book details and reviews reload after writes, and reactions on different reviews can be saved concurrently without overwriting each other in the UI.
 
-Notifications show the sender's avatar, or a default icon when the avatar or sender is unavailable.
+After unsubscribing from a reader in your own following list, the list refreshes and returns to the previous page if the last page becomes empty.
+
+Notifications show the sender's avatar, or a default icon when the avatar or sender is unavailable. An avatar upload is abandoned if the session changes while reading the file; a delayed response is ignored after a session change. A completed upload updates the owner's profile only if it is still open.
 GitHub Actions runs `npm run test:coverage` and `npm run test:mobile` on every push and on pull requests targeting `master`.

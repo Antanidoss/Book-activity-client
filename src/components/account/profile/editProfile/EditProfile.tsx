@@ -2,7 +2,8 @@ import { translate, useLanguage } from 'app/language';
 import { Button, Card, Form, Input, Space, Typography, message } from 'antd';
 import { useState } from 'react';
 import { isBadStatusCode, userApi } from 'api';
-import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
+import { updateCurrentUserName, userSelectors, useAppDispatch, useAppSelector } from 'store';
+import { getSessionGeneration } from '../../../../session';
 import { Category, CategorySelect } from '../FavoriteCategories';
 
 type Values = { userName: string; description: string; categories: Category[] };
@@ -19,23 +20,26 @@ const EditProfile: React.FC<{
   const currentUser = useAppSelector(userSelectors.curUser);
   const dispatch = useAppDispatch();
   const save = async (values: Values) => {
+    const generation = getSessionGeneration();
     setLoading(true);
     let profileSaved = false;
     try {
       const bio = values.description ?? '';
       const res = await userApi.updateUser(values.userName, bio);
+      if (generation !== getSessionGeneration()) return;
       if (isBadStatusCode(res.status)) throw new Error();
       onEditProfile(values.userName, bio);
       profileSaved = true;
-      if (currentUser) dispatch(setCurrentUser({ ...currentUser, userName: values.userName }));
+      if (currentUser) dispatch(updateCurrentUserName({ id: currentUser.id, userName: values.userName }));
       const selected = values.categories ?? [];
       const categoryResponse = await userApi.updateFavoriteCategories(selected.map(category => category.id));
+      if (generation !== getSessionGeneration()) return;
       if (isBadStatusCode(categoryResponse.status)) throw new Error();
       onEditCategories(selected);
       onClose();
       message.success(translate('Profile changes have been saved successfully'), 6);
     } catch {
-      message.error(translate(profileSaved ? 'Profile saved, but favorite categories could not be saved' : 'The profile could not be changed'), 6);
+      if (generation === getSessionGeneration()) message.error(translate(profileSaved ? 'Profile saved, but favorite categories could not be saved' : 'The profile could not be changed'), 6);
     } finally {
       setLoading(false);
     }

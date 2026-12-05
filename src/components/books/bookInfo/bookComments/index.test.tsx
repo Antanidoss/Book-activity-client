@@ -131,6 +131,48 @@ it('loads reviews beyond the first eight', async () => {
   fireEvent.click(screen.getByText('Next page'));
   expect(await screen.findByText('Review Ninth')).toBeTruthy();
 });
+
+it('returns to the last available review page when the list shrinks', async () => {
+  let deleted = false;
+  mocks.get.mockImplementation(({ variables }) => {
+    if (variables.skip === 8) deleted = true;
+    return Promise.resolve({ data: { bookOpinions: {
+      items: variables.skip === 8 ? [] : [opinion('Remaining')], totalCount: deleted ? 8 : 9,
+    } } });
+  });
+  render(<BookComments bookId="book" />);
+  await screen.findByText('Review Remaining');
+  fireEvent.click(screen.getByText('Next page'));
+  expect(await screen.findByText('Review Remaining')).toBeTruthy();
+  expect(mocks.get.mock.lastCall?.[0].variables.skip).toBe(0);
+});
+
+it('returns to page one when all reviews disappear', async () => {
+  let deleted = false;
+  mocks.get.mockImplementation(({ variables }) => {
+    if (variables.skip === 8) deleted = true;
+    return Promise.resolve({ data: { bookOpinions: {
+      items: deleted ? [] : [opinion('First')], totalCount: deleted ? 0 : 9,
+    } } });
+  });
+  render(<BookComments bookId="book" />);
+  await screen.findByText('Review First');
+  fireEvent.click(screen.getByText('Next page'));
+  expect(await screen.findByText('No reviews yet.')).toBeTruthy();
+  expect(mocks.get.mock.lastCall?.[0].variables.skip).toBe(0);
+});
+
+it('retries the requested page after a loading error', async () => {
+  mocks.get.mockImplementation(({ variables }) => variables.skip === 8
+    ? Promise.reject(new Error('offline'))
+    : Promise.resolve({ data: { bookOpinions: { items: [opinion('First')], totalCount: 9 } } }));
+  render(<BookComments bookId="book" />);
+  await screen.findByText('Review First');
+  fireEvent.click(screen.getByText('Next page'));
+  fireEvent.click(await screen.findByText('Try again'));
+  await screen.findByText('Try again');
+  expect(mocks.get.mock.lastCall?.[0].variables.skip).toBe(8);
+});
 it('switches and removes reactions without losing other readers counts', async () => {
   mocks.get.mockResolvedValue({
     data: {
