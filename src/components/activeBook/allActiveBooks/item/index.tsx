@@ -1,5 +1,5 @@
 import { translate, useLanguage } from 'app/language';
-import { Button, Card, Col, Dropdown, Modal, Progress, Space, Typography, message } from 'antd';
+import { Button, Dropdown, Modal, Progress, Space, message } from 'antd';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -14,11 +14,9 @@ import AddBookOpinion from '../../../bookOpinion/addBookOpinion';
 import BookOpinionView from '../../../bookOpinion/bookOpinionView';
 import BookNotes from './BookNotes';
 import PrivateNotes from './PrivateNotes';
-import { ROUT_PAGE_NAME } from 'common';
+import BookCard from '../BookCard';
 import styles from './index.module.css';
 import { readerApi } from 'components/reader/api';
-
-const { Title } = Typography;
 
 const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
@@ -119,30 +117,9 @@ const ActiveBookForList: React.FC<{
   ];
 
   return (
-    <Col xs={24} sm={12} xl={8}>
+    <>
       <PrivateNotes activeBookId={activeBookState.id} open={notesOpen} onClose={() => setNotesOpen(false)} />
-      <Card
-        className={styles.card}
-        cover={
-          <Link
-            to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${activeBookState.book.id}`}
-            className={styles.coverLink}
-          >
-            <img
-              className={styles.cover}
-              src={`data:image/png;base64,${activeBookState.book.imageDataBase64}`}
-              alt={activeBookState.book.title}
-            />
-          </Link>
-        }
-      >
-        <Space direction="vertical" size={18} style={{ width: '100%' }}>
-          <Link to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${activeBookState.book.id}`}>
-            <Title level={4} ellipsis={{ rows: 2 }} className={styles.title}>
-              {activeBookState.book.title}
-            </Title>
-          </Link>
-
+      <BookCard book={activeBookState.book}>
           <div className={styles.progressRow}>
             <Progress percent={progressPercent} style={{ flex: 1, marginBottom: 0 }} />
             <Dropdown menu={{ items: actionItems }} trigger={['click']}>
@@ -163,9 +140,8 @@ const ActiveBookForList: React.FC<{
             }} /></div>}
           {fileError && <div role="alert">{translate(fileError)} {hasFile === null && <Button onClick={() => setAttempt(value => value + 1)}>{translate('Try again')}</Button>}</div>}
           <BookNotes activeBookId={activeBookState.id} />
-        </Space>
-      </Card>
-    </Col>
+      </BookCard>
+    </>
   );
 };
 
