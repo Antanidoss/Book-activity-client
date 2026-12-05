@@ -2,6 +2,7 @@ import { translate } from 'app/language';
 import axios from 'axios';
 import { message } from 'antd';
 import { endSession } from '../session';
+import { apiErrorMessage } from './apiErrorMessage';
 
 export const SERVER_ADDRESS = import.meta.env.VITE_SERVER_ADDRESS;
 export const instanceAxios = axios.create({
@@ -12,7 +13,7 @@ export const instanceAxios = axios.create({
 instanceAxios.interceptors.response.use(
   (response) => {
     if (response.data?.success === false) {
-      message.error(translate("Something went wrong. Please try again."));
+      message.error(translate(apiErrorMessage(response.data)));
     }
     return response;
   },
@@ -24,7 +25,7 @@ instanceAxios.interceptors.response.use(
     } else if (error.response?.status === 429) {
       message.error(translate("Too many attempts. Please try again later."));
     } else {
-      message.error(translate("Something went wrong. Please try again."));
+      message.error(translate(apiErrorMessage(error.response?.data)));
     }
     return Promise.reject(error);
   },
@@ -33,7 +34,7 @@ instanceAxios.interceptors.response.use(
 export type ResponseType<D = {}> = {
   result: D;
   success: boolean;
-  errorMessage: string;
+  errorCode?: number;
 };
 
 export const isBadStatusCode = (status: number) => {

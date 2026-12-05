@@ -24,6 +24,7 @@
   "Upload avatar": "Загрузить аватар",
   "Register": "Зарегистрироваться",
   "I already have an account": "У меня уже есть аккаунт",
+  "An account with this email already exists.": "Пользователь с такой почтой уже существует.",
   "Could not register. Please try again.": "Не удалось зарегистрироваться. Попробуйте ещё раз.",
   "About": "О себе",
   "This reader has not written an introduction yet.": "Пользователь пока ничего не рассказал о себе.",

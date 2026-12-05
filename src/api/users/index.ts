@@ -42,8 +42,8 @@ export const userApi = {
 
     return instanceAxios
       .post<ResponseType>('/user/add', formData)
-      .then(() => ({ success: true, errorMessage: '' }))
-      .catch((error) => ({ success: false, errorMessage: error.response?.data ?? '' }));
+      .then(() => ({ success: true }))
+      .catch(() => ({ success: false }));
   },
   subscribeToUser(userId: string) {
     return instanceAxios.put(`/user/subscribeUser?subscribedUserId=${userId}`);

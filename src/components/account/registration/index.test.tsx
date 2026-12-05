@@ -27,10 +27,11 @@ it('sends a newly registered reader to login while preserving the return page', 
 });
 
 it('keeps the form available when registration fails', async () => {
-  mocks.add.mockResolvedValue({ success: false, errorMessage: 'Registration failed' });
+  mocks.add.mockResolvedValue({ success: false, errorMessage: 'Something went wrong. Please try again.' });
   render(<Registration />);
   fireEvent.submit(screen.getByText('Register').closest('form')!);
-  await screen.findByText('Registration failed');
+  await vi.waitFor(() => expect((screen.getByText('Register') as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
   expect((screen.getByText('Register') as HTMLButtonElement).disabled).toBe(false);
   expect(mocks.navigate).not.toHaveBeenCalled();
 });

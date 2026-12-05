@@ -3,7 +3,7 @@ import { Button, Card, Form, Input, Typography } from 'antd';
 import type { UploadChangeParam, UploadFile } from 'antd/es/upload';
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { UploadImage, FormErrorMessage } from 'commonComponents';
+import { UploadImage } from 'commonComponents';
 import { userApi } from 'api';
 import { ROUT_PAGE_NAME } from 'common';
 
@@ -21,7 +21,6 @@ const Registration: React.FC = () => {
       : ROUT_PAGE_NAME.ALL_BOOKS;
 
   const [loading, setLoading] = useState(false);
-  const [formError, setFormError] = useState('');
 
   type RegisterDataType = {
     userName: string;
@@ -41,11 +40,9 @@ const Registration: React.FC = () => {
           return;
         }
 
-        setFormError(response.errorMessage);
         setLoading(false);
       })
       .catch(() => {
-        setFormError('Could not register. Please try again.');
         setLoading(false);
       });
   };
@@ -59,8 +56,6 @@ const Registration: React.FC = () => {
         </Paragraph>
 
         <Form layout="vertical" onFinish={onFinish}>
-          <FormErrorMessage errorMessage={formError} />
-
           <div
             style={{
               display: 'grid',
