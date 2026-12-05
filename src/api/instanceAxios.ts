@@ -11,6 +11,8 @@ export const instanceAxios = axios.create({
 
 export const apiErrorKey = (data: unknown): string => {
   const code = typeof data === 'object' && data !== null && 'errorCode' in data ? data.errorCode : undefined;
+  if (code === 1001) return 'An account with this email already exists.';
+  if (code === 1002) return 'Invalid email or password.';
   if (code === 4001) return 'Select a non-empty image.';
   if (code === 4002) return 'Enter note text from 1 to 3000 characters.';
   if (code === 4003) return 'Invalid email or password.';
@@ -44,7 +46,7 @@ instanceAxios.interceptors.response.use(
     } else if (error.response?.status === 400) {
       message.error(apiErrorMessage(error.response?.data));
     } else {
-      message.error(translate("Something went wrong. Please try again."));
+      message.error(apiErrorMessage(error.response?.data));
     }
     return Promise.reject(error);
   },
@@ -53,7 +55,7 @@ instanceAxios.interceptors.response.use(
 export type ResponseType<D = {}> = {
   result: D;
   success: boolean;
-  errorMessage: string;
+  errorCode?: number;
 };
 
 export const isBadStatusCode = (status: number) => {

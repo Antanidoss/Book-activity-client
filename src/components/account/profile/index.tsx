@@ -3,6 +3,7 @@ import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 
 import React, { useEffect, useState } from 'react';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
 import Quotes from 'components/common/Quotes';
+import { ProfilePosts } from 'components/feed';
 import { useQuery } from '../../../hoc/useQuery';
 import { activeBooksStatisticApi, userApi, ActiveBooksStatistic, isBadStatusCode } from 'api';
 import { updateCurrentUserAvatar, userSelectors, useAppDispatch, useAppSelector } from 'store';
@@ -170,8 +171,6 @@ const Profile: React.FC = () => {
             </Upload>
           </>}
 
-          {profile && currentUser?.id === profile.id && <Button disabled={avatarLoading} onClick={() => setEditing(true)}>{translate('Edit profile')}</Button>}
-
           <div className={styles.nameRow}>
             <Title level={2} style={{ marginBottom: 8 }}>{profile?.userName}</Title>
           </div>
@@ -188,6 +187,7 @@ const Profile: React.FC = () => {
           </div>
 
           <div style={{ marginTop: 20 }}>
+            {profile && currentUser?.id === profile.id && <Button disabled={avatarLoading} onClick={() => setEditing(true)}>{translate('Edit profile')}</Button>}
             {profile && currentUser?.id !== profile.id && (
               <SubUnsubButton
                 userId={profile.id}
@@ -218,6 +218,7 @@ const Profile: React.FC = () => {
       </div>
 
       {profile && <ProfileBooks key={profile.id} userId={profile.id} />}
+      {profile && <ProfilePosts key={profile.id} userId={profile.id} />}
 
       {followList && profile && (
         <FollowUsers userId={profile.id} list={followList} currentUserId={currentUser?.id} changeSubscription={changeSubscription} onClose={() => setFollowList(undefined)} />

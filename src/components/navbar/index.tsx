@@ -68,6 +68,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   };
 
   const items: MenuProps['items'] = [
+    getItem(ru ? 'Лента' : 'Feed', ROUT_PAGE_NAME.FEED, React.createElement(HomeOutlined), onClickMenuItem),
     !currentUser ? getItem(
           ru ? 'Войти' : 'Login',
           ROUT_PAGE_NAME.USER_LOGIN,

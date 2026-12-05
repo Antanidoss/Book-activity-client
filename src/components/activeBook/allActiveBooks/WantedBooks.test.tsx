@@ -1,18 +1,24 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ query: vi.fn(), user: { id: 'reader' } }));
+const mocks = vi.hoisted(() => ({ query: vi.fn(), user: { id: 'reader' }, create: vi.fn(), completed: vi.fn(), refetch: vi.fn() }));
+vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 vi.mock('@apollo/client', async (original) => ({
   ...await original<typeof import('@apollo/client')>(),
   useQuery: (...args: unknown[]) => mocks.query(...args),
 }));
-vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: () => mocks.user }));
+vi.mock('store', () => ({ userSelectors: { curUser: 'user', isAuthenticated: 'auth' }, useAppSelector: (key: string) => key === 'auth' ? true : mocks.user }));
+import { instanceAxios } from 'api';
 import WantedBooks from './WantedBooks';
 window.matchMedia = vi.fn().mockReturnValue({ matches: false, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() });
-afterEach(() => { cleanup(); mocks.query.mockReset(); mocks.user = { id: 'reader' }; });
+beforeEach(() => {
+  mocks.query.mockReturnValue({ data: { wantedBooks: { totalCount: 1, items: [{ id: 'book', title: 'Planned book', imageDataBase64: 'cover' }] } }, loading: false, refetch: mocks.refetch });
+  mocks.refetch.mockResolvedValue({});
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); mocks.query.mockReset(); mocks.user = { id: 'reader' }; });
 
 it('shows a book cover and heading that link to the book page', () => {
   mocks.query.mockReturnValue({ data: { wantedBooks: { totalCount: 1, items: [{ id: 'book', title: 'Planned book', imageDataBase64: 'cover' }] } }, loading: false });
@@ -70,4 +76,63 @@ it('starts on the first page when the current user changes', async () => {
   mocks.user = { id: 'another' };
   view.rerender(<MemoryRouter><WantedBooks /></MemoryRouter>);
   await waitFor(() => expect(mocks.query.mock.calls.at(-1)?.[1].variables).toMatchObject({ userId: 'another', skip: 0 }));
+});
+
+it('moves a wanted book to read using the existing add-book dialog', async () => {
+  mocks.completed.mockResolvedValue({ activeBookId: 'active' });
+  const save = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  render(<MemoryRouter><WantedBooks /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Started reading' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
+  expect(await screen.findByText('Book added as read.')).toBeTruthy();
+  expect(mocks.completed).toHaveBeenCalledWith('book');
+  fireEvent.click(screen.getByText('Close'));
+  await waitFor(() => expect(save).toHaveBeenCalledWith('/user/wanted-books/book', false, { headers: { 'Content-Type': 'application/json' } }));
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
+  save.mockRestore();
+});
+
+
+it('keeps the bookmark if adding the book fails or is cancelled', async () => {
+  mocks.completed.mockClear().mockRejectedValueOnce(new Error('offline'));
+  const save = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  render(<MemoryRouter><WantedBooks /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Started reading' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
+  expect(await screen.findByText('Could not add the book. Try again.')).toBeTruthy();
+  fireEvent.click(screen.getByText('Cancel'));
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('retries removing the bookmark when the first removal fails', async () => {
+  mocks.completed.mockClear().mockResolvedValueOnce({ activeBookId: 'active' });
+  const save = vi.spyOn(instanceAxios, 'put').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ status: 204 });
+  render(<MemoryRouter><WantedBooks /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Started reading' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
+  await screen.findByText('Book added as read.');
+  fireEvent.click(screen.getByText('Close'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry moving book' }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(mocks.completed).toHaveBeenCalledTimes(1);
+});
+
+
+it('moves a wanted book to reading after uploading its file', async () => {
+  mocks.create.mockClear().mockResolvedValueOnce({ activeBookId: 'active' });
+  const save = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  render(<MemoryRouter><WantedBooks /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Started reading' }));
+  const file = new File(['book'], 'book.epub');
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  expect(await screen.findByText('book.epub')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
+  await screen.findByText('File uploaded successfully.');
+  expect(mocks.create).toHaveBeenCalledWith('book', file);
+  fireEvent.click(screen.getByText('Close'));
+  await waitFor(() => expect(save).toHaveBeenCalledWith('/user/wanted-books/book', false, { headers: { 'Content-Type': 'application/json' } }));
+
 });

@@ -3,6 +3,7 @@ import { ApolloClient, ApolloLink, HttpLink, InMemoryCache } from '@apollo/clien
 import { onError } from '@apollo/client/link/error';
 import { message } from 'antd';
 import { endSession, getSessionGeneration } from '../session';
+import { apiErrorMessage } from '../api/apiErrorMessage';
 
 export const Order = {
   ASC: 'ASC',
@@ -18,7 +19,7 @@ export const apolloClient = new ApolloClient({
         (networkError && 'statusCode' in networkError && networkError.statusCode === 401)) {
       if (operation.getContext().sessionGeneration === getSessionGeneration()) endSession();
     } else if (graphQLErrors?.length || networkError) {
-      message.error(translate("Something went wrong. Please try again."));
+      message.error(translate(apiErrorMessage(graphQLErrors?.[0]?.extensions)));
     }
   })).concat(new HttpLink({
     uri: `${import.meta.env.VITE_SERVER_ADDRESS}/graphql`,

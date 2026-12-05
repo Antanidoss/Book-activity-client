@@ -19,7 +19,7 @@ export const userApi = {
           if (loginGeneration !== getSessionGeneration()) return { ...r.data, success: false, errorMessage: apiErrorKey(undefined) };
         }
 
-        return r.data;
+        return { ...r.data, errorMessage: apiErrorKey(r.data) };
       });
   },
   getCurrentUser() {

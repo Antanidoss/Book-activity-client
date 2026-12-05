@@ -66,6 +66,18 @@ describe('REST errors', () => {
     expect(showError).toHaveBeenCalledOnce();
   });
 
+  it('shows a localized code and never displays server text', async () => {
+    const { instanceAxios } = await import('./instanceAxios');
+    vi.stubGlobal('document', { documentElement: { lang: 'ru' } });
+    const duplicate: AxiosAdapter = async () => { throw { response: { status: 400, data: { errorCode: 1001, errorMessage: 'server secret' } } }; };
+    await expect(instanceAxios.get('/test', { adapter: duplicate })).rejects.toBeDefined();
+    expect(showError).toHaveBeenCalledWith('Пользователь с такой почтой уже существует.');
+    const unknown: AxiosAdapter = async () => { throw { response: { status: 400, data: 'server secret' } }; };
+    await expect(instanceAxios.get('/test', { adapter: unknown })).rejects.toBeDefined();
+    expect(showError).toHaveBeenLastCalledWith('Что-то пошло не так. Попробуйте ещё раз.');
+    vi.unstubAllGlobals();
+  });
+
   it('does not show an error for a successful response', async () => {
     const { instanceAxios } = await import('./instanceAxios');
     const adapter: AxiosAdapter = async (config) => ({ data: { success: true }, status: 200, statusText: 'OK', headers: {}, config });

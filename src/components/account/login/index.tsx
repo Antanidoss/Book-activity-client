@@ -4,9 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'antd/es/form/Form';
 import { ROUT_PAGE_NAME } from 'common';
-import { apiErrorKey, userApi } from 'api';
+import { userApi } from 'api';
 import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
-import { FormErrorMessage } from 'commonComponents';
 import { LOGIN_FIELD_NAMES } from './constants';
 
 const { Paragraph, Title } = Typography;
@@ -27,7 +26,6 @@ const Login: React.FC = () => {
   const dispatch = useAppDispatch();
 
   const [loading, setLoading] = useState(false);
-  const [formError, setFormError] = useState('');
 
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
@@ -61,11 +59,9 @@ const Login: React.FC = () => {
           return navigate(returnTo, { replace: true });
         }
 
-        setFormError(response.errorMessage);
         setLoading(false);
       })
-      .catch((error) => {
-        setFormError(apiErrorKey(error?.response?.data));
+      .catch(() => {
         setLoading(false);
       });
   };
@@ -85,8 +81,6 @@ const Login: React.FC = () => {
           onFinish={onFinish}
           form={form}
         >
-          <FormErrorMessage errorMessage={formError} />
-
           <Form.Item
             label={translate("Email")}
             name="email"

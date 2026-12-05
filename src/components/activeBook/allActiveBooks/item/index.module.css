@@ -19,11 +19,6 @@
   border-radius: 18px;
 }
 
-.title {
-  min-height: 54px;
-  margin: 0 !important;
-}
-
 .progressRow {
   display: flex;
   align-items: center;

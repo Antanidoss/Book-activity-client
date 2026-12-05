@@ -131,6 +131,7 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   await screen.findByText('Jane');
   expect(screen.getAllByText('Bio')).toHaveLength(1);
   expect(screen.getByText('Edit profile')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '0 following' }).compareDocumentPosition(screen.getByText('Edit profile')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(screen.getByText('Edit profile'));
   fireEvent.click(screen.getByText('Close editor'));
   const file = new File(['picture'], 'avatar.png', { type: 'image/png' });
@@ -187,3 +188,4 @@ it('does not apply an upload response after the session changes', async () => {
   expect(mocks.dispatch).not.toHaveBeenCalled();
   expect(screen.queryByAltText('profile avatar')).toBeNull();
 });
+vi.mock('components/feed', () => ({ ProfilePosts: () => null }));

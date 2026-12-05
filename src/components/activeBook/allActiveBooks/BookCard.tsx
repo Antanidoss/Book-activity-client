@@ -2,6 +2,7 @@ import React from 'react';
 import { Card, Col, Space, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
+import titleStyles from 'components/common/bookTitle.module.css';
 import styles from './item/index.module.css';
 
 const { Title } = Typography;
@@ -16,7 +17,7 @@ const BookCard: React.FC<{
       <img className={styles.cover} src={`data:image/png;base64,${book.imageDataBase64}`} alt={book.title} />
     </Link>}>
       <Space direction="vertical" size={18} style={{ width: '100%' }}>
-        <Link to={bookUrl}><Title level={4} ellipsis={{ rows: 2 }} className={styles.title}>{book.title}</Title></Link>
+        <Link to={bookUrl}><Title level={4} ellipsis={{ rows: 2 }} className={titleStyles.title}>{book.title}</Title></Link>
         {children}
       </Space>
     </Card>

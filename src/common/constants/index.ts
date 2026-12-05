@@ -1,4 +1,5 @@
 export const ROUT_PAGE_NAME = {
+  FEED: '/feed',
   BOOK_INFO: '/book',
   ALL_BOOKS: '/books',
   USER_LOGIN: '/login',

@@ -30,6 +30,6 @@ it('lets the user retry after a network error', async () => {
   mocks.auth.mockRejectedValueOnce(new Error('offline'));
   render(<Login />);
   fireEvent.submit(screen.getByText('Login').closest('form')!);
-  await screen.findByText('Something went wrong. Please try again.');
+  await vi.waitFor(() => expect((screen.getByText('Login') as HTMLButtonElement).disabled).toBe(false));
   expect((screen.getByText('Login') as HTMLButtonElement).disabled).toBe(false);
 });
