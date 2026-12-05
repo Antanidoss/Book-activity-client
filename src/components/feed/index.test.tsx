@@ -11,7 +11,7 @@ vi.mock('api/instanceAxios', () => ({ instanceAxios: { post: mocks.post, get: mo
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
-  return { Button: ({ children, onClick, ...props }: any) => <button onClick={onClick} {...props}>{children}</button>, Card: ({ title, children }: any) => <section>{title}{children}</section>, Select: () => null, Space: Box, Typography: { Title: Box, Text: Box } };
+  return { Button: ({ children, onClick, ...props }: any) => <button onClick={onClick} {...props}>{children}</button>, Card: ({ title, children }: any) => <section>{title}{children}</section>, Avatar: ({ src, icon }: any) => src ? <img src={src} alt="avatar" /> : <span>{icon}</span>, Modal: ({ open, title, children }: any) => open ? <div role="dialog" aria-label={title}>{children}</div> : null, Select: ({ onChange }: any) => <button onClick={() => onChange(['b1', 'b2'])}>Choose books</button>, Space: Box, Typography: { Title: Box, Text: Box } };
 });
 import Feed, { FeedCard } from './index';
 
@@ -71,12 +71,28 @@ it('locks the editor while the post is being saved', async () => {
   mocks.post.mockImplementation((url: string) => url === '/api/feed/list' ? Promise.resolve({ data: { items: [], before: '2026-01-02T00:00:00Z' } }) : new Promise<void>(resolve => { resolveSave = resolve; }));
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
   render(<MemoryRouter><Feed /></MemoryRouter>);
+  expect(screen.queryByRole('textbox', { name: 'Post text' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
+  expect(screen.getByRole('dialog', { name: 'New post' })).toBeTruthy();
   const editor = screen.getByRole('textbox', { name: 'Post text' });
   editor.textContent = 'Draft';
+  fireEvent.click(screen.getByRole('button', { name: 'Choose books' }));
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
   expect(editor.getAttribute('contenteditable')).toBe('false');
+  expect(mocks.post).toHaveBeenCalledWith('/api/feed/posts', expect.objectContaining({ bookIds: ['b1', 'b2'] }));
   await act(async () => resolveSave());
-  expect(editor.getAttribute('contenteditable')).toBe('true');
+  expect(screen.queryByRole('dialog', { name: 'New post' })).toBeNull();
+});
+
+it('shows author avatar and clickable book covers below a post and styles quotes', () => {
+  const post = { type: 'post', id: 'p1', userId: 'u1', userName: 'Jane', avatarDataBase64: 'AQI=', content: '[{"text":"Text"}]', createdAt: '2026-01-01', following: true, books: [{ id: 'b1', title: 'First', imageDataBase64: 'Aw==' }, { id: 'b2', title: 'Second', imageDataBase64: 'BA==' }] };
+  const view = render(<MemoryRouter><FeedCard item={post} /></MemoryRouter>);
+  expect(screen.getByAltText('avatar').getAttribute('src')).toContain('AQI=');
+  expect(screen.getByRole('link', { name: 'First' }).getAttribute('href')).toBe('/book?bookId=b1');
+  expect(screen.getByRole('link', { name: 'Second' }).getAttribute('href')).toBe('/book?bookId=b2');
+  expect(screen.getByText('Text').compareDocumentPosition(screen.getByAltText('First')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  view.rerender(<MemoryRouter><FeedCard item={{ ...post, type: 'quote', content: 'Quote' }} /></MemoryRouter>);
+  expect(screen.getByText('Quote').style.fontFamily).toContain('Georgia');
 });
 
 it('does not allow switching the feed mode while its request is pending', async () => {

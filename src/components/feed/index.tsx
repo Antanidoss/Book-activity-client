@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Card, Select, Space, Typography } from 'antd';
+import { Avatar, Button, Card, Modal, Select, Space, Typography } from 'antd';
+import { BookOutlined, UserOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { Link, useParams } from 'react-router-dom';
 import { instanceAxios } from 'api/instanceAxios';
 import { GET_BOOKS } from 'query/books';
 import { useLanguage } from 'app/language';
 import { userSelectors, useAppSelector } from 'store';
+import { quoteStyle } from 'components/common/quoteStyle';
 
 type Part = { text: string; bold?: boolean; italic?: boolean };
-type Item = { type: string; id: string; userId: string; userName: string; content: string; createdAt: string; bookId?: string; bookTitle?: string; following: boolean; grade?: number };
+type Item = { type: string; id: string; userId: string; userName: string; avatarDataBase64?: string; content: string; createdAt: string; bookId?: string; bookTitle?: string; books?: { id: string; title: string; imageDataBase64?: string }[]; following: boolean; grade?: number };
 type Key = { type: string; id: string };
 
 function PostText({ content }: { content: string }) {
@@ -21,7 +23,9 @@ function PostText({ content }: { content: string }) {
 function Composer({ onCreated }: { onCreated: () => void }) {
   const { language } = useLanguage(); const ru = language === 'ru';
   const editor = useRef<HTMLDivElement>(null);
-  const [bookId, setBookId] = useState<string>();
+  const [bookIds, setBookIds] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  const [bookPickerOpen, setBookPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, { data }] = useLazyQuery(GET_BOOKS);
   const submit = async () => {
@@ -38,14 +42,14 @@ function Composer({ onCreated }: { onCreated: () => void }) {
     editor.current?.childNodes.forEach(n => visit(n));
     if (!parts.some(p => p.text.trim())) return;
     setSaving(true);
-    try { await instanceAxios.post('/api/feed/posts', { content: JSON.stringify(parts), bookId }); if (editor.current) editor.current.innerHTML = ''; setBookId(undefined); onCreated(); }
+    try { await instanceAxios.post('/api/feed/posts', { content: JSON.stringify(parts), bookIds }); if (editor.current) editor.current.innerHTML = ''; setBookIds([]); setOpen(false); onCreated(); }
     catch { /* API reports the error. */ } finally { setSaving(false); }
   };
-  return <Card title={ru ? 'Новый пост' : 'New post'}>
+  return <><Button type="primary" onClick={() => setOpen(true)}>{ru ? 'Создать пост' : 'Create post'}</Button><Modal title={ru ? 'Новый пост' : 'New post'} open={open} onCancel={() => { setBookPickerOpen(false); setOpen(false); }} closable={!saving} maskClosable={!saving} keyboard={!saving} footer={null}>
     <Space style={{ marginBottom: 8 }}><Button disabled={saving} onMouseDown={e => e.preventDefault()} onClick={() => document.execCommand('bold')} aria-label={ru ? 'Жирный' : 'Bold'}><b>B</b></Button><Button disabled={saving} onMouseDown={e => e.preventDefault()} onClick={() => document.execCommand('italic')} aria-label={ru ? 'Курсив' : 'Italic'}><i>I</i></Button></Space>
     <div ref={editor} contentEditable={!saving} role="textbox" aria-label={ru ? 'Текст поста' : 'Post text'} aria-multiline="true" aria-disabled={saving} suppressContentEditableWarning style={{ minHeight: 100, border: '1px solid #aaa', borderRadius: 6, padding: 8, whiteSpace: 'pre-wrap' }} onPaste={e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); }} />
-    <Space wrap style={{ marginTop: 12 }}><Select disabled={saving} showSearch allowClear filterOption={false} value={bookId} onChange={setBookId} placeholder={ru ? 'Упомянуть книгу' : 'Mention a book'} style={{ minWidth: 230 }} onSearch={value => search({ variables: { skip: 0, take: 10, filter: { title: { contains: value } } } })} options={(data?.books?.items ?? []).map((b: { id: string; title: string }) => ({ value: b.id, label: b.title }))} /><Button type="primary" loading={saving} onClick={submit}>{ru ? 'Опубликовать' : 'Publish'}</Button></Space>
-  </Card>;
+    <Space wrap style={{ marginTop: 12 }}><Select mode="multiple" maxCount={20} disabled={saving} showSearch allowClear filterOption={false} open={bookPickerOpen} onOpenChange={setBookPickerOpen} onSelect={() => setBookPickerOpen(false)} value={bookIds} onChange={setBookIds} placeholder={ru ? 'Упомянуть книги' : 'Mention books'} aria-label={ru ? 'Упомянуть книги' : 'Mention books'} style={{ minWidth: 230, maxWidth: '100%' }} onFocus={() => search({ variables: { skip: 0, take: 10 } })} onSearch={value => search({ variables: { skip: 0, take: 10, filter: { title: { contains: value } } } })} options={(data?.books?.items ?? []).map((b: { id: string; title: string }) => ({ value: b.id, label: b.title }))} /><Button type="primary" loading={saving} onClick={submit}>{ru ? 'Опубликовать' : 'Publish'}</Button></Space>
+  </Modal></>;
 }
 
 export function FeedCard({ item, onSeen, currentUserId, onDeleted }: { item: Item; onSeen?: (key: Key) => void; currentUserId?: string; onDeleted?: () => void }) {
@@ -57,9 +61,11 @@ export function FeedCard({ item, onSeen, currentUserId, onDeleted }: { item: Ite
     const observer = new IntersectionObserver(check, { threshold: [0, 0.5, 1] }); observer.observe(element); window.addEventListener('scroll', check); window.addEventListener('resize', check); document.addEventListener('visibilitychange', check); check();
     return () => { observer.disconnect(); window.removeEventListener('scroll', check); window.removeEventListener('resize', check); document.removeEventListener('visibilitychange', check); if (timer) clearTimeout(timer); };
   }, [item.id, item.type, onSeen]);
-  return <div ref={ref}><Card><Link to={`/profile?userId=${item.userId}`}>{item.userName}</Link> <Typography.Text type="secondary">{new Date(item.createdAt).toLocaleString()} · {item.type === 'post' ? <Link to={`/post/${item.id}`}>{ru ? 'Пост' : 'Post'}</Link> : item.type === 'quote' ? (ru ? 'Цитата' : 'Quote') : (ru ? 'Отзыв' : 'Review')}{!item.following && onSeen ? (ru ? ' · Рекомендация' : ' · Suggested') : ''}</Typography.Text>
-    {item.bookId && <div><Link to={`/book?bookId=${item.bookId}`}>{item.bookTitle}</Link></div>}
-    {item.type === 'post' ? <PostText content={item.content} /> : <p style={{ whiteSpace: 'pre-wrap' }}>{item.content}</p>}
+  const books = item.books?.length ? item.books : item.bookId && item.bookTitle ? [{ id: item.bookId, title: item.bookTitle, imageDataBase64: undefined }] : [];
+  return <div ref={ref}><Card><Space align="center"><Link to={`/profile?userId=${item.userId}`} aria-label={item.userName}><Avatar src={item.avatarDataBase64 ? `data:image/png;base64,${item.avatarDataBase64}` : undefined} icon={<UserOutlined />} /></Link><Link to={`/profile?userId=${item.userId}`}>{item.userName}</Link></Space> <Typography.Text type="secondary">{new Date(item.createdAt).toLocaleString()} · {item.type === 'post' ? <Link to={`/post/${item.id}`}>{ru ? 'Пост' : 'Post'}</Link> : item.type === 'quote' ? (ru ? 'Цитата' : 'Quote') : (ru ? 'Отзыв' : 'Review')}{!item.following && onSeen ? (ru ? ' · Рекомендация' : ' · Suggested') : ''}</Typography.Text>
+    {item.type !== 'post' && item.bookId && <div><Link to={`/book?bookId=${item.bookId}`}>{item.bookTitle}</Link></div>}
+    {item.type === 'post' ? <PostText content={item.content} /> : <p style={item.type === 'quote' ? quoteStyle : { whiteSpace: 'pre-wrap' }}>{item.content}</p>}
+    {item.type === 'post' && books.length > 0 && <Space wrap>{books.map(book => <Link key={book.id} to={`/book?bookId=${book.id}`} aria-label={book.title}>{book.imageDataBase64 ? <img src={`data:image/png;base64,${book.imageDataBase64}`} alt={book.title} style={{ width: 80, height: 112, objectFit: 'cover', borderRadius: 6 }} /> : <Avatar shape="square" size={80} icon={<BookOutlined />} />}</Link>)}</Space>}
     {item.type === 'review' && item.grade != null && <p>{ru ? 'Оценка' : 'Rating'}: {item.grade}/5</p>}
     {item.type === 'post' && item.userId === currentUserId && <Button danger onClick={async () => { try { await instanceAxios.delete(`/api/feed/posts/${item.id}`); onDeleted?.(); } catch { /* API reports the error. */ } }}>{ru ? 'Удалить' : 'Delete'}</Button>}
   </Card></div>;
