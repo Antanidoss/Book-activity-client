@@ -2,7 +2,7 @@ import { useLazyQuery } from '@apollo/client';
 import { Select, Tag } from 'antd';
 import { translate } from 'app/language';
 import { GET_CATEGORIES_BY_TITLE, GetCategoriesByTitle } from 'query';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type Category = { id: string; title: string };
 export function CategorySelect({ id, value = [], onChange }: { id?: string; value?: Category[]; onChange?: (categories: Category[]) => void }) {
@@ -11,7 +11,7 @@ export function CategorySelect({ id, value = [], onChange }: { id?: string; valu
   const [loadError, setLoadError] = useState(false);
   const requestId = useRef(0);
   const [getCategories] = useLazyQuery<GetCategoriesByTitle>(GET_CATEGORIES_BY_TITLE, { fetchPolicy: 'network-only' });
-  const search = async (title: string) => {
+  const search = useCallback(async (title: string) => {
     const id = ++requestId.current;
     setLoading(true);
     setLoadError(false);
@@ -24,8 +24,8 @@ export function CategorySelect({ id, value = [], onChange }: { id?: string; valu
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  };
-  useEffect(() => { void search(''); return () => { requestId.current++; }; }, []);
+  }, [getCategories]);
+  useEffect(() => { const requests = requestId; void search(''); return () => { requests.current++; }; }, [search]);
   return <Select id={id} mode="multiple" labelInValue maxCount={3} value={value.map(c => ({ value: c.id, label: c.title }))}
     options={options.map(c => ({ value: c.id, label: c.title }))} filterOption={false}
     onSearch={search} loading={loading} aria-label={translate('Favorite categories')}

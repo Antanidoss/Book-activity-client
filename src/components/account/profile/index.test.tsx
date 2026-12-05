@@ -164,7 +164,8 @@ it('does not send avatar data after the session changes during file reading', as
   mocks.profile.mockResolvedValue({ data: { userById: { id: 'me', userName: 'Jane', description: 'Bio', subscribersCount: 0, subscriptionsCount: 0 } } });
   mocks.notes.mockResolvedValue({ data: { bookNotes: { items: [] } } });
   let pendingReader!: FileReader;
-  vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader) { pendingReader = this; });
+  vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader) { // eslint-disable-next-line @typescript-eslint/no-this-alias -- Capture the FileReader controlled by this test.
+    pendingReader = this; });
   const view = render(<MemoryRouter initialEntries={['/profile']}><Profile /></MemoryRouter>);
   await screen.findByText('Jane');
   fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [new File(['picture'], 'avatar.png', { type: 'image/png' })] } });

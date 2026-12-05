@@ -57,6 +57,7 @@ function PdfPage({ document, number, scale, onVisible, quote }: { document: PDFD
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const textContainer = useRef<HTMLDivElement>(null);
+  const quotePage = quote?.page, quoteStart = quote?.start, quoteEndPage = quote?.endPage, quoteEnd = quote?.end;
   const [visible, setVisible] = useState(false);
   const [dimensions, setDimensions] = useState<{ width: number; height: number; totalScale: number }>();
   const [textMessage, setTextMessage] = useState<string | null>(null);
@@ -73,6 +74,8 @@ function PdfPage({ document, number, scale, onVisible, quote }: { document: PDFD
     let textTask: TextLayer | undefined;
     let highlightedRange: Range | null = null;
     const textElement = textContainer.current;
+    const canvasElement = canvas.current;
+    const selectedQuote = quotePage !== undefined && quoteStart !== undefined && quoteEndPage !== undefined && quoteEnd !== undefined ? { page: quotePage, start: quoteStart, endPage: quoteEndPage, end: quoteEnd } : null;
     setTextMessage(null);
     if (visible) document.getPage(number).then(page => {
       if (cancelled || !canvas.current) return;
@@ -87,8 +90,8 @@ function PdfPage({ document, number, scale, onVisible, quote }: { document: PDFD
           textElement.style.height = (rotated ? viewport.width : viewport.height) + 'px';
           void textTask.render().then(() => {
             if (!cancelled && !textTask?.textContentItemsStr.some(value => value.trim())) setTextMessage('No selectable text on this page.');
-            if (!cancelled && quote && number >= quote.page && number <= quote.endPage) {
-              const range = quoteRange(textElement, number === quote.page ? quote.start : 0, number === quote.endPage ? quote.end : textElement.textContent?.length ?? 0);
+            if (!cancelled && selectedQuote && number >= selectedQuote.page && number <= selectedQuote.endPage) {
+              const range = quoteRange(textElement, number === selectedQuote.page ? selectedQuote.start : 0, number === selectedQuote.endPage ? selectedQuote.end : textElement.textContent?.length ?? 0);
               if (range) {
                 const highlights = (window.CSS as any)?.highlights;
                 const HighlightClass = (window as any).Highlight;
@@ -109,8 +112,8 @@ function PdfPage({ document, number, scale, onVisible, quote }: { document: PDFD
       task = page.render({ canvas: canvas.current, canvasContext: context, viewport });
       return (task as ReturnType<typeof page.render>).promise.catch(() => {});
     }).catch(() => {});
-    return () => { cancelled = true; task?.cancel(); textTask?.cancel(); if (highlightedRange) (window.CSS as any)?.highlights?.get('reader-quote')?.delete(highlightedRange); textElement?.replaceChildren(); if (canvas.current) { canvas.current.width = 0; canvas.current.height = 0; } };
-  }, [document, number, scale, visible, quote?.page, quote?.start, quote?.endPage, quote?.end]);
+    return () => { cancelled = true; task?.cancel(); textTask?.cancel(); if (highlightedRange) (window.CSS as any)?.highlights?.get('reader-quote')?.delete(highlightedRange); textElement?.replaceChildren(); if (canvasElement) { canvasElement.width = 0; canvasElement.height = 0; } };
+  }, [document, number, scale, visible, quotePage, quoteStart, quoteEndPage, quoteEnd]);
   return <div ref={container} id={'pdf-page-' + number} data-reader-page={number} role="region" style={{ minHeight: 700, overflowX: 'auto', textAlign: 'center' }} aria-label={translate('Page') + ' ' + number}>
     <div style={{ display: 'inline-block', position: 'relative', width: dimensions?.width, height: dimensions?.height, '--total-scale-factor': dimensions?.totalScale ?? scale, '--scale-round-x': '1px', '--scale-round-y': '1px' } as React.CSSProperties}>
       <canvas ref={canvas} aria-hidden="true" style={{ display: 'block', maxWidth: 'none', height: 'auto' }} />
@@ -165,11 +168,12 @@ export default function PdfViewer({ data, initialPage, targetPage, quoteLocation
   useEffect(() => { setPageInput(String(page)); setPageError(false); }, [page]);
   useEffect(() => {
     let live = true;
+    const requests = outlineRequest;
     setOutline([]);
     if (doc && typeof doc.getOutline === 'function') {
       doc.getOutline().then(items => { if (live) setOutline((items ?? []) as OutlineItem[]); }).catch(() => { if (live) setOutline([]); });
     }
-    return () => { live = false; outlineRequest.current++; };
+    return () => { live = false; requests.current++; };
   }, [doc]);
   const reader = useRef<HTMLElement>(null);
   const visible = React.useCallback((n: number) => {

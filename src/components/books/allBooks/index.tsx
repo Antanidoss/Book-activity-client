@@ -107,7 +107,7 @@ const AllBooks: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [getBooks, dispatch, variables, attempt]);
+  }, [getBooks, dispatch, variables, attempt, pageSize, paginationSkip]);
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>

@@ -52,7 +52,7 @@ instanceAxios.interceptors.response.use(
   },
 );
 
-export type ResponseType<D = {}> = {
+export type ResponseType<D = unknown> = {
   result: D;
   success: boolean;
   errorCode?: number;

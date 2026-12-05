@@ -72,6 +72,7 @@ export function protectChapter(output: string): string {
     if (element.localName.toLowerCase() === 'meta' && element.getAttribute('http-equiv')?.toLowerCase() === 'refresh') element.remove();
     if (element.localName.toLowerCase() === 'a') {
       const href = element.getAttribute('href') ?? '';
+      // eslint-disable-next-line no-control-regex -- Control characters are intentionally filtered.
       if (/^[\s\u0000-\u001f]*(?:[a-z][a-z\d+.-]*:|\/|\\)/i.test(href)) element.removeAttribute('href');
     }
   }

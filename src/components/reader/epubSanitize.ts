@@ -4,9 +4,11 @@ import valueParser from 'postcss-value-parser';
 
 function localReference(value: string): boolean {
   const v = value.trim();
+// eslint-disable-next-line no-control-regex -- Control characters are intentionally filtered.
   return !!v && !/[\\\x00-\x20\x7f]/.test(v) && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(v);
 }
 function safeValue(value: string): boolean {
+// eslint-disable-next-line no-control-regex -- Control characters are intentionally filtered.
   if (/[\\\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value) || /(?:https?:|data:|javascript:|\/\/)/i.test(value)) return false;
   let safe = true;
   valueParser(value).walk(node => {

@@ -66,7 +66,11 @@ export default function EpubJsViewer({ data, version, initialPosition, quoteLoca
     return true;
   };
   const goRef = useRef(go); goRef.current = go;
+  const initialPositionRef = useRef(initialPosition); initialPositionRef.current = initialPosition;
+  const quoteLocationRef = useRef(quoteLocation); quoteLocationRef.current = quoteLocation;
   useEffect(() => {
+    const initialPosition = initialPositionRef.current;
+    const quoteLocation = quoteLocationRef.current;
     let live = true;
     let book: Book | undefined;
     let rendition: Rendition | undefined;
@@ -125,7 +129,7 @@ export default function EpubJsViewer({ data, version, initialPosition, quoteLoca
     };
     void start();
     return () => { live = false; ready.current = false; clearTimeout(timer); clearTimeout(seekTimer.current); bookRef.current = undefined; renditionRef.current = undefined; if (book) book.destroy(); };
-  }, [data, version]);
+  }, [data, version, token]);
   useEffect(() => {
     const book = bookRef.current, rendition = renditionRef.current;
     if (!targetPosition || !book || !rendition) return;

@@ -52,7 +52,7 @@ it.each(['active', 'wanted'])('returns to the last page when %s books disappear'
 });
 
 it('resets the selected shelf page when the profile changes', async () => {
-  mocks.query.mockImplementation((query: string, options: any) => ({ data: query === 'shelves' ? shelves : { activeBooks: { totalCount: 21, items: [{ book: { id: 'a', title: 'Book', imageDataBase64: null } }] } }, loading: false }));
+  mocks.query.mockImplementation((query: string) => ({ data: query === 'shelves' ? shelves : { activeBooks: { totalCount: 21, items: [{ book: { id: 'a', title: 'Book', imageDataBase64: null } }] } }, loading: false }));
   const view = render(<MemoryRouter><ProfileBooks userId="first" /></MemoryRouter>);
   fireEvent.click(screen.getAllByText('All books')[0]);
   fireEvent.click(within(screen.getByRole('dialog')).getByText('Next page'));

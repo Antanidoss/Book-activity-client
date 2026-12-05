@@ -18,9 +18,8 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
 
     setSubUnsubButtonLoading(true);
     props.subscribeToUser(userId).then((isSuccess) => {
-      isSuccess
-        ? message.success(translate("You have successfully subscribed"), 6)
-        : message.error(translate("Failed to subscribe"), 6);
+      if (isSuccess) message.success(translate("You have successfully subscribed"), 6);
+      else message.error(translate("Failed to subscribe"), 6);
     }).catch(() => message.error(translate("Failed to subscribe"), 6))
       .finally(() => setSubUnsubButtonLoading(false));
   };
@@ -32,9 +31,8 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
 
     setSubUnsubButtonLoading(true);
     props.unsubscribeUser(userId).then((isSuccess) => {
-      isSuccess
-        ? message.success(translate("You have successfully unsubscribed"), 6)
-        : message.error(translate("Failed to unsubscribed"), 6);
+      if (isSuccess) message.success(translate("You have successfully unsubscribed"), 6);
+      else message.error(translate("Failed to unsubscribed"), 6);
     }).catch(() => message.error(translate("Failed to unsubscribe"), 6))
       .finally(() => setSubUnsubButtonLoading(false));
   };

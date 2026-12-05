@@ -7,7 +7,7 @@ import BookStatistics from './BookStatistics';
 import styles from './statistics.module.css';
 
 export default function DetailedStatistics({ statistic, userId, isOwner }: { statistic: ActiveBooksStatistic; userId?: string; isOwner?: boolean }) {
-  useLanguage();
+  const { language } = useLanguage();
   const [bookId, setBookId] = useState('');
   const books = statistic.books ?? [];
   const book = books.find(item => item.bookId === bookId);
@@ -22,8 +22,8 @@ export default function DetailedStatistics({ statistic, userId, isOwner }: { sta
       const entry = result.find(value => value.key === `${year}-${month}`);
       if (entry) entry.progress += item.progress;
     }
-    return result.map(item => ({ ...item, month: new Date(Date.UTC(Number(item.key.slice(0, 4)), Number(item.key.slice(5)) - 1, 1)).toLocaleString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US', { month: 'long', timeZone: 'UTC' }), progress: Math.round(item.progress * 10) / 10 }));
-  }, [statistic.readingProgressCalendar, document.documentElement.lang]);
+    return result.map(item => ({ ...item, month: new Date(Date.UTC(Number(item.key.slice(0, 4)), Number(item.key.slice(5)) - 1, 1)).toLocaleString(language === 'ru' ? 'ru-RU' : 'en-US', { month: 'long', timeZone: 'UTC' }), progress: Math.round(item.progress * 10) / 10 }));
+  }, [statistic.readingProgressCalendar, language]);
 
   return <Collapse items={[{ key: 'statistics', label: translate('Detailed statistics'), children: <div className={styles.statisticsContent}>
       <section className={styles.section}>

@@ -20,9 +20,8 @@ const AddAuthor: React.FC = () => {
     setLoading(true);
     try {
       const response = await authorApi.addAuthor(addAuthorType.firstName, addAuthorType.surname);
-      response.success
-        ? message.success(translate("Author added"))
-        : message.error(translate("Failed to add author. Try again."));
+      if (response.success) message.success(translate("Author added"));
+      else message.error(translate("Failed to add author. Try again."));
     } catch { message.error(translate("Failed to add author. Try again.")); }
     finally { saving.current = false; setLoading(false); }
   };

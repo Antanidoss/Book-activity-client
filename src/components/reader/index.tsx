@@ -292,7 +292,7 @@ function ReaderForBook({ activeBookId, quoteFileVersion, quoteLocation }: { acti
       {(state || noFile) && <Button className="reader-open-notes" aria-label={translate("View private notes")} aria-expanded={notesOpen} icon={<FileTextOutlined />} onClick={() => setNotesOpen(true)}><span className="reader-notes-label">{translate("View private notes")}</span></Button>}
     </header>
     {state && data && help && <div className="reader-help" role="dialog" aria-modal="true" aria-label={translate("Reader controls")}>
-      <div className="reader-help-card"><span className="reader-help-icon" aria-hidden="true">←　→</span><h2>{translate("Make reading your own")}</h2>
+      <div className="reader-help-card"><span className="reader-help-icon" aria-hidden="true">← →</span><h2>{translate("Make reading your own")}</h2>
         <p>{translate("Use ← and → or the mouse wheel to turn pages.")}</p><p>{translate("On mobile, tap the left or right side, or swipe to turn a page. Tap the centre to show the controls.")}</p>
         <p>{translate("On a computer, hide the panels with the checkbox and press Ctrl to bring them back. Ctrl + wheel changes the size.")}</p>
         <Button autoFocus type="primary" onClick={() => { try { localStorage.setItem('reader-navigation-help', 'seen'); } catch { /* Reading remains available without storage. */ } setHelp(false); }}>{translate("Start reading")}</Button>
