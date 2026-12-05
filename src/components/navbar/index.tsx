@@ -31,7 +31,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   const logout = async () => {
     setLoggingOut(true);
     try {
-      await userApi.logout();
+      if (!await userApi.logout()) return;
       navigate(ROUT_PAGE_NAME.USER_LOGIN);
       onNavigate?.();
     } catch { /* The API displays the error; keep the session available for retry. */ }

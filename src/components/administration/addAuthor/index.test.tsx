@@ -53,3 +53,21 @@ it('does not send an author without required names', async () => {
   expect(await screen.findByText('Please input surname!')).toBeTruthy();
   expect(mocks.add).not.toHaveBeenCalled();
 });
+
+it('ignores repeated submissions while saving and allows retry after failure', async () => {
+  let reject!: (error: Error) => void;
+  mocks.add.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; })).mockResolvedValueOnce({ success: true });
+  render(<AddAuthor />);
+  fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Jane' } });
+  fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Austen' } });
+  const form = screen.getByRole('button', { name: 'Submit' }).closest('form')!;
+  fireEvent.submit(form);
+  await waitFor(() => expect(mocks.add).toHaveBeenCalled());
+  fireEvent.submit(form);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(mocks.add).toHaveBeenCalledTimes(1);
+  reject(new Error('offline'));
+  await waitFor(() => expect(form.querySelector('button')?.className).not.toContain('ant-btn-loading'));
+  fireEvent.submit(form);
+  await waitFor(() => expect(mocks.add).toHaveBeenCalledTimes(2));
+});

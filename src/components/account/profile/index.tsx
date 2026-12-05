@@ -6,7 +6,8 @@ import Quotes from 'components/common/Quotes';
 import { ProfilePosts } from 'components/feed';
 import { useQuery } from '../../../hoc/useQuery';
 import { activeBooksStatisticApi, userApi, ActiveBooksStatistic, isBadStatusCode } from 'api';
-import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
+import { updateCurrentUserAvatar, userSelectors, useAppDispatch, useAppSelector } from 'store';
+import { getSessionGeneration } from '../../../session';
 import { useLazyQuery } from '@apollo/client';
 import { GetUserProfile } from 'query/users/models';
 import { GET_USER_PROFILE } from 'query';
@@ -105,15 +106,16 @@ const Profile: React.FC = () => {
   };
 
   const onEditProfile = (userName: string, description: string) => {
-    setUserProfile(previous => previous ? { ...previous, userById: { ...previous.userById, userName, description } } : previous);
+    setUserProfile(previous => previous && previous.userById.id === currentUser?.id ? { ...previous, userById: { ...previous.userById, userName, description } } : previous);
   };
 
   const changeAvatar = async (file?: File) => {
-    if (!file || !userProfile || !currentUser) return;
+    if (!file || !userProfile || !currentUser || userProfile.userById.id !== currentUser.id) return;
     if (!file.type.startsWith('image/') || file.size === 0 || file.size > 5 * 1024 * 1024) {
       message.error(translate('Please select an image up to 5 MB'));
       return;
     }
+    const generation = getSessionGeneration();
     setAvatarLoading(true);
     try {
       const image = await new Promise<string>((resolve, reject) => {
@@ -122,13 +124,15 @@ const Profile: React.FC = () => {
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(file);
       });
+      if (generation !== getSessionGeneration()) return;
       const res = await userApi.updateUser(userProfile.userById.userName, userProfile.userById.description, file);
+      if (generation !== getSessionGeneration()) return;
       if (isBadStatusCode(res.status)) throw new Error();
-      setUserProfile(previous => previous ? { ...previous, userById: { ...previous.userById, avatarDataBase64: image } } : previous);
-      dispatch(setCurrentUser({ ...currentUser, avatarImage: image }));
+      setUserProfile(previous => previous?.userById.id === currentUser.id ? { ...previous, userById: { ...previous.userById, avatarDataBase64: image } } : previous);
+      dispatch(updateCurrentUserAvatar({ id: currentUser.id, avatarImage: image }));
       message.success(translate('Profile changes have been saved successfully'), 6);
     } catch {
-      message.error(translate('The profile could not be changed'), 6);
+      if (generation === getSessionGeneration()) message.error(translate('The profile could not be changed'), 6);
     } finally {
       setAvatarLoading(false);
     }
@@ -143,7 +147,7 @@ const Profile: React.FC = () => {
 
   const profile = userProfile?.userById;
 
-  if (editing && profile && currentUser?.id === profile.id) return <EditProfile userName={profile.userName} description={profile.description} categories={profile.favoriteCategories ?? []} onEditProfile={onEditProfile} onEditCategories={categories => setUserProfile(previous => previous ? { ...previous, userById: { ...previous.userById, favoriteCategories: categories } } : previous)} onClose={() => setEditing(false)} />;
+  if (editing && profile && currentUser?.id === profile.id) return <EditProfile userName={profile.userName} description={profile.description} categories={profile.favoriteCategories ?? []} onEditProfile={onEditProfile} onEditCategories={categories => setUserProfile(previous => previous?.userById.id === profile.id ? { ...previous, userById: { ...previous.userById, favoriteCategories: categories } } : previous)} onClose={() => setEditing(false)} />;
 
   return (
     <div className={styles.page}>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Modal, Pagination, Spin } from 'antd';
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
@@ -22,9 +22,14 @@ function ShelfList({ userId, kind }: { userId: string; kind: number }) {
     variables: { userId, skip: (page - 1) * 10, take: 10, ...(wanted ? {} : { completed: kind === 1 }) },
     fetchPolicy: 'network-only',
   });
+  const result = wanted ? data?.wantedBooks : data?.activeBooks;
+  const lastPage = Math.max(1, Math.ceil((result?.totalCount ?? 0) / 10));
+  useEffect(() => {
+    if (!loading && !error && result && page > lastPage) setPage(lastPage);
+  }, [error, lastPage, loading, page, result]);
   if (loading) return <Spin />;
   if (error) return <Button onClick={() => void refetch()}>{translate('Try again')}</Button>;
-  const result = wanted ? data?.wantedBooks : data?.activeBooks;
+  if (result && page > lastPage) return <Spin />;
   const books: ProfileBook[] = wanted ? result?.items ?? [] : (result?.items ?? []).map((item: { book: ProfileBook }) => item.book);
   return <><div className={styles.allShelfBooks}>{books.map(book => <div key={book.id}>{bookLink(book)} <Link to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`}>{book.title}</Link></div>)}</div>
     {result?.totalCount > 10 && <Pagination current={page} pageSize={10} total={result.totalCount} showSizeChanger={false} onChange={setPage} />}</>;
@@ -52,7 +57,7 @@ export default function ProfileBooks({ userId }: { userId: string }) {
     </div>)}</div>
     {offset === 0 && <Button className={styles.nextShelf} shape="circle" icon={<RightOutlined />} aria-label={translate('Next book categories')} onClick={() => setOffset(1)} />}
     <Modal open={selected !== undefined} title={selected === undefined ? '' : translate(sections[selected].title)} footer={null} onCancel={() => setSelected(undefined)}>
-      {selected !== undefined && <ShelfList key={selected} userId={userId} kind={selected} />}
+      {selected !== undefined && <ShelfList key={`${userId}:${selected}`} userId={userId} kind={selected} />}
     </Modal>
   </section>;
 }

@@ -43,6 +43,7 @@ const Registration: React.FC = () => {
         setLoading(false);
       })
       .catch(() => {
+
         setLoading(false);
       });
   };

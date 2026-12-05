@@ -45,6 +45,11 @@ const AllUser: React.FC = () => {
       .then((res) => {
         if (!active) return;
         if (res.error) throw res.error;
+        const lastPage = Math.max(1, Math.ceil((res.data?.users.totalCount ?? 0) / 20));
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
         setUsers(res.data?.users.items);
         setTotalCount(res.data?.users.totalCount ?? 0);
         setLoading(false);

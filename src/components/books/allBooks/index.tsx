@@ -9,6 +9,7 @@ import { GetBooks, GetBooksItem, GET_BOOKS } from 'query';
 import BookFilter from './filter';
 import {
   updateBookTotalCount,
+  updateBookPageNumber,
   updateBookFilter,
   clearBookFilter,
   bookSelectors,
@@ -88,9 +89,15 @@ const AllBooks: React.FC = () => {
       .then((res) => {
         if (!active) return;
         if (res.error) throw res.error;
+        const totalCount = res.data?.books.totalCount ?? 0;
+        dispatch(updateBookTotalCount(totalCount));
+        const lastPage = Math.max(1, Math.ceil(totalCount / pageSize));
+        if (paginationSkip >= lastPage * pageSize) {
+          dispatch(updateBookPageNumber(lastPage));
+          return;
+        }
         setBooks(res.data?.books.items);
         setLoading(false);
-        dispatch(updateBookTotalCount(res.data?.books.totalCount ?? 0));
       })
       .catch(() => {
         if (!active) return;

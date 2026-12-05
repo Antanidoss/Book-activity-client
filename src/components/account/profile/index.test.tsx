@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 vi.mock('components/common/Quotes', () => ({ default: () => null }));
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 const mocks = vi.hoisted(() => ({
   profile: vi.fn(),
   notes: vi.fn(),
@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   unsubscribe: vi.fn(),
   update: vi.fn(),
   dispatch: vi.fn(),
+  editor: vi.fn(),
 }));
 vi.mock('@apollo/client', () => ({
   useLazyQuery: (query: string) => [query === 'profile' ? mocks.profile : mocks.notes],
@@ -20,7 +21,7 @@ vi.mock('store', () => ({
   userSelectors: { curUser: 'user', isAuthenticated: 'auth' },
   useAppSelector: (key: string) => (key === 'user' ? { id: 'me' } : true),
   useAppDispatch: () => mocks.dispatch,
-  setCurrentUser: (user: unknown) => user,
+  updateCurrentUserAvatar: (user: unknown) => user,
 }));
 vi.mock('api', () => ({
   activeBooksStatisticApi: { getActiveBooksStatistic: async () => ({ data: {} }) },
@@ -33,16 +34,16 @@ vi.mock('commonComponents', async () => ({
 }));
 vi.mock('../../activeBooksStatistic/DetailedStatistics', () => ({ default: () => null }));
 vi.mock('../../activeBooksStatistic/ReadingCalendarStatistic', () => ({ default: () => null }));
-vi.mock('./editProfile/EditProfile', () => ({ default: ({ onClose }: any) => <button onClick={onClose}>Close editor</button> }));
+vi.mock('./editProfile/EditProfile', () => ({ default: (props: any) => { mocks.editor(props); return <button onClick={props.onClose}>Close editor</button>; } }));
 vi.mock('./ProfileBooks', () => ({ default: () => null }));
-vi.mock('./FavoriteCategories', () => ({ default: () => null }));
+vi.mock('./FavoriteCategories', () => ({ default: ({ categories }: any) => <div>{categories.map((category: any) => <span key={category.id}>{category.title}</span>)}</div> }));
 vi.mock('./FollowUsers', () => ({ default: ({ list, onClose }: any) => <button onClick={onClose}>Opened {list}</button> }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   return {
     Upload: Object.assign(({ children, beforeUpload }: any) => <div><input type="file" onChange={e => beforeUpload(e.target.files?.[0])} />{children}</div>, { LIST_IGNORE: 'ignore' }),
-    Avatar: Box,
-    Image: Box,
+    Avatar: ({ src, icon }: any) => <div>{src ?? icon}</div>,
+    Image: ({ src }: any) => <img src={src} alt="profile avatar" />,
     Card: Box,
     Space: Box,
     Empty: Box,
@@ -56,9 +57,30 @@ vi.mock('antd', () => {
   };
 });
 import Profile from './index';
+import { advanceSessionGeneration } from '../../../session';
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.restoreAllMocks();
+});
+
+it('does not apply a late profile save to a different profile', async () => {
+  mocks.profile.mockImplementation(({ variables }) => Promise.resolve({ data: { userById: {
+    id: variables.userId, userName: variables.userId === 'me' ? 'Jane' : 'Other', description: variables.userId === 'me' ? 'Owner bio' : 'Other bio',
+    favoriteCategories: variables.userId === 'me' ? [] : [{ id: 'other-cat', title: 'Other category' }], subscribersCount: 0, subscriptionsCount: 0,
+  } } }));
+  const Navigate = () => { const navigate = useNavigate(); return <button onClick={() => navigate('/profile?userId=other')}>Other profile</button>; };
+  render(<MemoryRouter initialEntries={['/profile']}><Navigate /><Profile /></MemoryRouter>);
+  await screen.findByText('Jane');
+  fireEvent.click(screen.getByText('Edit profile'));
+  const editor = mocks.editor.mock.calls.at(-1)![0];
+  fireEvent.click(screen.getByText('Other profile'));
+  await screen.findByText('Other');
+  act(() => { editor.onEditProfile('Changed Jane', 'Changed bio'); editor.onEditCategories([{ id: 'owner-cat', title: 'Owner category' }]); });
+  expect(screen.getByText('Other')).toBeTruthy();
+  expect(screen.getByText('Other bio')).toBeTruthy();
+  expect(screen.getByText('Other category')).toBeTruthy();
+  expect(screen.queryByText('Owner category')).toBeNull();
 });
 
 it('updates subscription state and follower count after successful writes only', async () => {
@@ -116,5 +138,54 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [file] } });
   await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledWith('Jane', 'Bio', file));
   await vi.waitFor(() => expect(mocks.dispatch).toHaveBeenCalled());
+});
+
+it('does not replace another profile avatar when an earlier upload finishes', async () => {
+  mocks.profile.mockImplementation(({ variables }) => Promise.resolve({ data: { userById: {
+    id: variables.userId, userName: variables.userId === 'me' ? 'Jane' : 'Other', description: '',
+    avatarDataBase64: variables.userId === 'me' ? 'owner' : 'other', subscribersCount: 0,
+    subscriptionsCount: 0, isSubscribed: false,
+  } } }));
+  let finish!: (result: { status: number }) => void;
+  mocks.update.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const Navigate = () => { const navigate = useNavigate(); return <button onClick={() => navigate('/profile?userId=other')}>Other profile</button>; };
+  const view = render(<MemoryRouter initialEntries={['/profile']}><Navigate /><Profile /></MemoryRouter>);
+  await screen.findByText('Jane');
+  fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [new File(['picture'], 'avatar.png', { type: 'image/png' })] } });
+  await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled());
+  fireEvent.click(screen.getByText('Other profile'));
+  await screen.findByText('Other');
+  finish({ status: 200 });
+  await vi.waitFor(() => expect(mocks.dispatch).toHaveBeenCalled());
+  expect((screen.getByAltText('profile avatar') as HTMLImageElement).src).toContain('base64,other');
+});
+
+it('does not send avatar data after the session changes during file reading', async () => {
+  mocks.profile.mockResolvedValue({ data: { userById: { id: 'me', userName: 'Jane', description: 'Bio', subscribersCount: 0, subscriptionsCount: 0 } } });
+  mocks.notes.mockResolvedValue({ data: { bookNotes: { items: [] } } });
+  let pendingReader!: FileReader;
+  vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader) { pendingReader = this; });
+  const view = render(<MemoryRouter initialEntries={['/profile']}><Profile /></MemoryRouter>);
+  await screen.findByText('Jane');
+  fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [new File(['picture'], 'avatar.png', { type: 'image/png' })] } });
+  advanceSessionGeneration();
+  Object.defineProperty(pendingReader, 'result', { value: 'data:image/png;base64,cGljdHVyZQ==' });
+  await act(async () => { pendingReader.onload?.(new ProgressEvent('load') as ProgressEvent<FileReader>); });
+  expect(mocks.update).not.toHaveBeenCalled();
+});
+
+it('does not apply an upload response after the session changes', async () => {
+  mocks.profile.mockResolvedValue({ data: { userById: { id: 'me', userName: 'Jane', description: 'Bio', subscribersCount: 0, subscriptionsCount: 0 } } });
+  mocks.notes.mockResolvedValue({ data: { bookNotes: { items: [] } } });
+  let finish!: (result: { status: number }) => void;
+  mocks.update.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const view = render(<MemoryRouter initialEntries={['/profile']}><Profile /></MemoryRouter>);
+  await screen.findByText('Jane');
+  fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [new File(['picture'], 'avatar.png', { type: 'image/png' })] } });
+  await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled());
+  advanceSessionGeneration();
+  await act(async () => finish({ status: 200 }));
+  expect(mocks.dispatch).not.toHaveBeenCalled();
+  expect(screen.queryByAltText('profile avatar')).toBeNull();
 });
 vi.mock('components/feed', () => ({ ProfilePosts: () => null }));

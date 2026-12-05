@@ -19,7 +19,7 @@ import { appRoutes } from './routes';
 import styles from './AppShell.module.css';
 import { ROUT_PAGE_NAME } from 'common';
 import { apolloClient } from 'query/apolloClient';
-import { SESSION_CHANGED, SESSION_ENDED } from '../session';
+import { advanceSessionGeneration, getSessionGeneration, SESSION_CHANGED, SESSION_ENDED, SESSION_RECHECK } from '../session';
 import { useLanguage } from './language';
 
 const { Sider, Header, Content } = Layout;
@@ -45,14 +45,22 @@ export const AppShell: React.FC = () => {
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key === SESSION_CHANGED) {
+        advanceSessionGeneration();
         clearSession();
         dispatch(updateAppInitialized(false));
       }
     };
+    const recheck = () => {
+      void apolloClient.clearStore();
+      dispatch(updateAppInitialized(false));
+      setSessionVersion((version) => version + 1);
+    };
     window.addEventListener(SESSION_ENDED, clearSession);
+    window.addEventListener(SESSION_RECHECK, recheck);
     window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener(SESSION_ENDED, clearSession);
+      window.removeEventListener(SESSION_RECHECK, recheck);
       window.removeEventListener('storage', onStorage);
     };
   }, [dispatch]);
@@ -63,11 +71,12 @@ export const AppShell: React.FC = () => {
     }
 
     let active = true;
+    const generation = getSessionGeneration();
 
     userApi
       .getCurrentUser()
       .then((res) => {
-        if (!active) return;
+        if (!active || generation !== getSessionGeneration()) return;
         if (res.success && res.result) {
           dispatch(setCurrentUser(res.result));
           return;
@@ -76,7 +85,7 @@ export const AppShell: React.FC = () => {
         dispatch(clearCurrentUser());
       })
       .catch(() => {
-        if (active) dispatch(clearCurrentUser());
+        if (active && generation === getSessionGeneration()) dispatch(clearCurrentUser());
       })
       .finally(() => {
         if (active) dispatch(updateAppInitialized(true));

@@ -9,7 +9,7 @@ import { gql } from '@apollo/client';
 import users, { setCurrentUser } from '../store/users/slice';
 import common, { updateAppInitialized } from '../store/common/slice';
 import { apolloClient } from '../query/apolloClient';
-import { endSession } from '../session';
+import { endSession, notifyOtherTabs, recheckSession } from '../session';
 import { LanguageProvider } from './language';
 
 const mocks = vi.hoisted(() => ({ current: vi.fn() }));
@@ -28,6 +28,27 @@ import { AppShell } from './AppShell';
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const user = { id: 'reader', userName: 'Reader', roles: [], avatarImage: null };
 const query = gql`query CachedPrivate { privateNote }`;
+
+it('rechecks the current cookie after a stale logout and replaces the old user', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(setCurrentUser(user));
+  store.dispatch(updateAppInitialized(true));
+  const newer = { ...user, id: 'new-reader', userName: 'New reader' };
+  mocks.current.mockResolvedValue({ success: true, result: newer });
+  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
+  await act(async () => { recheckSession(); });
+  await vi.waitFor(() => expect(store.getState().users.currentUser?.id).toBe('new-reader'));
+});
+
+it('clears the current user when the cookie was revoked by a stale logout', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(setCurrentUser(user));
+  store.dispatch(updateAppInitialized(true));
+  mocks.current.mockResolvedValue({ success: false, result: null });
+  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
+  await act(async () => { recheckSession(); });
+  await vi.waitFor(() => expect(store.getState().users.isAuthenticated).toBe(false));
+});
 
 it('clears user state and cached private data when the session ends', async () => {
   const store = configureStore({ reducer: { users, common } });
@@ -49,6 +70,31 @@ it('does not restore an old in-flight session after logout', async () => {
   await act(async () => { endSession(); });
   await act(async () => { resolve({ success: true, result: user }); });
   expect(store.getState().users.isAuthenticated).toBe(false);
+});
+
+it('does not clear a new login when an old session lookup fails', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  let resolve!: (value: object) => void;
+  mocks.current.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
+  await act(async () => { notifyOtherTabs(); store.dispatch(setCurrentUser(user)); });
+  await act(async () => { resolve({ success: false, result: null }); });
+  expect(store.getState().users.isAuthenticated).toBe(true);
+});
+
+it('ignores a stale 401 after another tab changes the session', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(setCurrentUser(user));
+  store.dispatch(updateAppInitialized(true));
+  mocks.current.mockResolvedValue({ success: true, result: user });
+  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
+  const { instanceAxios } = await import('../api/instanceAxios');
+  let fail!: () => void;
+  const old = instanceAxios.get('/private', { adapter: config => new Promise((_, reject) => { fail = () => reject({ config, response: { status: 401 } }); }) }).catch(() => {});
+  await vi.waitFor(() => expect(fail).toBeDefined());
+  await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: 'book-activity-session-changed', newValue: 'changed' })); });
+  await act(async () => { fail(); await old; });
+  expect(store.getState().users.isAuthenticated).toBe(true);
 });
 
 

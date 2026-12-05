@@ -85,6 +85,41 @@ it('loads readers beyond the first page', async () => {
   expect(await screen.findByText('Later reader')).toBeTruthy();
 });
 
+it.each([20, 0])('returns to an existing page when results shrink to %s', async (remaining) => {
+  let shrunk = false;
+  mocks.get.mockImplementation(({ variables }) => {
+    if (variables.skip === 20) shrunk = true;
+    return Promise.resolve({ data: { users: {
+      totalCount: shrunk ? remaining : 21,
+      items: variables.skip === 0 && (!shrunk || remaining) ? [{ id: '1', userName: 'Reader' }] : [],
+    } } });
+  });
+  render(<AllUsers />);
+  await screen.findByText('Reader');
+  fireEvent.click(screen.getByText('Next page'));
+  await vi.waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith(expect.objectContaining({ variables: expect.objectContaining({ skip: 0 }) })));
+  if (remaining) expect(await screen.findByText('Reader')).toBeTruthy();
+  expect(mocks.get).toHaveBeenCalledTimes(3);
+});
+
+it('ignores a stale page response after changing the search', async () => {
+  let finishOld!: (value: unknown) => void;
+  mocks.get.mockImplementation(({ variables }) => variables.skip === 20
+    ? new Promise(resolve => { finishOld = resolve; })
+    : Promise.resolve({ data: { users: { totalCount: 21, items: [{ id: '1', userName: variables.name || 'Initial' }] } } }));
+  render(<AllUsers />);
+  await screen.findByText('Initial');
+  fireEvent.click(screen.getByText('Next page'));
+  await vi.waitFor(() => expect(finishOld).toBeTypeOf('function'));
+  const name = screen.getByLabelText('Search readers by name');
+  fireEvent.change(name, { target: { value: 'Ann' } });
+  fireEvent.keyDown(name, { key: 'Enter' });
+  await screen.findByText('Ann');
+  finishOld({ data: { users: { totalCount: 0, items: [] } } });
+  await vi.waitFor(() => expect(screen.getByText('Ann')).toBeTruthy());
+  expect(mocks.get).toHaveBeenCalledTimes(3);
+});
+
 it('shows reader images and a fallback for missing avatars', async () => {
   mocks.get.mockResolvedValue({ data: { users: { totalCount: 2, items: [
     { id: '1', userName: 'First', avatarDataBase64: 'AQID' },

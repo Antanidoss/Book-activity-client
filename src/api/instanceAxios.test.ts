@@ -11,11 +11,52 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it('maps invalid private notes and categories to safe messages', async () => {
+    const { apiErrorKey } = await import('./instanceAxios');
+    expect(apiErrorKey({ errorCode: 4005 })).toBe('Enter a valid note or position.');
+    expect(apiErrorKey({ errorCode: 4006 })).toBe('Enter a valid category of up to 100 characters.');
+  });
+  it('localizes invalid author names without exposing server text', async () => {
+    const { apiErrorKey } = await import('./instanceAxios');
+    expect(apiErrorKey({ errorCode: 4004, message: 'untrusted' })).toBe('Enter an author first name and surname, each up to 50 characters.');
+  });
+  it('localizes invalid credentials without using server text', async () => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode: 4003, message: 'untrusted' })).toBe('Invalid email or password.');
+  });
+  it('localizes a missing OCR image and ignores server text for unknown errors', async () => {
+    vi.stubGlobal('document', { documentElement: { lang: 'ru' } });
+    const { instanceAxios } = await import('./instanceAxios');
+    const missing: AxiosAdapter = async () => { throw { response: { status: 400, data: { errorCode: 4001 } } }; };
+    await expect(instanceAxios.post('/ocr/get', null, { adapter: missing })).rejects.toBeDefined();
+    expect(showError).toHaveBeenLastCalledWith('Выберите непустое изображение.');
+    const unknown: AxiosAdapter = async () => { throw { response: { status: 400, data: { errorCode: 99999, message: 'untrusted' } } }; };
+    await expect(instanceAxios.post('/ocr/get', null, { adapter: unknown })).rejects.toBeDefined();
+    expect(showError).toHaveBeenLastCalledWith('Что-то пошло не так. Попробуйте ещё раз.');
+    vi.unstubAllGlobals();
+  });
+
+  it('localizes an invalid note and ignores diagnostic server text', async () => {
+    vi.stubGlobal('document', { documentElement: { lang: 'ru' } });
+    const { instanceAxios } = await import('./instanceAxios');
+    const invalid: AxiosAdapter = async () => { throw { response: { status: 400, data: { errorCode: 4002, message: 'untrusted' } } }; };
+    await expect(instanceAxios.post('/bookNote/add', null, { adapter: invalid })).rejects.toBeDefined();
+    expect(showError).toHaveBeenLastCalledWith('Введите текст заметки от 1 до 3000 символов.');
+    vi.unstubAllGlobals();
+  });
+
   it('shows a generic message for an unsuccessful response', async () => {
     const { instanceAxios } = await import('./instanceAxios');
     const adapter: AxiosAdapter = async (config) => ({ data: { success: false }, status: 200, statusText: 'OK', headers: {}, config });
     await instanceAxios.get('/test', { adapter });
     expect(showError).toHaveBeenCalledOnce();
+  });
+
+  it('shows a localized message for an unsuccessful response with a known code', async () => {
+    const { instanceAxios } = await import('./instanceAxios');
+    const adapter: AxiosAdapter = async (config) => ({ data: { success: false, errorCode: 4003 }, status: 200, statusText: 'OK', headers: {}, config });
+    await instanceAxios.get('/test', { adapter });
+    expect(showError).toHaveBeenCalledWith('Invalid email or password.');
   });
 
   it('shows a message and keeps a network failure rejected', async () => {
@@ -56,5 +97,113 @@ describe('REST errors', () => {
     const expired: AxiosAdapter = async () => { throw { response: { status: 401 } }; };
     await expect(instanceAxios.get('/private', { adapter: expired })).rejects.toBeDefined();
     expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it('ignores an old 401 after a successful sign-in while cache clearing is pending', async () => {
+    const target = new EventTarget();
+    vi.stubGlobal('window', target);
+    const ended = vi.fn();
+    target.addEventListener('session-ended', ended);
+    const { instanceAxios } = await import('./instanceAxios');
+    const { userApi } = await import('./users');
+    const { apolloClient } = await import('../query/apolloClient');
+    let fail!: () => void;
+    let initialGeneration: number | undefined;
+    let release!: () => void;
+    const original = instanceAxios.defaults.adapter;
+    instanceAxios.defaults.adapter = async (config) => {
+      if (config.url === '/old') return new Promise((_, reject) => { initialGeneration = (config as typeof config & { sessionGeneration?: number }).sessionGeneration; fail = () => reject({ config, response: { status: 401 } }); });
+      return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true, result: { id: 'new' } } };
+    };
+    const clear = vi.spyOn(apolloClient, 'clearStore').mockReturnValue(new Promise((resolve) => { release = () => resolve([]); }));
+    try {
+      const old = instanceAxios.get('/old').catch(() => {});
+      await vi.waitFor(() => expect(fail).toBeDefined());
+      const login = userApi.auth('reader@example.com', 'password', false);
+      await vi.waitFor(() => expect(release).toBeDefined());
+      expect((await import('../session')).getSessionGeneration()).not.toBe(initialGeneration);
+      fail();
+      await old;
+      expect(ended).not.toHaveBeenCalled();
+      release();
+      await login;
+    } finally { clear.mockRestore(); instanceAxios.defaults.adapter = original; }
+  });
+
+  it('does not complete an old sign-in after the session changes during cache clearing', async () => {
+    vi.stubGlobal('window', new EventTarget());
+    const { instanceAxios } = await import('./instanceAxios');
+    const { userApi } = await import('./users');
+    const { apolloClient } = await import('../query/apolloClient');
+    const { endSession } = await import('../session');
+    const original = instanceAxios.defaults.adapter;
+    instanceAxios.defaults.adapter = async (config) => ({ config, status: 200, statusText: 'OK', headers: {}, data: { success: true, result: { userId: 'one' } } });
+    let release!: () => void;
+    const clear = vi.spyOn(apolloClient, 'clearStore').mockReturnValue(new Promise(resolve => { release = () => resolve([]); }));
+    try {
+      const login = userApi.auth('reader@example.com', 'password', false);
+      await vi.waitFor(() => expect(release).toBeDefined());
+      endSession();
+      release();
+      expect((await login).success).toBe(false);
+    } finally { clear.mockRestore(); instanceAxios.defaults.adapter = original; }
+  });
+
+  it('does not complete sign-in when the session changes before the response', async () => {
+    vi.stubGlobal('window', new EventTarget());
+    const { instanceAxios } = await import('./instanceAxios');
+    const { userApi } = await import('./users');
+    const { endSession } = await import('../session');
+    const original = instanceAxios.defaults.adapter;
+    let release!: () => void;
+    instanceAxios.defaults.adapter = config => new Promise(resolve => { release = () => resolve({ config, status: 200, statusText: 'OK', headers: {}, data: { success: true, result: { userId: 'one' } } }); });
+    try {
+      const login = userApi.auth('reader@example.com', 'password', false);
+      await vi.waitFor(() => expect(release).toBeDefined());
+      endSession();
+      release();
+      expect((await login).success).toBe(false);
+    } finally { instanceAxios.defaults.adapter = original; }
+  });
+
+  it('rechecks the current session without ending or navigating after an old logout', async () => {
+    const target = new EventTarget();
+    vi.stubGlobal('window', target);
+    const ended = vi.fn();
+    const rechecked = vi.fn();
+    target.addEventListener('session-ended', ended);
+    target.addEventListener('session-recheck', rechecked);
+    const { instanceAxios } = await import('./instanceAxios');
+    const { userApi } = await import('./users');
+    const { advanceSessionGeneration } = await import('../session');
+    const original = instanceAxios.defaults.adapter;
+    let release!: () => void;
+    instanceAxios.defaults.adapter = config => config.url === '/user/logout'
+      ? new Promise(resolve => { release = () => resolve({ config, status: 204, statusText: 'OK', headers: {}, data: null }); })
+      : Promise.resolve({ config, status: 200, statusText: 'OK', headers: {}, data: { success: true, result: { id: 'new' } } });
+    try {
+      const logout = userApi.logout();
+      await vi.waitFor(() => expect(release).toBeDefined());
+      advanceSessionGeneration();
+      release();
+      expect(await logout).toBe(false);
+      expect(ended).not.toHaveBeenCalled();
+      expect(rechecked).toHaveBeenCalledOnce();
+    } finally { instanceAxios.defaults.adapter = original; }
+  });
+
+  it('completes a current logout normally', async () => {
+    const target = new EventTarget();
+    vi.stubGlobal('window', target);
+    const ended = vi.fn();
+    target.addEventListener('session-ended', ended);
+    const { instanceAxios } = await import('./instanceAxios');
+    const { userApi } = await import('./users');
+    const original = instanceAxios.defaults.adapter;
+    instanceAxios.defaults.adapter = async config => ({ config, status: 204, statusText: 'OK', headers: {}, data: null });
+    try {
+      expect(await userApi.logout()).toBe(true);
+      expect(ended).toHaveBeenCalledOnce();
+    } finally { instanceAxios.defaults.adapter = original; }
   });
 });

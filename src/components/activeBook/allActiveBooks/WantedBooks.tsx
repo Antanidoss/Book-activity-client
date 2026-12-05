@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Empty, Pagination, Row } from 'antd';
 import BookCard from './BookCard';
@@ -16,9 +16,19 @@ export default function WantedBooks() {
   const user = useAppSelector(userSelectors.curUser);
   const [page, setPage] = useState(1);
   const [pendingRemoval, setPendingRemoval] = useState<string[]>([]);
+  const pageUser = useRef(user?.id);
   const { data, loading, error, refetch } = useQuery<{ wantedBooks: { totalCount: number; items: ProfileBook[] } }>(GET_WANTED_BOOKS, {
     variables: { userId: user?.id, skip: (page - 1) * 10, take: 10 }, skip: !user?.id, fetchPolicy: 'network-only',
   });
+  const lastPage = Math.max(1, Math.ceil((data?.wantedBooks.totalCount ?? 0) / 10));
+  useEffect(() => {
+    if (pageUser.current !== user?.id) {
+      pageUser.current = user?.id;
+      setPage(1);
+      return;
+    }
+    if (!loading && !error && data && page > lastPage) setPage(lastPage);
+  }, [data, error, lastPage, loading, page, user?.id]);
   const removeWanted = async (bookId: string) => {
     try {
       await instanceAxios.put(`/user/wanted-books/${bookId}`, false, { headers: { 'Content-Type': 'application/json' } });
@@ -30,8 +40,10 @@ export default function WantedBooks() {
     if (page > 1 && data?.wantedBooks.items.length === 1) setPage(page - 1);
     else await refetch().catch(() => {});
   };
+
   if (loading) return <CustomSpin loading />;
   if (error) return <Empty description={translate('Could not load your books.')}><Button onClick={() => void refetch()}>{translate('Try again')}</Button></Empty>;
+  if (data && page > lastPage) return <CustomSpin loading />;
   const books = data?.wantedBooks.items ?? [];
   if (!books.length) return <Empty description={translate('You have no books yet')}><Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('Explore the library')}</Link></Empty>;
   return <><Row gutter={[24, 24]}>{books.map(book => <BookCard key={book.id} book={book}>

@@ -66,6 +66,7 @@ const AllCurUserActiveBooks: React.FC = () => {
   }, [activeBookFilter, pageSize, paginationSkip, status]);
 
   useEffect(() => {
+    if (status === 'Want to read') return;
     let active = true;
     setLoading(true);
     setError(false);
@@ -91,7 +92,7 @@ const AllCurUserActiveBooks: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [variables, getActiveBooks, dispatch, attempt, pageSize, paginationSkip]);
+  }, [variables, getActiveBooks, dispatch, attempt, pageSize, paginationSkip, status]);
 
   useEffect(() => {
     const refresh = () => setAttempt(value => value + 1);
@@ -100,8 +101,6 @@ const AllCurUserActiveBooks: React.FC = () => {
   }, []);
 
   const onRemoveActiveBook = useCallback(() => setAttempt((value) => value + 1), []);
-
-  if (loading) return <CustomSpin loading={loading} />;
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -123,7 +122,7 @@ const AllCurUserActiveBooks: React.FC = () => {
       />
       {status !== 'Want to read' && <ActiveBookFilter />}
 
-      {status === 'Want to read' ? <WantedBooks /> : error ? (
+      {status === 'Want to read' ? <WantedBooks /> : loading ? <CustomSpin loading={loading} /> : error ? (
         <Empty description={translate("Could not load your books.")}>
           <Button onClick={() => setAttempt(attempt + 1)}>{translate("Try again")}</Button>
         </Empty>
