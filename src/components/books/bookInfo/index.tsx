@@ -2,7 +2,8 @@ import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Button, Card, Modal, Rate, Space, Tag, Typography } from 'antd';
 import { CheckOutlined, CommentOutlined } from '@ant-design/icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { instanceAxios } from 'api';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ROUT_PAGE_NAME, ROLE_NAME } from 'common';
 import AddBook from '../../administration/addBook';
 import { userSelectors } from 'store';
@@ -23,6 +24,8 @@ const { Paragraph, Text, Title } = Typography;
 const BookInfo: React.FC = () => {
   useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const user = useAppSelector(userSelectors.curUser);
   const [editing, setEditing] = useState(false);
   const dispatch = useAppDispatch();
@@ -144,6 +147,18 @@ const BookInfo: React.FC = () => {
               </Space>
 
               <div className={styles.actions}>
+                <Button aria-label={translate(bookInfo.isWanted ? 'Remove from want to read' : 'Add to want to read')}
+                  aria-pressed={!!bookInfo.isWanted} loading={bookmarkBusy} type={bookInfo.isWanted ? 'primary' : 'default'}
+                  icon={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill={bookInfo.isWanted ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2"><path d="M6 3h12v18l-6-4-6 4z" /></svg>}
+                  onClick={async () => {
+                    if (!user) { navigate('/login', { state: { returnTo: location.pathname + location.search } }); return; }
+                    setBookmarkBusy(true);
+                    try {
+                      await instanceAxios.put(`/user/wanted-books/${bookInfo.id}`, !bookInfo.isWanted, { headers: { "Content-Type": "application/json" } });
+                      setBookInfo(previous => previous?.id === bookInfo.id ? { ...previous, isWanted: !bookInfo.isWanted } : previous);
+                    } catch { /* The API interceptor reports the error. */ }
+                    finally { setBookmarkBusy(false); }
+                  }} />
                 {bookInfo.isActiveBook ? (
                   <Button shape="round" type="primary" icon={<CheckOutlined />}>{translate("In your books")}
                   </Button>

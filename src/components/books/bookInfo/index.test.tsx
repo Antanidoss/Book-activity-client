@@ -52,7 +52,7 @@ vi.mock('antd', () => {
     Space: Box,
     Rate: () => null,
     Tag: Box,
-    Button: Box,
+    Button: ({ children, onClick, ...props }: any) => <button onClick={onClick} aria-label={props['aria-label']} aria-pressed={props['aria-pressed']}>{children}</button>,
     Typography: {
       Title: ({ children, level }: any) => React.createElement(`h${level}`, null, children),
       Text: Box,
@@ -60,6 +60,7 @@ vi.mock('antd', () => {
     },
   };
 });
+import { instanceAxios } from 'api';
 import BookInfo from './index';
 afterEach(() => {
   cleanup();
@@ -80,6 +81,7 @@ const setup = () => {
                   id: operation.variables.bookId,
                   title: operation.variables.bookId,
                   description: 'A book description',
+                  isWanted: false,
                   isActiveBook: mocks.added,
                   imageDataBase64: '',
                   hasOpinion: mocks.added,
@@ -124,4 +126,19 @@ it('shows the full-width title before the cover and includes the description in 
   const cover = screen.getByRole('img', { name: 'First' });
   expect(title.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(title.closest('section')).toBe(screen.getByText('A book description').closest('section'));
+});
+
+
+it('toggles the bookmark only after a successful save', async () => {
+  const save = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  setup();
+  const button = await screen.findByRole('button', { name: 'Add to want to read' });
+  fireEvent.click(button);
+  expect((await screen.findByRole('button', { name: 'Remove from want to read' })).getAttribute('aria-pressed')).toBe('true');
+  expect(save).toHaveBeenCalledWith('/user/wanted-books/First', true, { headers: { 'Content-Type': 'application/json' } });
+  save.mockRejectedValueOnce(new Error('offline'));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove from want to read' }));
+  await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole('button', { name: 'Remove from want to read' }).getAttribute('aria-pressed')).toBe('true');
+  save.mockRestore();
 });

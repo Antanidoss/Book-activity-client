@@ -7,6 +7,7 @@ import { useLazyQuery } from '@apollo/client';
 import ActiveBookPagination from './pagination';
 import ActiveBookFilter from './filter';
 import ActiveBookForList from './item';
+import WantedBooks from './WantedBooks';
 import { CustomSpin } from 'commonComponents';
 import {
   activeBookSelectors,
@@ -30,7 +31,7 @@ const AllCurUserActiveBooks: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState<'All' | 'Reading' | 'Finished'>('All');
+  const [status, setStatus] = useState<'All' | 'Reading' | 'Finished' | 'Want to read'>('All');
   const [activeBooks, setActiveBooks] = useState<GetActiveBooksItem[]>();
 
   const dispatch = useAppDispatch();
@@ -113,16 +114,16 @@ const AllCurUserActiveBooks: React.FC = () => {
 
       <Segmented
         aria-label={translate("Reading status")}
-        options={(['All', 'Reading', 'Finished'] as const).map(value => ({ value, label: translate(value) }))}
+        options={(['All', 'Reading', 'Finished', 'Want to read'] as const).map(value => ({ value, label: translate(value) }))}
         value={status}
         onChange={(value) => {
-          setStatus(value as 'All' | 'Reading' | 'Finished');
+          setStatus(value as 'All' | 'Reading' | 'Finished' | 'Want to read');
           dispatch(updateActiveBookPageNumber(1));
         }}
       />
-      <ActiveBookFilter />
+      {status !== 'Want to read' && <ActiveBookFilter />}
 
-      {error ? (
+      {status === 'Want to read' ? <WantedBooks /> : error ? (
         <Empty description={translate("Could not load your books.")}>
           <Button onClick={() => setAttempt(attempt + 1)}>{translate("Try again")}</Button>
         </Empty>

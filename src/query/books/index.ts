@@ -34,6 +34,7 @@ export const GET_BOOK_INFO = gql`
       id
       title
       description
+      isWanted
       isActiveBook
       imageDataBase64
       hasOpinion

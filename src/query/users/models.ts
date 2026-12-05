@@ -1,3 +1,5 @@
+export type ProfileBook = { id: string; title: string; imageDataBase64: string | null };
+
 export type GetUserProfile = {
   userById: {
     id: string;

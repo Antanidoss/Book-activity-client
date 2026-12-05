@@ -403,5 +403,15 @@
   "Choose up to 3 categories": "Выберите до 3 категорий",
   "Could not save favorite categories": "Не удалось сохранить любимые категории",
   "Could not load categories": "Не удалось загрузить категории",
-  "Profile saved, but favorite categories could not be saved": "Профиль сохранён, но любимые категории сохранить не удалось"
+  "Profile saved, but favorite categories could not be saved": "Профиль сохранён, но любимые категории сохранить не удалось",
+  "Want to read": "Буду читать",
+  "Currently reading": "Сейчас читает",
+  "Read": "Прочитано",
+  "Not finished": "Не дочитано",
+  "All books": "Все",
+  "books": "книг",
+  "Next book categories": "Следующие разделы книг",
+  "Previous book categories": "Предыдущие разделы книг",
+  "Add to want to read": "Добавить в «Буду читать»",
+  "Remove from want to read": "Убрать из «Буду читать»"
 }

@@ -20,6 +20,7 @@ export type GetBookInfo = {
 };
 
 export type GetBookInfoItem = {
+  isWanted: boolean;
   id: string;
   title: string;
   description: string;

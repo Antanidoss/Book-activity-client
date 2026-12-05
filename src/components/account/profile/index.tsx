@@ -16,6 +16,7 @@ import EditProfile from './editProfile/EditProfile';
 import AboutMe from './aboutMe/AboutMe';
 import FollowUsers from './FollowUsers';
 import FavoriteCategories from './FavoriteCategories';
+import ProfileBooks from './ProfileBooks';
 import styles from './index.module.css';
 
 const { Paragraph, Title } = Typography;
@@ -211,6 +212,8 @@ const Profile: React.FC = () => {
           </Space>
         </Card>
       </div>
+
+      {profile && <ProfileBooks key={profile.id} userId={profile.id} />}
 
       {followList && profile && (
         <FollowUsers userId={profile.id} list={followList} currentUserId={currentUser?.id} changeSubscription={changeSubscription} onClose={() => setFollowList(undefined)} />
