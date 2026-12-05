@@ -14,10 +14,12 @@ const pages = [
 for (const [path, heading] of pages) {
   test(`${path} remains usable on mobile`, async ({ page }) => {
     await page.route('**/user/getCurrentUser', route => route.fulfill({ json: { success: true, result: ['/login', '/registration'].includes(path) ? null : { id: '00000000-0000-0000-0000-000000000001', userName: 'Reader', roles: ['Admin'] } } }));
+    await page.route('**/api/feed/posts/**', route => route.fulfill({ json: [] }));
     await page.route('**/graphql', route => route.fulfill({ json: { data: {
       books: { items: [], totalCount: 0 }, activeBooks: { items: [], totalCount: 0 },
       users: { items: [], totalCount: 0 }, notifications: { items: [], totalCount: 0 },
       quotes: { items: [], totalCount: 0 }, bookNotes: { items: [] },
+      reading: { items: [], totalCount: 0 }, finished: { items: [], totalCount: 0 }, wanted: { items: [], totalCount: 0 },
       bookById: [], categories: { items: [], totalCount: 0 }, authors: { items: [], totalCount: 0 },
       userById: { id: '00000000-0000-0000-0000-000000000001', userName: 'Reader', description: '', avatarDataBase64: null, subscribersCount: 0, subscriptionsCount: 0, isSubscribed: false, activeBooks: [] },
     } } }));
@@ -29,6 +31,14 @@ for (const [path, heading] of pages) {
       if (!await element.isVisible()) continue;
       if (await element.evaluate(el => Boolean(el.closest('#calendarStatistics-table')))) continue;
       const box = await element.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(-1);
+      expect(box.x + box.width, await element.evaluate(el => el.outerHTML)).toBeLessThanOrEqual(viewport + 1);
+    }
+    if (path === '/profile') {
+      await page.getByRole('button', { name: 'Next book categories' }).click();
+      const previous = page.getByRole('button', { name: 'Previous book categories' });
+      await expect(previous).toBeVisible();
+      const box = await previous.boundingBox();
       expect(box.x).toBeGreaterThanOrEqual(-1);
       expect(box.x + box.width).toBeLessThanOrEqual(viewport + 1);
     }

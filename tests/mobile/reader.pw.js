@@ -66,11 +66,12 @@ for (const format of ['epub', 'pdf']) for (const width of [320, 200]) test(`${fo
       await page.locator('.ant-select-item-option').getByText('Chapter', { exact: true }).click();
     }
     await page.locator('.reader-open-notes').click();
-    await expect(page.locator('#reader-notes')).toBeVisible();
-    await fits(page.locator('#reader-notes'), width);
-    await fits(page.locator('#reader-notes textarea'), width);
-    await page.locator('.reader-notes-close').click();
-    await expect(page.locator('#reader-notes')).toBeHidden();
+    const notes = page.getByRole('dialog', { name: 'Личные заметки' });
+    await expect(notes).toBeVisible();
+    await fits(notes, width);
+    await fits(notes.locator('textarea'), width);
+    await notes.getByRole('button', { name: 'Close' }).click();
+    await expect(notes).toBeHidden();
   }
 });
 
