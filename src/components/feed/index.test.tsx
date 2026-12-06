@@ -325,9 +325,21 @@ it('does not reload unseen items when more than 100 views are waiting to be sent
 import { ProfilePosts } from './index';
 
 it('shows four profile posts and reveals more in batches', async () => {
-  const items = Array.from({ length: 9 }, (_, i) => ({ type: 'post', id: `p${i}`, userId: 'u1', userName: 'Jane', content: `Post text ${i}`, createdAt: '2026-01-01', following: true }));
+  const items = Array.from({ length: 9 }, (_, i) => ({
+    type: 'post',
+    id: `p${i}`,
+    userId: 'u1',
+    userName: 'Jane',
+    content: `Post text ${i}`,
+    createdAt: '2026-01-01',
+    following: true,
+  }));
   mocks.get.mockResolvedValue({ data: items });
-  render(<MemoryRouter><ProfilePosts userId="u1" /></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <ProfilePosts userId="u1" />
+    </MemoryRouter>,
+  );
   expect(await screen.findByText('Post text 3')).toBeTruthy();
   expect(screen.queryByText('Post text 4')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Load more' }));

@@ -402,7 +402,15 @@ export function ProfilePosts({ userId }: { userId: string }) {
         <FeedCard key={item.id} item={item} currentUserId={current?.id} onDeleted={() => load()} />
       ))}
       {(visible < items.length || hasMore) && (
-        <Button block icon={<DownOutlined />} loading={loading} onClick={() => { setVisible(n => n + 4); if (visible >= items.length) load(items[items.length - 1]); }}>
+        <Button
+          block
+          icon={<DownOutlined />}
+          loading={loading}
+          onClick={() => {
+            setVisible((n) => n + 4);
+            if (visible >= items.length) load(items[items.length - 1]);
+          }}
+        >
           {language === 'ru' ? 'Загрузить ещё' : 'Load more'}
         </Button>
       )}

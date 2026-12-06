@@ -294,13 +294,36 @@ it('offers the reader link only to the quote owner when a location exists', () =
 
 it('loads profile quotes four at a time', () => {
   const fetchMore = vi.fn().mockResolvedValue({});
-  const items = Array.from({ length: 4 }, (_, i) => ({ id: `q${i}`, note: `Quote ${i}`, userId: 'u1', bookId: 'b1', bookTitle: 'Book', likesCount: 0, hasLike: false }));
-  mocks.query.mockReturnValue({ data: { quotes: { totalCount: 5, items } }, refetch: mocks.refetch, fetchMore });
-  render(<MemoryRouter><Quotes userId="u1" loadMore /></MemoryRouter>);
+  const items = Array.from({ length: 4 }, (_, i) => ({
+    id: `q${i}`,
+    note: `Quote ${i}`,
+    userId: 'u1',
+    bookId: 'b1',
+    bookTitle: 'Book',
+    likesCount: 0,
+    hasLike: false,
+  }));
+  mocks.query.mockReturnValue({
+    data: { quotes: { totalCount: 5, items } },
+    refetch: mocks.refetch,
+    fetchMore,
+  });
+  render(
+    <MemoryRouter>
+      <Quotes userId="u1" loadMore />
+    </MemoryRouter>,
+  );
   expect(mocks.query.mock.lastCall?.[1].variables).toMatchObject({ skip: 0, take: 4 });
   expect(screen.getByText('Quote 3')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
-  expect(fetchMore).toHaveBeenCalledWith(expect.objectContaining({ variables: { skip: 4, take: 4 } }));
+  expect(fetchMore).toHaveBeenCalledWith(
+    expect.objectContaining({ variables: { skip: 4, take: 4 } }),
+  );
   const merge = fetchMore.mock.calls[0][0].updateQuery;
-  expect(merge({ quotes: { items, totalCount: 5 } }, { fetchMoreResult: { quotes: { items: [{ id: 'q4' }], totalCount: 5 } } }).quotes.items).toHaveLength(5);
+  expect(
+    merge(
+      { quotes: { items, totalCount: 5 } },
+      { fetchMoreResult: { quotes: { items: [{ id: 'q4' }], totalCount: 5 } } },
+    ).quotes.items,
+  ).toHaveLength(5);
 });

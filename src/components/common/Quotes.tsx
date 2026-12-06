@@ -166,14 +166,41 @@ export default function Quotes({
               </List.Item>
             )}
           />
-          {loadMore ? (data && data.quotes.items.length < data.quotes.totalCount && <Button block icon={<DownOutlined />} loading={loading} onClick={() => void fetchMore({ variables: { skip: data.quotes.items.length, take: 4 }, updateQuery: (previous, { fetchMoreResult }) => fetchMoreResult ? { quotes: { ...fetchMoreResult.quotes, items: [...previous.quotes.items, ...fetchMoreResult.quotes.items] } } : previous }).catch(() => message.error(translate('Could not load quotes.')))}>{translate('Load more')}</Button>) : <Pagination
-            hideOnSinglePage
-            current={page}
-            pageSize={10}
-            total={data?.quotes.totalCount ?? 0}
-            onChange={setPage}
-            showSizeChanger={false}
-          />}
+          {loadMore ? (
+            data &&
+            data.quotes.items.length < data.quotes.totalCount && (
+              <Button
+                block
+                icon={<DownOutlined />}
+                loading={loading}
+                onClick={() =>
+                  void fetchMore({
+                    variables: { skip: data.quotes.items.length, take: 4 },
+                    updateQuery: (previous, { fetchMoreResult }) =>
+                      fetchMoreResult
+                        ? {
+                            quotes: {
+                              ...fetchMoreResult.quotes,
+                              items: [...previous.quotes.items, ...fetchMoreResult.quotes.items],
+                            },
+                          }
+                        : previous,
+                  }).catch(() => message.error(translate('Could not load quotes.')))
+                }
+              >
+                {translate('Load more')}
+              </Button>
+            )
+          ) : (
+            <Pagination
+              hideOnSinglePage
+              current={page}
+              pageSize={10}
+              total={data?.quotes.totalCount ?? 0}
+              onChange={setPage}
+              showSizeChanger={false}
+            />
+          )}
         </>
       )}
     </section>
