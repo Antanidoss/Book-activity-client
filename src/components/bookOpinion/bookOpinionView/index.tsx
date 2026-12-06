@@ -30,14 +30,22 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
       let active = true;
       setLoading(true);
       setError(false);
-      getBookOpinion({ variables: { bookId, userId } }).then((res) => {
-        if (!active) return;
-        const opinion = res.data?.bookOpinions.items[0];
-        if (res.error || !opinion) setError(true);
-        else setBookOpinion(opinion);
-      }).catch(() => { if (active) setError(true); })
-        .finally(() => { if (active) setLoading(false); });
-      return () => { active = false; };
+      getBookOpinion({ variables: { bookId, userId } })
+        .then((res) => {
+          if (!active) return;
+          const opinion = res.data?.bookOpinions.items[0];
+          if (res.error || !opinion) setError(true);
+          else setBookOpinion(opinion);
+        })
+        .catch(() => {
+          if (active) setError(true);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
     }
   }, [getBookOpinion, isModalVisible, bookId, userId]);
 
@@ -53,11 +61,12 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
     <>
       <span onClick={showModal}>{trigger}</span>
       <Modal
-        title={translate("Book opinion")}
+        title={translate('Book opinion')}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
-          <Button key="back" onClick={handleCancel}>{translate("Cancel")}
+          <Button key="back" onClick={handleCancel}>
+            {translate('Cancel')}
           </Button>,
         ]}
       >
@@ -69,7 +78,8 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
           <p role="alert">{translate('Could not load review.')}</p>
         ) : (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Paragraph style={{ marginBottom: 0 }}>{translate("Review details for your current reading account.")}
+            <Paragraph style={{ marginBottom: 0 }}>
+              {translate('Review details for your current reading account.')}
             </Paragraph>
             <TextArea
               value={bookOpinion?.description}

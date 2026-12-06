@@ -12,7 +12,9 @@ const AllUsers = lazy(() => import('components/users/allUsers'));
 const Reader = lazy(() => import('components/reader'));
 const BookInfo = lazy(() => import('components/books/bookInfo'));
 const Feed = lazy(() => import('components/feed'));
-const PostPage = lazy(() => import('components/feed').then(module => ({ default: module.PostPage })));
+const PostPage = lazy(() =>
+  import('components/feed').then((module) => ({ default: module.PostPage })),
+);
 
 export const appRoutes = [
   { path: ROUT_PAGE_NAME.FEED, element: <Feed /> },
@@ -24,7 +26,10 @@ export const appRoutes = [
   { path: ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS, element: <AllCurUserActiveBooks /> },
   { path: ROUT_PAGE_NAME.ADMINISTRATION, element: <AdministrationMain /> },
   { path: ROUT_PAGE_NAME.USER_PROFILE, element: <Profile /> },
-  { path: ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC, element: <Navigate to={ROUT_PAGE_NAME.USER_PROFILE} replace /> },
+  {
+    path: ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
+    element: <Navigate to={ROUT_PAGE_NAME.USER_PROFILE} replace />,
+  },
   { path: ROUT_PAGE_NAME.ALL_USERS, element: <AllUsers /> },
   { path: ROUT_PAGE_NAME.BOOK_INFO, element: <BookInfo /> },
   { path: '/', element: <Navigate to={ROUT_PAGE_NAME.ALL_BOOKS} replace /> },

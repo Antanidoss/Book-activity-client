@@ -30,29 +30,65 @@ const EditProfile: React.FC<{
       if (isBadStatusCode(res.status)) throw new Error();
       onEditProfile(values.userName, bio);
       profileSaved = true;
-      if (currentUser) dispatch(updateCurrentUserName({ id: currentUser.id, userName: values.userName }));
+      if (currentUser)
+        dispatch(updateCurrentUserName({ id: currentUser.id, userName: values.userName }));
       const selected = values.categories ?? [];
-      const categoryResponse = await userApi.updateFavoriteCategories(selected.map(category => category.id));
+      const categoryResponse = await userApi.updateFavoriteCategories(
+        selected.map((category) => category.id),
+      );
       if (generation !== getSessionGeneration()) return;
       if (isBadStatusCode(categoryResponse.status)) throw new Error();
       onEditCategories(selected);
       onClose();
       message.success(translate('Profile changes have been saved successfully'), 6);
     } catch {
-      if (generation === getSessionGeneration()) message.error(translate(profileSaved ? 'Profile saved, but favorite categories could not be saved' : 'The profile could not be changed'), 6);
+      if (generation === getSessionGeneration())
+        message.error(
+          translate(
+            profileSaved
+              ? 'Profile saved, but favorite categories could not be saved'
+              : 'The profile could not be changed',
+          ),
+          6,
+        );
     } finally {
       setLoading(false);
     }
   };
-  return <Card className="page-card" style={{ maxWidth: 600 }}>
-    <Typography.Title level={2}>{translate('Edit profile')}</Typography.Title>
-    <Form disabled={loading} onFinish={save} layout="vertical" initialValues={{ userName, description: description ?? '', categories }}>
-      <Form.Item label={translate('Name')} name="userName" rules={[{ required: true, whitespace: true, message: translate('Please input your name!') }]}><Input /></Form.Item>
-      <Form.Item label={translate('Favorite categories')} name="categories"><CategorySelect /></Form.Item>
-      <Form.Item label={translate('About me')} name="description"><Input.TextArea maxLength={100} rows={4} /></Form.Item>
-      <Space><Button type="primary" htmlType="submit" loading={loading}>{translate('Save')}</Button>
-        <Button disabled={loading} onClick={onClose}>{translate('Cancel')}</Button></Space>
-    </Form>
-  </Card>;
+  return (
+    <Card className="page-card" style={{ maxWidth: 600 }}>
+      <Typography.Title level={2}>{translate('Edit profile')}</Typography.Title>
+      <Form
+        disabled={loading}
+        onFinish={save}
+        layout="vertical"
+        initialValues={{ userName, description: description ?? '', categories }}
+      >
+        <Form.Item
+          label={translate('Name')}
+          name="userName"
+          rules={[
+            { required: true, whitespace: true, message: translate('Please input your name!') },
+          ]}
+        >
+          <Input />
+        </Form.Item>
+        <Form.Item label={translate('Favorite categories')} name="categories">
+          <CategorySelect />
+        </Form.Item>
+        <Form.Item label={translate('About me')} name="description">
+          <Input.TextArea maxLength={100} rows={4} />
+        </Form.Item>
+        <Space>
+          <Button type="primary" htmlType="submit" loading={loading}>
+            {translate('Save')}
+          </Button>
+          <Button disabled={loading} onClick={onClose}>
+            {translate('Cancel')}
+          </Button>
+        </Space>
+      </Form>
+    </Card>
+  );
 };
 export default EditProfile;

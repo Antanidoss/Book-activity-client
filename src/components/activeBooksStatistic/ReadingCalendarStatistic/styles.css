@@ -24,7 +24,8 @@
   color: #61718a;
 }
 
-.calendarReading-day, .calendarReading-empty {
+.calendarReading-day,
+.calendarReading-empty {
   height: 12px;
   border-radius: 3px;
 }

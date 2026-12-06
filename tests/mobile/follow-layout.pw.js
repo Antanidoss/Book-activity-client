@@ -1,26 +1,72 @@
 import { test, expect } from '@playwright/test';
 
 test('follow buttons align for short and long reader names', async ({ page }) => {
-  await page.route('**/user/getCurrentUser', route => route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }));
-  await page.route('**/api/feed/posts/**', route => route.fulfill({ json: [] }));
-  await page.route('**/graphql', route => route.fulfill({ json: { data: {
-    notifications: { items: [], totalCount: 0 }, quotes: { items: [], totalCount: 0 },
-    reading: { items: [], totalCount: 0 }, finished: { items: [], totalCount: 0 }, wanted: { items: [], totalCount: 0 },
-    userById: { id: 'me', userName: 'Reader', description: '', avatarDataBase64: null, subscribersCount: 2, subscriptionsCount: 2, isSubscribed: false, activeBooks: [] },
-    followUsers: { items: [
-      { id: 'a', userName: 'Nastya', avatarDataBase64: null, isSubscribed: true },
-      { id: 'b', userName: 'AveryLongReaderNameWithoutSpaces', avatarDataBase64: null, isSubscribed: true },
-    ], totalCount: 2 },
-  } } }));
-  await page.route('**/activeBookStatistic/getActiveBooksStatic**', route => route.fulfill({ json: { readingCalendar: [], readingProgressCalendar: [], books: [], averagePagesReadPerDay: 0, averagePagesReadPerWeek: 0, averagePagesReadPerMouth: 0, numberPagesReadPerYear: 0 } }));
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
+  );
+  await page.route('**/api/feed/posts/**', (route) => route.fulfill({ json: [] }));
+  await page.route('**/graphql', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          notifications: { items: [], totalCount: 0 },
+          quotes: { items: [], totalCount: 0 },
+          reading: { items: [], totalCount: 0 },
+          finished: { items: [], totalCount: 0 },
+          wanted: { items: [], totalCount: 0 },
+          userById: {
+            id: 'me',
+            userName: 'Reader',
+            description: '',
+            avatarDataBase64: null,
+            subscribersCount: 2,
+            subscriptionsCount: 2,
+            isSubscribed: false,
+            activeBooks: [],
+          },
+          followUsers: {
+            items: [
+              { id: 'a', userName: 'Nastya', avatarDataBase64: null, isSubscribed: true },
+              {
+                id: 'b',
+                userName: 'AveryLongReaderNameWithoutSpaces',
+                avatarDataBase64: null,
+                isSubscribed: true,
+              },
+            ],
+            totalCount: 2,
+          },
+        },
+      },
+    }),
+  );
+  await page.route('**/activeBookStatistic/getActiveBooksStatic**', (route) =>
+    route.fulfill({
+      json: {
+        readingCalendar: [],
+        readingProgressCalendar: [],
+        books: [],
+        averagePagesReadPerDay: 0,
+        averagePagesReadPerWeek: 0,
+        averagePagesReadPerMouth: 0,
+        numberPagesReadPerYear: 0,
+      },
+    }),
+  );
   await page.goto('/profile');
-  const profileCard = page.getByRole('heading', { name: 'Reader', exact: true }).locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
+  const profileCard = page
+    .getByRole('heading', { name: 'Reader', exact: true })
+    .locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
   await expect(profileCard).toBeVisible();
   const heightBefore = (await profileCard.boundingBox()).height;
-  const calendarCard = page.getByRole('heading', { name: 'Reading momentum' }).locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
+  const calendarCard = page
+    .getByRole('heading', { name: 'Reading momentum' })
+    .locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
   const calendarHeightBefore = (await calendarCard.boundingBox()).height;
   await page.getByRole('button', { name: 'Detailed statistics' }).click();
-  await expect.poll(async () => (await calendarCard.boundingBox()).height).toBeGreaterThan(calendarHeightBefore + 50);
+  await expect
+    .poll(async () => (await calendarCard.boundingBox()).height)
+    .toBeGreaterThan(calendarHeightBefore + 50);
   expect((await profileCard.boundingBox()).height).toBe(heightBefore);
   await page.getByRole('button', { name: '2 following' }).click();
   const dialog = page.getByRole('dialog');
@@ -35,4 +81,3 @@ test('follow buttons align for short and long reader names', async ({ page }) =>
   expect(first.x + first.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width);
   expect(dialogBox.x + dialogBox.width - first.x - first.width).toBeLessThan(40);
 });
-

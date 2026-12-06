@@ -69,10 +69,15 @@ const Login: React.FC = () => {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}>
       <Card className="page-card" style={{ width: '100%', maxWidth: 560, padding: 12 }}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Welcome back")}
+        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
+          {translate('Welcome back')}
         </Title>
         <Paragraph style={{ marginBottom: 28 }}>
-          {location.state?.registered ? translate("Account created. Sign in to continue.") : translate("Sign in to keep your shelves, notes, subscriptions, and reading statistics in sync.")}
+          {location.state?.registered
+            ? translate('Account created. Sign in to continue.')
+            : translate(
+                'Sign in to keep your shelves, notes, subscriptions, and reading statistics in sync.',
+              )}
         </Paragraph>
 
         <Form
@@ -82,17 +87,17 @@ const Login: React.FC = () => {
           form={form}
         >
           <Form.Item
-            label={translate("Email")}
+            label={translate('Email')}
             name="email"
-            rules={[{ required: true, message: translate("Please input your email!") }]}
+            rules={[{ required: true, message: translate('Please input your email!') }]}
           >
             <Input type="email" size="large" />
           </Form.Item>
 
           <Form.Item
-            label={translate("Password")}
+            label={translate('Password')}
             name="password"
-            rules={[{ required: true, message: translate("Please input your password!") }]}
+            rules={[{ required: true, message: translate('Please input your password!') }]}
           >
             <Input.Password size="large" />
           </Form.Item>
@@ -102,7 +107,7 @@ const Login: React.FC = () => {
             valuePropName="checked"
             style={{ marginBottom: 18 }}
           >
-            <Checkbox>{translate("Remember me")}</Checkbox>
+            <Checkbox>{translate('Remember me')}</Checkbox>
           </Form.Item>
 
           <Form.Item style={{ marginBottom: 12 }}>
@@ -113,12 +118,14 @@ const Login: React.FC = () => {
               loading={loading}
               block
               size="large"
-            >{translate("Login")}
+            >
+              {translate('Login')}
             </Button>
           </Form.Item>
 
           <Form.Item style={{ textAlign: 'center', marginBottom: 0 }}>
-            <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={{ returnTo }}>{translate("Create an account")}
+            <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={{ returnTo }}>
+              {translate('Create an account')}
             </Link>
           </Form.Item>
         </Form>

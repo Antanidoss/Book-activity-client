@@ -30,25 +30,40 @@ const ActiveBooksStatistic: React.FC = () => {
   if (loading) return <CustomSpin loading={loading} />;
   if (error || !statistic)
     return (
-      <div>{translate("Could not load statistics.")}{' '}
-        <Button onClick={() => setAttempt(attempt + 1)}>{translate("Try again")}</Button>
+      <div>
+        {translate('Could not load statistics.')}{' '}
+        <Button onClick={() => setAttempt(attempt + 1)}>{translate('Try again')}</Button>
       </div>
     );
 
   return (
     <>
-      <Divider style={{ marginTop: '50px' }} orientation="center">{translate("Calendar statistics")}
+      <Divider style={{ marginTop: '50px' }} orientation="center">
+        {translate('Calendar statistics')}
       </Divider>
       <ReadingCalendarStatistic statistic={statistic as ActiveBooksStatisticModel} />
 
-      <Divider style={{ marginTop: '100px' }} orientation="center">{translate("Total stats")}
+      <Divider style={{ marginTop: '100px' }} orientation="center">
+        {translate('Total stats')}
       </Divider>
       <div style={{ textAlign: 'center', marginTop: '50px' }}>
-        <p>{translate("Averages include only days, weeks and months with recorded progress. The calendar shows the last 52 weeks (UTC).")}
+        <p>
+          {translate(
+            'Averages include only days, weeks and months with recorded progress. The calendar shows the last 52 weeks (UTC).',
+          )}
         </p>
-        <h3>{translate('Average progress per active day:')} {(statistic.averageProgressPerDay ?? 0).toFixed(1)} {translate('percentage points')}</h3>
-        <h3>{translate('Average progress per active week:')} {(statistic.averageProgressPerWeek ?? 0).toFixed(1)} {translate('percentage points')}</h3>
-        <h3>{translate('Average progress per active month:')} {(statistic.averageProgressPerMonth ?? 0).toFixed(1)} {translate('percentage points')}</h3>
+        <h3>
+          {translate('Average progress per active day:')}{' '}
+          {(statistic.averageProgressPerDay ?? 0).toFixed(1)} {translate('percentage points')}
+        </h3>
+        <h3>
+          {translate('Average progress per active week:')}{' '}
+          {(statistic.averageProgressPerWeek ?? 0).toFixed(1)} {translate('percentage points')}
+        </h3>
+        <h3>
+          {translate('Average progress per active month:')}{' '}
+          {(statistic.averageProgressPerMonth ?? 0).toFixed(1)} {translate('percentage points')}
+        </h3>
       </div>
     </>
   );

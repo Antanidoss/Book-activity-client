@@ -7,23 +7,46 @@ import { store } from 'store/redux-store';
 import { updateBookTotalCount, updateActiveBookTotalCount } from 'store';
 import BookPagination from './allBooks/pagination';
 import ActiveBookPagination from '../activeBook/allActiveBooks/pagination';
-beforeAll(() => { Object.defineProperty(window, 'matchMedia', { writable: true, value: () => ({ matches: false, addListener() {}, removeListener() {} }) }); });
+beforeAll(() => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: () => ({ matches: false, addListener() {}, removeListener() {} }),
+  });
+});
 afterEach(cleanup);
-it.each([BookPagination, ActiveBookPagination])('does not offer a page size that the API will ignore', Component => {
-  store.dispatch(updateBookTotalCount(100));
-  store.dispatch(updateActiveBookTotalCount(100));
-  render(<Provider store={store}><Component /></Provider>);
-  expect(screen.queryByRole('combobox')).toBeNull();
-  expect(screen.getByTitle('10')).toBeTruthy();
-});
+it.each([BookPagination, ActiveBookPagination])(
+  'does not offer a page size that the API will ignore',
+  (Component) => {
+    store.dispatch(updateBookTotalCount(100));
+    store.dispatch(updateActiveBookTotalCount(100));
+    render(
+      <Provider store={store}>
+        <Component />
+      </Provider>,
+    );
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getByTitle('10')).toBeTruthy();
+  },
+);
 
-it.each([BookPagination, ActiveBookPagination])('hides pagination until a second page exists', Component => {
-  store.dispatch(updateBookTotalCount(10));
-  store.dispatch(updateActiveBookTotalCount(10));
-  const { rerender } = render(<Provider store={store}><Component /></Provider>);
-  expect(screen.queryByTitle('1')).toBeNull();
-  store.dispatch(updateBookTotalCount(11));
-  store.dispatch(updateActiveBookTotalCount(11));
-  rerender(<Provider store={store}><Component /></Provider>);
-  expect(screen.getByTitle('2')).toBeTruthy();
-});
+it.each([BookPagination, ActiveBookPagination])(
+  'hides pagination until a second page exists',
+  (Component) => {
+    store.dispatch(updateBookTotalCount(10));
+    store.dispatch(updateActiveBookTotalCount(10));
+    const { rerender } = render(
+      <Provider store={store}>
+        <Component />
+      </Provider>,
+    );
+    expect(screen.queryByTitle('1')).toBeNull();
+    store.dispatch(updateBookTotalCount(11));
+    store.dispatch(updateActiveBookTotalCount(11));
+    rerender(
+      <Provider store={store}>
+        <Component />
+      </Provider>,
+    );
+    expect(screen.getByTitle('2')).toBeTruthy();
+  },
+);

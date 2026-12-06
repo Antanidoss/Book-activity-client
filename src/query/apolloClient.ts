@@ -14,16 +14,24 @@ export const apolloClient = new ApolloClient({
   link: new ApolloLink((operation, forward) => {
     operation.setContext({ sessionGeneration: getSessionGeneration() });
     return forward(operation);
-  }).concat(onError(({ graphQLErrors, networkError, operation }) => {
-    if (graphQLErrors?.some((error) => error.extensions?.code === 'UNAUTHENTICATED') ||
-        (networkError && 'statusCode' in networkError && networkError.statusCode === 401)) {
-      if (operation.getContext().sessionGeneration === getSessionGeneration()) endSession();
-    } else if (graphQLErrors?.length || networkError) {
-      message.error(translate(apiErrorMessage(graphQLErrors?.[0]?.extensions)));
-    }
-  })).concat(new HttpLink({
-    uri: `${import.meta.env.VITE_SERVER_ADDRESS}/graphql`,
-    credentials: 'include',
-  })),
+  })
+    .concat(
+      onError(({ graphQLErrors, networkError, operation }) => {
+        if (
+          graphQLErrors?.some((error) => error.extensions?.code === 'UNAUTHENTICATED') ||
+          (networkError && 'statusCode' in networkError && networkError.statusCode === 401)
+        ) {
+          if (operation.getContext().sessionGeneration === getSessionGeneration()) endSession();
+        } else if (graphQLErrors?.length || networkError) {
+          message.error(translate(apiErrorMessage(graphQLErrors?.[0]?.extensions)));
+        }
+      }),
+    )
+    .concat(
+      new HttpLink({
+        uri: `${import.meta.env.VITE_SERVER_ADDRESS}/graphql`,
+        credentials: 'include',
+      }),
+    ),
   cache: new InMemoryCache(),
 });

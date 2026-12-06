@@ -3,9 +3,18 @@ import { AddBook } from './models';
 
 export const bookApi = {
   addCategory(title: string) {
-    return instanceAxios.post<{ id: string; title: string }>('/category/add', { title }).then(r => r.data);
+    return instanceAxios
+      .post<{ id: string; title: string }>('/category/add', { title })
+      .then((r) => r.data);
   },
-  updateBook(book: { bookId: string; title: string; description: string; authorIds: string[]; categoryIds: string[]; image?: string }) {
+  updateBook(book: {
+    bookId: string;
+    title: string;
+    description: string;
+    authorIds: string[];
+    categoryIds: string[];
+    image?: string;
+  }) {
     return instanceAxios.put('/book/update', book);
   },
   addBook(addBookModel: AddBook) {

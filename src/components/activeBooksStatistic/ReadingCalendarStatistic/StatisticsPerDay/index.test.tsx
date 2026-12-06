@@ -69,10 +69,14 @@ it('clears an error when retrying and reloads for another user', async () => {
 });
 
 it('shows percentage progress and hides legacy page-only activity', async () => {
-  mocks.get.mockResolvedValueOnce({ data: { result: [
-    { bookId: 'new', bookTitle: 'New progress', progress: 12.5, countPagesRead: 0 },
-    { bookId: 'old', bookTitle: 'Old pages', progress: 0, countPagesRead: 50 },
-  ] } });
+  mocks.get.mockResolvedValueOnce({
+    data: {
+      result: [
+        { bookId: 'new', bookTitle: 'New progress', progress: 12.5, countPagesRead: 0 },
+        { bookId: 'old', bookTitle: 'Old pages', progress: 0, countPagesRead: 50 },
+      ],
+    },
+  });
   render(view('12.01.2026'));
   expect(await screen.findByText('New progress')).toBeTruthy();
   expect(screen.getByText(/12\.5% of this book/)).toBeTruthy();

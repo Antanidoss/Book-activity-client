@@ -19,7 +19,8 @@ const LocalizedApp: React.FC<Props> = ({ children }) => {
     <BrowserRouter>
       <Provider store={store}>
         <ApolloProvider client={apolloClient}>
-          <ConfigProvider locale={language === 'ru' ? ruRU : enUS}
+          <ConfigProvider
+            locale={language === 'ru' ? ruRU : enUS}
             theme={{
               algorithm: theme.defaultAlgorithm,
               token: {
@@ -44,4 +45,8 @@ const LocalizedApp: React.FC<Props> = ({ children }) => {
   );
 };
 
-export const AppProviders: React.FC<Props> = ({ children }) => <LanguageProvider><LocalizedApp>{children}</LocalizedApp></LanguageProvider>;
+export const AppProviders: React.FC<Props> = ({ children }) => (
+  <LanguageProvider>
+    <LocalizedApp>{children}</LocalizedApp>
+  </LanguageProvider>
+);

@@ -6,25 +6,41 @@ const mocks = vi.hoisted(() => ({ get: vi.fn(), subscribe: vi.fn(), unsubscribe:
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
 vi.mock('query', () => ({ GET_USERS: {} }));
 vi.mock('store', () => ({ userSelectors: { userId: 'id' }, useAppSelector: () => undefined }));
-vi.mock('api', () => ({ userApi: { subscribeToUser: mocks.subscribe, unsubscribeUser: mocks.unsubscribe }, isBadStatusCode: (status: number) => status > 204 }));
+vi.mock('api', () => ({
+  userApi: { subscribeToUser: mocks.subscribe, unsubscribeUser: mocks.unsubscribe },
+  isBadStatusCode: (status: number) => status > 204,
+}));
 vi.mock('common', () => ({ ROUT_PAGE_NAME: {} }));
 vi.mock('commonComponents', () => ({
   CustomSpin: () => <div>Loading</div>,
   SubUnsubButton: ({ userId, isSubscription, subscribeToUser, unsubscribeUser }: any) => (
-    <button onClick={() => isSubscription ? unsubscribeUser(userId) : subscribeToUser(userId)}>
+    <button onClick={() => (isSubscription ? unsubscribeUser(userId) : subscribeToUser(userId))}>
       {isSubscription ? 'Unsubscribe' : 'Subscribe'} {userId}
     </button>
   ),
 }));
 vi.mock('react-router-dom', () => ({ Link: ({ children }: any) => <div>{children}</div> }));
-vi.mock('@ant-design/icons', () => ({ BookOutlined: () => null, CommentOutlined: () => null, UserOutlined: () => <span>Default avatar</span> }));
+vi.mock('@ant-design/icons', () => ({
+  BookOutlined: () => null,
+  CommentOutlined: () => null,
+  UserOutlined: () => <span>Default avatar</span>,
+}));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   return {
-    Avatar: ({ src, icon, alt }: any) => src ? <img src={src} alt={alt} /> : icon,
+    Avatar: ({ src, icon, alt }: any) => (src ? <img src={src} alt={alt} /> : icon),
     Empty: Box,
     Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>,
-    Input: { Search: ({ onSearch, ...props }: any) => <input aria-label={props['aria-label']} onKeyDown={(e: any) => { if (e.key === 'Enter') onSearch(e.currentTarget.value); }} /> },
+    Input: {
+      Search: ({ onSearch, ...props }: any) => (
+        <input
+          aria-label={props['aria-label']}
+          onKeyDown={(e: any) => {
+            if (e.key === 'Enter') onSearch(e.currentTarget.value);
+          }}
+        />
+      ),
+    },
     Pagination: ({ current, total, pageSize, onChange }: any) => (
       <button disabled={current * pageSize >= total} onClick={() => onChange(current + 1)}>
         Next page
@@ -34,7 +50,9 @@ vi.mock('antd', () => {
   };
 });
 it('applies both searches on the first page', async () => {
-  mocks.get.mockResolvedValue({ data: { users: { totalCount: 21, items: [{ id: '1', userName: 'Reader' }] } } });
+  mocks.get.mockResolvedValue({
+    data: { users: { totalCount: 21, items: [{ id: '1', userName: 'Reader' }] } },
+  });
   render(<AllUsers />);
   await screen.findByText('Reader');
   fireEvent.click(screen.getByText('Next page'));
@@ -45,7 +63,13 @@ it('applies both searches on the first page', async () => {
   const book = screen.getByLabelText('Search by completed book');
   fireEvent.change(book, { target: { value: 'Dune' } });
   fireEvent.keyDown(book, { key: 'Enter' });
-  await vi.waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith(expect.objectContaining({ variables: expect.objectContaining({ skip: 0, name: 'Ann', completedBook: 'Dune' }) })));
+  await vi.waitFor(() =>
+    expect(mocks.get).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        variables: expect.objectContaining({ skip: 0, name: 'Ann', completedBook: 'Dune' }),
+      }),
+    ),
+  );
 });
 import AllUsers from './index';
 afterEach(() => {
@@ -89,24 +113,41 @@ it.each([20, 0])('returns to an existing page when results shrink to %s', async 
   let shrunk = false;
   mocks.get.mockImplementation(({ variables }) => {
     if (variables.skip === 20) shrunk = true;
-    return Promise.resolve({ data: { users: {
-      totalCount: shrunk ? remaining : 21,
-      items: variables.skip === 0 && (!shrunk || remaining) ? [{ id: '1', userName: 'Reader' }] : [],
-    } } });
+    return Promise.resolve({
+      data: {
+        users: {
+          totalCount: shrunk ? remaining : 21,
+          items:
+            variables.skip === 0 && (!shrunk || remaining) ? [{ id: '1', userName: 'Reader' }] : [],
+        },
+      },
+    });
   });
   render(<AllUsers />);
   await screen.findByText('Reader');
   fireEvent.click(screen.getByText('Next page'));
-  await vi.waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith(expect.objectContaining({ variables: expect.objectContaining({ skip: 0 }) })));
+  await vi.waitFor(() =>
+    expect(mocks.get).toHaveBeenLastCalledWith(
+      expect.objectContaining({ variables: expect.objectContaining({ skip: 0 }) }),
+    ),
+  );
   if (remaining) expect(await screen.findByText('Reader')).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledTimes(3);
 });
 
 it('ignores a stale page response after changing the search', async () => {
   let finishOld!: (value: unknown) => void;
-  mocks.get.mockImplementation(({ variables }) => variables.skip === 20
-    ? new Promise(resolve => { finishOld = resolve; })
-    : Promise.resolve({ data: { users: { totalCount: 21, items: [{ id: '1', userName: variables.name || 'Initial' }] } } }));
+  mocks.get.mockImplementation(({ variables }) =>
+    variables.skip === 20
+      ? new Promise((resolve) => {
+          finishOld = resolve;
+        })
+      : Promise.resolve({
+          data: {
+            users: { totalCount: 21, items: [{ id: '1', userName: variables.name || 'Initial' }] },
+          },
+        }),
+  );
   render(<AllUsers />);
   await screen.findByText('Initial');
   fireEvent.click(screen.getByText('Next page'));
@@ -121,29 +162,58 @@ it('ignores a stale page response after changing the search', async () => {
 });
 
 it('shows reader images and a fallback for missing avatars', async () => {
-  mocks.get.mockResolvedValue({ data: { users: { totalCount: 2, items: [
-    { id: '1', userName: 'First', avatarDataBase64: 'AQID' },
-    { id: '2', userName: 'Second', avatarDataBase64: null },
-  ] } } });
+  mocks.get.mockResolvedValue({
+    data: {
+      users: {
+        totalCount: 2,
+        items: [
+          { id: '1', userName: 'First', avatarDataBase64: 'AQID' },
+          { id: '2', userName: 'Second', avatarDataBase64: null },
+        ],
+      },
+    },
+  });
   render(<AllUsers />);
-  expect((await screen.findByRole('img', { name: 'First' }) as HTMLImageElement).src).toBe('data:image/png;base64,AQID');
+  expect(((await screen.findByRole('img', { name: 'First' })) as HTMLImageElement).src).toBe(
+    'data:image/png;base64,AQID',
+  );
   expect(screen.getByText('Default avatar')).toBeTruthy();
 });
 
 it('shows the number of completed books', async () => {
-  mocks.get.mockResolvedValue({ data: { users: { totalCount: 1, items: [
-    { id: '1', userName: 'Reader', completedBookCount: 2, activeBookCount: 3, bookOpinionCount: 0 },
-  ] } } });
+  mocks.get.mockResolvedValue({
+    data: {
+      users: {
+        totalCount: 1,
+        items: [
+          {
+            id: '1',
+            userName: 'Reader',
+            completedBookCount: 2,
+            activeBookCount: 3,
+            bookOpinionCount: 0,
+          },
+        ],
+      },
+    },
+  });
   render(<AllUsers />);
   expect(await screen.findByText('2 books read')).toBeTruthy();
   expect(screen.queryByText('3 active books')).toBeNull();
 });
 
 it('shows and updates the current reader’s subscriptions independently of followers', async () => {
-  mocks.get.mockResolvedValue({ data: { users: { totalCount: 2, items: [
-    { id: '1', userName: 'Following', isSubscribed: true, isSubscription: false },
-    { id: '2', userName: 'Follower', isSubscribed: false, isSubscription: true },
-  ] } } });
+  mocks.get.mockResolvedValue({
+    data: {
+      users: {
+        totalCount: 2,
+        items: [
+          { id: '1', userName: 'Following', isSubscribed: true, isSubscription: false },
+          { id: '2', userName: 'Follower', isSubscribed: false, isSubscription: true },
+        ],
+      },
+    },
+  });
   mocks.unsubscribe.mockResolvedValue({ status: 200 });
   mocks.subscribe.mockResolvedValue({ status: 200 });
   render(<AllUsers />);

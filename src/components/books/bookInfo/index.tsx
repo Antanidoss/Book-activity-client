@@ -68,12 +68,16 @@ const BookInfo: React.FC = () => {
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
     return (
-      <div>{translate("Could not load this book.")} <Button onClick={() => setAttempt(attempt + 1)}>{translate("Try again")}</Button>
+      <div>
+        {translate('Could not load this book.')}{' '}
+        <Button onClick={() => setAttempt(attempt + 1)}>{translate('Try again')}</Button>
       </div>
     );
   if (bookInfo === undefined)
     return (
-      <div>{translate("Book not found.")} <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate("Explore the library")}</Link>
+      <div>
+        {translate('Book not found.')}{' '}
+        <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('Explore the library')}</Link>
       </div>
     );
 
@@ -94,10 +98,27 @@ const BookInfo: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      {user?.roles?.includes(ROLE_NAME.ADMIN) && <Button onClick={() => setEditing(true)}>{translate("Edit book")}</Button>}
-      {editing && <Modal title={translate("Edit book")} open={editing} onCancel={() => setEditing(false)} footer={null} destroyOnClose width={900}>
-        <AddBook book={bookInfo} onSaved={() => { setEditing(false); setAttempt(value => value + 1); }} />
-      </Modal>}
+      {user?.roles?.includes(ROLE_NAME.ADMIN) && (
+        <Button onClick={() => setEditing(true)}>{translate('Edit book')}</Button>
+      )}
+      {editing && (
+        <Modal
+          title={translate('Edit book')}
+          open={editing}
+          onCancel={() => setEditing(false)}
+          footer={null}
+          destroyOnClose
+          width={900}
+        >
+          <AddBook
+            book={bookInfo}
+            onSaved={() => {
+              setEditing(false);
+              setAttempt((value) => value + 1);
+            }}
+          />
+        </Modal>
+      )}
       <Card className="page-card">
         <Title level={2} style={{ marginTop: 0 }}>
           {bookInfo.title}
@@ -115,7 +136,9 @@ const BookInfo: React.FC = () => {
             <Space direction="vertical" size={14} style={{ width: '100%' }}>
               <div className={styles.metaTop}>
                 <Rate value={bookInfo.averageRating} disabled allowHalf />
-                <a href="#reviews">{bookInfo.bookOpinionsCount}{' '}{translate("community ratings")}</a>
+                <a href="#reviews">
+                  {bookInfo.bookOpinionsCount} {translate('community ratings')}
+                </a>
               </div>
 
               <div>
@@ -147,20 +170,55 @@ const BookInfo: React.FC = () => {
               </Space>
 
               <div className={styles.actions}>
-                <Button aria-label={translate(bookInfo.isWanted ? 'Remove from want to read' : 'Add to want to read')}
-                  aria-pressed={!!bookInfo.isWanted} loading={bookmarkBusy} type={bookInfo.isWanted ? 'primary' : 'default'}
-                  icon={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill={bookInfo.isWanted ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2"><path d="M6 3h12v18l-6-4-6 4z" /></svg>}
+                <Button
+                  aria-label={translate(
+                    bookInfo.isWanted ? 'Remove from want to read' : 'Add to want to read',
+                  )}
+                  aria-pressed={!!bookInfo.isWanted}
+                  loading={bookmarkBusy}
+                  type={bookInfo.isWanted ? 'primary' : 'default'}
+                  icon={
+                    <svg
+                      aria-hidden="true"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill={bookInfo.isWanted ? 'currentColor' : 'none'}
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <path d="M6 3h12v18l-6-4-6 4z" />
+                    </svg>
+                  }
                   onClick={async () => {
-                    if (!user) { navigate('/login', { state: { returnTo: location.pathname + location.search } }); return; }
+                    if (!user) {
+                      navigate('/login', {
+                        state: { returnTo: location.pathname + location.search },
+                      });
+                      return;
+                    }
                     setBookmarkBusy(true);
                     try {
-                      await instanceAxios.put(`/user/wanted-books/${bookInfo.id}`, !bookInfo.isWanted, { headers: { "Content-Type": "application/json" } });
-                      setBookInfo(previous => previous?.id === bookInfo.id ? { ...previous, isWanted: !bookInfo.isWanted } : previous);
-                    } catch { /* The API interceptor reports the error. */ }
-                    finally { setBookmarkBusy(false); }
-                  }} />
+                      await instanceAxios.put(
+                        `/user/wanted-books/${bookInfo.id}`,
+                        !bookInfo.isWanted,
+                        { headers: { 'Content-Type': 'application/json' } },
+                      );
+                      setBookInfo((previous) =>
+                        previous?.id === bookInfo.id
+                          ? { ...previous, isWanted: !bookInfo.isWanted }
+                          : previous,
+                      );
+                    } catch {
+                      /* The API interceptor reports the error. */
+                    } finally {
+                      setBookmarkBusy(false);
+                    }
+                  }}
+                />
                 {bookInfo.isActiveBook ? (
-                  <Button shape="round" type="primary" icon={<CheckOutlined />}>{translate("In your books")}
+                  <Button shape="round" type="primary" icon={<CheckOutlined />}>
+                    {translate('In your books')}
                   </Button>
                 ) : (
                   <AddActiveBook
@@ -172,7 +230,8 @@ const BookInfo: React.FC = () => {
                 {bookInfo.hasOpinion ? (
                   <BookOpinionView
                     trigger={
-                      <Button shape="round" type="primary" icon={<CommentOutlined />}>{translate("View review")}
+                      <Button shape="round" type="primary" icon={<CommentOutlined />}>
+                        {translate('View review')}
                       </Button>
                     }
                     bookId={bookInfo.id}
@@ -181,7 +240,8 @@ const BookInfo: React.FC = () => {
                   <AddBookOpinion
                     onAddBookOpinion={() => setAttempt((value) => value + 1)}
                     trigger={
-                      <Button shape="round" type="primary" icon={<CommentOutlined />}>{translate("Add review")}
+                      <Button shape="round" type="primary" icon={<CommentOutlined />}>
+                        {translate('Add review')}
                       </Button>
                     }
                     bookId={bookInfo.id}
@@ -189,7 +249,7 @@ const BookInfo: React.FC = () => {
                 )}
               </div>
               <div>
-                <Title level={3}>{translate("Description")}</Title>
+                <Title level={3}>{translate('Description')}</Title>
                 <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
               </div>
             </Space>
@@ -197,7 +257,9 @@ const BookInfo: React.FC = () => {
         </div>
       </Card>
 
-      <Card className={`page-card ${styles.description}`}><Quotes key={bookInfo.id} bookId={bookInfo.id} /></Card>
+      <Card className={`page-card ${styles.description}`}>
+        <Quotes key={bookInfo.id} bookId={bookInfo.id} />
+      </Card>
       <Card className={`page-card ${styles.description}`}>
         <div id="reviews">
           <BookComments key={bookInfo.id} bookId={bookInfo.id} />

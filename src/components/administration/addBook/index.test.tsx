@@ -3,59 +3,159 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ add: vi.fn(), update: vi.fn(), authors: vi.fn(), categories: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  add: vi.fn(),
+  update: vi.fn(),
+  authors: vi.fn(),
+  categories: vi.fn(),
+}));
 vi.mock('api', () => ({ bookApi: { addBook: mocks.add, updateBook: mocks.update } }));
-vi.mock('@apollo/client', () => ({ useLazyQuery: (query: string) => [query === 'authors' ? mocks.authors : mocks.categories] }));
+vi.mock('@apollo/client', () => ({
+  useLazyQuery: (query: string) => [query === 'authors' ? mocks.authors : mocks.categories],
+}));
 vi.mock('query', () => ({ GET_AUTHORS_BY_NAME: 'authors', GET_CATEGORIES_BY_TITLE: 'categories' }));
 vi.mock('commonComponents', () => ({ UploadImage: () => null }));
 vi.mock('../addCategory', () => ({ default: () => null }));
 vi.mock('antd/es/input/TextArea', () => ({ default: () => null }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
-  const Form = Object.assign(({ children, onFinish }: any) => <form aria-label="book form" onSubmit={e => { e.preventDefault(); onFinish({ title: 'Title', description: 'Description', authors: [{ value: 'a' }], categories: [{ value: 'c' }], image: { file: { originFileObj: undefined } } }); }}>{children}</form>, { useForm: () => [{}], Item: Box });
-  return { Form, Button: ({ children, loading }: any) => <button type="submit" disabled={loading}>{children}</button>, Col: Box, Row: Box, Space: Box, Input: () => null, Select: ({ onSearch, options, notFoundContent }: any) => <div><input aria-label="search options" onChange={e => onSearch(e.target.value)} />{options.map((option: any) => <span key={option.value}>{option.label}</span>)}{notFoundContent}</div>, Spin: () => <span>Loading options</span>, Typography: { Paragraph: Box, Title: Box }, message: { success: vi.fn(), error: vi.fn() } };
+  const Form = Object.assign(
+    ({ children, onFinish }: any) => (
+      <form
+        aria-label="book form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onFinish({
+            title: 'Title',
+            description: 'Description',
+            authors: [{ value: 'a' }],
+            categories: [{ value: 'c' }],
+            image: { file: { originFileObj: undefined } },
+          });
+        }}
+      >
+        {children}
+      </form>
+    ),
+    { useForm: () => [{}], Item: Box },
+  );
+  return {
+    Form,
+    Button: ({ children, loading }: any) => (
+      <button type="submit" disabled={loading}>
+        {children}
+      </button>
+    ),
+    Col: Box,
+    Row: Box,
+    Space: Box,
+    Input: () => null,
+    Select: ({ onSearch, options, notFoundContent }: any) => (
+      <div>
+        <input aria-label="search options" onChange={(e) => onSearch(e.target.value)} />
+        {options.map((option: any) => (
+          <span key={option.value}>{option.label}</span>
+        ))}
+        {notFoundContent}
+      </div>
+    ),
+    Spin: () => <span>Loading options</span>,
+    Typography: { Paragraph: Box, Title: Box },
+    message: { success: vi.fn(), error: vi.fn() },
+  };
 });
 
-it.each(['authors', 'categories'] as const)('reports %s search errors and succeeds on retry', async (kind) => {
-  const query = mocks[kind];
-  query.mockResolvedValueOnce({ error: new Error('offline') }).mockResolvedValueOnce({ data: { [kind]: { items: [] } } });
-  render(<AddBook />);
-  const search = screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1];
-  fireEvent.change(search, { target: { value: 'first' } });
-  expect(await screen.findByText('Could not load options. Search again.', {}, { timeout: 2000 })).toBeTruthy();
-  fireEvent.change(search, { target: { value: 'retry' } });
-  await waitFor(() => expect(query).toHaveBeenCalledTimes(2), { timeout: 2000 });
-  await waitFor(() => expect(screen.queryByText('Could not load options. Search again.')).toBeNull());
-});
+it.each(['authors', 'categories'] as const)(
+  'reports %s search errors and succeeds on retry',
+  async (kind) => {
+    const query = mocks[kind];
+    query
+      .mockResolvedValueOnce({ error: new Error('offline') })
+      .mockResolvedValueOnce({ data: { [kind]: { items: [] } } });
+    render(<AddBook />);
+    const search = screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1];
+    fireEvent.change(search, { target: { value: 'first' } });
+    expect(
+      await screen.findByText('Could not load options. Search again.', {}, { timeout: 2000 }),
+    ).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'retry' } });
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2), { timeout: 2000 });
+    await waitFor(() =>
+      expect(screen.queryByText('Could not load options. Search again.')).toBeNull(),
+    );
+  },
+);
 
-it.each(['authors', 'categories'] as const)('reports missing %s search data as an error', async (kind) => {
-  mocks[kind].mockResolvedValueOnce({ data: undefined });
-  render(<AddBook />);
-  fireEvent.change(screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1], { target: { value: 'missing' } });
-  expect(await screen.findByText('Could not load options. Search again.', {}, { timeout: 2000 })).toBeTruthy();
-});
+it.each(['authors', 'categories'] as const)(
+  'reports missing %s search data as an error',
+  async (kind) => {
+    mocks[kind].mockResolvedValueOnce({ data: undefined });
+    render(<AddBook />);
+    fireEvent.change(screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1], {
+      target: { value: 'missing' },
+    });
+    expect(
+      await screen.findByText('Could not load options. Search again.', {}, { timeout: 2000 }),
+    ).toBeTruthy();
+  },
+);
 
-it.each(['authors', 'categories'] as const)('does not treat partial %s results with an error as success', async (kind) => {
-  mocks[kind].mockResolvedValueOnce({ error: new Error('partial failure'), data: { [kind]: { items: [] } } });
-  render(<AddBook />);
-  fireEvent.change(screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1], { target: { value: 'partial' } });
-  expect(await screen.findByText('Could not load options. Search again.', {}, { timeout: 2000 })).toBeTruthy();
-});
+it.each(['authors', 'categories'] as const)(
+  'does not treat partial %s results with an error as success',
+  async (kind) => {
+    mocks[kind].mockResolvedValueOnce({
+      error: new Error('partial failure'),
+      data: { [kind]: { items: [] } },
+    });
+    render(<AddBook />);
+    fireEvent.change(screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1], {
+      target: { value: 'partial' },
+    });
+    expect(
+      await screen.findByText('Could not load options. Search again.', {}, { timeout: 2000 }),
+    ).toBeTruthy();
+  },
+);
 import AddBook from './index';
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
-
-it.each(['add', 'update'])('ignores repeated %s submissions and permits retry after failure', async (mode) => {
-  const request = mode === 'add' ? mocks.add : mocks.update;
-  let reject!: (error: Error) => void;
-  request.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; })).mockResolvedValueOnce({});
-  const book = mode === 'update' ? { id: 'book', title: 'Old', description: 'Old', bookAuthors: [], bookCategories: [] } as any : undefined;
-  render(<AddBook book={book} />);
-  const form = screen.getByRole('form', { name: 'book form' });
-  fireEvent.submit(form);
-  fireEvent.submit(form);
-  expect(request).toHaveBeenCalledTimes(1);
-  reject(new Error('offline'));
-  await waitFor(() => expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.submit(form);
-  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
 });
+
+it.each(['add', 'update'])(
+  'ignores repeated %s submissions and permits retry after failure',
+  async (mode) => {
+    const request = mode === 'add' ? mocks.add : mocks.update;
+    let reject!: (error: Error) => void;
+    request
+      .mockReturnValueOnce(
+        new Promise((_, fail) => {
+          reject = fail;
+        }),
+      )
+      .mockResolvedValueOnce({});
+    const book =
+      mode === 'update'
+        ? ({
+            id: 'book',
+            title: 'Old',
+            description: 'Old',
+            bookAuthors: [],
+            bookCategories: [],
+          } as any)
+        : undefined;
+    render(<AddBook book={book} />);
+    const form = screen.getByRole('form', { name: 'book form' });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(request).toHaveBeenCalledTimes(1);
+    reject(new Error('offline'));
+    await waitFor(() =>
+      expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(
+        false,
+      ),
+    );
+    fireEvent.submit(form);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  },
+);

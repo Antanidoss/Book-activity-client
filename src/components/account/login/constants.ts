@@ -1,3 +1,3 @@
 export const LOGIN_FIELD_NAMES = {
-    REMEMBER_ME: 'rememberMe'
-}
+  REMEMBER_ME: 'rememberMe',
+};

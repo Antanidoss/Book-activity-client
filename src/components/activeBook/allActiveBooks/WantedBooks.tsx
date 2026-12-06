@@ -17,8 +17,12 @@ export default function WantedBooks() {
   const [page, setPage] = useState(1);
   const [pendingRemoval, setPendingRemoval] = useState<string[]>([]);
   const pageUser = useRef(user?.id);
-  const { data, loading, error, refetch } = useQuery<{ wantedBooks: { totalCount: number; items: ProfileBook[] } }>(GET_WANTED_BOOKS, {
-    variables: { userId: user?.id, skip: (page - 1) * 10, take: 10 }, skip: !user?.id, fetchPolicy: 'network-only',
+  const { data, loading, error, refetch } = useQuery<{
+    wantedBooks: { totalCount: number; items: ProfileBook[] };
+  }>(GET_WANTED_BOOKS, {
+    variables: { userId: user?.id, skip: (page - 1) * 10, take: 10 },
+    skip: !user?.id,
+    fetchPolicy: 'network-only',
   });
   const lastPage = Math.max(1, Math.ceil((data?.wantedBooks.totalCount ?? 0) / 10));
   useEffect(() => {
@@ -31,26 +35,67 @@ export default function WantedBooks() {
   }, [data, error, lastPage, loading, page, user?.id]);
   const removeWanted = async (bookId: string) => {
     try {
-      await instanceAxios.put(`/user/wanted-books/${bookId}`, false, { headers: { 'Content-Type': 'application/json' } });
+      await instanceAxios.put(`/user/wanted-books/${bookId}`, false, {
+        headers: { 'Content-Type': 'application/json' },
+      });
     } catch {
-      setPendingRemoval(previous => previous.includes(bookId) ? previous : [...previous, bookId]);
+      setPendingRemoval((previous) =>
+        previous.includes(bookId) ? previous : [...previous, bookId],
+      );
       return;
     }
-    setPendingRemoval(previous => previous.filter(id => id !== bookId));
+    setPendingRemoval((previous) => previous.filter((id) => id !== bookId));
     if (page > 1 && data?.wantedBooks.items.length === 1) setPage(page - 1);
     else await refetch().catch(() => {});
   };
 
   if (loading) return <CustomSpin loading />;
-  if (error) return <Empty description={translate('Could not load your books.')}><Button onClick={() => void refetch()}>{translate('Try again')}</Button></Empty>;
+  if (error)
+    return (
+      <Empty description={translate('Could not load your books.')}>
+        <Button onClick={() => void refetch()}>{translate('Try again')}</Button>
+      </Empty>
+    );
   if (data && page > lastPage) return <CustomSpin loading />;
   const books = data?.wantedBooks.items ?? [];
-  if (!books.length) return <Empty description={translate('You have no books yet')}><Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('Explore the library')}</Link></Empty>;
-  return <><Row gutter={[24, 24]}>{books.map(book => <BookCard key={book.id} book={book}>
-    {pendingRemoval.includes(book.id)
-      ? <Button onClick={() => void removeWanted(book.id)}>{translate('Retry moving book')}</Button>
-      : book.isActiveBook
-        ? <Button onClick={() => void removeWanted(book.id)}>{translate('Remove from want to read')}</Button>
-        : <AddActiveBook bookId={book.id} buttonLabel="Started reading" onAddActiveBookSuccess={() => void removeWanted(book.id)} />}
-  </BookCard>)}</Row>{(data?.wantedBooks.totalCount ?? 0) > 10 && <Pagination current={page} pageSize={10} total={data?.wantedBooks.totalCount} showSizeChanger={false} onChange={setPage} />}</>;
+  if (!books.length)
+    return (
+      <Empty description={translate('You have no books yet')}>
+        <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('Explore the library')}</Link>
+      </Empty>
+    );
+  return (
+    <>
+      <Row gutter={[24, 24]}>
+        {books.map((book) => (
+          <BookCard key={book.id} book={book}>
+            {pendingRemoval.includes(book.id) ? (
+              <Button onClick={() => void removeWanted(book.id)}>
+                {translate('Retry moving book')}
+              </Button>
+            ) : book.isActiveBook ? (
+              <Button onClick={() => void removeWanted(book.id)}>
+                {translate('Remove from want to read')}
+              </Button>
+            ) : (
+              <AddActiveBook
+                bookId={book.id}
+                buttonLabel="Started reading"
+                onAddActiveBookSuccess={() => void removeWanted(book.id)}
+              />
+            )}
+          </BookCard>
+        ))}
+      </Row>
+      {(data?.wantedBooks.totalCount ?? 0) > 10 && (
+        <Pagination
+          current={page}
+          pageSize={10}
+          total={data?.wantedBooks.totalCount}
+          showSizeChanger={false}
+          onChange={setPage}
+        />
+      )}
+    </>
+  );
 }

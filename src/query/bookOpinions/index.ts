@@ -2,7 +2,12 @@ import { gql } from '@apollo/client';
 
 export const GET_BOOK_OPINIONS = gql`
   query ($bookId: UUID!, $skip: Int!, $take: Int!) {
-    bookOpinions(where: { bookId: { eq: $bookId } }, skip: $skip, take: $take, order: { userId: ASC }) {
+    bookOpinions(
+      where: { bookId: { eq: $bookId } }
+      skip: $skip
+      take: $take
+      order: { userId: ASC }
+    ) {
       totalCount
       items {
         user {

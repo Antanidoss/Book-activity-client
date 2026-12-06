@@ -5,10 +5,12 @@ import { readerApi } from './api';
 vi.mock('antd', () => ({ message: { error: vi.fn() } }));
 
 const adapter = instanceAxios.defaults.adapter;
-afterEach(() => { instanceAxios.defaults.adapter = adapter; });
+afterEach(() => {
+  instanceAxios.defaults.adapter = adapter;
+});
 
 it('treats a missing reader file as an empty reader', async () => {
-  instanceAxios.defaults.adapter = async config => {
+  instanceAxios.defaults.adapter = async (config) => {
     expect(config.url).toBe('/api/reader/book%2Fone/position');
     expect(config.validateStatus?.(404)).toBe(true);
     return { config, status: 404, statusText: 'Not Found', headers: {}, data: '' };
@@ -17,25 +19,57 @@ it('treats a missing reader file as an empty reader', async () => {
 });
 
 it('sends the file and position versions when saving progress', async () => {
-  instanceAxios.defaults.adapter = async config => {
+  instanceAxios.defaults.adapter = async (config) => {
     expect(config.method).toBe('put');
     expect(config.url).toBe('/api/reader/book/position');
     expect(JSON.parse(config.data)).toEqual({
-      fileVersion: 'file-v1', positionVersion: 'position-v2',
-      position: 'page:4', fraction: 0.4, page: 4,
+      fileVersion: 'file-v1',
+      positionVersion: 'position-v2',
+      position: 'page:4',
+      fraction: 0.4,
+      page: 4,
     });
-    return { config, status: 200, statusText: 'OK', headers: {}, data: { positionVersion: 'position-v3' } };
+    return {
+      config,
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      data: { positionVersion: 'position-v3' },
+    };
   };
-  const state = { version: 'file-v1', fileName: 'book.pdf', position: null, positionVersion: 'position-v2' };
-  expect(await readerApi.position('book', state, 'page:4', 0.4)).toEqual({ positionVersion: 'position-v3' });
+  const state = {
+    version: 'file-v1',
+    fileName: 'book.pdf',
+    position: null,
+    positionVersion: 'position-v2',
+  };
+  expect(await readerApi.position('book', state, 'page:4', 0.4)).toEqual({
+    positionVersion: 'position-v3',
+  });
 });
 
 it('sends note and file versions when editing an anchored note', async () => {
-  instanceAxios.defaults.adapter = async config => {
+  instanceAxios.defaults.adapter = async (config) => {
     expect(config.url).toBe('/api/reader/book/notes/00000000-0000-0000-0000-000000000001');
     expect(config.method).toBe('put');
-    expect(JSON.parse(config.data)).toEqual({ text: 'updated', version: 'note-v2', fileVersion: 'file-v1', position: 'page:4' });
+    expect(JSON.parse(config.data)).toEqual({
+      text: 'updated',
+      version: 'note-v2',
+      fileVersion: 'file-v1',
+      position: 'page:4',
+    });
     return { config, status: 204, statusText: 'No Content', headers: {}, data: '' };
   };
-  await readerApi.updateNote('book', { id: '00000000-0000-0000-0000-000000000001', version: 'note-v2', text: 'old', fileVersion: 'file-v1', position: 'page:4', updatedAt: '' }, 'updated');
+  await readerApi.updateNote(
+    'book',
+    {
+      id: '00000000-0000-0000-0000-000000000001',
+      version: 'note-v2',
+      text: 'old',
+      fileVersion: 'file-v1',
+      position: 'page:4',
+      updatedAt: '',
+    },
+    'updated',
+  );
 });

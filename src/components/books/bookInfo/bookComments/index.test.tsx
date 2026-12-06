@@ -38,11 +38,20 @@ vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   const List = Object.assign(
     ({ dataSource, renderItem }: any) => <div>{dataSource.map(renderItem)}</div>,
-    { Item: Object.assign(({ children }: any) => <article>{children}</article>, { Meta: ({ avatar, title }: any) => <div>{avatar}{title}</div> }) },
+    {
+      Item: Object.assign(({ children }: any) => <article>{children}</article>, {
+        Meta: ({ avatar, title }: any) => (
+          <div>
+            {avatar}
+            {title}
+          </div>
+        ),
+      }),
+    },
   );
   return {
     List,
-    Avatar: ({ src, icon }: any) => src ? <img src={src} alt="avatar" /> : icon,
+    Avatar: ({ src, icon }: any) => (src ? <img src={src} alt="avatar" /> : icon),
     Rate: () => null,
     Space: Box,
     Typography: { Title: Box },
@@ -136,9 +145,14 @@ it('returns to the last available review page when the list shrinks', async () =
   let deleted = false;
   mocks.get.mockImplementation(({ variables }) => {
     if (variables.skip === 8) deleted = true;
-    return Promise.resolve({ data: { bookOpinions: {
-      items: variables.skip === 8 ? [] : [opinion('Remaining')], totalCount: deleted ? 8 : 9,
-    } } });
+    return Promise.resolve({
+      data: {
+        bookOpinions: {
+          items: variables.skip === 8 ? [] : [opinion('Remaining')],
+          totalCount: deleted ? 8 : 9,
+        },
+      },
+    });
   });
   render(<BookComments bookId="book" />);
   await screen.findByText('Review Remaining');
@@ -151,9 +165,14 @@ it('returns to page one when all reviews disappear', async () => {
   let deleted = false;
   mocks.get.mockImplementation(({ variables }) => {
     if (variables.skip === 8) deleted = true;
-    return Promise.resolve({ data: { bookOpinions: {
-      items: deleted ? [] : [opinion('First')], totalCount: deleted ? 0 : 9,
-    } } });
+    return Promise.resolve({
+      data: {
+        bookOpinions: {
+          items: deleted ? [] : [opinion('First')],
+          totalCount: deleted ? 0 : 9,
+        },
+      },
+    });
   });
   render(<BookComments bookId="book" />);
   await screen.findByText('Review First');
@@ -163,9 +182,11 @@ it('returns to page one when all reviews disappear', async () => {
 });
 
 it('retries the requested page after a loading error', async () => {
-  mocks.get.mockImplementation(({ variables }) => variables.skip === 8
-    ? Promise.reject(new Error('offline'))
-    : Promise.resolve({ data: { bookOpinions: { items: [opinion('First')], totalCount: 9 } } }));
+  mocks.get.mockImplementation(({ variables }) =>
+    variables.skip === 8
+      ? Promise.reject(new Error('offline'))
+      : Promise.resolve({ data: { bookOpinions: { items: [opinion('First')], totalCount: 9 } } }),
+  );
   render(<BookComments bookId="book" />);
   await screen.findByText('Review First');
   fireEvent.click(screen.getByText('Next page'));
@@ -200,10 +221,14 @@ it('switches and removes reactions without losing other readers counts', async (
 it('shows an image when present and a default avatar when absent', async () => {
   const withAvatar = opinion('A');
   withAvatar.user.avatarDataBase64 = 'AQID';
-  mocks.get.mockResolvedValue({ data: { bookOpinions: { items: [withAvatar, opinion('B')], totalCount: 2 } } });
+  mocks.get.mockResolvedValue({
+    data: { bookOpinions: { items: [withAvatar, opinion('B')], totalCount: 2 } },
+  });
   render(<BookComments bookId="book" />);
   await screen.findByText('Review A');
-  expect((screen.getByRole('img', { name: 'avatar' }) as HTMLImageElement).src).toBe('data:image/png;base64,AQID');
+  expect((screen.getByRole('img', { name: 'avatar' }) as HTMLImageElement).src).toBe(
+    'data:image/png;base64,AQID',
+  );
   expect(screen.getByText('Default avatar')).toBeTruthy();
 });
 

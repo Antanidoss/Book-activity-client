@@ -14,16 +14,18 @@ const BookNotes: React.FC<{ getLastBookNotes: GetLastBookNotesType }> = (props) 
   if (bookNotes === undefined || bookNotes.length === 0) {
     return (
       <>
-        <Title level={3} style={{ marginTop: 0 }}>{translate("Latest public posts")}
+        <Title level={3} style={{ marginTop: 0 }}>
+          {translate('Latest public posts')}
         </Title>
-        <Empty description={translate("No public posts yet")} />
+        <Empty description={translate('No public posts yet')} />
       </>
     );
   }
 
   return (
     <>
-      <Title level={3} style={{ marginTop: 0 }}>{translate("Latest public posts")}
+      <Title level={3} style={{ marginTop: 0 }}>
+        {translate('Latest public posts')}
       </Title>
       <Row gutter={[20, 20]}>
         {bookNotes.map((n) => (
@@ -36,10 +38,18 @@ const BookNotes: React.FC<{ getLastBookNotes: GetLastBookNotesType }> = (props) 
                 backgroundColor: quoteStyle.backgroundColor,
                 borderLeft: quoteStyle.borderLeft,
               }}
-              title={<Link to={`/book?bookId=${n.activeBook.book.id}`}>{n.activeBook.book.title}</Link>}
+              title={
+                <Link to={`/book?bookId=${n.activeBook.book.id}`}>{n.activeBook.book.title}</Link>
+              }
             >
               <Paragraph
-                style={{ ...quoteStyle, backgroundColor: 'transparent', border: 0, padding: 0, marginBottom: 0 }}
+                style={{
+                  ...quoteStyle,
+                  backgroundColor: 'transparent',
+                  border: 0,
+                  padding: 0,
+                  marginBottom: 0,
+                }}
               >
                 {n.note}
               </Paragraph>

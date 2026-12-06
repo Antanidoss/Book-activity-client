@@ -32,7 +32,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "prettier:fix": "prettier . -w",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,css}\" \"tests/**/*.{ts,tsx,js,jsx,css}\" \"*.{ts,js,html}\"",
+    "format:fix": "prettier --write \"src/**/*.{ts,tsx,js,jsx,css}\" \"tests/**/*.{ts,tsx,js,jsx,css}\" \"*.{ts,js,html}\""
   },
   "homepage": "books",
   "browserslist": {

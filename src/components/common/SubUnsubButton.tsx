@@ -17,10 +17,13 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
     }
 
     setSubUnsubButtonLoading(true);
-    props.subscribeToUser(userId).then((isSuccess) => {
-      if (isSuccess) message.success(translate("You have successfully subscribed"), 6);
-      else message.error(translate("Failed to subscribe"), 6);
-    }).catch(() => message.error(translate("Failed to subscribe"), 6))
+    props
+      .subscribeToUser(userId)
+      .then((isSuccess) => {
+        if (isSuccess) message.success(translate('You have successfully subscribed'), 6);
+        else message.error(translate('Failed to subscribe'), 6);
+      })
+      .catch(() => message.error(translate('Failed to subscribe'), 6))
       .finally(() => setSubUnsubButtonLoading(false));
   };
 
@@ -30,10 +33,13 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
     }
 
     setSubUnsubButtonLoading(true);
-    props.unsubscribeUser(userId).then((isSuccess) => {
-      if (isSuccess) message.success(translate("You have successfully unsubscribed"), 6);
-      else message.error(translate("Failed to unsubscribed"), 6);
-    }).catch(() => message.error(translate("Failed to unsubscribe"), 6))
+    props
+      .unsubscribeUser(userId)
+      .then((isSuccess) => {
+        if (isSuccess) message.success(translate('You have successfully unsubscribed'), 6);
+        else message.error(translate('Failed to unsubscribed'), 6);
+      })
+      .catch(() => message.error(translate('Failed to unsubscribe'), 6))
       .finally(() => setSubUnsubButtonLoading(false));
   };
 
@@ -44,7 +50,8 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
       type="primary"
       style={props.style}
       loading={subUnsubButtonLoadin}
-    >{translate("Unsubscribe")}
+    >
+      {translate('Unsubscribe')}
     </Button>
   ) : (
     <Button
@@ -53,7 +60,8 @@ export const SubUnsubButton: React.FC<PropsType> = (props) => {
       type="primary"
       style={props.style}
       loading={subUnsubButtonLoadin}
-    >{translate("Subscribe")}
+    >
+      {translate('Subscribe')}
     </Button>
   );
 };

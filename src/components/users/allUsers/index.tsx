@@ -93,19 +93,46 @@ const AllUser: React.FC = () => {
   return (
     <div className={styles.page}>
       <div className={`page-card ${styles.hero}`}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Meet other readers")}
+        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
+          {translate('Meet other readers')}
         </Title>
-        <Paragraph style={{ marginBottom: 0 }}>{translate("Browse the community, jump into profiles, and follow readers whose activity you want to keep up with.")}
+        <Paragraph style={{ marginBottom: 0 }}>
+          {translate(
+            'Browse the community, jump into profiles, and follow readers whose activity you want to keep up with.',
+          )}
         </Paragraph>
       </div>
 
       <div className={styles.filters}>
-        <Input.Search aria-label={translate('Search readers by name')} placeholder={translate('Search readers by name')} allowClear enterButton={translate('Search')} onSearch={(value) => { setPage(1); setName(value); }} />
-        <Input.Search aria-label={translate('Search by completed book')} placeholder={translate('Search by completed book')} allowClear enterButton={translate('Search')} onSearch={(value) => { setPage(1); setCompletedBook(value); }} />
+        <Input.Search
+          aria-label={translate('Search readers by name')}
+          placeholder={translate('Search readers by name')}
+          allowClear
+          enterButton={translate('Search')}
+          onSearch={(value) => {
+            setPage(1);
+            setName(value);
+          }}
+        />
+        <Input.Search
+          aria-label={translate('Search by completed book')}
+          placeholder={translate('Search by completed book')}
+          allowClear
+          enterButton={translate('Search')}
+          onSearch={(value) => {
+            setPage(1);
+            setCompletedBook(value);
+          }}
+        />
       </div>
 
-      {loading ? <CustomSpin loading /> : error ? (
-        <div>{translate("Could not load readers.")} <Button onClick={() => setAttempt((n) => n + 1)}>{translate("Try again")}</Button></div>
+      {loading ? (
+        <CustomSpin loading />
+      ) : error ? (
+        <div>
+          {translate('Could not load readers.')}{' '}
+          <Button onClick={() => setAttempt((n) => n + 1)}>{translate('Try again')}</Button>
+        </div>
       ) : visibleUsers?.length ? (
         <div className={styles.list}>
           {visibleUsers.map((user) => (
@@ -116,7 +143,11 @@ const AllUser: React.FC = () => {
                     className={styles.avatar}
                     size={96}
                     shape="square"
-                    src={user.avatarDataBase64 ? `data:image/png;base64,${user.avatarDataBase64}` : undefined}
+                    src={
+                      user.avatarDataBase64
+                        ? `data:image/png;base64,${user.avatarDataBase64}`
+                        : undefined
+                    }
                     icon={<UserOutlined />}
                     alt={user.userName}
                   />
@@ -130,10 +161,10 @@ const AllUser: React.FC = () => {
                   </Link>
                   <div className={styles.chips}>
                     <span className={styles.chip}>
-                      <BookOutlined /> {user.completedBookCount}{' '}{translate("books read")}
+                      <BookOutlined /> {user.completedBookCount} {translate('books read')}
                     </span>
                     <span className={styles.chip}>
-                      <CommentOutlined /> {user.bookOpinionCount}{' '}{translate("reviews")}
+                      <CommentOutlined /> {user.bookOpinionCount} {translate('reviews')}
                     </span>
                   </div>
                 </div>
@@ -150,16 +181,19 @@ const AllUser: React.FC = () => {
         </div>
       ) : (
         <div className="page-card" style={{ padding: 32 }}>
-          <Empty description={translate("No readers found")} />
+          <Empty description={translate('No readers found')} />
         </div>
       )}
-      {!loading && !error && <Pagination hideOnSinglePage
-        current={page}
-        pageSize={20}
-        total={totalCount}
-        onChange={setPage}
-        showSizeChanger={false}
-      />}
+      {!loading && !error && (
+        <Pagination
+          hideOnSinglePage
+          current={page}
+          pageSize={20}
+          total={totalCount}
+          onChange={setPage}
+          showSizeChanger={false}
+        />
+      )}
     </div>
   );
 };

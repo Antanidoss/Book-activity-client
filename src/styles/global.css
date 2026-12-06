@@ -1,7 +1,6 @@
 :root {
   color: #102542;
-  background:
-    radial-gradient(circle at top, rgba(31, 111, 235, 0.08), transparent 30%),
+  background: radial-gradient(circle at top, rgba(31, 111, 235, 0.08), transparent 30%),
     linear-gradient(180deg, #f8f3eb 0%, #f4efe6 100%);
   font-family: 'Segoe UI', 'Trebuchet MS', sans-serif;
   text-rendering: optimizeLegibility;

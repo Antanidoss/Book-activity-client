@@ -57,10 +57,7 @@ const Profile: React.FC = () => {
     ])
       .then(([resGetActiveBooksStatistic, resGetUserProfile]) => {
         if (!active) return;
-        if (
-          resGetUserProfile.error ||
-          !resGetUserProfile.data?.userById
-        ) {
+        if (resGetUserProfile.error || !resGetUserProfile.data?.userById) {
           throw new Error('Profile unavailable');
         }
         setActiveBooksStatistic(resGetActiveBooksStatistic.data);
@@ -85,7 +82,13 @@ const Profile: React.FC = () => {
     if (isBadStatusCode(res.status)) return false;
     setUserProfile((previous) => {
       if (previous && previous.userById.id === currentUser?.id && userId !== currentUser.id) {
-        return { ...previous, userById: { ...previous.userById, subscriptionsCount: previous.userById.subscriptionsCount + (isSubscribed ? 1 : -1) } };
+        return {
+          ...previous,
+          userById: {
+            ...previous.userById,
+            subscriptionsCount: previous.userById.subscriptionsCount + (isSubscribed ? 1 : -1),
+          },
+        };
       }
       if (
         !previous ||
@@ -106,7 +109,11 @@ const Profile: React.FC = () => {
   };
 
   const onEditProfile = (userName: string, description: string) => {
-    setUserProfile(previous => previous && previous.userById.id === currentUser?.id ? { ...previous, userById: { ...previous.userById, userName, description } } : previous);
+    setUserProfile((previous) =>
+      previous && previous.userById.id === currentUser?.id
+        ? { ...previous, userById: { ...previous.userById, userName, description } }
+        : previous,
+    );
   };
 
   const changeAvatar = async (file?: File) => {
@@ -125,14 +132,23 @@ const Profile: React.FC = () => {
         reader.readAsDataURL(file);
       });
       if (generation !== getSessionGeneration()) return;
-      const res = await userApi.updateUser(userProfile.userById.userName, userProfile.userById.description, file);
+      const res = await userApi.updateUser(
+        userProfile.userById.userName,
+        userProfile.userById.description,
+        file,
+      );
       if (generation !== getSessionGeneration()) return;
       if (isBadStatusCode(res.status)) throw new Error();
-      setUserProfile(previous => previous?.userById.id === currentUser.id ? { ...previous, userById: { ...previous.userById, avatarDataBase64: image } } : previous);
+      setUserProfile((previous) =>
+        previous?.userById.id === currentUser.id
+          ? { ...previous, userById: { ...previous.userById, avatarDataBase64: image } }
+          : previous,
+      );
       dispatch(updateCurrentUserAvatar({ id: currentUser.id, avatarImage: image }));
       message.success(translate('Profile changes have been saved successfully'), 6);
     } catch {
-      if (generation === getSessionGeneration()) message.error(translate('The profile could not be changed'), 6);
+      if (generation === getSessionGeneration())
+        message.error(translate('The profile could not be changed'), 6);
     } finally {
       setAvatarLoading(false);
     }
@@ -141,13 +157,31 @@ const Profile: React.FC = () => {
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
     return (
-      <div>{translate("Could not load profile.")} <Button onClick={() => setAttempt((n) => n + 1)}>{translate("Try again")}</Button>
+      <div>
+        {translate('Could not load profile.')}{' '}
+        <Button onClick={() => setAttempt((n) => n + 1)}>{translate('Try again')}</Button>
       </div>
     );
 
   const profile = userProfile?.userById;
 
-  if (editing && profile && currentUser?.id === profile.id) return <EditProfile userName={profile.userName} description={profile.description} categories={profile.favoriteCategories ?? []} onEditProfile={onEditProfile} onEditCategories={categories => setUserProfile(previous => previous?.userById.id === profile.id ? { ...previous, userById: { ...previous.userById, favoriteCategories: categories } } : previous)} onClose={() => setEditing(false)} />;
+  if (editing && profile && currentUser?.id === profile.id)
+    return (
+      <EditProfile
+        userName={profile.userName}
+        description={profile.description}
+        categories={profile.favoriteCategories ?? []}
+        onEditProfile={onEditProfile}
+        onEditCategories={(categories) =>
+          setUserProfile((previous) =>
+            previous?.userById.id === profile.id
+              ? { ...previous, userById: { ...previous.userById, favoriteCategories: categories } }
+              : previous,
+          )
+        }
+        onClose={() => setEditing(false)}
+      />
+    );
 
   return (
     <div className={styles.page}>
@@ -165,14 +199,32 @@ const Profile: React.FC = () => {
             <Avatar size={170} icon={<UserOutlined />} className={styles.avatar} />
           )}
 
-          {currentUser?.id === profile?.id && <>
-            <Upload accept="image/*" showUploadList={false} disabled={editing || avatarLoading} beforeUpload={file => { void changeAvatar(file); return Upload.LIST_IGNORE; }}>
-              <Button type="text" icon={<EditOutlined />} aria-label={translate("Edit avatar")} loading={avatarLoading} disabled={editing} />
-            </Upload>
-          </>}
+          {currentUser?.id === profile?.id && (
+            <>
+              <Upload
+                accept="image/*"
+                showUploadList={false}
+                disabled={editing || avatarLoading}
+                beforeUpload={(file) => {
+                  void changeAvatar(file);
+                  return Upload.LIST_IGNORE;
+                }}
+              >
+                <Button
+                  type="text"
+                  icon={<EditOutlined />}
+                  aria-label={translate('Edit avatar')}
+                  loading={avatarLoading}
+                  disabled={editing}
+                />
+              </Upload>
+            </>
+          )}
 
           <div className={styles.nameRow}>
-            <Title level={2} style={{ marginBottom: 8 }}>{profile?.userName}</Title>
+            <Title level={2} style={{ marginBottom: 8 }}>
+              {profile?.userName}
+            </Title>
           </div>
 
           {profile && <FavoriteCategories categories={profile.favoriteCategories ?? []} />}
@@ -187,7 +239,11 @@ const Profile: React.FC = () => {
           </div>
 
           <div style={{ marginTop: 20 }}>
-            {profile && currentUser?.id === profile.id && <Button disabled={avatarLoading} onClick={() => setEditing(true)}>{translate('Edit profile')}</Button>}
+            {profile && currentUser?.id === profile.id && (
+              <Button disabled={avatarLoading} onClick={() => setEditing(true)}>
+                {translate('Edit profile')}
+              </Button>
+            )}
             {profile && currentUser?.id !== profile.id && (
               <SubUnsubButton
                 userId={profile.id}
@@ -202,9 +258,11 @@ const Profile: React.FC = () => {
         <Card className={`page-card ${styles.calendarCard}`}>
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
             <div>
-              <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Reading momentum")}
+              <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
+                {translate('Reading momentum')}
               </Title>
-              <Paragraph style={{ marginBottom: 0 }}>{translate("A quick snapshot of recent consistency and reading intensity.")}
+              <Paragraph style={{ marginBottom: 0 }}>
+                {translate('A quick snapshot of recent consistency and reading intensity.')}
               </Paragraph>
             </div>
 
@@ -212,7 +270,12 @@ const Profile: React.FC = () => {
               statistic={activeBooksStatistic as ActiveBooksStatistic}
               userId={profile?.id}
             />
-            <DetailedStatistics key={profile?.id} statistic={activeBooksStatistic as ActiveBooksStatistic} userId={profile?.id} isOwner={currentUser?.id === profile?.id} />
+            <DetailedStatistics
+              key={profile?.id}
+              statistic={activeBooksStatistic as ActiveBooksStatistic}
+              userId={profile?.id}
+              isOwner={currentUser?.id === profile?.id}
+            />
           </Space>
         </Card>
       </div>
@@ -221,7 +284,13 @@ const Profile: React.FC = () => {
       {profile && <ProfilePosts key={profile.id} userId={profile.id} />}
 
       {followList && profile && (
-        <FollowUsers userId={profile.id} list={followList} currentUserId={currentUser?.id} changeSubscription={changeSubscription} onClose={() => setFollowList(undefined)} />
+        <FollowUsers
+          userId={profile.id}
+          list={followList}
+          currentUserId={currentUser?.id}
+          changeSubscription={changeSubscription}
+          onClose={() => setFollowList(undefined)}
+        />
       )}
 
       <Card className={`page-card ${styles.aboutCard}`}>

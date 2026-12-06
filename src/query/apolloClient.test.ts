@@ -4,12 +4,32 @@ import { afterEach, expect, it, vi } from 'vitest';
 const { showError } = vi.hoisted(() => ({ showError: vi.fn() }));
 vi.mock('antd', () => ({ message: { error: showError } }));
 
-afterEach(() => { vi.unstubAllGlobals(); showError.mockClear(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  showError.mockClear();
+});
 
 it('shows a generic message when GraphQL returns an error', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ errors: [{ message: 'failure' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ errors: [{ message: 'failure' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ),
+  );
   const { apolloClient } = await import('./apolloClient');
-  await expect(apolloClient.query({ query: gql`query Test { test }`, fetchPolicy: 'no-cache' })).rejects.toThrow();
+  await expect(
+    apolloClient.query({
+      query: gql`
+        query Test {
+          test
+        }
+      `,
+      fetchPolicy: 'no-cache',
+    }),
+  ).rejects.toThrow();
   expect(showError).toHaveBeenCalledOnce();
 });
 
@@ -18,9 +38,28 @@ it('ends the session when a private query reports unauthenticated', async () => 
   vi.stubGlobal('window', target);
   const ended = vi.fn();
   target.addEventListener('session-ended', ended);
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ errors: [{ message: 'Sign in', extensions: { code: 'UNAUTHENTICATED' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          errors: [{ message: 'Sign in', extensions: { code: 'UNAUTHENTICATED' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    ),
+  );
   const { apolloClient } = await import('./apolloClient');
-  await expect(apolloClient.query({ query: gql`query Private { private }`, fetchPolicy: 'no-cache' })).rejects.toThrow();
+  await expect(
+    apolloClient.query({
+      query: gql`
+        query Private {
+          private
+        }
+      `,
+      fetchPolicy: 'no-cache',
+    }),
+  ).rejects.toThrow();
   expect(ended).toHaveBeenCalledOnce();
   expect(showError).not.toHaveBeenCalled();
 });
@@ -32,7 +71,16 @@ it('ends the current session for an HTTP 401', async () => {
   target.addEventListener('session-ended', ended);
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 401 })));
   const { apolloClient } = await import('./apolloClient');
-  await expect(apolloClient.query({ query: gql`query NetworkPrivate { private }`, fetchPolicy: 'no-cache' })).rejects.toThrow();
+  await expect(
+    apolloClient.query({
+      query: gql`
+        query NetworkPrivate {
+          private
+        }
+      `,
+      fetchPolicy: 'no-cache',
+    }),
+  ).rejects.toThrow();
   expect(ended).toHaveBeenCalledOnce();
 });
 
@@ -43,13 +91,34 @@ it('ignores an old unauthenticated response after session change', async () => {
   const ended = vi.fn();
   target.addEventListener('session-ended', ended);
   let finish!: (response: Response) => void;
-  vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise<Response>((resolve) => { finish = resolve; })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockReturnValue(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+    ),
+  );
   const { apolloClient } = await import('./apolloClient');
   const { notifyOtherTabs } = await import('../session');
-  const query = apolloClient.query({ query: gql`query OldPrivate { private }`, fetchPolicy: 'no-cache' }).catch(() => {});
+  const query = apolloClient
+    .query({
+      query: gql`
+        query OldPrivate {
+          private
+        }
+      `,
+      fetchPolicy: 'no-cache',
+    })
+    .catch(() => {});
   await vi.waitFor(() => expect(finish).toBeDefined());
   notifyOtherTabs();
-  finish(new Response(JSON.stringify({ errors: [{ message: 'Sign in', extensions: { code: 'UNAUTHENTICATED' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+  finish(
+    new Response(
+      JSON.stringify({ errors: [{ message: 'Sign in', extensions: { code: 'UNAUTHENTICATED' } }] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ),
+  );
   await query;
   expect(ended).not.toHaveBeenCalled();
 });

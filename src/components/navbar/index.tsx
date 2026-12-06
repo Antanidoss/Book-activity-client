@@ -31,11 +31,14 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   const logout = async () => {
     setLoggingOut(true);
     try {
-      if (!await userApi.logout()) return;
+      if (!(await userApi.logout())) return;
       navigate(ROUT_PAGE_NAME.USER_LOGIN);
       onNavigate?.();
-    } catch { /* The API displays the error; keep the session available for retry. */ }
-    finally { setLoggingOut(false); }
+    } catch {
+      /* The API displays the error; keep the session available for retry. */
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   type MenuItem = Required<MenuProps>['items'][number];
@@ -68,13 +71,20 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   };
 
   const items: MenuProps['items'] = [
-    getItem(ru ? 'Лента' : 'Feed', ROUT_PAGE_NAME.FEED, React.createElement(HomeOutlined), onClickMenuItem),
-    !currentUser ? getItem(
+    getItem(
+      ru ? 'Лента' : 'Feed',
+      ROUT_PAGE_NAME.FEED,
+      React.createElement(HomeOutlined),
+      onClickMenuItem,
+    ),
+    !currentUser
+      ? getItem(
           ru ? 'Войти' : 'Login',
           ROUT_PAGE_NAME.USER_LOGIN,
           React.createElement(LoginOutlined),
           onClickMenuItem,
-        ) : null,
+        )
+      : null,
     getItem(
       ru ? 'Библиотека' : 'Library',
       ROUT_PAGE_NAME.ALL_BOOKS,
@@ -105,26 +115,34 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
 
   const accountCard = (
     <>
-        {currentUser?.avatarImage ? (
-          <Avatar size={52} className={styles.avatar}>
-            <Image
-              preview={false}
-              width={52}
-              height={52}
-              className={styles.avatarImage}
-              src={`data:image/png;base64,${currentUser.avatarImage}`}
-            />
-          </Avatar>
-        ) : (
-          <Avatar size={52} icon={<UserOutlined />} className={styles.avatar} />
-        )}
+      {currentUser?.avatarImage ? (
+        <Avatar size={52} className={styles.avatar}>
+          <Image
+            preview={false}
+            width={52}
+            height={52}
+            className={styles.avatarImage}
+            src={`data:image/png;base64,${currentUser.avatarImage}`}
+          />
+        </Avatar>
+      ) : (
+        <Avatar size={52} icon={<UserOutlined />} className={styles.avatar} />
+      )}
 
-        <div>
-          <p className={styles.profileName}>{currentUser?.userName ?? (ru ? 'Гость' : 'Guest Reader')}</p>
-          <p className={styles.profileMeta}>
-            {currentUser ? (ru ? 'Ваши книги, заметки и статистика' : 'Personal shelves, notes, and stats') : (ru ? 'Войдите, чтобы сохранить прогресс' : 'Sign in to save progress')}
-          </p>
-        </div>
+      <div>
+        <p className={styles.profileName}>
+          {currentUser?.userName ?? (ru ? 'Гость' : 'Guest Reader')}
+        </p>
+        <p className={styles.profileMeta}>
+          {currentUser
+            ? ru
+              ? 'Ваши книги, заметки и статистика'
+              : 'Personal shelves, notes, and stats'
+            : ru
+              ? 'Войдите, чтобы сохранить прогресс'
+              : 'Sign in to save progress'}
+        </p>
+      </div>
     </>
   );
 
@@ -132,9 +150,13 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
     <div className={styles.nav}>
       <div className={styles.hero}>
         <p className={styles.eyebrow}>{ru ? 'Книжный клуб' : 'Reading Hub'}</p>
-        <h2 className={styles.title}>{ru ? 'Читайте с удовольствием.' : 'Shape a better reading routine.'}</h2>
+        <h2 className={styles.title}>
+          {ru ? 'Читайте с удовольствием.' : 'Shape a better reading routine.'}
+        </h2>
         <p className={styles.description}>
-          {ru ? 'Выбирайте книги, следите за прогрессом и узнавайте, что читают другие.' : 'Browse books, keep your progress moving, and see what the community is reading.'}
+          {ru
+            ? 'Выбирайте книги, следите за прогрессом и узнавайте, что читают другие.'
+            : 'Browse books, keep your progress moving, and see what the community is reading.'}
         </p>
       </div>
 
@@ -143,12 +165,20 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
           to={ROUT_PAGE_NAME.USER_PROFILE}
           className={`${styles.profileCard} ${styles.profileLink}`}
           aria-label={ru ? 'Открыть профиль' : 'Open profile'}
-          aria-current={location.pathname === ROUT_PAGE_NAME.USER_PROFILE && (!new URLSearchParams(location.search).get('userId') || new URLSearchParams(location.search).get('userId') === currentUser.id) ? 'page' : undefined}
+          aria-current={
+            location.pathname === ROUT_PAGE_NAME.USER_PROFILE &&
+            (!new URLSearchParams(location.search).get('userId') ||
+              new URLSearchParams(location.search).get('userId') === currentUser.id)
+              ? 'page'
+              : undefined
+          }
           onClick={onNavigate}
         >
           {accountCard}
         </Link>
-      ) : <div className={styles.profileCard}>{accountCard}</div>}
+      ) : (
+        <div className={styles.profileCard}>{accountCard}</div>
+      )}
 
       <Menu
         theme="dark"
@@ -157,7 +187,11 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         items={items}
         className={styles.menu}
       />
-      {currentUser && <Button onClick={logout} loading={loggingOut}>{ru ? 'Выйти на всех устройствах' : 'Sign out on all devices'}</Button>}
+      {currentUser && (
+        <Button onClick={logout} loading={loggingOut}>
+          {ru ? 'Выйти на всех устройствах' : 'Sign out on all devices'}
+        </Button>
+      )}
     </div>
   );
 };

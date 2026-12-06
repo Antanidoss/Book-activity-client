@@ -1,6 +1,11 @@
 import { Pagination, PaginationProps } from 'antd';
 import React from 'react';
-import { updateActiveBookPageNumber, activeBookSelectors, useAppDispatch, useAppSelector } from 'store';
+import {
+  updateActiveBookPageNumber,
+  activeBookSelectors,
+  useAppDispatch,
+  useAppSelector,
+} from 'store';
 
 const ActiveBookPagination: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -13,7 +18,8 @@ const ActiveBookPagination: React.FC = () => {
   };
 
   return (
-    <Pagination hideOnSinglePage
+    <Pagination
+      hideOnSinglePage
       style={{ display: 'flex', justifyContent: 'center', marginTop: '8px', marginBottom: '12px' }}
       current={currentPage}
       total={totalBookCount}
