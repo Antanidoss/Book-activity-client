@@ -26,6 +26,10 @@ const book: GetBooksItem = {
   isActiveBook: false,
   averageRating: 4.6,
   bookOpinionsCount: 128,
+  bookAuthors: [
+    { author: { firstName: 'Jane', surname: 'Austen' } },
+    { author: { firstName: 'Charlotte', surname: 'Brontë' } },
+  ],
 };
 const showBook = (overrides: Partial<GetBooksItem> = {}) =>
   render(
@@ -35,6 +39,14 @@ const showBook = (overrides: Partial<GetBooksItem> = {}) =>
   );
 
 afterEach(cleanup);
+
+it('shows authors below the title', () => {
+  showBook();
+  const authors = screen.getByText('Jane Austen, Charlotte Brontë');
+  expect(screen.getByRole('heading', { name: book.title }).closest('a')?.nextElementSibling).toBe(
+    authors,
+  );
+});
 
 it('keeps cover and full title linked to the book', () => {
   showBook();

@@ -13,6 +13,7 @@ export type GetBooksItem = {
   isActiveBook: boolean;
   averageRating: number;
   bookOpinionsCount: number;
+  bookAuthors: Array<{ author: { firstName: string; surname: string } }>;
 };
 
 export type GetBookInfo = {

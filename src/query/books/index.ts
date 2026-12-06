@@ -23,6 +23,12 @@ export const GET_BOOKS = gql`
         imageDataBase64
         averageRating
         bookOpinionsCount
+        bookAuthors {
+          author {
+            firstName
+            surname
+          }
+        }
       }
     }
   }

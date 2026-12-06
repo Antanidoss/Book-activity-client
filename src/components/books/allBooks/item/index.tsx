@@ -33,6 +33,12 @@ const BookOfList: React.FC<GetBooksItem> = (book) => {
         </Title>
       </Link>
 
+      <Text type="secondary">
+        {bookState.bookAuthors
+          .map(({ author }) => `${author.firstName} ${author.surname}`)
+          .join(', ')}
+      </Text>
+
       <div className={styles.metaRow}>
         <Text strong aria-label={`${rating} ${translate('out of 5')}`}>
           <StarFilled aria-hidden="true" className={styles.star} /> {rating}
