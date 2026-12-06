@@ -308,7 +308,7 @@ const Profile: React.FC = () => {
       </Card>
 
       <Card className={`page-card ${styles.notesCard}`}>
-        {profile && <Quotes key={profile.id} userId={profile.id} />}
+        {profile && <Quotes key={profile.id} userId={profile.id} loadMore />}
       </Card>
     </div>
   );

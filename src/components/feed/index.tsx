@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar, Button, Card, Modal, Select, Space, Typography } from 'antd';
-import { BookOutlined, UserOutlined } from '@ant-design/icons';
+import { BookOutlined, UserOutlined, DownOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { Link, useParams } from 'react-router-dom';
 import { instanceAxios } from 'api/instanceAxios';
@@ -363,6 +363,7 @@ export function PostPage() {
 
 export function ProfilePosts({ userId }: { userId: string }) {
   const [items, setItems] = useState<Item[]>([]);
+  const [visible, setVisible] = useState(4);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const current = useAppSelector(userSelectors.curUser);
@@ -379,6 +380,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
         .then((r) => {
           if (version !== requestVersion.current) return;
           setItems((previous) => (cursor ? [...previous, ...r.data] : r.data));
+          if (!cursor) setVisible(4);
           setHasMore(r.data.length === 20);
         })
         .catch(() => {})
@@ -396,12 +398,12 @@ export function ProfilePosts({ userId }: { userId: string }) {
     <Space direction="vertical" style={{ width: '100%' }}>
       <Typography.Title level={4}>{language === 'ru' ? 'Посты' : 'Posts'}</Typography.Title>
       {current?.id === userId && <Composer onCreated={() => load()} />}
-      {items.map((item) => (
+      {items.slice(0, visible).map((item) => (
         <FeedCard key={item.id} item={item} currentUserId={current?.id} onDeleted={() => load()} />
       ))}
-      {hasMore && (
-        <Button loading={loading} onClick={() => load(items[items.length - 1])}>
-          {language === 'ru' ? 'Показать ещё' : 'Load more'}
+      {(visible < items.length || hasMore) && (
+        <Button block icon={<DownOutlined />} loading={loading} onClick={() => { setVisible(n => n + 4); if (visible >= items.length) load(items[items.length - 1]); }}>
+          {language === 'ru' ? 'Загрузить ещё' : 'Load more'}
         </Button>
       )}
     </Space>
