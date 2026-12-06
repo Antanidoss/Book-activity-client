@@ -14,10 +14,15 @@ export const signalRUtil = {
       .withAutomaticReconnect()
       .build();
     let stopped = false;
-    connection.on(hubsApiConstants.GET_NOTIFICATION, (data) => onNotificationReceived(JSON.parse(data)));
-    connection.onclose(() => { if (!stopped) message.error(translate("Notifications disconnected. Reload to reconnect.")); });
+    connection.on(hubsApiConstants.GET_NOTIFICATION, (data) =>
+      onNotificationReceived(JSON.parse(data)),
+    );
+    connection.onclose(() => {
+      if (!stopped) message.error(translate('Notifications disconnected. Reload to reconnect.'));
+    });
     const started = connection.start().catch(() => {
-      if (!stopped) message.error(translate("Could not connect notifications. Reload to reconnect."));
+      if (!stopped)
+        message.error(translate('Could not connect notifications. Reload to reconnect.'));
     });
     return () => {
       stopped = true;

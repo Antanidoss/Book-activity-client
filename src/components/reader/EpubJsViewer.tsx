@@ -5,17 +5,45 @@ import ePub, { type Book, type Rendition, type Location, type NavItem } from 'ep
 import type Section from 'epubjs/types/section';
 import { addLegacyMarkers, protectChapter, validateArchive } from './epubAdapter';
 
-function read(key: string, fallback: string) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
-function write(key: string, value: string) { try { localStorage.setItem(key, value); } catch { /* Settings still apply to this session. */ } }
-const blocked = () => '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>' + translate('Unable to safely display this chapter.') + '</body></html>';
+function read(key: string, fallback: string) {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* Settings still apply to this session. */
+  }
+}
+const blocked = () =>
+  '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>' +
+  translate('Unable to safely display this chapter.') +
+  '</body></html>';
 
-export default function EpubJsViewer({ data, version, initialPosition, quoteLocation, targetPosition, onLocation, onSelection, onDocument, onSelectionClear }: {
-  data: ArrayBuffer; version: string; initialPosition: string | null;
+export default function EpubJsViewer({
+  data,
+  version,
+  initialPosition,
+  quoteLocation,
+  targetPosition,
+  onLocation,
+  onSelection,
+  onDocument,
+  onSelectionClear,
+}: {
+  data: ArrayBuffer;
+  version: string;
+  initialPosition: string | null;
   quoteLocation?: string | null;
   onSelection?: (text: string, rect: DOMRect, location?: string) => void;
   onDocument?: (doc: Document) => void;
   onSelectionClear?: () => void;
-  targetPosition: { position: string } | null; onLocation: (position: string, fraction: number) => void;
+  targetPosition: { position: string } | null;
+  onLocation: (position: string, fraction: number) => void;
 }) {
   useLanguage();
   const host = useRef<HTMLDivElement>(null);
@@ -23,18 +51,27 @@ export default function EpubJsViewer({ data, version, initialPosition, quoteLoca
   const renditionRef = useRef<Rendition>();
   const ready = useRef(false);
   const seekTimer = useRef<ReturnType<typeof setTimeout>>();
-  const callback = useRef(onLocation); callback.current = onLocation;
-  const selectionCallback = useRef(onSelection); selectionCallback.current = onSelection;
-  const documentCallback = useRef(onDocument); documentCallback.current = onDocument;
-  const clearSelection = useRef(onSelectionClear); clearSelection.current = onSelectionClear;
+  const callback = useRef(onLocation);
+  callback.current = onLocation;
+  const selectionCallback = useRef(onSelection);
+  selectionCallback.current = onSelection;
+  const documentCallback = useRef(onDocument);
+  documentCallback.current = onDocument;
+  const clearSelection = useRef(onSelectionClear);
+  clearSelection.current = onSelectionClear;
   const [status, setStatus] = useState('Opening EPUB…');
   const [opened, setOpened] = useState(false);
   const [progress, setProgress] = useState(0);
   const [toc, setToc] = useState<NavItem[]>([]);
   const [scroll, setScroll] = useState(() => read('reader-scroll', 'false') === 'true');
-  const [font, setFont] = useState(() => { const n = Number(read('reader-font-size', '18')); return n >= 14 && n <= 30 ? n : 18; });
-  const scrollRef = useRef(scroll); scrollRef.current = scroll;
-  const fontRef = useRef(font); fontRef.current = font;
+  const [font, setFont] = useState(() => {
+    const n = Number(read('reader-font-size', '18'));
+    return n >= 14 && n <= 30 ? n : 18;
+  });
+  const scrollRef = useRef(scroll);
+  scrollRef.current = scroll;
+  const fontRef = useRef(font);
+  fontRef.current = font;
   const wheel = useRef((event: WheelEvent) => {
     if (!event.ctrlKey || !event.deltaY) return;
     event.preventDefault();
@@ -42,7 +79,7 @@ export default function EpubJsViewer({ data, version, initialPosition, quoteLoca
     fontRef.current = value;
     setFont(value);
     write('reader-font-size', String(value));
-    renditionRef.current?.themes.fontSize(`${Math.round(value / 18 * 100)}%`);
+    renditionRef.current?.themes.fontSize(`${Math.round((value / 18) * 100)}%`);
   });
   useEffect(() => {
     const handler = wheel.current;
@@ -56,7 +93,9 @@ export default function EpubJsViewer({ data, version, initialPosition, quoteLoca
       const section = book.spine.get(Number(old[1]));
       if (!section) return false;
       await section.load(book.load.bind(book));
-      const marker = section.document.getElementById(`reader-${token}-${Number(old[1])}-${Number(old[2])}`);
+      const marker = section.document.getElementById(
+        `reader-${token}-${Number(old[1])}-${Number(old[2])}`,
+      );
       if (!marker) return false;
       await rendition.display(section.cfiFromElement(marker));
       return true;
@@ -65,9 +104,12 @@ export default function EpubJsViewer({ data, version, initialPosition, quoteLoca
     await rendition.display(position);
     return true;
   };
-  const goRef = useRef(go); goRef.current = go;
-  const initialPositionRef = useRef(initialPosition); initialPositionRef.current = initialPosition;
-  const quoteLocationRef = useRef(quoteLocation); quoteLocationRef.current = quoteLocation;
+  const goRef = useRef(go);
+  goRef.current = go;
+  const initialPositionRef = useRef(initialPosition);
+  initialPositionRef.current = initialPosition;
+  const quoteLocationRef = useRef(quoteLocation);
+  quoteLocationRef.current = quoteLocation;
   useEffect(() => {
     const initialPosition = initialPositionRef.current;
     const quoteLocation = quoteLocationRef.current;
@@ -80,96 +122,259 @@ export default function EpubJsViewer({ data, version, initialPosition, quoteLoca
         const safeArchive = await validateArchive(data);
         if (!live || !host.current) return;
         book = ePub(safeArchive, { replacements: 'blobUrl' });
-        await Promise.race([book.opened, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('EPUB opening timed out')), 30000); })]);
+        await Promise.race([
+          book.opened,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('EPUB opening timed out')), 30000);
+          }),
+        ]);
         clearTimeout(timer);
         if (!live || !host.current) return;
-        book.spine.hooks.content.register((doc: Document, section: Section) => addLegacyMarkers(doc, section.index, token));
-        book.spine.hooks.serialize.register((_output: string, section: Section) => { try { section.output = protectChapter(section.output); } catch { section.output = blocked(); } });
+        book.spine.hooks.content.register((doc: Document, section: Section) =>
+          addLegacyMarkers(doc, section.index, token),
+        );
+        book.spine.hooks.serialize.register((_output: string, section: Section) => {
+          try {
+            section.output = protectChapter(section.output);
+          } catch {
+            section.output = blocked();
+          }
+        });
         (book.locations as unknown as { pause: number }).pause = 1;
         await book.locations.generate(1600);
         if (!live || !host.current) return;
         bookRef.current = book;
         setToc(book.navigation?.toc ?? []);
-        rendition = book.renderTo(host.current, { width: '100%', height: '100%', manager: 'continuous', flow: scrollRef.current ? 'scrolled-continuous' : 'paginated', spread: 'none', allowScriptedContent: false });
-        rendition.hooks.content.register((contents: { document: Document }) => contents.document.addEventListener('wheel', wheel.current, { passive: false }));
-        rendition.hooks.content.register((contents: { document: Document; cfiFromRange: (range: Range) => string }) => {
-          documentCallback.current?.(contents.document);
-          const select = () => {
-            const selection = contents.document.getSelection();
-            const frame = contents.document.defaultView?.frameElement;
-            if (!selection || !selection.toString().trim() || !selection.rangeCount || !frame) return;
-            const rect = selection.getRangeAt(0).getBoundingClientRect();
-            const offset = frame.getBoundingClientRect();
-            let location: string | undefined;
-            try { location = contents.cfiFromRange(selection.getRangeAt(0)); } catch { /* The quote can still be published without a location. */ }
-            selectionCallback.current?.(selection.toString(), new DOMRect(rect.left + offset.left, rect.top + offset.top, rect.width, rect.height), location);
-          };
-          contents.document.addEventListener('pointerdown', () => clearSelection.current?.());
-          contents.document.addEventListener('mouseup', select);
-          contents.document.addEventListener('keyup', select);
-          contents.document.addEventListener('touchend', select);
+        rendition = book.renderTo(host.current, {
+          width: '100%',
+          height: '100%',
+          manager: 'continuous',
+          flow: scrollRef.current ? 'scrolled-continuous' : 'paginated',
+          spread: 'none',
+          allowScriptedContent: false,
         });
+        rendition.hooks.content.register((contents: { document: Document }) =>
+          contents.document.addEventListener('wheel', wheel.current, { passive: false }),
+        );
+        rendition.hooks.content.register(
+          (contents: { document: Document; cfiFromRange: (range: Range) => string }) => {
+            documentCallback.current?.(contents.document);
+            const select = () => {
+              const selection = contents.document.getSelection();
+              const frame = contents.document.defaultView?.frameElement;
+              if (!selection || !selection.toString().trim() || !selection.rangeCount || !frame)
+                return;
+              const rect = selection.getRangeAt(0).getBoundingClientRect();
+              const offset = frame.getBoundingClientRect();
+              let location: string | undefined;
+              try {
+                location = contents.cfiFromRange(selection.getRangeAt(0));
+              } catch {
+                /* The quote can still be published without a location. */
+              }
+              selectionCallback.current?.(
+                selection.toString(),
+                new DOMRect(
+                  rect.left + offset.left,
+                  rect.top + offset.top,
+                  rect.width,
+                  rect.height,
+                ),
+                location,
+              );
+            };
+            contents.document.addEventListener('pointerdown', () => clearSelection.current?.());
+            contents.document.addEventListener('mouseup', select);
+            contents.document.addEventListener('keyup', select);
+            contents.document.addEventListener('touchend', select);
+          },
+        );
         renditionRef.current = rendition;
-        rendition.themes.fontSize(`${Math.round(fontRef.current / 18 * 100)}%`);
+        rendition.themes.fontSize(`${Math.round((fontRef.current / 18) * 100)}%`);
         rendition.on('relocated', (location: Location) => {
           if (!live || !ready.current || !book || !location?.start?.cfi) return;
-          const fraction = location.atEnd ? 1 : book.locations.percentageFromCfi(location.start.cfi);
-          if (Number.isFinite(fraction)) { const value = Math.max(0, Math.min(1, fraction)); setProgress(value * 100); callback.current(location.start.cfi, value); }
+          const fraction = location.atEnd
+            ? 1
+            : book.locations.percentageFromCfi(location.start.cfi);
+          if (Number.isFinite(fraction)) {
+            const value = Math.max(0, Math.min(1, fraction));
+            setProgress(value * 100);
+            callback.current(location.start.cfi, value);
+          }
         });
-        const startPosition = quoteLocation?.startsWith('epubcfi(') ? quoteLocation : initialPosition;
-        const restored = startPosition ? await goRef.current(book, rendition, startPosition) : false;
+        const startPosition = quoteLocation?.startsWith('epubcfi(')
+          ? quoteLocation
+          : initialPosition;
+        const restored = startPosition
+          ? await goRef.current(book, rendition, startPosition)
+          : false;
         if (!restored) await rendition.display();
-        if (quoteLocation?.startsWith('epubcfi(') && restored) rendition.annotations.highlight(quoteLocation, {}, undefined, 'quote-highlight', { fill: '#ffdb4d', 'fill-opacity': '0.45', 'mix-blend-mode': 'multiply' });
+        if (quoteLocation?.startsWith('epubcfi(') && restored)
+          rendition.annotations.highlight(quoteLocation, {}, undefined, 'quote-highlight', {
+            fill: '#ffdb4d',
+            'fill-opacity': '0.45',
+            'mix-blend-mode': 'multiply',
+          });
         if (!live) return;
         ready.current = !startPosition || restored;
         setOpened(true);
         if (ready.current) void rendition.reportLocation();
-        setStatus(startPosition && !restored ? 'Could not restore this position. Navigate to a chapter to resume saving progress.' : '');
-      } catch { if (live) setStatus('Could not open this EPUB. It may be damaged or protected.'); }
+        setStatus(
+          startPosition && !restored
+            ? 'Could not restore this position. Navigate to a chapter to resume saving progress.'
+            : '',
+        );
+      } catch {
+        if (live) setStatus('Could not open this EPUB. It may be damaged or protected.');
+      }
     };
     void start();
-    return () => { live = false; ready.current = false; clearTimeout(timer); clearTimeout(seekTimer.current); bookRef.current = undefined; renditionRef.current = undefined; if (book) book.destroy(); };
+    return () => {
+      live = false;
+      ready.current = false;
+      clearTimeout(timer);
+      clearTimeout(seekTimer.current);
+      bookRef.current = undefined;
+      renditionRef.current = undefined;
+      if (book) book.destroy();
+    };
   }, [data, version, token]);
   useEffect(() => {
-    const book = bookRef.current, rendition = renditionRef.current;
+    const book = bookRef.current,
+      rendition = renditionRef.current;
     if (!targetPosition || !book || !rendition) return;
     clearTimeout(seekTimer.current);
     let live = true;
     ready.current = false;
-    goRef.current(book, rendition, targetPosition.position).then(found => {
-      if (!live) return;
-      if (!found) setStatus('Could not find this saved position.');
-      ready.current = true;
-      if (found) void rendition.reportLocation();
-    }).catch(() => { if (live) { ready.current = true; setStatus('Could not find this saved position.'); } });
-    return () => { live = false; };
+    goRef
+      .current(book, rendition, targetPosition.position)
+      .then((found) => {
+        if (!live) return;
+        if (!found) setStatus('Could not find this saved position.');
+        ready.current = true;
+        if (found) void rendition.reportLocation();
+      })
+      .catch(() => {
+        if (live) {
+          ready.current = true;
+          setStatus('Could not find this saved position.');
+        }
+      });
+    return () => {
+      live = false;
+    };
   }, [targetPosition, opened]);
-  const outline = (items: NavItem[], depth = 0): { value: string; label: string }[] => items.flatMap(item => [{ value: item.href, label: '　'.repeat(depth) + item.label }, ...outline(item.subitems ?? [], depth + 1)]);
-  return <section className="reader-epub">
-    <div className="reader-viewer-toolbar">
-      <Checkbox checked={scroll} onChange={event => { clearTimeout(seekTimer.current); const value = event.target.checked; setScroll(value); write('reader-scroll', String(value)); renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated'); }} >{translate("Scroll through chapters")}</Checkbox>
-      <div className="reader-font-size"><span>{translate("Text size")}</span><Slider ariaLabelForHandle={translate("Text size")} min={14} max={30} value={font} onChange={value => { setFont(value); write('reader-font-size', String(value)); renditionRef.current?.themes.fontSize(`${Math.round(value / 18 * 100)}%`); }} /></div>
-      <Button disabled={!opened} onClick={() => { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.prev(); }}>{translate("Previous")}</Button>
-      {toc.length > 0 && <Select aria-label={translate("Chapter")} placeholder={translate("Contents")} value={undefined} options={outline(toc)} onChange={href => { if (bookRef.current?.spine.get(href)) { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.display(href); } }} />}
-      <Button disabled={!opened} onClick={() => { clearTimeout(seekTimer.current); ready.current = true; void renditionRef.current?.next(); }}>{translate("Next")}</Button>
-    </div>
-    <p role="status">{translate(status)}</p>
-    <div className={scroll ? 'reader-epub-view reader-epub-scroll' : 'reader-epub-view'}>
-      <div ref={host} className="reader-epub-pages" style={{ height: 'calc(100vh - 150px)', padding: 0 }} />
-      {scroll && <Slider vertical reverse className="reader-epub-progress" min={0} max={100} step={0.1} ariaLabelForHandle={translate("Book position")} ariaValueTextFormatterForHandle={value => `${Math.round(value)}%`} value={progress} disabled={!opened} onChange={value => {
-        const book = bookRef.current, rendition = renditionRef.current;
-        if (!book || !rendition) return;
-        setProgress(value);
-        clearTimeout(seekTimer.current);
-        seekTimer.current = setTimeout(() => {
-          try {
-            const position = book.locations.cfiFromPercentage(value / 100);
-            if (!position) throw new Error('Position unavailable');
+  const outline = (items: NavItem[], depth = 0): { value: string; label: string }[] =>
+    items.flatMap((item) => [
+      { value: item.href, label: '　'.repeat(depth) + item.label },
+      ...outline(item.subitems ?? [], depth + 1),
+    ]);
+  return (
+    <section className="reader-epub">
+      <div className="reader-viewer-toolbar">
+        <Checkbox
+          checked={scroll}
+          onChange={(event) => {
+            clearTimeout(seekTimer.current);
+            const value = event.target.checked;
+            setScroll(value);
+            write('reader-scroll', String(value));
+            renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated');
+          }}
+        >
+          {translate('Scroll through chapters')}
+        </Checkbox>
+        <div className="reader-font-size">
+          <span>{translate('Text size')}</span>
+          <Slider
+            ariaLabelForHandle={translate('Text size')}
+            min={14}
+            max={30}
+            value={font}
+            onChange={(value) => {
+              setFont(value);
+              write('reader-font-size', String(value));
+              renditionRef.current?.themes.fontSize(`${Math.round((value / 18) * 100)}%`);
+            }}
+          />
+        </div>
+        <Button
+          disabled={!opened}
+          onClick={() => {
+            clearTimeout(seekTimer.current);
             ready.current = true;
-            void rendition.display(position).catch(() => setStatus('Could not open this position.'));
-          } catch { setStatus('Could not open this position.'); }
-        }, 150);
-      }} />}
-    </div>
-  </section>;
+            void renditionRef.current?.prev();
+          }}
+        >
+          {translate('Previous')}
+        </Button>
+        {toc.length > 0 && (
+          <Select
+            aria-label={translate('Chapter')}
+            placeholder={translate('Contents')}
+            value={undefined}
+            options={outline(toc)}
+            onChange={(href) => {
+              if (bookRef.current?.spine.get(href)) {
+                clearTimeout(seekTimer.current);
+                ready.current = true;
+                void renditionRef.current?.display(href);
+              }
+            }}
+          />
+        )}
+        <Button
+          disabled={!opened}
+          onClick={() => {
+            clearTimeout(seekTimer.current);
+            ready.current = true;
+            void renditionRef.current?.next();
+          }}
+        >
+          {translate('Next')}
+        </Button>
+      </div>
+      <p role="status">{translate(status)}</p>
+      <div className={scroll ? 'reader-epub-view reader-epub-scroll' : 'reader-epub-view'}>
+        <div
+          ref={host}
+          className="reader-epub-pages"
+          style={{ height: 'calc(100vh - 150px)', padding: 0 }}
+        />
+        {scroll && (
+          <Slider
+            vertical
+            reverse
+            className="reader-epub-progress"
+            min={0}
+            max={100}
+            step={0.1}
+            ariaLabelForHandle={translate('Book position')}
+            ariaValueTextFormatterForHandle={(value) => `${Math.round(value)}%`}
+            value={progress}
+            disabled={!opened}
+            onChange={(value) => {
+              const book = bookRef.current,
+                rendition = renditionRef.current;
+              if (!book || !rendition) return;
+              setProgress(value);
+              clearTimeout(seekTimer.current);
+              seekTimer.current = setTimeout(() => {
+                try {
+                  const position = book.locations.cfiFromPercentage(value / 100);
+                  if (!position) throw new Error('Position unavailable');
+                  ready.current = true;
+                  void rendition
+                    .display(position)
+                    .catch(() => setStatus('Could not open this position.'));
+                } catch {
+                  setStatus('Could not open this position.');
+                }
+              }, 150);
+            }}
+          />
+        )}
+      </div>
+    </section>
+  );
 }

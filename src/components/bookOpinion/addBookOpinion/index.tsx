@@ -48,7 +48,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
       const res = await bookOpinionApi.update(bookId, addOpinion.grade, addOpinion.description);
       if (version !== dialogVersion.current) return;
       if (!isBadStatusCode(res.status) && res.data?.success !== false) {
-        message.success(translate("The review was added successfully"));
+        message.success(translate('The review was added successfully'));
         if (draft === draftVersion.current) {
           onAddBookOpinion?.(addOpinion.grade, addOpinion.description);
           setIsModalVisible(false);
@@ -58,7 +58,8 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
         message.error(translate("Couldn't add a review, try again"));
       }
     } catch {
-      if (version === dialogVersion.current) message.error(translate("Couldn't add a review, try again"));
+      if (version === dialogVersion.current)
+        message.error(translate("Couldn't add a review, try again"));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -84,7 +85,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
       <span onClick={showModal}>{trigger}</span>
 
       <Modal
-        title={translate("Add book opinion")}
+        title={translate('Add book opinion')}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
@@ -93,23 +94,41 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
             type="primary"
             htmlType="submit"
             loading={saving}
-            onClick={() => { void handleSubmit(); }}
-          >{translate("Submit")}
+            onClick={() => {
+              void handleSubmit();
+            }}
+          >
+            {translate('Submit')}
           </Button>,
-          <Button key="back" onClick={handleCancel}>{translate("Cancel")}
+          <Button key="back" onClick={handleCancel}>
+            {translate('Cancel')}
           </Button>,
         ]}
       >
-        <Form id="addBookOpinionForm" form={form} onValuesChange={() => { draftVersion.current++; }}>
-          <Paragraph>{translate("Leave a short review so other readers can quickly understand what you thought about the book.")}
+        <Form
+          id="addBookOpinionForm"
+          form={form}
+          onValuesChange={() => {
+            draftVersion.current++;
+          }}
+        >
+          <Paragraph>
+            {translate(
+              'Leave a short review so other readers can quickly understand what you thought about the book.',
+            )}
           </Paragraph>
           <Form.Item
             name="description"
-            rules={[{ required: true, message: translate("Please enter your review.") }]}
+            rules={[{ required: true, message: translate('Please enter your review.') }]}
           >
-            <TextArea placeholder={translate("Description")} rows={10} autoSize style={{ maxHeight: '700px' }} />
+            <TextArea
+              placeholder={translate('Description')}
+              rows={10}
+              autoSize
+              style={{ maxHeight: '700px' }}
+            />
           </Form.Item>
-          <Form.Item label={translate("Grade")} name="grade">
+          <Form.Item label={translate('Grade')} name="grade">
             <Rate allowHalf />
           </Form.Item>
         </Form>

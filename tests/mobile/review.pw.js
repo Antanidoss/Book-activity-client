@@ -2,15 +2,38 @@ import { test, expect } from '@playwright/test';
 
 test('a reader can retry a failed review without losing the draft', async ({ page }) => {
   let saved = false;
-  await page.route('**/user/getCurrentUser', route => route.fulfill({ json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } } }));
-  await page.route('**/graphql', route => route.fulfill({ json: { data: {
-    notifications: { totalCount: 0, items: [] },
-    bookById: [{ id: 'book', title: 'A book', description: 'A description', isActiveBook: true, imageDataBase64: '', hasOpinion: saved, averageRating: 4, bookOpinionsCount: 0, bookAuthors: [], bookCategories: [] }],
-    bookOpinions: { totalCount: 0, items: [] },
-    quotes: { totalCount: 0, items: [] },
-  } } }));
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({
+      json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
+    }),
+  );
+  await page.route('**/graphql', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          notifications: { totalCount: 0, items: [] },
+          bookById: [
+            {
+              id: 'book',
+              title: 'A book',
+              description: 'A description',
+              isActiveBook: true,
+              imageDataBase64: '',
+              hasOpinion: saved,
+              averageRating: 4,
+              bookOpinionsCount: 0,
+              bookAuthors: [],
+              bookCategories: [],
+            },
+          ],
+          bookOpinions: { totalCount: 0, items: [] },
+          quotes: { totalCount: 0, items: [] },
+        },
+      },
+    }),
+  );
   let requests = 0;
-  await page.route('**/bookOpinion/add', route => {
+  await page.route('**/bookOpinion/add', (route) => {
     requests++;
     const body = route.request().postDataJSON();
     expect(body.bookId).toBe('book');

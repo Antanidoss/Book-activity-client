@@ -36,14 +36,16 @@ const Registration: React.FC = () => {
       .addUser(values.userName, values.email, values.password, values.avatarImage)
       .then((response) => {
         if (response.success) {
-          navigate(ROUT_PAGE_NAME.USER_LOGIN, { replace: true, state: { returnTo, registered: true } });
+          navigate(ROUT_PAGE_NAME.USER_LOGIN, {
+            replace: true,
+            state: { returnTo, registered: true },
+          });
           return;
         }
 
         setLoading(false);
       })
       .catch(() => {
-
         setLoading(false);
       });
   };
@@ -51,9 +53,13 @@ const Registration: React.FC = () => {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}>
       <Card className="page-card" style={{ width: '100%', maxWidth: 720, padding: 12 }}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Create your reader profile")}
+        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
+          {translate('Create your reader profile')}
         </Title>
-        <Paragraph style={{ marginBottom: 28 }}>{translate("Join the app to track books, write notes, rate titles, and connect with other readers.")}
+        <Paragraph style={{ marginBottom: 28 }}>
+          {translate(
+            'Join the app to track books, write notes, rate titles, and connect with other readers.',
+          )}
         </Paragraph>
 
         <Form layout="vertical" onFinish={onFinish}>
@@ -67,25 +73,28 @@ const Registration: React.FC = () => {
           >
             <div>
               <Form.Item
-                label={translate("Name")}
+                label={translate('Name')}
                 name="userName"
-                rules={[{ required: true, message: translate("Please input your name!") }]}
+                rules={[{ required: true, message: translate('Please input your name!') }]}
               >
                 <Input size="large" />
               </Form.Item>
 
               <Form.Item
-                label={translate("Email")}
+                label={translate('Email')}
                 name="email"
-                rules={[{ required: true, message: translate("Please input your email!") }]}
+                rules={[{ required: true, message: translate('Please input your email!') }]}
               >
                 <Input type="email" size="large" />
               </Form.Item>
 
               <Form.Item
-                label={translate("Password")}
+                label={translate('Password')}
                 name="password"
-                rules={[{ required: true, message: translate("Please input your password!") }, { min: 12, message: translate("Use at least 12 characters.") }]}
+                rules={[
+                  { required: true, message: translate('Please input your password!') },
+                  { min: 12, message: translate('Use at least 12 characters.') },
+                ]}
               >
                 <Input.Password size="large" />
               </Form.Item>
@@ -94,8 +103,8 @@ const Registration: React.FC = () => {
             <div>
               <UploadImage
                 fieldName="avatarImage"
-                fieldLabel={translate("Avatar")}
-                uploadButtonTitle={translate("Upload avatar")}
+                fieldLabel={translate('Avatar')}
+                uploadButtonTitle={translate('Upload avatar')}
                 uploadListType="picture-card"
               />
             </div>
@@ -109,12 +118,14 @@ const Registration: React.FC = () => {
               loading={loading}
               block
               size="large"
-            >{translate("Register")}
+            >
+              {translate('Register')}
             </Button>
           </Form.Item>
 
           <Form.Item style={{ textAlign: 'center', marginBottom: 0 }}>
-            <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={{ returnTo }}>{translate("I already have an account")}
+            <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={{ returnTo }}>
+              {translate('I already have an account')}
             </Link>
           </Form.Item>
         </Form>

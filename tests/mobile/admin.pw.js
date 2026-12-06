@@ -1,10 +1,23 @@
 import { test, expect } from '@playwright/test';
 
 test('administrator adds a category and selects it for a new book', async ({ page }) => {
-  await page.route('**/user/getCurrentUser', route => route.fulfill({ json: { success: true, result: { id: 'admin', userName: 'Admin', roles: ['Admin'] } } }));
-  await page.route('**/graphql', route => route.fulfill({ json: { data: { notifications: { items: [], totalCount: 0 }, authors: { items: [{ id: 'author-id', firstName: 'Jane', surname: 'Austen' }] } } } }));
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({
+      json: { success: true, result: { id: 'admin', userName: 'Admin', roles: ['Admin'] } },
+    }),
+  );
+  await page.route('**/graphql', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          notifications: { items: [], totalCount: 0 },
+          authors: { items: [{ id: 'author-id', firstName: 'Jane', surname: 'Austen' }] },
+        },
+      },
+    }),
+  );
   let sent;
-  await page.route('**/category/add', route => {
+  await page.route('**/category/add', (route) => {
     sent = route.request().postDataJSON();
     return route.fulfill({ json: { id: 'category-id', title: 'Fantasy' } });
   });
@@ -25,9 +38,13 @@ test('administrator adds a category and selects it for a new book', async ({ pag
   await page.locator('#authors').click();
   await page.locator('#authors').fill('Jane', { timeout: 4000 });
   await page.locator('.ant-select-item-option').getByText('Jane Austen').click({ timeout: 4000 });
-  await page.locator('input[type=file]').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'cover.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('89504e470d0a1a0a', 'hex'),
+  });
   let body;
-  await page.route('**/book/add', route => {
+  await page.route('**/book/add', (route) => {
     body = route.request().postDataBuffer().toString('latin1');
     return route.fulfill({ status: 200, json: {} });
   });

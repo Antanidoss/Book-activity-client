@@ -95,7 +95,7 @@ const AllCurUserActiveBooks: React.FC = () => {
   }, [variables, getActiveBooks, dispatch, attempt, pageSize, paginationSkip, status]);
 
   useEffect(() => {
-    const refresh = () => setAttempt(value => value + 1);
+    const refresh = () => setAttempt((value) => value + 1);
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, []);
@@ -105,15 +105,22 @@ const AllCurUserActiveBooks: React.FC = () => {
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
       <div className="page-card" style={{ padding: 28 }}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Active reading flow")}
+        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
+          {translate('Active reading flow')}
         </Title>
-        <Paragraph style={{ marginBottom: 0 }}>{translate("Stay close to what you are reading now, adjust filters quickly, and manage ongoing progress.")}
+        <Paragraph style={{ marginBottom: 0 }}>
+          {translate(
+            'Stay close to what you are reading now, adjust filters quickly, and manage ongoing progress.',
+          )}
         </Paragraph>
       </div>
 
       <Segmented
-        aria-label={translate("Reading status")}
-        options={(['All', 'Reading', 'Finished', 'Want to read'] as const).map(value => ({ value, label: translate(value) }))}
+        aria-label={translate('Reading status')}
+        options={(['All', 'Reading', 'Finished', 'Want to read'] as const).map((value) => ({
+          value,
+          label: translate(value),
+        }))}
         value={status}
         onChange={(value) => {
           setStatus(value as 'All' | 'Reading' | 'Finished' | 'Want to read');
@@ -122,9 +129,13 @@ const AllCurUserActiveBooks: React.FC = () => {
       />
       {status !== 'Want to read' && <ActiveBookFilter />}
 
-      {status === 'Want to read' ? <WantedBooks /> : loading ? <CustomSpin loading={loading} /> : error ? (
-        <Empty description={translate("Could not load your books.")}>
-          <Button onClick={() => setAttempt(attempt + 1)}>{translate("Try again")}</Button>
+      {status === 'Want to read' ? (
+        <WantedBooks />
+      ) : loading ? (
+        <CustomSpin loading={loading} />
+      ) : error ? (
+        <Empty description={translate('Could not load your books.')}>
+          <Button onClick={() => setAttempt(attempt + 1)}>{translate('Try again')}</Button>
         </Empty>
       ) : activeBooks?.length ? (
         <>
@@ -134,7 +145,6 @@ const AllCurUserActiveBooks: React.FC = () => {
                 key={a.id}
                 activeBook={a}
                 onRemoveActiveBook={onRemoveActiveBook}
-
               />
             ))}
           </Row>
@@ -144,21 +154,22 @@ const AllCurUserActiveBooks: React.FC = () => {
         <Empty
           description={
             isActiveBookDefaultFilter(activeBookFilter) && status === 'All'
-              ? translate("You have no books yet")
-              : translate("No books match your filters")
+              ? translate('You have no books yet')
+              : translate('No books match your filters')
           }
           image={React.createElement(FrownOutlined)}
           imageStyle={{ fontSize: '30px', display: 'inline' }}
         >
           {isActiveBookDefaultFilter(activeBookFilter) && status === 'All' ? (
-            <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate("Explore the library")}</Link>
+            <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('Explore the library')}</Link>
           ) : (
             <Button
               onClick={() => {
                 dispatch(clearActiveBookFilter());
                 setStatus('All');
               }}
-            >{translate("Clear filters")}
+            >
+              {translate('Clear filters')}
             </Button>
           )}
         </Empty>

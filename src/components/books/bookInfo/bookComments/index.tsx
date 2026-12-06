@@ -2,7 +2,13 @@ import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Avatar, Button, List, Pagination, Rate, Space, Typography } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
-import { LikeTwoTone, DislikeTwoTone, LikeOutlined, DislikeOutlined, UserOutlined } from '@ant-design/icons';
+import {
+  LikeTwoTone,
+  DislikeTwoTone,
+  LikeOutlined,
+  DislikeOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { GetBookOpinions, GetBookOpinionsItem, GET_BOOK_OPINIONS } from 'query';
 import { userSelectors, useAppSelector } from 'store';
@@ -106,11 +112,19 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
     return (
-      <div>{translate("Could not load reviews.")} <Button onClick={() => setAttempt((n) => n + 1)}>{translate("Try again")}</Button>
+      <div>
+        {translate('Could not load reviews.')}{' '}
+        <Button onClick={() => setAttempt((n) => n + 1)}>{translate('Try again')}</Button>
       </div>
     );
 
-  if (!bookOpinions?.length) return <div><Title level={4}>{translate("Comments")}</Title>{translate("No reviews yet.")}</div>;
+  if (!bookOpinions?.length)
+    return (
+      <div>
+        <Title level={4}>{translate('Comments')}</Title>
+        {translate('No reviews yet.')}
+      </div>
+    );
 
   const data = bookOpinions.map((o) => ({
     key: o.user.id,
@@ -119,7 +133,9 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
       <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${o.user.id}`}>
         <Avatar
           size={40}
-          src={o.user.avatarDataBase64 ? `data:image/png;base64,${o.user.avatarDataBase64}` : undefined}
+          src={
+            o.user.avatarDataBase64 ? `data:image/png;base64,${o.user.avatarDataBase64}` : undefined
+          }
           icon={<UserOutlined />}
         />
       </Link>
@@ -160,7 +176,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
 
   return (
     <div>
-      <Title level={4}>{translate("Comments")}</Title>
+      <Title level={4}>{translate('Comments')}</Title>
       <List
         bordered
         itemLayout="vertical"
@@ -168,7 +184,9 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
         renderItem={(opinion) => (
           <List.Item key={opinion.key}>
             <List.Item.Meta avatar={opinion.avatar} title={opinion.title} />
-            <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{opinion.description}</p>
+            <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+              {opinion.description}
+            </p>
             <Space style={{ marginTop: 12 }} wrap>
               {opinion.grade}
               {opinion.likes}
@@ -177,7 +195,8 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
           </List.Item>
         )}
       />
-      <Pagination hideOnSinglePage
+      <Pagination
+        hideOnSinglePage
         current={page}
         pageSize={8}
         total={totalCount}

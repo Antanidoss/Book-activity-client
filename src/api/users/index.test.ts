@@ -14,7 +14,12 @@ import { FormErrorMessage } from '../../components/common/FormErrorMessage';
 import { LanguageProvider, useLanguage } from '../../app/language';
 
 const originalAdapter = instanceAxios.defaults.adapter;
-afterEach(() => { cleanup(); instanceAxios.defaults.adapter = originalAdapter; document.documentElement.lang = 'en'; localStorage.removeItem('language'); });
+afterEach(() => {
+  cleanup();
+  instanceAxios.defaults.adapter = originalAdapter;
+  document.documentElement.lang = 'en';
+  localStorage.removeItem('language');
+});
 
 describe('registration errors', () => {
   it.each([
@@ -24,9 +29,14 @@ describe('registration errors', () => {
     null,
   ])('shows a safe localized fallback for an unknown response: %s', async (data) => {
     document.documentElement.lang = 'ru';
-    instanceAxios.defaults.adapter = (async () => { throw { response: { status: 400, data } }; }) as AxiosAdapter;
+    instanceAxios.defaults.adapter = (async () => {
+      throw { response: { status: 400, data } };
+    }) as AxiosAdapter;
     const result = await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined);
-    expect(result).toEqual({ success: false, errorMessage: 'Something went wrong. Please try again.' });
+    expect(result).toEqual({
+      success: false,
+      errorMessage: 'Something went wrong. Please try again.',
+    });
   });
 
   it.each([
@@ -34,18 +44,32 @@ describe('registration errors', () => {
     [4002, 'Enter note text from 1 to 3000 characters.'],
   ])('uses the localized client message for numeric code %s', async (errorCode, expected) => {
     document.documentElement.lang = 'ru';
-    instanceAxios.defaults.adapter = (async () => { throw { response: { status: 400, data: { errorCode, message: 'private server detail' } } }; }) as AxiosAdapter;
+    instanceAxios.defaults.adapter = (async () => {
+      throw { response: { status: 400, data: { errorCode, message: 'private server detail' } } };
+    }) as AxiosAdapter;
     const result = await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined);
     expect(result).toEqual({ success: false, errorMessage: expected });
   });
 
   it('allows successful registration', async () => {
-    instanceAxios.defaults.adapter = async config => ({ config, status: 200, statusText: 'OK', headers: {}, data: { success: true } });
-    expect(await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined)).toEqual({ success: true, errorMessage: '' });
+    instanceAxios.defaults.adapter = async (config) => ({
+      config,
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      data: { success: true },
+    });
+    expect(
+      await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined),
+    ).toEqual({ success: true, errorMessage: '' });
   });
 
   it('renders a structured registration error safely', async () => {
-    instanceAxios.defaults.adapter = (async () => { throw { response: { status: 400, data: { errorCode: 99999, message: 'private server detail' } } }; }) as AxiosAdapter;
+    instanceAxios.defaults.adapter = (async () => {
+      throw {
+        response: { status: 400, data: { errorCode: 99999, message: 'private server detail' } },
+      };
+    }) as AxiosAdapter;
     const result = await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined);
     render(createElement(FormErrorMessage, { errorMessage: result.errorMessage }));
     expect(screen.getByText('Something went wrong. Please try again.')).toBeTruthy();
@@ -55,14 +79,26 @@ describe('registration errors', () => {
   it('updates an existing registration error when the user changes language', async () => {
     document.documentElement.lang = 'ru';
     localStorage.setItem('language', 'ru');
-    instanceAxios.defaults.adapter = (async () => { throw { response: { status: 400, data: { errorCode: 99999, message: 'private server detail' } } }; }) as AxiosAdapter;
+    instanceAxios.defaults.adapter = (async () => {
+      throw {
+        response: { status: 400, data: { errorCode: 99999, message: 'private server detail' } },
+      };
+    }) as AxiosAdapter;
     const result = await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined);
     const Switch = () => {
       const { setLanguage } = useLanguage();
       return createElement('button', { onClick: () => setLanguage('en') }, 'English');
     };
-    render(createElement(LanguageProvider, { children: createElement('div', null,
-      createElement(FormErrorMessage, { errorMessage: result.errorMessage }), createElement(Switch)) }));
+    render(
+      createElement(LanguageProvider, {
+        children: createElement(
+          'div',
+          null,
+          createElement(FormErrorMessage, { errorMessage: result.errorMessage }),
+          createElement(Switch),
+        ),
+      }),
+    );
     expect(screen.getByText('Что-то пошло не так. Попробуйте ещё раз.')).toBeTruthy();
     fireEvent.click(screen.getByText('English'));
     expect(screen.getByText('Something went wrong. Please try again.')).toBeTruthy();
@@ -73,14 +109,28 @@ describe('sign-in errors', () => {
   it('updates an existing sign-in error when the user changes language', async () => {
     document.documentElement.lang = 'ru';
     localStorage.setItem('language', 'ru');
-    instanceAxios.defaults.adapter = async config => ({ config, status: 200, statusText: 'OK', headers: {}, data: { success: false, errorCode: 4003 } });
+    instanceAxios.defaults.adapter = async (config) => ({
+      config,
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      data: { success: false, errorCode: 4003 },
+    });
     const result = await userApi.auth('reader@example.com', 'invalid', false);
     const Switch = () => {
       const { setLanguage } = useLanguage();
       return createElement('button', { onClick: () => setLanguage('en') }, 'English');
     };
-    render(createElement(LanguageProvider, { children: createElement('div', null,
-      createElement(FormErrorMessage, { errorMessage: result.errorMessage }), createElement(Switch)) }));
+    render(
+      createElement(LanguageProvider, {
+        children: createElement(
+          'div',
+          null,
+          createElement(FormErrorMessage, { errorMessage: result.errorMessage }),
+          createElement(Switch),
+        ),
+      }),
+    );
     expect(screen.getByText('Неверная почта или пароль.')).toBeTruthy();
     fireEvent.click(screen.getByText('English'));
     expect(screen.getByText('Invalid email or password.')).toBeTruthy();
@@ -89,7 +139,13 @@ describe('sign-in errors', () => {
   it('shows a localized credentials error for the server code', async () => {
     document.documentElement.lang = 'ru';
     showError.mockClear();
-    instanceAxios.defaults.adapter = async config => ({ config, status: 200, statusText: 'OK', headers: {}, data: { success: false, errorCode: 4003, errorMessage: 'untrusted' } });
+    instanceAxios.defaults.adapter = async (config) => ({
+      config,
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      data: { success: false, errorCode: 4003, errorMessage: 'untrusted' },
+    });
     const result = await userApi.auth('reader@example.com', 'invalid', false);
     expect(result.success).toBe(false);
     expect(result.errorMessage).toBe('Invalid email or password.');
@@ -100,9 +156,15 @@ describe('sign-in errors', () => {
     { success: false, errorMessage: 'private server detail' },
     { success: false, errorMessage: { message: 'private server detail' } },
     { success: false, errorCode: 99999, errorMessage: 'private server detail' },
-  ])('uses a safe localized fallback for an unsuccessful response: %s', async data => {
+  ])('uses a safe localized fallback for an unsuccessful response: %s', async (data) => {
     document.documentElement.lang = 'ru';
-    instanceAxios.defaults.adapter = async config => ({ config, status: 200, statusText: 'OK', headers: {}, data });
+    instanceAxios.defaults.adapter = async (config) => ({
+      config,
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      data,
+    });
     const result = await userApi.auth('reader@example.com', 'invalid', false);
     expect(result.success).toBe(false);
     expect(result.errorMessage).toBe('Something went wrong. Please try again.');

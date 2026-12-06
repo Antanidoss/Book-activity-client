@@ -3,15 +3,23 @@ import React from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ getBooks: vi.fn(), dispatch: vi.fn(), skip: 0, filter: { categories: [], averageRatingFrom: 0, averageRatingTo: 5, bookTitle: 'missing' } }));
+const mocks = vi.hoisted(() => ({
+  getBooks: vi.fn(),
+  dispatch: vi.fn(),
+  skip: 0,
+  filter: { categories: [], averageRatingFrom: 0, averageRatingTo: 5, bookTitle: 'missing' },
+}));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
 vi.mock('query', () => ({ GET_BOOKS: {} }));
 vi.mock('store', () => ({
   bookSelectors: { filter: 'filter', pageSize: 'size', paginationSkip: 'skip' },
-  useAppSelector: (selector: string) => selector === 'filter' ? mocks.filter : selector === 'size' ? 10 : mocks.skip,
-  useAppDispatch: () => mocks.dispatch, updateBookTotalCount: (n: number) => n,
+  useAppSelector: (selector: string) =>
+    selector === 'filter' ? mocks.filter : selector === 'size' ? 10 : mocks.skip,
+  useAppDispatch: () => mocks.dispatch,
+  updateBookTotalCount: (n: number) => n,
   updateBookPageNumber: (n: number) => ({ type: 'page', payload: n }),
-  updateBookFilter: () => ({}), clearBookFilter: () => ({}),
+  updateBookFilter: () => ({}),
+  clearBookFilter: () => ({}),
 }));
 vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
@@ -22,12 +30,28 @@ vi.mock('@ant-design/icons', () => ({ FrownOutlined: () => null }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   const Button = ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>;
-  const Empty = ({ description, children }: any) => <div>{description}{children}</div>;
+  const Empty = ({ description, children }: any) => (
+    <div>
+      {description}
+      {children}
+    </div>
+  );
   const Search = () => <input aria-label="Search books by title" />;
-  return { Button, Empty, Input: { Search }, Row: Box, Space: Box, Typography: { Paragraph: Box, Title: Box } };
+  return {
+    Button,
+    Empty,
+    Input: { Search },
+    Row: Box,
+    Space: Box,
+    Typography: { Paragraph: Box, Title: Box },
+  };
 });
 import AllBooks from './index';
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.skip = 0; });
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  mocks.skip = 0;
+});
 
 it('returns to the last existing catalogue page after the list shrinks', async () => {
   mocks.skip = 20;
@@ -36,7 +60,10 @@ it('returns to the last existing catalogue page after the list shrinks', async (
   await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledWith({ type: 'page', payload: 1 }));
 });
 
-it.each([[0, 1], [15, 2]])('chooses the last page for %i catalogue results', async (total, page) => {
+it.each([
+  [0, 1],
+  [15, 2],
+])('chooses the last page for %i catalogue results', async (total, page) => {
   mocks.skip = 20;
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: total } } });
   render(<AllBooks />);
@@ -61,7 +88,11 @@ it('keeps the filter available when no books match', async () => {
 
 it('ignores a response from an older filter', async () => {
   let resolveOld!: (result: unknown) => void;
-  mocks.getBooks.mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve; }));
+  mocks.getBooks.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveOld = resolve;
+    }),
+  );
   const { rerender } = render(<AllBooks />);
   mocks.filter = { ...mocks.filter, bookTitle: 'new' };
   mocks.getBooks.mockResolvedValueOnce({ data: { books: { items: [], totalCount: 0 } } });

@@ -22,7 +22,13 @@ export const DebounceSelect = <T,>(props: PropsType<T>) => {
   const fetchRef = useRef(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
-  useEffect(() => () => { clearTimeout(timeoutRef.current); fetchRef.current += 1; }, []);
+  useEffect(
+    () => () => {
+      clearTimeout(timeoutRef.current);
+      fetchRef.current += 1;
+    },
+    [],
+  );
   const debounceFetcher = (value: string) => {
     clearTimeout(timeoutRef.current);
     const fetchId = ++fetchRef.current;
@@ -30,13 +36,17 @@ export const DebounceSelect = <T,>(props: PropsType<T>) => {
     setFetching(true);
     setError(false);
     timeoutRef.current = setTimeout(() => {
-      props.fetchOptions(value).then((items) => {
-        if (fetchId === fetchRef.current) setOptions(props.transformToOptions(items));
-      }).catch(() => {
-        if (fetchId === fetchRef.current) setError(true);
-      }).finally(() => {
-        if (fetchId === fetchRef.current) setFetching(false);
-      });
+      props
+        .fetchOptions(value)
+        .then((items) => {
+          if (fetchId === fetchRef.current) setOptions(props.transformToOptions(items));
+        })
+        .catch(() => {
+          if (fetchId === fetchRef.current) setError(true);
+        })
+        .finally(() => {
+          if (fetchId === fetchRef.current) setFetching(false);
+        });
     }, props.debounceTimeout);
   };
 
@@ -47,7 +57,13 @@ export const DebounceSelect = <T,>(props: PropsType<T>) => {
         labelInValue
         filterOption={false}
         onSearch={debounceFetcher}
-        notFoundContent={fetching ? <Spin size="small" /> : error ? translate("Could not load options. Search again.") : null}
+        notFoundContent={
+          fetching ? (
+            <Spin size="small" />
+          ) : error ? (
+            translate('Could not load options. Search again.')
+          ) : null
+        }
         options={options}
         mode="multiple"
       />

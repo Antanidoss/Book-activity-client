@@ -17,17 +17,48 @@ vi.mock('api', () => ({ userApi: { getCurrentUser: mocks.current } }));
 vi.mock('components/navbar', () => ({ default: () => null }));
 vi.mock('components/notifications', () => ({ default: () => null }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
-vi.mock('./routes', () => ({ appRoutes: [{ path: '/activeBooks', element: <div>Private activity</div> }, { path: '/reader/:activeBookId', element: <div>Private reader</div> }] }));
+vi.mock('./routes', () => ({
+  appRoutes: [
+    { path: '/activeBooks', element: <div>Private activity</div> },
+    { path: '/reader/:activeBookId', element: <div>Private reader</div> },
+  ],
+}));
 vi.mock('antd', () => {
   const Box = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
-  const Select = ({ options, onChange, value, ...props }: any) => <select aria-label={props['aria-label']} value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>;
-  return { Button: Box, Drawer: Box, Select, Grid: { useBreakpoint: () => ({ lg: true }) }, Layout: Object.assign(Box, { Sider: Box, Header: Box, Content: Box }), message: { error: vi.fn() } };
+  const Select = ({ options, onChange, value, ...props }: any) => (
+    <select
+      aria-label={props['aria-label']}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {options.map((option: any) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+  return {
+    Button: Box,
+    Drawer: Box,
+    Select,
+    Grid: { useBreakpoint: () => ({ lg: true }) },
+    Layout: Object.assign(Box, { Sider: Box, Header: Box, Content: Box }),
+    message: { error: vi.fn() },
+  };
 });
 import { AppShell } from './AppShell';
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 const user = { id: 'reader', userName: 'Reader', roles: [], avatarImage: null };
-const query = gql`query CachedPrivate { privateNote }`;
+const query = gql`
+  query CachedPrivate {
+    privateNote
+  }
+`;
 
 it('rechecks the current cookie after a stale logout and replaces the old user', async () => {
   const store = configureStore({ reducer: { users, common } });
@@ -35,8 +66,16 @@ it('rechecks the current cookie after a stale logout and replaces the old user',
   store.dispatch(updateAppInitialized(true));
   const newer = { ...user, id: 'new-reader', userName: 'New reader' };
   mocks.current.mockResolvedValue({ success: true, result: newer });
-  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
-  await act(async () => { recheckSession(); });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/activeBooks']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await act(async () => {
+    recheckSession();
+  });
   await vi.waitFor(() => expect(store.getState().users.currentUser?.id).toBe('new-reader'));
 });
 
@@ -45,8 +84,16 @@ it('clears the current user when the cookie was revoked by a stale logout', asyn
   store.dispatch(setCurrentUser(user));
   store.dispatch(updateAppInitialized(true));
   mocks.current.mockResolvedValue({ success: false, result: null });
-  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
-  await act(async () => { recheckSession(); });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/activeBooks']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await act(async () => {
+    recheckSession();
+  });
   await vi.waitFor(() => expect(store.getState().users.isAuthenticated).toBe(false));
 });
 
@@ -55,8 +102,16 @@ it('clears user state and cached private data when the session ends', async () =
   store.dispatch(setCurrentUser(user));
   store.dispatch(updateAppInitialized(true));
   apolloClient.writeQuery({ query, data: { privateNote: 'secret' } });
-  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
-  await act(async () => { endSession(); });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/activeBooks']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await act(async () => {
+    endSession();
+  });
   expect(store.getState().users.isAuthenticated).toBe(false);
   expect(apolloClient.readQuery({ query })).toBeNull();
 });
@@ -64,21 +119,50 @@ it('clears user state and cached private data when the session ends', async () =
 it('does not restore an old in-flight session after logout', async () => {
   const store = configureStore({ reducer: { users, common } });
   let resolve!: (value: object) => void;
-  mocks.current.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  mocks.current.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
   mocks.current.mockResolvedValue({ success: false, result: null });
-  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
-  await act(async () => { endSession(); });
-  await act(async () => { resolve({ success: true, result: user }); });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/activeBooks']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await act(async () => {
+    endSession();
+  });
+  await act(async () => {
+    resolve({ success: true, result: user });
+  });
   expect(store.getState().users.isAuthenticated).toBe(false);
 });
 
 it('does not clear a new login when an old session lookup fails', async () => {
   const store = configureStore({ reducer: { users, common } });
   let resolve!: (value: object) => void;
-  mocks.current.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
-  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
-  await act(async () => { notifyOtherTabs(); store.dispatch(setCurrentUser(user)); });
-  await act(async () => { resolve({ success: false, result: null }); });
+  mocks.current.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/activeBooks']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await act(async () => {
+    notifyOtherTabs();
+    store.dispatch(setCurrentUser(user));
+  });
+  await act(async () => {
+    resolve({ success: false, result: null });
+  });
   expect(store.getState().users.isAuthenticated).toBe(true);
 });
 
@@ -87,53 +171,97 @@ it('ignores a stale 401 after another tab changes the session', async () => {
   store.dispatch(setCurrentUser(user));
   store.dispatch(updateAppInitialized(true));
   mocks.current.mockResolvedValue({ success: true, result: user });
-  render(<Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider>);
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/activeBooks']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
   const { instanceAxios } = await import('../api/instanceAxios');
   let fail!: () => void;
-  const old = instanceAxios.get('/private', { adapter: config => new Promise((_, reject) => { fail = () => reject({ config, response: { status: 401 } }); }) }).catch(() => {});
+  const old = instanceAxios
+    .get('/private', {
+      adapter: (config) =>
+        new Promise((_, reject) => {
+          fail = () => reject({ config, response: { status: 401 } });
+        }),
+    })
+    .catch(() => {});
   await vi.waitFor(() => expect(fail).toBeDefined());
-  await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: 'book-activity-session-changed', newValue: 'changed' })); });
-  await act(async () => { fail(); await old; });
+  await act(async () => {
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: 'book-activity-session-changed', newValue: 'changed' }),
+    );
+  });
+  await act(async () => {
+    fail();
+    await old;
+  });
   expect(store.getState().users.isAuthenticated).toBe(true);
 });
-
 
 it('requires sign in for the reader and preserves the return path', () => {
   const store = configureStore({ reducer: { users, common } });
   store.dispatch(updateAppInitialized(true));
-  render(<Provider store={store}><MemoryRouter initialEntries={['/reader/book-id']}><AppShell /></MemoryRouter></Provider>);
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/reader/book-id']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
   expect(screen.getByText('Sign in to see your reading activity')).toBeTruthy();
   expect(screen.queryByText('Private reader')).toBeNull();
   expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login');
 });
 
-
 it('renders the reader without the application navigation and header', () => {
   const store = configureStore({ reducer: { users, common } });
   store.dispatch(setCurrentUser(user));
   store.dispatch(updateAppInitialized(true));
-  render(<Provider store={store}><MemoryRouter initialEntries={['/reader/book-id']}><AppShell /></MemoryRouter></Provider>);
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/reader/book-id']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
   expect(screen.getByText('Private reader')).toBeTruthy();
   expect(screen.queryByText('Book Activity')).toBeNull();
 });
-
 
 it('offers the guest sign-in link in Russian', () => {
   localStorage.setItem('language', 'ru');
   const store = configureStore({ reducer: { users, common } });
   store.dispatch(updateAppInitialized(true));
-  render(<LanguageProvider><Provider store={store}><MemoryRouter initialEntries={['/reader/book-id']}><AppShell /></MemoryRouter></Provider></LanguageProvider>);
+  render(
+    <LanguageProvider>
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/reader/book-id']}>
+          <AppShell />
+        </MemoryRouter>
+      </Provider>
+    </LanguageProvider>,
+  );
   expect(screen.getByRole('link', { name: 'Войти' }).getAttribute('href')).toBe('/login');
   localStorage.removeItem('language');
   document.documentElement.lang = 'en';
 });
 
-
 it('switches the interface language from the header', () => {
   localStorage.removeItem('language');
   const store = configureStore({ reducer: { users, common } });
   store.dispatch(updateAppInitialized(true));
-  render(<LanguageProvider><Provider store={store}><MemoryRouter initialEntries={['/activeBooks']}><AppShell /></MemoryRouter></Provider></LanguageProvider>);
+  render(
+    <LanguageProvider>
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/activeBooks']}>
+          <AppShell />
+        </MemoryRouter>
+      </Provider>
+    </LanguageProvider>,
+  );
   fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'ru' } });
   expect((screen.getByRole('combobox', { name: 'Язык' }) as HTMLSelectElement).value).toBe('ru');
   expect(screen.getByRole('link', { name: 'Войти' })).toBeTruthy();

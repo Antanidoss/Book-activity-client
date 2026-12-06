@@ -8,8 +8,21 @@ const mocks = vi.hoisted(() => ({ add: vi.fn() }));
 vi.mock('api', () => ({ authorApi: { addAuthor: mocks.add } }));
 import AddAuthor from './index';
 
-Object.defineProperty(window, 'matchMedia', { writable: true, value: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); mocks.add.mockReset(); });
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: () => ({
+    matches: false,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+  }),
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  mocks.add.mockReset();
+});
 
 it('reports a rejected author instead of claiming success', async () => {
   mocks.add.mockResolvedValue({ success: false });
@@ -56,7 +69,13 @@ it('does not send an author without required names', async () => {
 
 it('ignores repeated submissions while saving and allows retry after failure', async () => {
   let reject!: (error: Error) => void;
-  mocks.add.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; })).mockResolvedValueOnce({ success: true });
+  mocks.add
+    .mockReturnValueOnce(
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+    )
+    .mockResolvedValueOnce({ success: true });
   render(<AddAuthor />);
   fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Jane' } });
   fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Austen' } });
@@ -64,10 +83,12 @@ it('ignores repeated submissions while saving and allows retry after failure', a
   fireEvent.submit(form);
   await waitFor(() => expect(mocks.add).toHaveBeenCalled());
   fireEvent.submit(form);
-  await new Promise(resolve => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(mocks.add).toHaveBeenCalledTimes(1);
   reject(new Error('offline'));
-  await waitFor(() => expect(form.querySelector('button')?.className).not.toContain('ant-btn-loading'));
+  await waitFor(() =>
+    expect(form.querySelector('button')?.className).not.toContain('ant-btn-loading'),
+  );
   fireEvent.submit(form);
   await waitFor(() => expect(mocks.add).toHaveBeenCalledTimes(2));
 });

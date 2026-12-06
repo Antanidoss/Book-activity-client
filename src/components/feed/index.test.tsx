@@ -4,60 +4,196 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn(), user: { id: 'me' } as { id: string } | null }));
+const mocks = vi.hoisted(() => ({
+  post: vi.fn(),
+  get: vi.fn(),
+  user: { id: 'me' } as { id: string } | null,
+}));
 vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: () => mocks.user }));
 vi.mock('app/language', () => ({ useLanguage: () => ({ language: 'en' }) }));
-vi.mock('api/instanceAxios', () => ({ instanceAxios: { post: mocks.post, get: mocks.get, delete: vi.fn() } }));
+vi.mock('api/instanceAxios', () => ({
+  instanceAxios: { post: mocks.post, get: mocks.get, delete: vi.fn() },
+}));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
-  return { Button: ({ children, onClick, ...props }: any) => <button onClick={onClick} {...props}>{children}</button>, Card: ({ title, children }: any) => <section>{title}{children}</section>, Avatar: ({ src, icon }: any) => src ? <img src={src} alt="avatar" /> : <span>{icon}</span>, Modal: ({ open, title, children }: any) => open ? <div role="dialog" aria-label={title}>{children}</div> : null, Select: ({ onChange }: any) => <button onClick={() => onChange(['b1', 'b2'])}>Choose books</button>, Space: Box, Typography: { Title: Box, Text: Box } };
+  return {
+    Button: ({ children, onClick, ...props }: any) => (
+      <button onClick={onClick} {...props}>
+        {children}
+      </button>
+    ),
+    Card: ({ title, children }: any) => (
+      <section>
+        {title}
+        {children}
+      </section>
+    ),
+    Avatar: ({ src, icon }: any) => (src ? <img src={src} alt="avatar" /> : <span>{icon}</span>),
+    Modal: ({ open, title, children }: any) =>
+      open ? (
+        <div role="dialog" aria-label={title}>
+          {children}
+        </div>
+      ) : null,
+    Select: ({ onChange }: any) => (
+      <button onClick={() => onChange(['b1', 'b2'])}>Choose books</button>
+    ),
+    Space: Box,
+    Typography: { Title: Box, Text: Box },
+  };
 });
 import Feed, { FeedCard } from './index';
 
-afterEach(() => { cleanup(); localStorage.clear(); mocks.user = { id: 'me' }; vi.clearAllMocks(); });
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  mocks.user = { id: 'me' };
+  vi.clearAllMocks();
+});
 
 it('shows public activity to guests without saving views', async () => {
   mocks.user = null;
-  mocks.get.mockResolvedValue({ data: [{ type: 'quote', id: 'q1', userId: 'u1', userName: 'Jane', content: 'A public quote', createdAt: '2026-01-01T00:00:00Z', following: false }] });
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
-  render(<MemoryRouter><Feed /></MemoryRouter>);
+  mocks.get.mockResolvedValue({
+    data: [
+      {
+        type: 'quote',
+        id: 'q1',
+        userId: 'u1',
+        userName: 'Jane',
+        content: 'A public quote',
+        createdAt: '2026-01-01T00:00:00Z',
+        following: false,
+      },
+    ],
+  });
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
   expect(await screen.findByText('A public quote')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Sign in to follow readers and publish posts' })).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: 'Sign in to follow readers and publish posts' }),
+  ).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledWith('/api/feed/guest', { params: {} });
   expect(mocks.post).not.toHaveBeenCalled();
 });
 
 it('loads the next guest page using the last public item as a cursor', async () => {
   mocks.user = null;
-  const items = Array.from({ length: 20 }, (_, i) => ({ type: 'post', id: `p${i}`, userId: 'u1', userName: 'Jane', content: '[{"text":"Post"}]', createdAt: '2026-01-01T00:00:00Z', following: false }));
+  const items = Array.from({ length: 20 }, (_, i) => ({
+    type: 'post',
+    id: `p${i}`,
+    userId: 'u1',
+    userName: 'Jane',
+    content: '[{"text":"Post"}]',
+    createdAt: '2026-01-01T00:00:00Z',
+    following: false,
+  }));
   mocks.get.mockResolvedValueOnce({ data: items }).mockResolvedValueOnce({ data: [] });
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
-  render(<MemoryRouter><Feed /></MemoryRouter>);
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
   await waitFor(() => expect(screen.getAllByText('Post').length).toBeGreaterThanOrEqual(20));
   fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
-  await waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/guest', { params: { before: items[19].createdAt, afterId: 'p19', afterType: 'post' } }));
+  await waitFor(() =>
+    expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/guest', {
+      params: { before: items[19].createdAt, afterId: 'p19', afterType: 'post' },
+    }),
+  );
   expect(await screen.findByText('No more posts for now')).toBeTruthy();
 });
 
 it('renders suggested posts safely and offers the viewed history when caught up', async () => {
-  mocks.post.mockResolvedValue({ data: { items: [{ type: 'post', id: 'p1', userId: 'u1', userName: 'Jane', content: '[{"text":"Hello","bold":true}]', createdAt: '2026-01-01T00:00:00Z', following: false }], before: '2026-01-02T00:00:00Z' } });
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
-  render(<MemoryRouter><Feed /></MemoryRouter>);
+  mocks.post.mockResolvedValue({
+    data: {
+      items: [
+        {
+          type: 'post',
+          id: 'p1',
+          userId: 'u1',
+          userName: 'Jane',
+          content: '[{"text":"Hello","bold":true}]',
+          createdAt: '2026-01-01T00:00:00Z',
+          following: false,
+        },
+      ],
+      before: '2026-01-02T00:00:00Z',
+    },
+  });
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
   expect(await screen.findByText('Hello')).toBeTruthy();
   expect(screen.getByText(/Suggested/)).toBeTruthy();
   expect(screen.getByText('You are all caught up')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'View seen posts' })).toBeTruthy();
-  await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/api/feed/list', expect.objectContaining({ seen: false, exclude: [], before: null, sessionId: expect.any(String) })));
+  await waitFor(() =>
+    expect(mocks.post).toHaveBeenCalledWith(
+      '/api/feed/list',
+      expect.objectContaining({
+        seen: false,
+        exclude: [],
+        before: null,
+        sessionId: expect.any(String),
+      }),
+    ),
+  );
 });
 
 it('marks a visible card only after two seconds', () => {
   vi.useFakeTimers();
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
-  const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 100, height: 100 } as DOMRect);
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const bounds = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue({ top: 0, bottom: 100, height: 100 } as DOMRect);
   const onSeen = vi.fn();
-  const item = { type: 'quote', id: 'q', userId: 'u', userName: 'Jane', content: 'Text', createdAt: '2026-01-01', following: true };
-  render(<MemoryRouter><FeedCard item={item} onSeen={onSeen} /></MemoryRouter>);
+  const item = {
+    type: 'quote',
+    id: 'q',
+    userId: 'u',
+    userName: 'Jane',
+    content: 'Text',
+    createdAt: '2026-01-01',
+    following: true,
+  };
+  render(
+    <MemoryRouter>
+      <FeedCard item={item} onSeen={onSeen} />
+    </MemoryRouter>,
+  );
   act(() => vi.advanceTimersByTime(1999));
   expect(onSeen).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(1));
@@ -68,9 +204,25 @@ it('marks a visible card only after two seconds', () => {
 
 it('locks the editor while the post is being saved', async () => {
   let resolveSave!: () => void;
-  mocks.post.mockImplementation((url: string) => url === '/api/feed/list' ? Promise.resolve({ data: { items: [], before: '2026-01-02T00:00:00Z' } }) : new Promise<void>(resolve => { resolveSave = resolve; }));
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
-  render(<MemoryRouter><Feed /></MemoryRouter>);
+  mocks.post.mockImplementation((url: string) =>
+    url === '/api/feed/list'
+      ? Promise.resolve({ data: { items: [], before: '2026-01-02T00:00:00Z' } })
+      : new Promise<void>((resolve) => {
+          resolveSave = resolve;
+        }),
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
   expect(screen.queryByRole('textbox', { name: 'Post text' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
   expect(screen.getByRole('dialog', { name: 'New post' })).toBeTruthy();
@@ -79,27 +231,70 @@ it('locks the editor while the post is being saved', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Choose books' }));
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
   expect(editor.getAttribute('contenteditable')).toBe('false');
-  expect(mocks.post).toHaveBeenCalledWith('/api/feed/posts', expect.objectContaining({ bookIds: ['b1', 'b2'] }));
+  expect(mocks.post).toHaveBeenCalledWith(
+    '/api/feed/posts',
+    expect.objectContaining({ bookIds: ['b1', 'b2'] }),
+  );
   await act(async () => resolveSave());
   expect(screen.queryByRole('dialog', { name: 'New post' })).toBeNull();
 });
 
 it('shows author avatar and clickable book covers below a post and styles quotes', () => {
-  const post = { type: 'post', id: 'p1', userId: 'u1', userName: 'Jane', avatarDataBase64: 'AQI=', content: '[{"text":"Text"}]', createdAt: '2026-01-01', following: true, books: [{ id: 'b1', title: 'First', imageDataBase64: 'Aw==' }, { id: 'b2', title: 'Second', imageDataBase64: 'BA==' }] };
-  const view = render(<MemoryRouter><FeedCard item={post} /></MemoryRouter>);
+  const post = {
+    type: 'post',
+    id: 'p1',
+    userId: 'u1',
+    userName: 'Jane',
+    avatarDataBase64: 'AQI=',
+    content: '[{"text":"Text"}]',
+    createdAt: '2026-01-01',
+    following: true,
+    books: [
+      { id: 'b1', title: 'First', imageDataBase64: 'Aw==' },
+      { id: 'b2', title: 'Second', imageDataBase64: 'BA==' },
+    ],
+  };
+  const view = render(
+    <MemoryRouter>
+      <FeedCard item={post} />
+    </MemoryRouter>,
+  );
   expect(screen.getByAltText('avatar').getAttribute('src')).toContain('AQI=');
   expect(screen.getByRole('link', { name: 'First' }).getAttribute('href')).toBe('/book?bookId=b1');
   expect(screen.getByRole('link', { name: 'Second' }).getAttribute('href')).toBe('/book?bookId=b2');
-  expect(screen.getByText('Text').compareDocumentPosition(screen.getByAltText('First')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  view.rerender(<MemoryRouter><FeedCard item={{ ...post, type: 'quote', content: 'Quote' }} /></MemoryRouter>);
+  expect(
+    screen.getByText('Text').compareDocumentPosition(screen.getByAltText('First')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  view.rerender(
+    <MemoryRouter>
+      <FeedCard item={{ ...post, type: 'quote', content: 'Quote' }} />
+    </MemoryRouter>,
+  );
   expect(screen.getByText('Quote').style.fontFamily).toContain('Georgia');
 });
 
 it('does not allow switching the feed mode while its request is pending', async () => {
   let resolveHistory!: (value: unknown) => void;
-  mocks.post.mockImplementation((url: string, body: { seen: boolean }) => url === '/api/feed/list' && body.seen ? new Promise(resolve => { resolveHistory = resolve; }) : Promise.resolve({ data: { items: [], before: '2026-01-02T00:00:00Z' } }));
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
-  render(<MemoryRouter><Feed /></MemoryRouter>);
+  mocks.post.mockImplementation((url: string, body: { seen: boolean }) =>
+    url === '/api/feed/list' && body.seen
+      ? new Promise((resolve) => {
+          resolveHistory = resolve;
+        })
+      : Promise.resolve({ data: { items: [], before: '2026-01-02T00:00:00Z' } }),
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
   const button = await screen.findByRole('button', { name: 'View seen posts' });
   fireEvent.click(button);
   expect((button as HTMLButtonElement).disabled).toBe(true);
@@ -111,10 +306,20 @@ it('does not allow switching the feed mode while its request is pending', async 
 it('does not reload unseen items when more than 100 views are waiting to be sent', async () => {
   for (let i = 0; i < 101; i++) localStorage.setItem(`feed-pending:me:post:${i}`, '1');
   mocks.post.mockRejectedValue(new Error('offline'));
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
-  render(<MemoryRouter><Feed /></MemoryRouter>);
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
   expect(await screen.findByText('Could not load feed.')).toBeTruthy();
-  expect(mocks.post.mock.calls.some(call => call[0] === '/api/feed/list')).toBe(false);
+  expect(mocks.post.mock.calls.some((call) => call[0] === '/api/feed/list')).toBe(false);
 });
 import { ProfilePosts } from './index';
 

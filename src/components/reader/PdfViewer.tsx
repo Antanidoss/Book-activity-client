@@ -22,49 +22,110 @@ const textLayerStyles = `
 `;
 
 function readSetting(key: string): string | null {
-  try { return localStorage.getItem(key); } catch { return null; }
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 function writeSetting(key: string, value: string) {
-  try { localStorage.setItem(key, value); } catch { /* The current view still works without persistence. */ }
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* The current view still works without persistence. */
+  }
 }
 
 type OutlineItem = { title: string; dest: string | unknown[] | null; items: OutlineItem[] };
 
-function OutlineItems({ items, onNavigate }: { items: OutlineItem[]; onNavigate: (destination: string | unknown[]) => void }) {
+function OutlineItems({
+  items,
+  onNavigate,
+}: {
+  items: OutlineItem[];
+  onNavigate: (destination: string | unknown[]) => void;
+}) {
   useLanguage();
-  return <ul>{items.map((item, index) => <li key={index}>
-    <Button disabled={!item.dest} onClick={() => { if (item.dest) onNavigate(item.dest); }}>{item.title || translate("Untitled")}</Button>
-    {item.items?.length > 0 && <OutlineItems items={item.items} onNavigate={onNavigate} />}
-  </li>)}</ul>;
+  return (
+    <ul>
+      {items.map((item, index) => (
+        <li key={index}>
+          <Button
+            disabled={!item.dest}
+            onClick={() => {
+              if (item.dest) onNavigate(item.dest);
+            }}
+          >
+            {item.title || translate('Untitled')}
+          </Button>
+          {item.items?.length > 0 && <OutlineItems items={item.items} onNavigate={onNavigate} />}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function quoteRange(element: HTMLElement, start: number, end: number): Range | null {
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end <= start) return null;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end <= start)
+    return null;
   const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const range = element.ownerDocument.createRange();
-  let offset = 0, found = false, node: Node | null;
+  let offset = 0,
+    found = false,
+    node: Node | null;
   while ((node = walker.nextNode())) {
     const next = offset + (node.textContent?.length ?? 0);
-    if (!found && start < next) { range.setStart(node, start - offset); found = true; }
-    if (found && end <= next) { range.setEnd(node, end - offset); return range; }
+    if (!found && start < next) {
+      range.setStart(node, start - offset);
+      found = true;
+    }
+    if (found && end <= next) {
+      range.setEnd(node, end - offset);
+      return range;
+    }
     offset = next;
   }
   return null;
 }
 
-function PdfPage({ document, number, scale, onVisible, quote }: { document: PDFDocumentProxy; number: number; scale: number; onVisible: (page: number) => void; quote?: { page: number; start: number; endPage: number; end: number } | null }) {
+function PdfPage({
+  document,
+  number,
+  scale,
+  onVisible,
+  quote,
+}: {
+  document: PDFDocumentProxy;
+  number: number;
+  scale: number;
+  onVisible: (page: number) => void;
+  quote?: { page: number; start: number; endPage: number; end: number } | null;
+}) {
   useLanguage();
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const textContainer = useRef<HTMLDivElement>(null);
-  const quotePage = quote?.page, quoteStart = quote?.start, quoteEndPage = quote?.endPage, quoteEnd = quote?.end;
+  const quotePage = quote?.page,
+    quoteStart = quote?.start,
+    quoteEndPage = quote?.endPage,
+    quoteEnd = quote?.end;
   const [visible, setVisible] = useState(false);
-  const [dimensions, setDimensions] = useState<{ width: number; height: number; totalScale: number }>();
+  const [dimensions, setDimensions] = useState<{
+    width: number;
+    height: number;
+    totalScale: number;
+  }>();
   const [textMessage, setTextMessage] = useState<string | null>(null);
   useEffect(() => {
     const element = container.current;
     if (!element) return;
-    const observer = new IntersectionObserver(([entry]) => { setVisible(entry.isIntersecting); if (entry.isIntersecting) onVisible(number); }, { rootMargin: '0px', threshold: 0 });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setVisible(entry.isIntersecting);
+        if (entry.isIntersecting) onVisible(number);
+      },
+      { rootMargin: '0px', threshold: 0 },
+    );
     observer.observe(element);
     return () => observer.disconnect();
   }, [number, onVisible]);
@@ -75,59 +136,153 @@ function PdfPage({ document, number, scale, onVisible, quote }: { document: PDFD
     let highlightedRange: Range | null = null;
     const textElement = textContainer.current;
     const canvasElement = canvas.current;
-    const selectedQuote = quotePage !== undefined && quoteStart !== undefined && quoteEndPage !== undefined && quoteEnd !== undefined ? { page: quotePage, start: quoteStart, endPage: quoteEndPage, end: quoteEnd } : null;
+    const selectedQuote =
+      quotePage !== undefined &&
+      quoteStart !== undefined &&
+      quoteEndPage !== undefined &&
+      quoteEnd !== undefined
+        ? { page: quotePage, start: quoteStart, endPage: quoteEndPage, end: quoteEnd }
+        : null;
     setTextMessage(null);
-    if (visible) document.getPage(number).then(page => {
-      if (cancelled || !canvas.current) return;
-      const viewport = page.getViewport({ scale });
-      const totalScale = viewport.scale * viewport.userUnit;
-      setDimensions({ width: viewport.width, height: viewport.height, totalScale });
-      if (textElement) {
-        try {
-          textTask = new TextLayer({ textContentSource: page.streamTextContent(), container: textElement, viewport });
-          const rotated = viewport.rotation % 180 === 90;
-          textElement.style.width = (rotated ? viewport.height : viewport.width) + 'px';
-          textElement.style.height = (rotated ? viewport.width : viewport.height) + 'px';
-          void textTask.render().then(() => {
-            if (!cancelled && !textTask?.textContentItemsStr.some(value => value.trim())) setTextMessage('No selectable text on this page.');
-            if (!cancelled && selectedQuote && number >= selectedQuote.page && number <= selectedQuote.endPage) {
-              const range = quoteRange(textElement, number === selectedQuote.page ? selectedQuote.start : 0, number === selectedQuote.endPage ? selectedQuote.end : textElement.textContent?.length ?? 0);
-              if (range) {
-                const highlights = (window.CSS as any)?.highlights;
-                const HighlightClass = (window as any).Highlight;
-                if (highlights && HighlightClass) {
-                  const highlight = highlights.get('reader-quote') ?? new HighlightClass();
-                  highlight.add(range); highlights.set('reader-quote', highlight); highlightedRange = range;
-                }
-                else { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range); }
-              }
+    if (visible)
+      document
+        .getPage(number)
+        .then((page) => {
+          if (cancelled || !canvas.current) return;
+          const viewport = page.getViewport({ scale });
+          const totalScale = viewport.scale * viewport.userUnit;
+          setDimensions({ width: viewport.width, height: viewport.height, totalScale });
+          if (textElement) {
+            try {
+              textTask = new TextLayer({
+                textContentSource: page.streamTextContent(),
+                container: textElement,
+                viewport,
+              });
+              const rotated = viewport.rotation % 180 === 90;
+              textElement.style.width = (rotated ? viewport.height : viewport.width) + 'px';
+              textElement.style.height = (rotated ? viewport.width : viewport.height) + 'px';
+              void textTask
+                .render()
+                .then(() => {
+                  if (!cancelled && !textTask?.textContentItemsStr.some((value) => value.trim()))
+                    setTextMessage('No selectable text on this page.');
+                  if (
+                    !cancelled &&
+                    selectedQuote &&
+                    number >= selectedQuote.page &&
+                    number <= selectedQuote.endPage
+                  ) {
+                    const range = quoteRange(
+                      textElement,
+                      number === selectedQuote.page ? selectedQuote.start : 0,
+                      number === selectedQuote.endPage
+                        ? selectedQuote.end
+                        : (textElement.textContent?.length ?? 0),
+                    );
+                    if (range) {
+                      const highlights = (window.CSS as any)?.highlights;
+                      const HighlightClass = (window as any).Highlight;
+                      if (highlights && HighlightClass) {
+                        const highlight = highlights.get('reader-quote') ?? new HighlightClass();
+                        highlight.add(range);
+                        highlights.set('reader-quote', highlight);
+                        highlightedRange = range;
+                      } else {
+                        const selection = window.getSelection();
+                        selection?.removeAllRanges();
+                        selection?.addRange(range);
+                      }
+                    }
+                  }
+                })
+                .catch(() => {
+                  if (!cancelled) setTextMessage('Text could not be loaded for this page.');
+                });
+            } catch {
+              if (!cancelled) setTextMessage('Text could not be loaded for this page.');
             }
-          }).catch(() => { if (!cancelled) setTextMessage('Text could not be loaded for this page.'); });
-        } catch { if (!cancelled) setTextMessage('Text could not be loaded for this page.'); }
+          }
+          const context = canvas.current.getContext('2d');
+          if (!context) return;
+          canvas.current.height = viewport.height;
+          canvas.current.width = viewport.width;
+          task = page.render({ canvas: canvas.current, canvasContext: context, viewport });
+          return (task as ReturnType<typeof page.render>).promise.catch(() => {});
+        })
+        .catch(() => {});
+    return () => {
+      cancelled = true;
+      task?.cancel();
+      textTask?.cancel();
+      if (highlightedRange)
+        (window.CSS as any)?.highlights?.get('reader-quote')?.delete(highlightedRange);
+      textElement?.replaceChildren();
+      if (canvasElement) {
+        canvasElement.width = 0;
+        canvasElement.height = 0;
       }
-      const context = canvas.current.getContext('2d');
-      if (!context) return;
-      canvas.current.height = viewport.height;
-      canvas.current.width = viewport.width;
-      task = page.render({ canvas: canvas.current, canvasContext: context, viewport });
-      return (task as ReturnType<typeof page.render>).promise.catch(() => {});
-    }).catch(() => {});
-    return () => { cancelled = true; task?.cancel(); textTask?.cancel(); if (highlightedRange) (window.CSS as any)?.highlights?.get('reader-quote')?.delete(highlightedRange); textElement?.replaceChildren(); if (canvasElement) { canvasElement.width = 0; canvasElement.height = 0; } };
+    };
   }, [document, number, scale, visible, quotePage, quoteStart, quoteEndPage, quoteEnd]);
-  return <div ref={container} id={'pdf-page-' + number} data-reader-page={number} role="region" style={{ minHeight: 700, overflowX: 'auto', textAlign: 'center' }} aria-label={translate('Page') + ' ' + number}>
-    <div style={{ display: 'inline-block', position: 'relative', width: dimensions?.width, height: dimensions?.height, '--total-scale-factor': dimensions?.totalScale ?? scale, '--scale-round-x': '1px', '--scale-round-y': '1px' } as React.CSSProperties}>
-      <canvas ref={canvas} aria-hidden="true" style={{ display: 'block', maxWidth: 'none', height: 'auto' }} />
-      <div ref={textContainer} className="reader-pdf-text" />
+  return (
+    <div
+      ref={container}
+      id={'pdf-page-' + number}
+      data-reader-page={number}
+      role="region"
+      style={{ minHeight: 700, overflowX: 'auto', textAlign: 'center' }}
+      aria-label={translate('Page') + ' ' + number}
+    >
+      <div
+        style={
+          {
+            display: 'inline-block',
+            position: 'relative',
+            width: dimensions?.width,
+            height: dimensions?.height,
+            '--total-scale-factor': dimensions?.totalScale ?? scale,
+            '--scale-round-x': '1px',
+            '--scale-round-y': '1px',
+          } as React.CSSProperties
+        }
+      >
+        <canvas
+          ref={canvas}
+          aria-hidden="true"
+          style={{ display: 'block', maxWidth: 'none', height: 'auto' }}
+        />
+        <div ref={textContainer} className="reader-pdf-text" />
+      </div>
+      {textMessage && <span className="reader-pdf-visually-hidden">{translate(textMessage)}</span>}
     </div>
-    {textMessage && <span className="reader-pdf-visually-hidden">{translate(textMessage)}</span>}
-  </div>;
+  );
 }
 
-export default function PdfViewer({ data, initialPage, targetPage, quoteLocation, onPage }: { data: ArrayBuffer; initialPage: number; targetPage: { page: number } | null; quoteLocation?: string | null; onPage: (page: number, total: number) => void }) {
+export default function PdfViewer({
+  data,
+  initialPage,
+  targetPage,
+  quoteLocation,
+  onPage,
+}: {
+  data: ArrayBuffer;
+  initialPage: number;
+  targetPage: { page: number } | null;
+  quoteLocation?: string | null;
+  onPage: (page: number, total: number) => void;
+}) {
   useLanguage();
   const match = /^pdf:(\d+):(\d+):(\d+)(?::(\d+))?$/.exec(quoteLocation ?? '');
-  const quote = match ? { page: Number(match[1]), start: Number(match[2]), endPage: Number(match[4] === undefined ? match[1] : match[3]), end: Number(match[4] ?? match[3]) } : null;
-  initialPage = quote && quote.page > 0 && Number.isSafeInteger(quote.page) ? quote.page : initialPage;
+  const quote = match
+    ? {
+        page: Number(match[1]),
+        start: Number(match[2]),
+        endPage: Number(match[4] === undefined ? match[1] : match[3]),
+        end: Number(match[4] ?? match[3]),
+      }
+    : null;
+  initialPage =
+    quote && quote.page > 0 && Number.isSafeInteger(quote.page) ? quote.page : initialPage;
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState(false);
   const [page, setPage] = useState(initialPage);
@@ -144,8 +299,11 @@ export default function PdfViewer({ data, initialPage, targetPage, quoteLocation
     const wheel = (event: WheelEvent) => {
       if (!event.ctrlKey || !event.deltaY) return;
       event.preventDefault();
-      setScale(current => {
-        const value = Math.round(Math.max(0.5, Math.min(3, current + (event.deltaY < 0 ? 0.25 : -0.25))) * 100) / 100;
+      setScale((current) => {
+        const value =
+          Math.round(
+            Math.max(0.5, Math.min(3, current + (event.deltaY < 0 ? 0.25 : -0.25))) * 100,
+          ) / 100;
         writeSetting('reader-pdf-scale', String(value));
         return value;
       });
@@ -162,28 +320,69 @@ export default function PdfViewer({ data, initialPage, targetPage, quoteLocation
     let live = true;
     setError(false);
     const task = getDocument({ data: data.slice(0), enableXfa: false });
-    task.promise.then(value => { if (live) { setPage(Math.max(1, Math.min(initialPage, value.numPages))); setDoc(value); } }).catch(() => { if (live) setError(true); });
-    return () => { live = false; void task.destroy(); };
+    task.promise
+      .then((value) => {
+        if (live) {
+          setPage(Math.max(1, Math.min(initialPage, value.numPages)));
+          setDoc(value);
+        }
+      })
+      .catch(() => {
+        if (live) setError(true);
+      });
+    return () => {
+      live = false;
+      void task.destroy();
+    };
   }, [data, initialPage]);
-  useEffect(() => { setPageInput(String(page)); setPageError(false); }, [page]);
+  useEffect(() => {
+    setPageInput(String(page));
+    setPageError(false);
+  }, [page]);
   useEffect(() => {
     let live = true;
     const requests = outlineRequest;
     setOutline([]);
     if (doc && typeof doc.getOutline === 'function') {
-      doc.getOutline().then(items => { if (live) setOutline((items ?? []) as OutlineItem[]); }).catch(() => { if (live) setOutline([]); });
+      doc
+        .getOutline()
+        .then((items) => {
+          if (live) setOutline((items ?? []) as OutlineItem[]);
+        })
+        .catch(() => {
+          if (live) setOutline([]);
+        });
     }
-    return () => { live = false; requests.current++; };
+    return () => {
+      live = false;
+      requests.current++;
+    };
   }, [doc]);
   const reader = useRef<HTMLElement>(null);
-  const visible = React.useCallback((n: number) => {
-    if (!doc) return;
-    if (!scrollRef.current) { if (n === pageRef.current) onPage(n, doc.numPages); return; }
-    const pages = Array.from(reader.current?.querySelectorAll<HTMLElement>('[data-reader-page]') ?? []);
-    const candidates = pages.map(element => ({ element, rect: element.getBoundingClientRect() })).filter(({ rect }) => rect.bottom > 0 && rect.top < window.innerHeight);
-    const top = candidates.filter(({ rect }) => rect.top <= 0).sort((a, b) => b.rect.top - a.rect.top)[0] ?? candidates.sort((a, b) => a.rect.top - b.rect.top)[0];
-    if (top) { const selected = Number(top.element.dataset.readerPage); setPage(selected); onPage(selected, doc.numPages); }
-  }, [doc, onPage]);
+  const visible = React.useCallback(
+    (n: number) => {
+      if (!doc) return;
+      if (!scrollRef.current) {
+        if (n === pageRef.current) onPage(n, doc.numPages);
+        return;
+      }
+      const pages = Array.from(
+        reader.current?.querySelectorAll<HTMLElement>('[data-reader-page]') ?? [],
+      );
+      const candidates = pages
+        .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+        .filter(({ rect }) => rect.bottom > 0 && rect.top < window.innerHeight);
+      const top =
+        candidates.filter(({ rect }) => rect.top <= 0).sort((a, b) => b.rect.top - a.rect.top)[0] ??
+        candidates.sort((a, b) => a.rect.top - b.rect.top)[0];
+      if (top) {
+        const selected = Number(top.element.dataset.readerPage);
+        setPage(selected);
+        onPage(selected, doc.numPages);
+      }
+    },
+    [doc, onPage],
+  );
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const visiblePage = useRef(page);
@@ -191,48 +390,194 @@ export default function PdfViewer({ data, initialPage, targetPage, quoteLocation
   const scheduleVisible = React.useCallback((number: number) => {
     visiblePage.current = number;
     if (frame.current !== null) return;
-    frame.current = requestAnimationFrame(() => { frame.current = null; visibleRef.current(visiblePage.current); });
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null;
+      visibleRef.current(visiblePage.current);
+    });
   }, []);
   useEffect(() => {
     if (!scroll || !doc) return;
     const update = () => scheduleVisible(pageRef.current);
     window.addEventListener('scroll', update, { passive: true, capture: true });
-    return () => { window.removeEventListener('scroll', update, true); };
+    return () => {
+      window.removeEventListener('scroll', update, true);
+    };
   }, [scroll, doc, scheduleVisible]);
-  useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
-  useEffect(() => { if (doc && scroll) document.getElementById(`pdf-page-${Math.min(pageRef.current, doc.numPages)}`)?.scrollIntoView(); }, [doc, scroll]);
-  useEffect(() => { if (doc && targetPage != null) { outlineRequest.current++; const next = Math.max(1, Math.min(doc.numPages, targetPage.page)); setPage(next); onPage(next, doc.numPages); if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView(); } }, [doc, targetPage, onPage]);
-  if (error) return <p role="alert">{translate("Could not open this PDF.")}</p>;
-  if (!doc) return <p>{translate("Opening PDF…")}</p>;
-  const go = (n: number) => { outlineRequest.current++; const next = Math.max(1, Math.min(doc.numPages, n)); setPage(next); onPage(next, doc.numPages); if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView(); };
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (doc && scroll)
+      document
+        .getElementById(`pdf-page-${Math.min(pageRef.current, doc.numPages)}`)
+        ?.scrollIntoView();
+  }, [doc, scroll]);
+  useEffect(() => {
+    if (doc && targetPage != null) {
+      outlineRequest.current++;
+      const next = Math.max(1, Math.min(doc.numPages, targetPage.page));
+      setPage(next);
+      onPage(next, doc.numPages);
+      if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView();
+    }
+  }, [doc, targetPage, onPage]);
+  if (error) return <p role="alert">{translate('Could not open this PDF.')}</p>;
+  if (!doc) return <p>{translate('Opening PDF…')}</p>;
+  const go = (n: number) => {
+    outlineRequest.current++;
+    const next = Math.max(1, Math.min(doc.numPages, n));
+    setPage(next);
+    onPage(next, doc.numPages);
+    if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView();
+  };
   const navigateOutline = async (destination: string | unknown[]) => {
     const request = ++outlineRequest.current;
     setOutlineError(false);
     try {
-      const resolved = typeof destination === 'string' ? await doc.getDestination(destination) : destination;
+      const resolved =
+        typeof destination === 'string' ? await doc.getDestination(destination) : destination;
       const reference = resolved?.[0];
       let index: number;
       if (typeof reference === 'number') index = reference;
-      else if (reference && typeof reference === 'object' && 'num' in reference && 'gen' in reference && Number.isInteger(reference.num) && Number.isInteger(reference.gen))
-        index = await doc.getPageIndex(reference as Parameters<PDFDocumentProxy['getPageIndex']>[0]);
+      else if (
+        reference &&
+        typeof reference === 'object' &&
+        'num' in reference &&
+        'gen' in reference &&
+        Number.isInteger(reference.num) &&
+        Number.isInteger(reference.gen)
+      )
+        index = await doc.getPageIndex(
+          reference as Parameters<PDFDocumentProxy['getPageIndex']>[0],
+        );
       else throw new Error('Invalid destination');
-      if (!Number.isInteger(index) || index < 0 || index >= doc.numPages) throw new Error('Invalid destination');
+      if (!Number.isInteger(index) || index < 0 || index >= doc.numPages)
+        throw new Error('Invalid destination');
       if (request === outlineRequest.current) go(index + 1);
-    } catch { if (request === outlineRequest.current) setOutlineError(true); }
+    } catch {
+      if (request === outlineRequest.current) setOutlineError(true);
+    }
   };
-  const updateScale = (next: number) => { const value = Math.round(Math.max(0.5, Math.min(3, next)) * 100) / 100; setScale(value); writeSetting('reader-pdf-scale', String(value)); };
-  return <section ref={reader} className="reader-pdf">
-    <style>{textLayerStyles}</style>
-    <div className="reader-viewer-toolbar"><Checkbox checked={scroll} onChange={e => { setScroll(e.target.checked); writeSetting('reader-scroll', String(e.target.checked)); }} >{translate("Scroll through pages")}</Checkbox>
-    <div><Button onClick={() => go(page - 1)} disabled={page <= 1}>{translate("Previous")}</Button> <span>{translate("Page")} {page} {translate('of')} {doc.numPages}</span> <Button onClick={() => go(page + 1)} disabled={page >= doc.numPages}>{translate("Next")}</Button></div>
-    <form noValidate onSubmit={event => { event.preventDefault(); const value = Number(pageInput); if (!pageInput.trim() || !Number.isInteger(value) || value < 1 || value > doc.numPages) { setPageError(true); return; } setPageError(false); go(value); }}>
-      <label>{translate("Page number")} <Input type="number" min={1} max={doc.numPages} step={1} value={pageInput} aria-invalid={pageError} onChange={event => { setPageInput(event.target.value); setPageError(false); }} /></label>
-      <Button htmlType="submit">{translate("Go to page")}</Button>
-      {pageError && <span role="alert">{translate("Enter a page between 1 and")} {doc.numPages}.</span>}
-    </form>
-    <div><Button aria-label={translate("Zoom out")} disabled={scale <= 0.5} onClick={() => updateScale(scale - 0.25)}>−</Button> <span>{Math.round(scale * 100)}%</span> <Button aria-label={translate("Zoom in")} disabled={scale >= 3} onClick={() => updateScale(scale + 0.25)}>+</Button></div>
-    {outline.length > 0 && <details><summary>{translate("Contents")}</summary><OutlineItems items={outline} onNavigate={navigateOutline} />{outlineError && <p role="alert">{translate("Could not open this section.")}</p>}</details>}
-    </div>
-    <div className="reader-pdf-pages">{scroll ? Array.from({ length: doc.numPages }, (_, i) => <PdfPage key={i} document={doc} number={i + 1} scale={scale} onVisible={scheduleVisible} quote={quote} />) : <PdfPage key={page} document={doc} number={page} scale={scale} onVisible={scheduleVisible} quote={quote} />}</div>
-  </section>;
+  const updateScale = (next: number) => {
+    const value = Math.round(Math.max(0.5, Math.min(3, next)) * 100) / 100;
+    setScale(value);
+    writeSetting('reader-pdf-scale', String(value));
+  };
+  return (
+    <section ref={reader} className="reader-pdf">
+      <style>{textLayerStyles}</style>
+      <div className="reader-viewer-toolbar">
+        <Checkbox
+          checked={scroll}
+          onChange={(e) => {
+            setScroll(e.target.checked);
+            writeSetting('reader-scroll', String(e.target.checked));
+          }}
+        >
+          {translate('Scroll through pages')}
+        </Checkbox>
+        <div>
+          <Button onClick={() => go(page - 1)} disabled={page <= 1}>
+            {translate('Previous')}
+          </Button>{' '}
+          <span>
+            {translate('Page')} {page} {translate('of')} {doc.numPages}
+          </span>{' '}
+          <Button onClick={() => go(page + 1)} disabled={page >= doc.numPages}>
+            {translate('Next')}
+          </Button>
+        </div>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = Number(pageInput);
+            if (
+              !pageInput.trim() ||
+              !Number.isInteger(value) ||
+              value < 1 ||
+              value > doc.numPages
+            ) {
+              setPageError(true);
+              return;
+            }
+            setPageError(false);
+            go(value);
+          }}
+        >
+          <label>
+            {translate('Page number')}{' '}
+            <Input
+              type="number"
+              min={1}
+              max={doc.numPages}
+              step={1}
+              value={pageInput}
+              aria-invalid={pageError}
+              onChange={(event) => {
+                setPageInput(event.target.value);
+                setPageError(false);
+              }}
+            />
+          </label>
+          <Button htmlType="submit">{translate('Go to page')}</Button>
+          {pageError && (
+            <span role="alert">
+              {translate('Enter a page between 1 and')} {doc.numPages}.
+            </span>
+          )}
+        </form>
+        <div>
+          <Button
+            aria-label={translate('Zoom out')}
+            disabled={scale <= 0.5}
+            onClick={() => updateScale(scale - 0.25)}
+          >
+            −
+          </Button>{' '}
+          <span>{Math.round(scale * 100)}%</span>{' '}
+          <Button
+            aria-label={translate('Zoom in')}
+            disabled={scale >= 3}
+            onClick={() => updateScale(scale + 0.25)}
+          >
+            +
+          </Button>
+        </div>
+        {outline.length > 0 && (
+          <details>
+            <summary>{translate('Contents')}</summary>
+            <OutlineItems items={outline} onNavigate={navigateOutline} />
+            {outlineError && <p role="alert">{translate('Could not open this section.')}</p>}
+          </details>
+        )}
+      </div>
+      <div className="reader-pdf-pages">
+        {scroll ? (
+          Array.from({ length: doc.numPages }, (_, i) => (
+            <PdfPage
+              key={i}
+              document={doc}
+              number={i + 1}
+              scale={scale}
+              onVisible={scheduleVisible}
+              quote={quote}
+            />
+          ))
+        ) : (
+          <PdfPage
+            key={page}
+            document={doc}
+            number={page}
+            scale={scale}
+            onVisible={scheduleVisible}
+            quote={quote}
+          />
+        )}
+      </div>
+    </section>
+  );
 }

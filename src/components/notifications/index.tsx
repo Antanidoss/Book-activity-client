@@ -48,7 +48,10 @@ const Notifications: React.FC = () => {
     const disconnect = signalRUtil.connectToUserNotificationHub((data: SignalRNotification) => {
       if (!active) return;
       setAttempt((value) => value + 1);
-      notification.open({ message: translate('New activity'), description: translateNotification(data.MessageNotification) });
+      notification.open({
+        message: translate('New activity'),
+        description: translateNotification(data.MessageNotification),
+      });
     });
     return () => {
       active = false;
@@ -104,12 +107,14 @@ const Notifications: React.FC = () => {
   const content = loading ? (
     <Spin />
   ) : error ? (
-    <div>{translate("Could not load notifications.")}{' '}
-      <Button onClick={() => setAttempt((value) => value + 1)}>{translate("Try again")}</Button>
+    <div>
+      {translate('Could not load notifications.')}{' '}
+      <Button onClick={() => setAttempt((value) => value + 1)}>{translate('Try again')}</Button>
     </div>
   ) : notifications.length ? (
     <>
-      <Pagination hideOnSinglePage
+      <Pagination
+        hideOnSinglePage
         current={page}
         pageSize={20}
         total={totalCount}
@@ -126,7 +131,7 @@ const Notifications: React.FC = () => {
             actions={[
               <Button
                 key="close"
-                aria-label={translate("Remove notification")}
+                aria-label={translate('Remove notification')}
                 type="text"
                 size="small"
                 icon={<CloseOutlined />}
@@ -138,11 +143,20 @@ const Notifications: React.FC = () => {
               avatar={
                 item.fromUser ? (
                   <Link to={`/profile?userId=${item.fromUser.id}`}>
-                    <Avatar src={item.fromUser.avatarDataBase64 ? `data:image/png;base64,${item.fromUser.avatarDataBase64}` : undefined} icon={<UserOutlined />} />
+                    <Avatar
+                      src={
+                        item.fromUser.avatarDataBase64
+                          ? `data:image/png;base64,${item.fromUser.avatarDataBase64}`
+                          : undefined
+                      }
+                      icon={<UserOutlined />}
+                    />
                   </Link>
-                ) : <Avatar icon={<UserOutlined />} />
+                ) : (
+                  <Avatar icon={<UserOutlined />} />
+                )
               }
-              title={<Typography.Text strong>{translate("Reader update")}</Typography.Text>}
+              title={<Typography.Text strong>{translate('Reader update')}</Typography.Text>}
               description={translateNotification(item.description)}
             />
           </List.Item>
@@ -151,7 +165,7 @@ const Notifications: React.FC = () => {
     </>
   ) : (
     <div style={{ width: 320, padding: 12 }}>
-      <Empty description={translate("No notifications yet")} />
+      <Empty description={translate('No notifications yet')} />
     </div>
   );
 
@@ -163,7 +177,13 @@ const Notifications: React.FC = () => {
       styles={{ body: { padding: 8 } }}
     >
       <Badge count={totalCount} size="small">
-        <Button shape="round" size="large" type="text" aria-label={translate("Updates")} icon={<BellOutlined />} />
+        <Button
+          shape="round"
+          size="large"
+          type="text"
+          aria-label={translate('Updates')}
+          icon={<BellOutlined />}
+        />
       </Badge>
     </Popover>
   );

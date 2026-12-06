@@ -82,11 +82,18 @@ const BookFilter: React.FC = () => {
           type="primary"
           size="large"
           icon={<FilterOutlined />}
-        >{translate("Filter books")}
+        >
+          {translate('Filter books')}
         </Button>
       </Badge>
 
-      <CustomDrawer open={open} direction="right" onClose={onClose} size={600} title={translate("Book filters")}>
+      <CustomDrawer
+        open={open}
+        direction="right"
+        onClose={onClose}
+        size={600}
+        title={translate('Book filters')}
+      >
         <Form
           onFinish={onFinish}
           initialValues={{
@@ -98,22 +105,26 @@ const BookFilter: React.FC = () => {
         >
           <Space direction="vertical" size={20} style={{ width: '100%' }}>
             <div>
-              <Title level={3} style={{ marginTop: 0 }}>{translate("Tune the catalogue")}
+              <Title level={3} style={{ marginTop: 0 }}>
+                {translate('Tune the catalogue')}
               </Title>
-              <Paragraph>{translate("Search by title, author, category, or rating range to zero in on the books you want.")}
+              <Paragraph>
+                {translate(
+                  'Search by title, author, category, or rating range to zero in on the books you want.',
+                )}
               </Paragraph>
             </div>
 
             <Form.Item
-              label={translate("Book title or author")}
+              label={translate('Book title or author')}
               name={BOOK_FILTER_FIELD_NAMES.BOOK_TITLE}
               style={{ marginBottom: 0 }}
             >
-              <Search placeholder={translate("Enter title or author")} />
+              <Search placeholder={translate('Enter title or author')} />
             </Form.Item>
 
             <Form.Item
-              label={translate("Categories")}
+              label={translate('Categories')}
               name={BOOK_FILTER_FIELD_NAMES.CATEGORIES}
               style={{ marginBottom: 0 }}
             >
@@ -121,17 +132,20 @@ const BookFilter: React.FC = () => {
             </Form.Item>
 
             <div>
-              <Title level={5}>{translate("Rating")}</Title>
+              <Title level={5}>{translate('Rating')}</Title>
             </div>
 
             <Row gutter={16}>
               <Col xs={12}>
-                <Form.Item label={translate("From")} name={BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_FROM}>
+                <Form.Item
+                  label={translate('From')}
+                  name={BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_FROM}
+                >
                   <InputNumber min={0} max={5} style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
               <Col xs={12}>
-                <Form.Item label={translate("To")} name={BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_TO}>
+                <Form.Item label={translate('To')} name={BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_TO}>
                   <InputNumber min={0} max={5} style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
@@ -139,7 +153,8 @@ const BookFilter: React.FC = () => {
 
             <Row gutter={12}>
               <Col xs={12}>
-                <Button type="primary" htmlType="submit" shape="round" block size="large">{translate("Search")}
+                <Button type="primary" htmlType="submit" shape="round" block size="large">
+                  {translate('Search')}
                 </Button>
               </Col>
               <Col xs={12}>
@@ -150,7 +165,8 @@ const BookFilter: React.FC = () => {
                   onClick={onClearFilter}
                   block
                   size="large"
-                >{translate("Clear")}
+                >
+                  {translate('Clear')}
                 </Button>
               </Col>
             </Row>

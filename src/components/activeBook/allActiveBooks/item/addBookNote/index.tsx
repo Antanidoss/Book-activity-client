@@ -7,13 +7,13 @@ import { ADD_BOOK_NOTE_FIELD_NAMES } from './constants';
 
 const { Paragraph } = Typography;
 
-const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQuote?: boolean; initialText?: string; location?: { quoteFileVersion: string; quoteLocation: string } }> = ({
-  activeBookId,
-  trigger,
-  publicQuote = false,
-  initialText,
-  location,
-}) => {
+const AddBookNote: React.FC<{
+  activeBookId: string;
+  trigger: ReactNode;
+  publicQuote?: boolean;
+  initialText?: string;
+  location?: { quoteFileVersion: string; quoteLocation: string };
+}> = ({ activeBookId, trigger, publicQuote = false, initialText, location }) => {
   useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
@@ -40,21 +40,38 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
     setAddNoteButtonLoading(true);
     try {
       let value: { note: string };
-      try { value = await form.validateFields(); } catch { return; }
+      try {
+        value = await form.validateFields();
+      } catch {
+        return;
+      }
       if (version !== dialogVersion.current) return;
-      const result = await bookNoteApi.addBookNote(activeBookId, value.note, publicQuote, savedLocation);
+      const result = await bookNoteApi.addBookNote(
+        activeBookId,
+        value.note,
+        publicQuote,
+        savedLocation,
+      );
       if (version !== dialogVersion.current) return;
       if (result.status >= 200 && result.status < 300 && result.data?.success !== false) {
         if (form.getFieldValue('note') === value.note) {
           setIsModalVisible(false);
           form.resetFields();
         }
-        message.success(translate(publicQuote ? 'Quote published' : 'Book note has been successfully added'), 6);
+        message.success(
+          translate(publicQuote ? 'Quote published' : 'Book note has been successfully added'),
+          6,
+        );
       } else {
-        message.error(translate("Failed to add note. Try again"), 6);
+        message.error(translate('Failed to add note. Try again'), 6);
       }
-    } catch { if (version === dialogVersion.current) message.error(translate("Failed to add note. Try again"), 6); }
-    finally { saving.current = false; setAddNoteButtonLoading(false); }
+    } catch {
+      if (version === dialogVersion.current)
+        message.error(translate('Failed to add note. Try again'), 6);
+    } finally {
+      saving.current = false;
+      setAddNoteButtonLoading(false);
+    }
   };
 
   return (
@@ -62,7 +79,7 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
       <span onClick={showModal}>{trigger}</span>
 
       <Modal
-        title={publicQuote ? translate("Publish a quote") : translate("Add book note")}
+        title={publicQuote ? translate('Publish a quote') : translate('Add book note')}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={[
@@ -73,20 +90,23 @@ const AddBookNote: React.FC<{ activeBookId: string; trigger: ReactNode; publicQu
             loading={addNoteButtonLoading}
             onClick={() => void handleSubmit()}
           >
-            {publicQuote ? translate("Publish") : translate("Submit")}
+            {publicQuote ? translate('Publish') : translate('Submit')}
           </Button>,
-          <Button key="back" onClick={handleCancel}>{translate("Cancel")}
+          <Button key="back" onClick={handleCancel}>
+            {translate('Cancel')}
           </Button>,
         ]}
       >
-        <Form
-          id="addBookNoteForm"
-          form={form}
-        >
+        <Form id="addBookNoteForm" form={form}>
           <Paragraph>
-            {publicQuote ? translate("This quote will be visible to other users.") : translate("Add book note")}
+            {publicQuote
+              ? translate('This quote will be visible to other users.')
+              : translate('Add book note')}
           </Paragraph>
-          <Form.Item label={publicQuote ? translate("Quote") : translate("Note")} name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}>
+          <Form.Item
+            label={publicQuote ? translate('Quote') : translate('Note')}
+            name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}
+          >
             <TextArea
               readOnly={publicQuote}
               style={{

@@ -4,15 +4,29 @@ import JSZip from 'jszip';
 import { addLegacyMarkers, protectChapter, validateArchive } from './epubAdapter';
 
 test('rejects paths that escape the EPUB archive', async () => {
-  const zip = new JSZip(); zip.file('../outside.xhtml', 'x');
-  await expect(validateArchive(await zip.generateAsync({ type: 'arraybuffer' }))).rejects.toThrow('Invalid EPUB path');
+  const zip = new JSZip();
+  zip.file('../outside.xhtml', 'x');
+  await expect(validateArchive(await zip.generateAsync({ type: 'arraybuffer' }))).rejects.toThrow(
+    'Invalid EPUB path',
+  );
 });
 test('removes remote resources and active content before EPUB.js parses the archive', async () => {
   const zip = new JSZip();
-  zip.file('chapter.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml"><head><style>@import "https://evil.test/a.css"; p {background:url(https://evil.test/x);color:red} @font-face {font-family:Book;src:url(../font.woff2)}</style></head><body><script>evil()</script><img src="https://evil.test/i"/><img src="image.png"/><a href="&#x68;ttps://evil.test">bad</a><p style="background:url(https://evil.test/x);color:blue">text</p></body></html>');
-  zip.file('book.css', '@import "other.css"; @import "https://evil.test/a.css"; p{background:url(https://evil.test/a);color:red} @font-face{font-family:Book;src:url(font.woff2)}');
-  zip.file('art.svg', '<svg xmlns="http://www.w3.org/2000/svg"><defs><path id="p" d="M0 0"/></defs><use href="#p"/></svg>');
-  const cleaned = await JSZip.loadAsync(await validateArchive(await zip.generateAsync({type:'arraybuffer'})));
+  zip.file(
+    'chapter.xhtml',
+    '<html xmlns="http://www.w3.org/1999/xhtml"><head><style>@import "https://evil.test/a.css"; p {background:url(https://evil.test/x);color:red} @font-face {font-family:Book;src:url(../font.woff2)}</style></head><body><script>evil()</script><img src="https://evil.test/i"/><img src="image.png"/><a href="&#x68;ttps://evil.test">bad</a><p style="background:url(https://evil.test/x);color:blue">text</p></body></html>',
+  );
+  zip.file(
+    'book.css',
+    '@import "other.css"; @import "https://evil.test/a.css"; p{background:url(https://evil.test/a);color:red} @font-face{font-family:Book;src:url(font.woff2)}',
+  );
+  zip.file(
+    'art.svg',
+    '<svg xmlns="http://www.w3.org/2000/svg"><defs><path id="p" d="M0 0"/></defs><use href="#p"/></svg>',
+  );
+  const cleaned = await JSZip.loadAsync(
+    await validateArchive(await zip.generateAsync({ type: 'arraybuffer' })),
+  );
   const chapter = await cleaned.file('chapter.xhtml')!.async('string');
   const css = await cleaned.file('book.css')!.async('string');
   expect(chapter).not.toMatch(/evil\.test|<script|evil\(\)/);
@@ -27,25 +41,39 @@ test('removes remote resources and active content before EPUB.js parses the arch
 });
 test('removes escaped CSS URLs, external SVG links and browser navigation', async () => {
   const zip = new JSZip();
-  zip.file('a.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink"><head><base href="https://evil.test/"/><meta http-equiv="refresh" content="0;url=https://evil.test"/><style>p{background:u\\72l(https://evil.test/a);color:green}</style></head><body><svg xmlns="http://www.w3.org/2000/svg"><image xlink:href="https://evil.test/x"/></svg><img srcset="https://evil.test/a 2x" src="picture.png"/></body></html>');
-  const cleaned = await JSZip.loadAsync(await validateArchive(await zip.generateAsync({ type: 'arraybuffer' })));
+  zip.file(
+    'a.xhtml',
+    '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink"><head><base href="https://evil.test/"/><meta http-equiv="refresh" content="0;url=https://evil.test"/><style>p{background:u\\72l(https://evil.test/a);color:green}</style></head><body><svg xmlns="http://www.w3.org/2000/svg"><image xlink:href="https://evil.test/x"/></svg><img srcset="https://evil.test/a 2x" src="picture.png"/></body></html>',
+  );
+  const cleaned = await JSZip.loadAsync(
+    await validateArchive(await zip.generateAsync({ type: 'arraybuffer' })),
+  );
   const chapter = await cleaned.file('a.xhtml')!.async('string');
   expect(chapter).not.toMatch(/evil\.test|srcset|<base|http-equiv="refresh"/);
   expect(chapter).toContain('data-reader-resource-src="picture.png"');
   expect(chapter).toContain('color:green');
 });
 test('places old paragraph markers before text through nested blocks and breaks', () => {
-  const doc = new DOMParser().parseFromString('<html xmlns="http://www.w3.org/1999/xhtml"><head/><body><p>one<br/>two</p><div><p><b>three</b></p></div></body></html>', 'application/xhtml+xml');
+  const doc = new DOMParser().parseFromString(
+    '<html xmlns="http://www.w3.org/1999/xhtml"><head/><body><p>one<br/>two</p><div><p><b>three</b></p></div></body></html>',
+    'application/xhtml+xml',
+  );
   addLegacyMarkers(doc, 2, 'abc');
   expect(doc.getElementById('reader-abc-2-0')?.nextSibling?.textContent).toBe('one');
   expect(doc.getElementById('reader-abc-2-1')?.nextSibling?.textContent).toBe('two');
   expect(doc.getElementById('reader-abc-2-2')?.nextSibling?.textContent).toBe('three');
 });
 test('installs CSP as first head element and strips external anchors and refresh', () => {
-  const result = protectChapter('<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="refresh" content="0;url=https://evil.test"/></head><body><a href="https://evil.test">bad</a><a href="#inside">inside</a></body></html>');
+  const result = protectChapter(
+    '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="refresh" content="0;url=https://evil.test"/></head><body><a href="https://evil.test">bad</a><a href="#inside">inside</a></body></html>',
+  );
   const doc = new DOMParser().parseFromString(result, 'application/xhtml+xml');
-  expect(doc.querySelector('head')?.firstElementChild?.getAttribute('http-equiv')).toBe('Content-Security-Policy');
-  expect(doc.querySelector('head')?.firstElementChild?.getAttribute('content')).toContain("connect-src 'none'");
+  expect(doc.querySelector('head')?.firstElementChild?.getAttribute('http-equiv')).toBe(
+    'Content-Security-Policy',
+  );
+  expect(doc.querySelector('head')?.firstElementChild?.getAttribute('content')).toContain(
+    "connect-src 'none'",
+  );
   expect(doc.querySelector('a')?.hasAttribute('href')).toBe(false);
   expect(doc.querySelectorAll('a')[1].getAttribute('href')).toBe('#inside');
   expect(doc.querySelectorAll('meta')).toHaveLength(1);
@@ -53,8 +81,13 @@ test('installs CSP as first head element and strips external anchors and refresh
 
 test('accepts XHTML chapters with an html extension and preserves sanitization', async () => {
   const zip = new JSZip();
-  zip.file('chapter.html', '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"></meta><link rel="stylesheet" href="book.css"></link></head><body><p>Readable</p><script>evil()</script><img src="https://evil.test/a"/></body></html>');
-  const cleaned = await JSZip.loadAsync(await validateArchive(await zip.generateAsync({ type: 'arraybuffer' })));
+  zip.file(
+    'chapter.html',
+    '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"></meta><link rel="stylesheet" href="book.css"></link></head><body><p>Readable</p><script>evil()</script><img src="https://evil.test/a"/></body></html>',
+  );
+  const cleaned = await JSZip.loadAsync(
+    await validateArchive(await zip.generateAsync({ type: 'arraybuffer' })),
+  );
   const chapter = await cleaned.file('chapter.html')!.async('string');
   expect(chapter).toContain('Readable');
   expect(chapter).not.toMatch(/evil|<script/);

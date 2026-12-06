@@ -112,51 +112,57 @@ const AllBooks: React.FC = () => {
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
       <div className="page-card" style={{ padding: 28 }}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>{translate("Explore the library")}
+        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
+          {translate('Explore the library')}
         </Title>
-        <Paragraph style={{ marginBottom: 0 }}>{translate("Find your next book, narrow the catalogue with filters, and jump straight into details.")}
+        <Paragraph style={{ marginBottom: 0 }}>
+          {translate(
+            'Find your next book, narrow the catalogue with filters, and jump straight into details.',
+          )}
         </Paragraph>
       </div>
 
       <Input.Search
-        aria-label={translate("Search books by title or author")}
-        placeholder={translate("Search books by title or author")}
+        aria-label={translate('Search books by title or author')}
+        placeholder={translate('Search books by title or author')}
         defaultValue={bookFilter.bookTitle ?? undefined}
         key={bookFilter.bookTitle ?? ''}
         onSearch={(bookTitle) =>
           dispatch(updateBookFilter({ ...bookFilter, bookTitle: bookTitle || undefined }))
         }
         allowClear
-        enterButton={translate("Search")}
+        enterButton={translate('Search')}
       />
       <BookFilter />
       {!isBookDefaultFilter(bookFilter) && (
-        <Button onClick={() => dispatch(clearBookFilter())}>{translate("Clear filters")}</Button>
+        <Button onClick={() => dispatch(clearBookFilter())}>{translate('Clear filters')}</Button>
       )}
 
       {loading ? (
         <CustomSpin loading />
       ) : error ? (
-        <Empty description={translate("Could not load books.")}>
-          <Button onClick={() => setAttempt(attempt + 1)}>{translate("Try again")}</Button>
+        <Empty description={translate('Could not load books.')}>
+          <Button onClick={() => setAttempt(attempt + 1)}>{translate('Try again')}</Button>
         </Empty>
       ) : books?.length ? (
         <>
-          <div className={styles.shelf}>
-            {books?.map((b) => <BookOfList key={b.id} {...b} />)}
-          </div>
+          <div className={styles.shelf}>{books?.map((b) => <BookOfList key={b.id} {...b} />)}</div>
 
           <BookPagination />
         </>
       ) : (
         <Empty
           description={
-            isBookDefaultFilter(bookFilter) ? translate("No books available") : translate("No books match your filters")
+            isBookDefaultFilter(bookFilter)
+              ? translate('No books available')
+              : translate('No books match your filters')
           }
           image={React.createElement(FrownOutlined)}
         >
           {!isBookDefaultFilter(bookFilter) && (
-            <Button onClick={() => dispatch(clearBookFilter())}>{translate("Clear filters")}</Button>
+            <Button onClick={() => dispatch(clearBookFilter())}>
+              {translate('Clear filters')}
+            </Button>
           )}
         </Empty>
       )}

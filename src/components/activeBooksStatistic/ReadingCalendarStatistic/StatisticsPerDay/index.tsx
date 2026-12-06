@@ -42,18 +42,21 @@ const StatisticsPerDay: React.FC<{
   }, [props.show, props.day, props.userId]);
 
   const statistics =
-    activeBookStatisticsByDay !== undefined && activeBookStatisticsByDay.some(statistics => (statistics.progress ?? 0) > 0)
-      ? activeBookStatisticsByDay.filter(statistics => (statistics.progress ?? 0) > 0).map((statistics) => {
-          return (
-            <Col
-              key={statistics.bookId}
-              style={{ fontSize: '15px', textAlign: 'center', marginBottom: '25px' }}
-            >
-              <Link to={`/book?bookId=${statistics.bookId}`}>{statistics.bookTitle}</Link>:{' '}
-              {(statistics.progress ?? 0).toFixed(1)}% {translate('of this book')}
-            </Col>
-          );
-        })
+    activeBookStatisticsByDay !== undefined &&
+    activeBookStatisticsByDay.some((statistics) => (statistics.progress ?? 0) > 0)
+      ? activeBookStatisticsByDay
+          .filter((statistics) => (statistics.progress ?? 0) > 0)
+          .map((statistics) => {
+            return (
+              <Col
+                key={statistics.bookId}
+                style={{ fontSize: '15px', textAlign: 'center', marginBottom: '25px' }}
+              >
+                <Link to={`/book?bookId=${statistics.bookId}`}>{statistics.bookTitle}</Link>:{' '}
+                {(statistics.progress ?? 0).toFixed(1)}% {translate('of this book')}
+              </Col>
+            );
+          })
       : translate('On this day you have not read');
 
   return (
@@ -64,7 +67,12 @@ const StatisticsPerDay: React.FC<{
         <div>{translate("Could not load this day's statistics. Close and try again.")}</div>
       ) : (
         <Col style={{ fontSize: '15px' }}>
-          <Divider>{new Date(props.day).toLocaleDateString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</Divider>
+          <Divider>
+            {new Date(props.day).toLocaleDateString(
+              document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US',
+              { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' },
+            )}
+          </Divider>
           {statistics}
         </Col>
       )}

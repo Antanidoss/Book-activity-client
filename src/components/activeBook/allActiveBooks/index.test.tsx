@@ -25,17 +25,32 @@ vi.mock('antd', () => {
   return {
     Row: Box,
     Space: Box,
-    Segmented: ({ onChange, options }: any) => <>{options.map((option: any) => <button key={option.value} onClick={() => onChange(option.value)}>{option.label}</button>)}</>,
+    Segmented: ({ onChange, options }: any) => (
+      <>
+        {options.map((option: any) => (
+          <button key={option.value} onClick={() => onChange(option.value)}>
+            {option.label}
+          </button>
+        ))}
+      </>
+    ),
     Empty: ({ description }: any) => <div>{description}</div>,
     Button: Box,
     Typography: { Title: Box, Paragraph: Box },
   };
 });
 it('refreshes the reading filter after a book is finished', async () => {
-  mocks.get.mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } } })
+  mocks.get
+    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } } })
     .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } } })
     .mockResolvedValueOnce({ data: { activeBooks: { items: [], totalCount: 0 } } });
-  render(<Provider store={store}><MemoryRouter><AllActiveBooks /></MemoryRouter></Provider>);
+  render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <AllActiveBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
   await screen.findByText('Remove book');
   fireEvent.click(screen.getByText('Reading'));
   await screen.findByText('Remove book');
@@ -48,7 +63,13 @@ import AllActiveBooks from './index';
 
 it('opens wanted books even while the active books request is pending', async () => {
   mocks.get.mockReturnValue(new Promise(() => {}));
-  render(<Provider store={store}><MemoryRouter><AllActiveBooks /></MemoryRouter></Provider>);
+  render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <AllActiveBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
   fireEvent.click(screen.getByText('Want to read'));
   expect(screen.getByText('Wanted list')).toBeTruthy();
   expect(screen.getByText('All')).toBeTruthy();
@@ -86,24 +107,38 @@ it('returns to the last existing page after deleting its final book', async () =
   expect(mocks.get.mock.calls.at(-1)?.[0].variables.skip).toBe(0);
 });
 
-
 it('refreshes books when returning from the reader tab', async () => {
-  mocks.get.mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'before' }], totalCount: 1 } } })
+  mocks.get
+    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'before' }], totalCount: 1 } } })
     .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'after' }], totalCount: 1 } } });
-  render(<Provider store={store}><MemoryRouter><AllActiveBooks /></MemoryRouter></Provider>);
+  render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <AllActiveBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
   await screen.findByText('Remove before');
   fireEvent.focus(window);
   expect(await screen.findByText('Remove after')).toBeTruthy();
 });
 
-
 it('uses the original reading filter value when the labels are Russian', async () => {
   localStorage.setItem('language', 'ru');
   mocks.get.mockResolvedValue({ data: { activeBooks: { items: [], totalCount: 0 } } });
-  render(<LanguageProvider><Provider store={store}><MemoryRouter><AllActiveBooks /></MemoryRouter></Provider></LanguageProvider>);
+  render(
+    <LanguageProvider>
+      <Provider store={store}>
+        <MemoryRouter>
+          <AllActiveBooks />
+        </MemoryRouter>
+      </Provider>
+    </LanguageProvider>,
+  );
   fireEvent.click(await screen.findByText('Читаю'));
-  await vi.waitFor(() => expect(mocks.get.mock.calls.at(-1)?.[0].variables.withFullRead).toBe(false));
+  await vi.waitFor(() =>
+    expect(mocks.get.mock.calls.at(-1)?.[0].variables.withFullRead).toBe(false),
+  );
   localStorage.removeItem('language');
   document.documentElement.lang = 'en';
-
 });

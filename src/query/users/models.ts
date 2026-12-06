@@ -1,4 +1,9 @@
-export type ProfileBook = { id: string; title: string; imageDataBase64: string | null; isActiveBook?: boolean };
+export type ProfileBook = {
+  id: string;
+  title: string;
+  imageDataBase64: string | null;
+  isActiveBook?: boolean;
+};
 
 export type GetUserProfile = {
   userById: {

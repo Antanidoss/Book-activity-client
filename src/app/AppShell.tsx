@@ -19,7 +19,13 @@ import { appRoutes } from './routes';
 import styles from './AppShell.module.css';
 import { ROUT_PAGE_NAME } from 'common';
 import { apolloClient } from 'query/apolloClient';
-import { advanceSessionGeneration, getSessionGeneration, SESSION_CHANGED, SESSION_ENDED, SESSION_RECHECK } from '../session';
+import {
+  advanceSessionGeneration,
+  getSessionGeneration,
+  SESSION_CHANGED,
+  SESSION_ENDED,
+  SESSION_RECHECK,
+} from '../session';
 import { useLanguage } from './language';
 
 const { Sider, Header, Content } = Layout;
@@ -37,7 +43,11 @@ export const AppShell: React.FC = () => {
   const isDesktop = Boolean(screens.lg);
 
   useEffect(() => {
-    try { localStorage.removeItem('Authorization'); } catch { /* Storage may be disabled; cookie sessions still work. */ }
+    try {
+      localStorage.removeItem('Authorization');
+    } catch {
+      /* Storage may be disabled; cookie sessions still work. */
+    }
     const clearSession = () => {
       dispatch(clearCurrentUser());
       setSessionVersion((version) => version + 1);
@@ -90,7 +100,9 @@ export const AppShell: React.FC = () => {
       .finally(() => {
         if (active) dispatch(updateAppInitialized(true));
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [dispatch, initialized, sessionVersion]);
 
   useEffect(() => {
@@ -103,37 +115,47 @@ export const AppShell: React.FC = () => {
     return <CustomSpin loading />;
   }
 
-  const routeContent = (<Suspense fallback={<CustomSpin loading />}>
-              <Routes key={sessionVersion}>
-                {appRoutes.map((route) => (
-                  <Route
-                    key={route.path}
-                    path={route.path}
-                    element={
-                      !authenticated &&
-                      [
-                        ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
-                        ROUT_PAGE_NAME.READER,
-                        ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
-                      ].includes(route.path) ? (
-                        <div className="page-card" style={{ padding: 28 }}>
-                          <h2>{ru ? 'Войдите, чтобы посмотреть свою читательскую активность' : 'Sign in to see your reading activity'}</h2>
-                          <p>{ru ? 'Следите за своими книгами и статистикой чтения.' : 'Keep track of your books and reading statistics.'}</p>
-                          <Link
-                            to={ROUT_PAGE_NAME.USER_LOGIN}
-                            state={{ returnTo: location.pathname + location.search }}
-                          >
-                            {ru ? 'Войти' : 'Sign in'}
-                          </Link>
-                        </div>
-                      ) : (
-                        route.element
-                      )
-                    }
-                  />
-                ))}
-              </Routes>
-            </Suspense>);
+  const routeContent = (
+    <Suspense fallback={<CustomSpin loading />}>
+      <Routes key={sessionVersion}>
+        {appRoutes.map((route) => (
+          <Route
+            key={route.path}
+            path={route.path}
+            element={
+              !authenticated &&
+              [
+                ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
+                ROUT_PAGE_NAME.READER,
+                ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
+              ].includes(route.path) ? (
+                <div className="page-card" style={{ padding: 28 }}>
+                  <h2>
+                    {ru
+                      ? 'Войдите, чтобы посмотреть свою читательскую активность'
+                      : 'Sign in to see your reading activity'}
+                  </h2>
+                  <p>
+                    {ru
+                      ? 'Следите за своими книгами и статистикой чтения.'
+                      : 'Keep track of your books and reading statistics.'}
+                  </p>
+                  <Link
+                    to={ROUT_PAGE_NAME.USER_LOGIN}
+                    state={{ returnTo: location.pathname + location.search }}
+                  >
+                    {ru ? 'Войти' : 'Sign in'}
+                  </Link>
+                </div>
+              ) : (
+                route.element
+              )
+            }
+          />
+        ))}
+      </Routes>
+    </Suspense>
+  );
   if (matchPath(ROUT_PAGE_NAME.READER, location.pathname)) return routeContent;
 
   const navigation = <Navbar onNavigate={() => setMenuOpen(false)} />;
@@ -176,7 +198,9 @@ export const AppShell: React.FC = () => {
             <div>
               <h1 className={styles.brandTitle}>Book Activity</h1>
               <p className={styles.brandText}>
-                {ru ? 'Открывайте книги, следите за прогрессом и общайтесь с читателями.' : 'Discover thoughtful reads, track progress, and stay connected with readers.'}
+                {ru
+                  ? 'Открывайте книги, следите за прогрессом и общайтесь с читателями.'
+                  : 'Discover thoughtful reads, track progress, and stay connected with readers.'}
               </p>
             </div>
           </div>
@@ -185,14 +209,21 @@ export const AppShell: React.FC = () => {
               aria-label={ru ? 'Язык' : 'Language'}
               value={language}
               onChange={setLanguage}
-              options={[{ value: 'en', label: 'English' }, { value: 'ru', label: 'Русский' }]}
+              options={[
+                { value: 'en', label: 'English' },
+                { value: 'ru', label: 'Русский' },
+              ]}
             />
             <Notifications />
           </div>
         </Header>
 
         <Content className={styles.pageContent}>
-          <div className={matchPath(ROUT_PAGE_NAME.ALL_USERS, location.pathname) ? undefined : styles.pageInner}>
+          <div
+            className={
+              matchPath(ROUT_PAGE_NAME.ALL_USERS, location.pathname) ? undefined : styles.pageInner
+            }
+          >
             {routeContent}
           </div>
         </Content>

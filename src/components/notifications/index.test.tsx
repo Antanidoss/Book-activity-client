@@ -21,7 +21,11 @@ vi.mock('store', () => ({
 }));
 vi.mock('common', () => ({ signalRUtil: { connectToUserNotificationHub: mocks.connect } }));
 vi.mock('react-router-dom', () => ({ Link: ({ children }: any) => <div>{children}</div> }));
-vi.mock('@ant-design/icons', () => ({ BellOutlined: () => null, CloseOutlined: () => null, UserOutlined: () => <span>Default avatar</span> }));
+vi.mock('@ant-design/icons', () => ({
+  BellOutlined: () => null,
+  CloseOutlined: () => null,
+  UserOutlined: () => <span>Default avatar</span>,
+}));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   const List = ({ dataSource, renderItem }: any) => (
@@ -38,10 +42,18 @@ vi.mock('antd', () => {
         {actions}
       </div>
     ),
-    { Meta: ({ avatar, description }: any) => <div>{avatar}{description}</div> },
+    {
+      Meta: ({ avatar, description }: any) => (
+        <div>
+          {avatar}
+          {description}
+        </div>
+      ),
+    },
   );
   return {
-    Avatar: ({ src, icon, children }: any) => src ? <img src={src} alt="avatar" /> : <div>{children || icon}</div>,
+    Avatar: ({ src, icon, children }: any) =>
+      src ? <img src={src} alt="avatar" /> : <div>{children || icon}</div>,
     Badge: ({ count, children }: any) => (
       <div>
         <span>Total: {count}</span>
@@ -80,15 +92,24 @@ afterEach(() => {
 });
 it('shows the sender avatar or a default icon when no avatar is available', async () => {
   mocks.connect.mockReturnValue(mocks.disconnect);
-  mocks.get.mockResolvedValue({ data: { notifications: { totalCount: 3, items: [
-    { id: '1', description: 'With avatar', fromUser: { id: 'a', avatarDataBase64: 'AQID' } },
-    { id: '2', description: 'Without avatar', fromUser: { id: 'b', avatarDataBase64: null } },
-    { id: '3', description: 'Without sender', fromUser: null },
-  ] } } });
+  mocks.get.mockResolvedValue({
+    data: {
+      notifications: {
+        totalCount: 3,
+        items: [
+          { id: '1', description: 'With avatar', fromUser: { id: 'a', avatarDataBase64: 'AQID' } },
+          { id: '2', description: 'Without avatar', fromUser: { id: 'b', avatarDataBase64: null } },
+          { id: '3', description: 'Without sender', fromUser: null },
+        ],
+      },
+    },
+  });
   render(<Notifications />);
   await screen.findByText('With avatar');
   expect(screen.getAllByRole('img', { name: 'avatar' })).toHaveLength(1);
-  expect((screen.getByRole('img', { name: 'avatar' }) as HTMLImageElement).src).toBe('data:image/png;base64,AQID');
+  expect((screen.getByRole('img', { name: 'avatar' }) as HTMLImageElement).src).toBe(
+    'data:image/png;base64,AQID',
+  );
   expect(screen.getAllByText('Default avatar')).toHaveLength(2);
 });
 it('keeps live notifications received before the initial list and disconnects on unmount', async () => {

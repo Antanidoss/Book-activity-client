@@ -38,14 +38,15 @@ const BookOfList: React.FC<GetBooksItem> = (book) => {
           <StarFilled aria-hidden="true" className={styles.star} /> {rating}
         </Text>
         <Text type="secondary" className={styles.ratingCount}>
-          {bookState.bookOpinionsCount ?? 0}{' '}{translate("ratings")}
+          {bookState.bookOpinionsCount ?? 0} {translate('ratings')}
         </Text>
       </div>
 
       <div className={styles.footer}>
         {bookState.isActiveBook ? (
           <Text type="secondary" role="status" className={styles.membership}>
-            <CheckOutlined aria-hidden="true" />{translate("In your books")}
+            <CheckOutlined aria-hidden="true" />
+            {translate('In your books')}
           </Text>
         ) : (
           <AddActiveBook

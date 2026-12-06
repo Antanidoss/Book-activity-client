@@ -10,7 +10,8 @@ export const instanceAxios = axios.create({
 });
 
 export const apiErrorKey = (data: unknown): string => {
-  const code = typeof data === 'object' && data !== null && 'errorCode' in data ? data.errorCode : undefined;
+  const code =
+    typeof data === 'object' && data !== null && 'errorCode' in data ? data.errorCode : undefined;
   if (code === 1001) return 'An account with this email already exists.';
   if (code === 1002) return 'Invalid email or password.';
   if (code === 4001) return 'Select a non-empty image.';
@@ -24,7 +25,8 @@ export const apiErrorKey = (data: unknown): string => {
 export const apiErrorMessage = (data: unknown): string => translate(apiErrorKey(data));
 
 instanceAxios.interceptors.request.use((config) => {
-  (config as typeof config & { sessionGeneration?: number }).sessionGeneration = getSessionGeneration();
+  (config as typeof config & { sessionGeneration?: number }).sessionGeneration =
+    getSessionGeneration();
   return config;
 });
 
@@ -38,11 +40,15 @@ instanceAxios.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       const requestSession = error.config?.sessionGeneration;
-      if (error.config?.url !== '/user/getCurrentUser' && (requestSession === undefined || requestSession === getSessionGeneration())) endSession();
+      if (
+        error.config?.url !== '/user/getCurrentUser' &&
+        (requestSession === undefined || requestSession === getSessionGeneration())
+      )
+        endSession();
     } else if (error.response?.status === 403) {
-      message.error(translate("You do not have permission to perform this action."));
+      message.error(translate('You do not have permission to perform this action.'));
     } else if (error.response?.status === 429) {
-      message.error(translate("Too many attempts. Please try again later."));
+      message.error(translate('Too many attempts. Please try again later.'));
     } else if (error.response?.status === 400) {
       message.error(apiErrorMessage(error.response?.data));
     } else {

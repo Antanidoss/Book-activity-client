@@ -12,18 +12,22 @@ export const userApi = {
       .then(async (r) => {
         if (!r.data.success) return { ...r.data, errorMessage: apiErrorKey(r.data) };
         if (r.data.success && r.data.result) {
-          if (generation !== getSessionGeneration()) return { ...r.data, success: false, errorMessage: apiErrorKey(undefined) };
+          if (generation !== getSessionGeneration())
+            return { ...r.data, success: false, errorMessage: apiErrorKey(undefined) };
           notifyOtherTabs();
           const loginGeneration = getSessionGeneration();
           await apolloClient.clearStore();
-          if (loginGeneration !== getSessionGeneration()) return { ...r.data, success: false, errorMessage: apiErrorKey(undefined) };
+          if (loginGeneration !== getSessionGeneration())
+            return { ...r.data, success: false, errorMessage: apiErrorKey(undefined) };
         }
 
         return { ...r.data, errorMessage: apiErrorKey(r.data) };
       });
   },
   getCurrentUser() {
-    return instanceAxios.get<ResponseType<GetCurrentUser>>('/user/getCurrentUser').then((r) => r.data);
+    return instanceAxios
+      .get<ResponseType<GetCurrentUser>>('/user/getCurrentUser')
+      .then((r) => r.data);
   },
   async logout() {
     const generation = getSessionGeneration();

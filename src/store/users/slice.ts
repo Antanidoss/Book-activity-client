@@ -39,7 +39,10 @@ export const userSlice = createSlice({
       state.currentUser = action.payload;
       state.isAuthenticated = state.currentUser !== null;
     },
-    updateCurrentUserAvatar: (state, action: PayloadAction<{ id: string; avatarImage: string }>) => {
+    updateCurrentUserAvatar: (
+      state,
+      action: PayloadAction<{ id: string; avatarImage: string }>,
+    ) => {
       if (state.currentUser?.id === action.payload.id)
         state.currentUser.avatarImage = action.payload.avatarImage;
     },
@@ -54,7 +57,13 @@ export const userSlice = createSlice({
   },
 });
 
-export const { updateUserPageNumber, updateUserFilter, setCurrentUser, updateCurrentUserAvatar, updateCurrentUserName, clearCurrentUser } =
-  userSlice.actions;
+export const {
+  updateUserPageNumber,
+  updateUserFilter,
+  setCurrentUser,
+  updateCurrentUserAvatar,
+  updateCurrentUserName,
+  clearCurrentUser,
+} = userSlice.actions;
 
 export default userSlice.reducer;

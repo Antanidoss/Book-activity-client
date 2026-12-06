@@ -12,16 +12,33 @@ const BookCard: React.FC<{
   children?: React.ReactNode;
 }> = ({ book, children }) => {
   const bookUrl = `${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`;
-  return <Col xs={24} sm={12} xl={8}>
-    <Card className={styles.card} cover={book.imageDataBase64 !== null && <Link to={bookUrl} className={styles.coverLink}>
-      <img className={styles.cover} src={`data:image/png;base64,${book.imageDataBase64}`} alt={book.title} />
-    </Link>}>
-      <Space direction="vertical" size={18} style={{ width: '100%' }}>
-        <Link to={bookUrl}><Title level={4} ellipsis={{ rows: 2 }} className={titleStyles.title}>{book.title}</Title></Link>
-        {children}
-      </Space>
-    </Card>
-  </Col>;
+  return (
+    <Col xs={24} sm={12} xl={8}>
+      <Card
+        className={styles.card}
+        cover={
+          book.imageDataBase64 !== null && (
+            <Link to={bookUrl} className={styles.coverLink}>
+              <img
+                className={styles.cover}
+                src={`data:image/png;base64,${book.imageDataBase64}`}
+                alt={book.title}
+              />
+            </Link>
+          )
+        }
+      >
+        <Space direction="vertical" size={18} style={{ width: '100%' }}>
+          <Link to={bookUrl}>
+            <Title level={4} ellipsis={{ rows: 2 }} className={titleStyles.title}>
+              {book.title}
+            </Title>
+          </Link>
+          {children}
+        </Space>
+      </Card>
+    </Col>
+  );
 };
 
 export default BookCard;

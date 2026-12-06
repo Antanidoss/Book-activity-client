@@ -32,20 +32,32 @@ const ActiveBookForList: React.FC<{
 
   useEffect(() => {
     let active = true;
-    setHasFile(null); setFileError('');
-    readerApi.state(activeBook.id).then(state => { if (active) setHasFile(!!state); }).catch(() => { if (active) setFileError('Could not check the book file.'); });
-    return () => { active = false; };
+    setHasFile(null);
+    setFileError('');
+    readerApi
+      .state(activeBook.id)
+      .then((state) => {
+        if (active) setHasFile(!!state);
+      })
+      .catch(() => {
+        if (active) setFileError('Could not check the book file.');
+      });
+    return () => {
+      active = false;
+    };
   }, [activeBook.id, attempt]);
 
-  useEffect(() => { setActiveBook(activeBook); }, [activeBook]);
+  useEffect(() => {
+    setActiveBook(activeBook);
+  }, [activeBook]);
 
   const onClickRemoveActiveBook = useCallback(() => {
     return activeBookApi.removeActiveBook(activeBookState.id).then((res) => {
       if (isBadStatusCode(res.status)) {
-        message.error(translate("The active book could not be deleted, please try again"), 6);
+        message.error(translate('The active book could not be deleted, please try again'), 6);
       } else {
         onRemoveActiveBook(activeBookState.id);
-        message.success(translate("Active book has been successfully deleted"), 6);
+        message.success(translate('Active book has been successfully deleted'), 6);
       }
     });
   }, [activeBookState.id, onRemoveActiveBook]);
@@ -66,15 +78,21 @@ const ActiveBookForList: React.FC<{
     {
       key: 'notes',
       onClick: () => setNotesOpen(true),
-      label: <Space size={8}><FileTextOutlined aria-hidden />{translate('View private notes')}</Space>,
+      label: (
+        <Space size={8}>
+          <FileTextOutlined aria-hidden />
+          {translate('View private notes')}
+        </Space>
+      ),
     },
     {
       key: '2',
       onClick: () =>
         Modal.confirm({
           title: `${translate('Remove')} ${activeBookState.book.title}?`,
-          content:
-            translate('Your reading progress and its history will be removed. Notes may also be affected.'),
+          content: translate(
+            'Your reading progress and its history will be removed. Notes may also be affected.',
+          ),
           okText: translate('Remove'),
           cancelText: translate('Cancel'),
           okButtonProps: { danger: true },
@@ -82,7 +100,8 @@ const ActiveBookForList: React.FC<{
         }),
       label: (
         <Space size={8}>
-          <DeleteOutlined />{translate("Remove")}
+          <DeleteOutlined />
+          {translate('Remove')}
         </Space>
       ),
     },
@@ -93,7 +112,8 @@ const ActiveBookForList: React.FC<{
             <BookOpinionView
               trigger={
                 <Space size={8}>
-                  <CommentOutlined />{translate("View review")}
+                  <CommentOutlined />
+                  {translate('View review')}
                 </Space>
               }
               bookId={activeBook.book.id}
@@ -107,7 +127,8 @@ const ActiveBookForList: React.FC<{
               onAddBookOpinion={onAddBookOpinion}
               trigger={
                 <Space size={8}>
-                  <CommentOutlined />{translate("Add review")}
+                  <CommentOutlined />
+                  {translate('Add review')}
                 </Space>
               }
               bookId={activeBook.book.id}
@@ -118,28 +139,76 @@ const ActiveBookForList: React.FC<{
 
   return (
     <>
-      <PrivateNotes activeBookId={activeBookState.id} open={notesOpen} onClose={() => setNotesOpen(false)} />
+      <PrivateNotes
+        activeBookId={activeBookState.id}
+        open={notesOpen}
+        onClose={() => setNotesOpen(false)}
+      />
       <BookCard book={activeBookState.book}>
-          <div className={styles.progressRow}>
-            <Progress percent={progressPercent} style={{ flex: 1, marginBottom: 0 }} />
-            <Dropdown menu={{ items: actionItems }} trigger={['click']}>
-              <Button aria-label={translate("More book actions")} icon={<EllipsisOutlined />} />
-            </Dropdown>
-          </div>
+        <div className={styles.progressRow}>
+          <Progress percent={progressPercent} style={{ flex: 1, marginBottom: 0 }} />
+          <Dropdown menu={{ items: actionItems }} trigger={['click']}>
+            <Button aria-label={translate('More book actions')} icon={<EllipsisOutlined />} />
+          </Dropdown>
+        </div>
 
-          {hasFile === true && <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer"><Button>{translate('Open reader')}</Button></Link>}
-          {hasFile === false && <div><Button loading={busy} disabled={busy} onClick={() => document.getElementById(`book-file-${activeBookState.id}`)?.click()}>{translate('Add book file')}</Button>
-            <input id={`book-file-${activeBookState.id}`} aria-label={translate('Add book file')} type="file" accept=".pdf,.epub" hidden onChange={async event => {
-              const file = event.target.files?.[0]; event.target.value = '';
-              if (!file) return;
-              if (!/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024) { setFileError('Choose a PDF or EPUB file up to 50 MB.'); return; }
-              setBusy(true); setFileError('');
-              try { await readerApi.upload(activeBookState.id, file); setHasFile(true); }
-              catch { setFileError('Upload failed. Check the file and try again.'); }
-              finally { setBusy(false); }
-            }} /></div>}
-          {fileError && <div role="alert">{translate(fileError)} {hasFile === null && <Button onClick={() => setAttempt(value => value + 1)}>{translate('Try again')}</Button>}</div>}
-          <BookNotes activeBookId={activeBookState.id} />
+        {hasFile === true && (
+          <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer">
+            <Button>{translate('Open reader')}</Button>
+          </Link>
+        )}
+        {hasFile === false && (
+          <div>
+            <Button
+              loading={busy}
+              disabled={busy}
+              onClick={() => document.getElementById(`book-file-${activeBookState.id}`)?.click()}
+            >
+              {translate('Add book file')}
+            </Button>
+            <input
+              id={`book-file-${activeBookState.id}`}
+              aria-label={translate('Add book file')}
+              type="file"
+              accept=".pdf,.epub"
+              hidden
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                if (
+                  !/\.(pdf|epub)$/i.test(file.name) ||
+                  file.size <= 0 ||
+                  file.size > 50 * 1024 * 1024
+                ) {
+                  setFileError('Choose a PDF or EPUB file up to 50 MB.');
+                  return;
+                }
+                setBusy(true);
+                setFileError('');
+                try {
+                  await readerApi.upload(activeBookState.id, file);
+                  setHasFile(true);
+                } catch {
+                  setFileError('Upload failed. Check the file and try again.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          </div>
+        )}
+        {fileError && (
+          <div role="alert">
+            {translate(fileError)}{' '}
+            {hasFile === null && (
+              <Button onClick={() => setAttempt((value) => value + 1)}>
+                {translate('Try again')}
+              </Button>
+            )}
+          </div>
+        )}
+        <BookNotes activeBookId={activeBookState.id} />
       </BookCard>
     </>
   );
