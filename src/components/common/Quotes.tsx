@@ -1,6 +1,6 @@
 import { gql, useQuery } from '@apollo/client';
-import { LikeOutlined, LikeTwoTone } from '@ant-design/icons';
-import { Button, List, Pagination, Typography } from 'antd';
+import { DownOutlined, LikeOutlined, LikeTwoTone } from '@ant-design/icons';
+import { Button, List, Pagination, Typography, message } from 'antd';
 import { bookNoteApi, isBadStatusCode } from 'api';
 import { translate, useLanguage } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
@@ -21,7 +21,7 @@ const GET_QUOTES = gql`
 
 type Quote = { id: string; note: string; bookId: string; bookTitle: string; userId: string; userName: string; likesCount: number; hasLike: boolean; activeBookId: string | null; quoteFileVersion: string | null; quoteLocation: string | null };
 
-export default function Quotes({ bookId, userId, onDeleted }: { bookId?: string; userId?: string; onDeleted?: () => void }) {
+export default function Quotes({ bookId, userId, onDeleted, loadMore = false }: { bookId?: string; userId?: string; onDeleted?: () => void; loadMore?: boolean }) {
   useLanguage();
   const navigate = useNavigate();
   const authenticated = useAppSelector(userSelectors.isAuthenticated);
@@ -29,8 +29,8 @@ export default function Quotes({ bookId, userId, onDeleted }: { bookId?: string;
   const [page, setPage] = useState(1);
   const filters = useRef({ bookId, userId });
   const [pending, setPending] = useState<string[]>([]);
-  const { data, loading, error, refetch } = useQuery<{ quotes: { items: Quote[]; totalCount: number } }>(GET_QUOTES, {
-    variables: { bookId, userId, skip: (page - 1) * 10, take: 10 }, fetchPolicy: 'network-only',
+  const { data, loading, error, refetch, fetchMore } = useQuery<{ quotes: { items: Quote[]; totalCount: number } }>(GET_QUOTES, {
+    variables: { bookId, userId, skip: loadMore ? 0 : (page - 1) * 10, take: loadMore ? 4 : 10 }, fetchPolicy: 'network-only',
   });
   const lastPage = Math.max(1, Math.ceil((data?.quotes.totalCount ?? 0) / 10));
   useEffect(() => {
@@ -71,7 +71,7 @@ export default function Quotes({ bookId, userId, onDeleted }: { bookId?: string;
               else void refetch();
             }} />}
           </div></List.Item>} />
-        <Pagination hideOnSinglePage current={page} pageSize={10} total={data?.quotes.totalCount ?? 0} onChange={setPage} showSizeChanger={false} />
+        {loadMore ? (data && data.quotes.items.length < data.quotes.totalCount && <Button block icon={<DownOutlined />} loading={loading} onClick={() => void fetchMore({ variables: { skip: data.quotes.items.length, take: 4 }, updateQuery: (previous, { fetchMoreResult }) => fetchMoreResult ? { quotes: { ...fetchMoreResult.quotes, items: [...previous.quotes.items, ...fetchMoreResult.quotes.items] } } : previous }).catch(() => message.error(translate('Could not load quotes.')))}>{translate('Load more')}</Button>) : <Pagination hideOnSinglePage current={page} pageSize={10} total={data?.quotes.totalCount ?? 0} onChange={setPage} showSizeChanger={false} /> }
       </>}
   </section>;
 }
