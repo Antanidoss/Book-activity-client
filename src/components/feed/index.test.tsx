@@ -261,6 +261,8 @@ it('shows author avatar and clickable book covers below a post and styles quotes
     </MemoryRouter>,
   );
   expect(screen.getByAltText('avatar').getAttribute('src')).toContain('AQI=');
+  expect(screen.getByRole('link', { name: 'First' }).textContent).toContain('First');
+  expect(screen.getByText('Text').parentElement?.style.fontSize).toBe('18px');
   expect(screen.getByRole('link', { name: 'First' }).getAttribute('href')).toBe('/book?bookId=b1');
   expect(screen.getByRole('link', { name: 'Second' }).getAttribute('href')).toBe('/book?bookId=b2');
   expect(
