@@ -35,6 +35,7 @@ const StatisticsPerDay: React.FC<{
           setLoading(false);
           setError(true);
         });
+
       return () => {
         active = false;
       };

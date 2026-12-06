@@ -10,6 +10,7 @@ vi.mock('api', () => ({ userApi: { logout: mocks.logout } }));
 vi.mock('app/language', () => ({ useLanguage: () => ({ language: 'en' }) }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
+
   return {
     Avatar: Box,
     Image: Box,

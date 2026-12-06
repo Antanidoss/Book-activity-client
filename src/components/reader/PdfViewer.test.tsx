@@ -2,6 +2,7 @@
 import React, { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({ getDocument: vi.fn(), TextLayer: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({
   getDocument: mocks.getDocument,
@@ -66,6 +67,7 @@ test('ignores cancellation of the first load in StrictMode', async () => {
     promise: first,
     destroy: () => {
       rejectFirst(new Error('cancelled'));
+
       return Promise.resolve();
     },
   });
@@ -288,6 +290,7 @@ test('exposes selectable text on the PDF page', async () => {
       span.textContent = 'Selectable PDF text';
       container.append(span);
     };
+
     this.cancel = vi.fn();
   });
   mocks.TextLayer.mockImplementation(renderText);
@@ -349,6 +352,7 @@ test('keeps scanned pages readable when no selectable text exists', async () => 
   }) {
     this.textContentItemsStr = [];
     this.render = async () => {};
+
     this.cancel = vi.fn();
   });
   const pdf = {
@@ -431,6 +435,7 @@ test('sizes rotated PDF text using unrotated page dimensions', async () => {
     layer = options.container;
     this.textContentItemsStr = ['rotated'];
     this.render = async () => {};
+
     this.cancel = vi.fn();
   });
   const viewport = { width: 300, height: 200, scale: 1.2, userUnit: 1, rotation: 90 };
@@ -479,6 +484,7 @@ test('cancels the previous text layer when changing zoom', async () => {
   }) {
     this.textContentItemsStr = ['text'];
     this.render = async () => {};
+
     this.cancel = vi.fn();
     cancellations.push(this.cancel as ReturnType<typeof vi.fn>);
   });

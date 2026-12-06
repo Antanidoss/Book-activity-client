@@ -40,6 +40,7 @@ const Registration: React.FC = () => {
             replace: true,
             state: { returnTo, registered: true },
           });
+
           return;
         }
 

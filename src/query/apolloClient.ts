@@ -13,6 +13,7 @@ export const Order = {
 export const apolloClient = new ApolloClient({
   link: new ApolloLink((operation, forward) => {
     operation.setContext({ sessionGeneration: getSessionGeneration() });
+
     return forward(operation);
   })
     .concat(

@@ -29,8 +29,10 @@ export default function WantedBooks() {
     if (pageUser.current !== user?.id) {
       pageUser.current = user?.id;
       setPage(1);
+
       return;
     }
+
     if (!loading && !error && data && page > lastPage) setPage(lastPage);
   }, [data, error, lastPage, loading, page, user?.id]);
   const removeWanted = async (bookId: string) => {
@@ -42,8 +44,10 @@ export default function WantedBooks() {
       setPendingRemoval((previous) =>
         previous.includes(bookId) ? previous : [...previous, bookId],
       );
+
       return;
     }
+
     setPendingRemoval((previous) => previous.filter((id) => id !== bookId));
     if (page > 1 && data?.wantedBooks.items.length === 1) setPage(page - 1);
     else await refetch().catch(() => {});
@@ -64,6 +68,7 @@ export default function WantedBooks() {
         <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('Explore the library')}</Link>
       </Empty>
     );
+
   return (
     <>
       <Row gutter={[24, 24]}>

@@ -2,9 +2,11 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({ add: vi.fn() }));
 vi.mock('api', () => ({ bookApi: { addCategory: mocks.add } }));
 import AddCategory from './index';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

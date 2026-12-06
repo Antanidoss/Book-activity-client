@@ -51,6 +51,7 @@ function ShelfList({ userId, kind }: { userId: string; kind: number }) {
   const books: ProfileBook[] = wanted
     ? (result?.items ?? [])
     : (result?.items ?? []).map((item: { book: ProfileBook }) => item.book);
+
   return (
     <>
       <div className={styles.allShelfBooks}>
@@ -95,6 +96,7 @@ export default function ProfileBooks({ userId }: { userId: string }) {
     { title: 'Want to read', books: data.wanted.items, count: data.wanted.totalCount },
     { title: 'Not finished', books: unfinished, count: data.reading.totalCount },
   ];
+
   return (
     <section className={styles.shelves} aria-label={translate('Reading status')}>
       {offset > 0 && (

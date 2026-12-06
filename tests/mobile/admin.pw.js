@@ -19,6 +19,7 @@ test('administrator adds a category and selects it for a new book', async ({ pag
   let sent;
   await page.route('**/category/add', (route) => {
     sent = route.request().postDataJSON();
+
     return route.fulfill({ json: { id: 'category-id', title: 'Fantasy' } });
   });
   await page.goto('/administration');
@@ -46,6 +47,7 @@ test('administrator adds a category and selects it for a new book', async ({ pag
   let body;
   await page.route('**/book/add', (route) => {
     body = route.request().postDataBuffer().toString('latin1');
+
     return route.fulfill({ status: 200, json: {} });
   });
   await page.getByRole('button', { name: 'Submit' }).click();

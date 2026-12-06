@@ -48,8 +48,10 @@ const AllUser: React.FC = () => {
         const lastPage = Math.max(1, Math.ceil((res.data?.users.totalCount ?? 0) / 20));
         if (page > lastPage) {
           setPage(lastPage);
+
           return;
         }
+
         setUsers(res.data?.users.items);
         setTotalCount(res.data?.users.totalCount ?? 0);
         setLoading(false);
@@ -60,6 +62,7 @@ const AllUser: React.FC = () => {
           setLoading(false);
         }
       });
+
     return () => {
       active = false;
     };

@@ -80,8 +80,10 @@ export default function Quotes({
   async function toggle(quote: Quote) {
     if (!authenticated) {
       navigate(ROUT_PAGE_NAME.USER_LOGIN);
+
       return;
     }
+
     if (pending.includes(quote.id)) return;
     setPending((previous) => [...previous, quote.id]);
     try {

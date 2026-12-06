@@ -42,6 +42,7 @@ const ActiveBookForList: React.FC<{
       .catch(() => {
         if (active) setFileError('Could not check the book file.');
       });
+
     return () => {
       active = false;
     };
@@ -182,8 +183,10 @@ const ActiveBookForList: React.FC<{
                   file.size > 50 * 1024 * 1024
                 ) {
                   setFileError('Choose a PDF or EPUB file up to 50 MB.');
+
                   return;
                 }
+
                 setBusy(true);
                 setFileError('');
                 try {

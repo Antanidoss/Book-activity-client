@@ -9,6 +9,7 @@ export const FormErrorMessage: React.FC<PropsType> = (props) => {
     textAlign: 'center',
     color: 'red',
   } as React.CSSProperties;
+
   return (
     <div style={style}>
       {props.errorMessage

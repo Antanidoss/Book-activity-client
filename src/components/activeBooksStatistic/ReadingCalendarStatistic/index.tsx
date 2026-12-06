@@ -40,6 +40,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
       ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month],
     ),
   );
+
   return (
     <>
       <Col style={{ textAlign: 'center', overflowX: 'auto' }}>
@@ -70,6 +71,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                       : lastDate.getUTCDate() <= 7
                         ? lastDate.getUTCMonth()
                         : -1;
+
                   return <td key={week}>{month >= 0 ? months[month] : ''}</td>;
                 })}
               </tr>
@@ -91,6 +93,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                     const key = date.format(localDate, 'DD-MM-YYYY');
                     const amount = progress.get(key);
                     const label = `${localDate.toLocaleDateString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US')}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
+
                     return (
                       <Tooltip key={week} title={label}>
                         <td
@@ -147,4 +150,5 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
     </>
   );
 };
+
 export default ReadingCalendarStatistic;

@@ -3,6 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+
 const mocks = vi.hoisted(() => ({ state: vi.fn(), upload: vi.fn(), notes: vi.fn() }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 beforeEach(() => {
@@ -15,6 +16,7 @@ vi.mock('./BookNotes', () => ({ default: () => <button>View public posts</button
 vi.mock('../../../bookOpinion/addBookOpinion', () => ({ default: () => null }));
 vi.mock('../../../bookOpinion/bookOpinionView', () => ({ default: () => null }));
 import ActiveBookForList from './index';
+
 afterEach(cleanup);
 test('shows percentage without page controls for an EPUB with no page count', () => {
   const book = {

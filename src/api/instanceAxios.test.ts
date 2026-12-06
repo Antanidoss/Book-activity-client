@@ -36,11 +36,13 @@ describe('REST errors', () => {
     const missing: AxiosAdapter = async () => {
       throw { response: { status: 400, data: { errorCode: 4001 } } };
     };
+
     await expect(instanceAxios.post('/ocr/get', null, { adapter: missing })).rejects.toBeDefined();
     expect(showError).toHaveBeenLastCalledWith('Выберите непустое изображение.');
     const unknown: AxiosAdapter = async () => {
       throw { response: { status: 400, data: { errorCode: 99999, message: 'untrusted' } } };
     };
+
     await expect(instanceAxios.post('/ocr/get', null, { adapter: unknown })).rejects.toBeDefined();
     expect(showError).toHaveBeenLastCalledWith('Что-то пошло не так. Попробуйте ещё раз.');
     vi.unstubAllGlobals();
@@ -52,6 +54,7 @@ describe('REST errors', () => {
     const invalid: AxiosAdapter = async () => {
       throw { response: { status: 400, data: { errorCode: 4002, message: 'untrusted' } } };
     };
+
     await expect(
       instanceAxios.post('/bookNote/add', null, { adapter: invalid }),
     ).rejects.toBeDefined();
@@ -90,6 +93,7 @@ describe('REST errors', () => {
     const adapter: AxiosAdapter = async () => {
       throw new Error('network');
     };
+
     await expect(instanceAxios.get('/test', { adapter })).rejects.toThrow('network');
     expect(showError).toHaveBeenCalledOnce();
   });
@@ -100,11 +104,13 @@ describe('REST errors', () => {
     const duplicate: AxiosAdapter = async () => {
       throw { response: { status: 400, data: { errorCode: 1001, errorMessage: 'server secret' } } };
     };
+
     await expect(instanceAxios.get('/test', { adapter: duplicate })).rejects.toBeDefined();
     expect(showError).toHaveBeenCalledWith('Пользователь с такой почтой уже существует.');
     const unknown: AxiosAdapter = async () => {
       throw { response: { status: 400, data: 'server secret' } };
     };
+
     await expect(instanceAxios.get('/test', { adapter: unknown })).rejects.toBeDefined();
     expect(showError).toHaveBeenLastCalledWith('Что-то пошло не так. Попробуйте ещё раз.');
     vi.unstubAllGlobals();
@@ -132,11 +138,13 @@ describe('REST errors', () => {
     const denied: AxiosAdapter = async () => {
       throw { response: { status: 403 } };
     };
+
     await expect(instanceAxios.get('/private', { adapter: denied })).rejects.toBeDefined();
     expect(ended).not.toHaveBeenCalled();
     const expired: AxiosAdapter = async () => {
       throw { response: { status: 401 } };
     };
+
     await expect(instanceAxios.get('/private', { adapter: expired })).rejects.toBeDefined();
     expect(ended).toHaveBeenCalledOnce();
   });
@@ -160,6 +168,7 @@ describe('REST errors', () => {
             .sessionGeneration;
           fail = () => reject({ config, response: { status: 401 } });
         });
+
       return {
         config,
         status: 200,
@@ -168,6 +177,7 @@ describe('REST errors', () => {
         data: { success: true, result: { id: 'new' } },
       };
     };
+
     const clear = vi.spyOn(apolloClient, 'clearStore').mockReturnValue(
       new Promise((resolve) => {
         release = () => resolve([]);

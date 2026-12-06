@@ -43,8 +43,10 @@ export default function FollowUsers({
     if (pageList.current.userId !== userId || pageList.current.list !== list) {
       pageList.current = { userId, list };
       setPage(1);
+
       return;
     }
+
     if (!loading && !error && data && page > lastPage) setPage(lastPage);
   }, [data, error, lastPage, list, loading, page, userId]);
 
@@ -66,6 +68,7 @@ export default function FollowUsers({
           ),
         },
       }));
+
     return success;
   };
 

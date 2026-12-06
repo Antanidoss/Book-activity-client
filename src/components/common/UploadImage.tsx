@@ -34,6 +34,7 @@ export const UploadImage: React.FC<PropsType> = (props) => {
   const handleChange = (info: UploadChangeParam<UploadFile>) => {
     if (info.file.status === 'uploading') {
       setLoading(true);
+
       return;
     }
 

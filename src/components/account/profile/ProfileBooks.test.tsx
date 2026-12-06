@@ -3,6 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+
 vi.mock('query', () => ({
   GET_PROFILE_SHELVES: 'shelves',
   GET_PROFILE_ACTIVE_BOOKS: 'active',
@@ -42,6 +43,7 @@ vi.mock('antd', () => ({
     ) : null,
 }));
 import ProfileBooks from './ProfileBooks';
+
 afterEach(() => {
   cleanup();
   mocks.query.mockReset();
@@ -79,6 +81,7 @@ it.each(['active', 'wanted'])('returns to the last page when %s books disappear'
       totalCount: deleted ? 10 : 11,
       items: second ? [] : [query === 'wanted' ? book : { book }],
     };
+
     return {
       data: { [query === 'wanted' ? 'wantedBooks' : 'activeBooks']: result },
       loading: false,
@@ -137,6 +140,7 @@ it('resets to the first page when the shelf becomes empty', async () => {
     if (query === 'shelves') return { data: shelves, loading: false };
     const second = options.variables.skip === 10;
     if (second) deleted = true;
+
     return {
       data: {
         activeBooks: {

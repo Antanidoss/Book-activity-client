@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from 'app/language';
 import { store } from 'store/redux-store';
 import { clearActiveBookFilter, updateActiveBookPageNumber } from 'store';
+
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('api', () => ({ SERVER_ADDRESS: '' }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
@@ -22,6 +23,7 @@ vi.mock('./item', () => ({
 }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
+
   return {
     Row: Box,
     Space: Box,

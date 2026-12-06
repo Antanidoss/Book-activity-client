@@ -4,6 +4,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
+
 const mocks = vi.hoisted(() => ({
   profile: vi.fn(),
   notes: vi.fn(),
@@ -41,6 +42,7 @@ vi.mock('../../activeBooksStatistic/ReadingCalendarStatistic', () => ({ default:
 vi.mock('./editProfile/EditProfile', () => ({
   default: (props: any) => {
     mocks.editor(props);
+
     return <button onClick={props.onClose}>Close editor</button>;
   },
 }));
@@ -59,6 +61,7 @@ vi.mock('./FollowUsers', () => ({
 }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
+
   return {
     Upload: Object.assign(
       ({ children, beforeUpload }: any) => (
@@ -85,6 +88,7 @@ vi.mock('antd', () => {
 });
 import Profile from './index';
 import { advanceSessionGeneration } from '../../../session';
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -109,8 +113,10 @@ it('does not apply a late profile save to a different profile', async () => {
   );
   const Navigate = () => {
     const navigate = useNavigate();
+
     return <button onClick={() => navigate('/profile?userId=other')}>Other profile</button>;
   };
+
   render(
     <MemoryRouter initialEntries={['/profile']}>
       <Navigate />
@@ -233,8 +239,10 @@ it('does not replace another profile avatar when an earlier upload finishes', as
   );
   const Navigate = () => {
     const navigate = useNavigate();
+
     return <button onClick={() => navigate('/profile?userId=other')}>Other profile</button>;
   };
+
   const view = render(
     <MemoryRouter initialEntries={['/profile']}>
       <Navigate />

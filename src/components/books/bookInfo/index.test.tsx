@@ -11,6 +11,7 @@ import {
   Observable,
 } from '@apollo/client';
 import { MemoryRouter, Link } from 'react-router-dom';
+
 const mocks = vi.hoisted(() => ({ added: false }));
 vi.mock('store', () => ({
   bookSelectors: { filter: 'filter' },
@@ -47,6 +48,7 @@ vi.mock('../../bookOpinion/bookOpinionView', () => ({ default: () => <div>View r
 vi.mock('./bookComments', () => ({ default: () => null }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
+
   return {
     Card: ({ children }: any) => <section>{children}</section>,
     Space: Box,
@@ -70,6 +72,7 @@ vi.mock('antd', () => {
 });
 import { instanceAxios } from 'api';
 import BookInfo from './index';
+
 afterEach(() => {
   cleanup();
   mocks.added = false;
@@ -114,6 +117,7 @@ const setup = () => {
     </ApolloProvider>,
   );
 };
+
 it('refreshes review flags and ratings after a successful write', async () => {
   setup();
   fireEvent.click(await screen.findByText('Save review'));

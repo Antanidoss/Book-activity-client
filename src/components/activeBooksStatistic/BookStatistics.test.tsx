@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, it, expect, vi } from 'vitest';
+
 afterEach(cleanup);
 vi.mock('@apollo/client', () => ({
   gql: () => 'counts',
@@ -26,6 +27,7 @@ vi.mock('recharts', () => ({
 }));
 import BookStatistics from './BookStatistics';
 import { readerApi } from 'components/reader/api';
+
 it('shows completion, note counts, quotes, review and daily progress', async () => {
   render(
     <BookStatistics

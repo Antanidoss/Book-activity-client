@@ -22,6 +22,7 @@ async function book() {
       'Текст книги для проверки отображения на мобильном экране. '.repeat(50) +
       '</p></body></html>',
   );
+
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
@@ -45,6 +46,7 @@ function pdf() {
   const xref = Buffer.byteLength(data);
   data += `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
   for (const offset of offsets.slice(1)) data += `${String(offset).padStart(10, '0')} 00000 n \n`;
+
   return Buffer.from(
     data + `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`,
   );
@@ -54,6 +56,7 @@ async function fits(locator, width) {
   await expect
     .poll(async () => {
       const box = await locator.boundingBox();
+
       return box !== null && box.x >= -1 && box.x + box.width <= width + 1;
     })
     .toBe(true);
@@ -92,6 +95,7 @@ for (const format of ['epub', 'pdf'])
             contentType: format === 'epub' ? 'application/epub+zip' : 'application/pdf',
             body: file,
           });
+
         return route.abort();
       });
       await page.goto('/reader/book');
@@ -117,6 +121,7 @@ for (const format of ['epub', 'pdf'])
             .getByText('Chapter', { exact: true })
             .click();
         }
+
         await page.locator('.reader-open-notes').click();
         const notes = page.getByRole('dialog', { name: 'Личные заметки' });
         await expect(notes).toBeVisible();
@@ -148,6 +153,7 @@ test('publishes a PDF selection and reopens its highlighted location', async ({ 
       });
     if (path.endsWith('/file'))
       return route.fulfill({ status: 200, contentType: 'application/pdf', body: pdf() });
+
     return route.abort();
   });
   await page.route('**/bookNote/add', (route) => route.fulfill({ json: { success: true } }));
@@ -202,6 +208,7 @@ test('reopens a PDF quote spanning two pages', async ({ page }) => {
       });
     if (path.endsWith('/file'))
       return route.fulfill({ status: 200, contentType: 'application/pdf', body: pdf() });
+
     return route.abort();
   });
   await page.route('**/bookNote/add', (route) => route.fulfill({ json: { success: true } }));
@@ -261,6 +268,7 @@ test('publishes an EPUB selection and reopens its highlighted location', async (
       });
     if (path.endsWith('/file'))
       return route.fulfill({ status: 200, contentType: 'application/epub+zip', body: file });
+
     return route.abort();
   });
   await page.route('**/bookNote/add', (route) => route.fulfill({ json: { success: true } }));

@@ -2,6 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   like: vi.fn(),
@@ -49,6 +50,7 @@ vi.mock('antd', () => {
       }),
     },
   );
+
   return {
     List,
     Avatar: ({ src, icon }: any) => (src ? <img src={src} alt="avatar" /> : icon),
@@ -68,6 +70,7 @@ vi.mock('antd', () => {
   };
 });
 import BookComments from './index';
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -145,6 +148,7 @@ it('returns to the last available review page when the list shrinks', async () =
   let deleted = false;
   mocks.get.mockImplementation(({ variables }) => {
     if (variables.skip === 8) deleted = true;
+
     return Promise.resolve({
       data: {
         bookOpinions: {
@@ -165,6 +169,7 @@ it('returns to page one when all reviews disappear', async () => {
   let deleted = false;
   mocks.get.mockImplementation(({ variables }) => {
     if (variables.skip === 8) deleted = true;
+
     return Promise.resolve({
       data: {
         bookOpinions: {

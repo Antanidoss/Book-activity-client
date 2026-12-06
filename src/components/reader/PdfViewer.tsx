@@ -28,6 +28,7 @@ function readSetting(key: string): string | null {
     return null;
   }
 }
+
 function writeSetting(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
@@ -46,6 +47,7 @@ function OutlineItems({
   onNavigate: (destination: string | unknown[]) => void;
 }) {
   useLanguage();
+
   return (
     <ul>
       {items.map((item, index) => (
@@ -79,12 +81,16 @@ export function quoteRange(element: HTMLElement, start: number, end: number): Ra
       range.setStart(node, start - offset);
       found = true;
     }
+
     if (found && end <= next) {
       range.setEnd(node, end - offset);
+
       return range;
     }
+
     offset = next;
   }
+
   return null;
 }
 
@@ -127,6 +133,7 @@ function PdfPage({
       { rootMargin: '0px', threshold: 0 },
     );
     observer.observe(element);
+
     return () => observer.disconnect();
   }, [number, onVisible]);
   useEffect(() => {
@@ -203,14 +210,17 @@ function PdfPage({
               if (!cancelled) setTextMessage('Text could not be loaded for this page.');
             }
           }
+
           const context = canvas.current.getContext('2d');
           if (!context) return;
           canvas.current.height = viewport.height;
           canvas.current.width = viewport.width;
           task = page.render({ canvas: canvas.current, canvasContext: context, viewport });
+
           return (task as ReturnType<typeof page.render>).promise.catch(() => {});
         })
         .catch(() => {});
+
     return () => {
       cancelled = true;
       task?.cancel();
@@ -224,6 +234,7 @@ function PdfPage({
       }
     };
   }, [document, number, scale, visible, quotePage, quoteStart, quoteEndPage, quoteEnd]);
+
   return (
     <div
       ref={container}
@@ -293,6 +304,7 @@ export default function PdfViewer({
   const outlineRequest = useRef(0);
   const [scale, setScale] = useState(() => {
     const saved = Number(readSetting('reader-pdf-scale'));
+
     return saved >= 0.5 && saved <= 3 ? saved : 1.2;
   });
   useEffect(() => {
@@ -305,10 +317,13 @@ export default function PdfViewer({
             Math.max(0.5, Math.min(3, current + (event.deltaY < 0 ? 0.25 : -0.25))) * 100,
           ) / 100;
         writeSetting('reader-pdf-scale', String(value));
+
         return value;
       });
     };
+
     window.addEventListener('wheel', wheel, { passive: false });
+
     return () => window.removeEventListener('wheel', wheel);
   }, []);
   const pageRef = useRef(page);
@@ -330,6 +345,7 @@ export default function PdfViewer({
       .catch(() => {
         if (live) setError(true);
       });
+
     return () => {
       live = false;
       void task.destroy();
@@ -353,6 +369,7 @@ export default function PdfViewer({
           if (live) setOutline([]);
         });
     }
+
     return () => {
       live = false;
       requests.current++;
@@ -364,8 +381,10 @@ export default function PdfViewer({
       if (!doc) return;
       if (!scrollRef.current) {
         if (n === pageRef.current) onPage(n, doc.numPages);
+
         return;
       }
+
       const pages = Array.from(
         reader.current?.querySelectorAll<HTMLElement>('[data-reader-page]') ?? [],
       );
@@ -399,6 +418,7 @@ export default function PdfViewer({
     if (!scroll || !doc) return;
     const update = () => scheduleVisible(pageRef.current);
     window.addEventListener('scroll', update, { passive: true, capture: true });
+
     return () => {
       window.removeEventListener('scroll', update, true);
     };
@@ -433,6 +453,7 @@ export default function PdfViewer({
     onPage(next, doc.numPages);
     if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView();
   };
+
   const navigateOutline = async (destination: string | unknown[]) => {
     const request = ++outlineRequest.current;
     setOutlineError(false);
@@ -461,11 +482,13 @@ export default function PdfViewer({
       if (request === outlineRequest.current) setOutlineError(true);
     }
   };
+
   const updateScale = (next: number) => {
     const value = Math.round(Math.max(0.5, Math.min(3, next)) * 100) / 100;
     setScale(value);
     writeSetting('reader-pdf-scale', String(value));
   };
+
   return (
     <section ref={reader} className="reader-pdf">
       <style>{textLayerStyles}</style>
@@ -502,8 +525,10 @@ export default function PdfViewer({
               value > doc.numPages
             ) {
               setPageError(true);
+
               return;
             }
+
             setPageError(false);
             go(value);
           }}

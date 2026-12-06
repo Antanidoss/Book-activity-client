@@ -16,8 +16,10 @@ it.each(['ocr', 'book'])('keeps JSON requests working after %s upload', async (u
   const requests: { contentType: unknown; data: unknown }[] = [];
   const adapter: AxiosAdapter = async (config) => {
     requests.push({ contentType: config.headers.getContentType(), data: config.data });
+
     return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true } };
   };
+
   instanceAxios.defaults.adapter = adapter;
   const image = Object.assign(new File(['image'], 'cover.png', { type: 'image/png' }), {
     uid: 'image',
@@ -36,6 +38,7 @@ it.each(['ocr', 'book'])('keeps JSON requests working after %s upload', async (u
       categoryIds: ['category'],
     });
   }
+
   await instanceAxios.post('/activeBook/add', {
     totalNumberPages: 100,
     numberPagesRead: 0,

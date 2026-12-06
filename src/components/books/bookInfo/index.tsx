@@ -60,6 +60,7 @@ const BookInfo: React.FC = () => {
         setLoading(false);
         setError(true);
       });
+
     return () => {
       active = false;
     };
@@ -195,8 +196,10 @@ const BookInfo: React.FC = () => {
                       navigate('/login', {
                         state: { returnTo: location.pathname + location.search },
                       });
+
                       return;
                     }
+
                     setBookmarkBusy(true);
                     try {
                       await instanceAxios.put(

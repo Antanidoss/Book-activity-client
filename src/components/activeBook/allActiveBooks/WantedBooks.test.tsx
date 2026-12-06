@@ -22,6 +22,7 @@ vi.mock('store', () => ({
 }));
 import { instanceAxios } from 'api';
 import WantedBooks from './WantedBooks';
+
 window.matchMedia = vi.fn().mockReturnValue({
   matches: false,
   addListener: vi.fn(),
@@ -78,6 +79,7 @@ it('returns to the last available page when books disappear elsewhere', async ()
     const items = secondPage
       ? []
       : [{ id: 'book', title: 'Remaining book', imageDataBase64: 'cover' }];
+
     return {
       data: { wantedBooks: { totalCount: afterDeletion ? 10 : 11, items } },
       loading: false,
@@ -97,6 +99,7 @@ it('returns to page one and shows an empty list when all books disappear', async
   let afterDeletion = false;
   mocks.query.mockImplementation((_query, options) => {
     if (options.variables.skip === 10) afterDeletion = true;
+
     return {
       data: {
         wantedBooks: {
@@ -125,6 +128,7 @@ it('jumps to the last remaining page after several pages disappear', async () =>
       options.variables.skip === 30
         ? []
         : [{ id: 'book', title: 'Remaining book', imageDataBase64: '' }];
+
     return {
       data: { wantedBooks: { totalCount: afterDeletion ? 11 : 31, items } },
       loading: false,

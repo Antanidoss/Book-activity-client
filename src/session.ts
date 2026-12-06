@@ -8,6 +8,7 @@ export const recheckSession = () => window.dispatchEvent(new Event(SESSION_RECHE
 export const advanceSessionGeneration = () => {
   sessionGeneration += 1;
 };
+
 export const endSession = () => {
   advanceSessionGeneration();
   window.dispatchEvent(new Event(SESSION_ENDED));

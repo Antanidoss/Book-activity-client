@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), navigate: vi.fn(), dispatch: vi.fn() }));
 vi.mock('api', () => ({
   userApi: { auth: mocks.auth },
@@ -45,6 +46,7 @@ vi.mock('antd', () => {
       {children}
     </button>
   );
+
   return {
     Form,
     Input,
@@ -66,6 +68,7 @@ it('returns to the requested page after login', async () => {
   );
 });
 import Login from './index';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

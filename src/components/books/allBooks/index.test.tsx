@@ -37,6 +37,7 @@ vi.mock('antd', () => {
     </div>
   );
   const Search = () => <input aria-label="Search books by title" />;
+
   return {
     Button,
     Empty,
@@ -47,6 +48,7 @@ vi.mock('antd', () => {
   };
 });
 import AllBooks from './index';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

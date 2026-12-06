@@ -15,6 +15,7 @@ type Props = {
 
 const LocalizedApp: React.FC<Props> = ({ children }) => {
   const { language } = useLanguage();
+
   return (
     <BrowserRouter>
       <Provider store={store}>

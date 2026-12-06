@@ -53,6 +53,7 @@ export async function validateArchive(data: ArrayBuffer): Promise<ArrayBuffer> {
       zip.file(entry.name, cleaned);
     }
   }
+
   return zip.generateAsync({ type: 'arraybuffer' });
 }
 
@@ -69,19 +70,24 @@ export function addLegacyMarkers(doc: Document, chapter: number, token: string):
     text = '';
     first = null;
   };
+
   const visit = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) {
       text += node.textContent ?? '';
       if (!first && node.textContent?.trim()) first = node;
+
       return;
     }
+
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const tag = (node as Element).localName.toLowerCase();
     if (['script', 'style', 'iframe', 'object', 'svg', 'math', 'img'].includes(tag)) return;
     if (tag === 'br') {
       flush();
+
       return;
     }
+
     const block = [
       'p',
       'div',
@@ -101,6 +107,7 @@ export function addLegacyMarkers(doc: Document, chapter: number, token: string):
     Array.from(node.childNodes).forEach(visit);
     if (block) flush();
   };
+
   visit(body);
   flush();
   if (!nodes.length) {
@@ -109,6 +116,7 @@ export function addLegacyMarkers(doc: Document, chapter: number, token: string):
     );
     if (image) nodes.push(image);
   }
+
   nodes.forEach((node, index) => {
     const marker = doc.createElementNS('http://www.w3.org/1999/xhtml', 'span');
     marker.id = `reader-${token}-${chapter}-${index}`;
@@ -143,10 +151,12 @@ export function protectChapter(output: string): string {
         element.removeAttribute('href');
     }
   }
+
   const meta = doc.createElementNS('http://www.w3.org/1999/xhtml', 'meta');
   meta.setAttribute('http-equiv', 'Content-Security-Policy');
   meta.setAttribute('content', csp);
   head.prepend(meta);
+
   return new XMLSerializer()
     .serializeToString(doc)
     .replace(

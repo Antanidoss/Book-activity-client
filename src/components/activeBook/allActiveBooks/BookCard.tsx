@@ -12,6 +12,7 @@ const BookCard: React.FC<{
   children?: React.ReactNode;
 }> = ({ book, children }) => {
   const bookUrl = `${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`;
+
   return (
     <Col xs={24} sm={12} xl={8}>
       <Card

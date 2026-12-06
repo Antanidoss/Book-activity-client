@@ -31,6 +31,7 @@ const AddActiveBook: React.FC<{
     setUploadResult(null);
     if (createdId) onAddActiveBookSuccess?.();
   };
+
   const submit = async () => {
     if (busy) return;
     if (
@@ -38,8 +39,10 @@ const AddActiveBook: React.FC<{
       (!file || !/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024)
     ) {
       setError(translate('Choose a PDF or EPUB file up to 50 MB.'));
+
       return;
     }
+
     setBusy(true);
     setError('');
     try {
@@ -59,6 +62,7 @@ const AddActiveBook: React.FC<{
       setBusy(false);
     }
   };
+
   return (
     <>
       <Button
@@ -137,6 +141,7 @@ const AddActiveBook: React.FC<{
                   beforeUpload={(selected) => {
                     setFile(selected);
                     setError('');
+
                     return false;
                   }}
                 >
@@ -152,4 +157,5 @@ const AddActiveBook: React.FC<{
     </>
   );
 };
+
 export default AddActiveBook;

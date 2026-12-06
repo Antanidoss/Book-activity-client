@@ -17,6 +17,7 @@ vi.mock('api/instanceAxios', () => ({
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
+
   return {
     Button: ({ children, onClick, ...props }: any) => (
       <button onClick={onClick} {...props}>

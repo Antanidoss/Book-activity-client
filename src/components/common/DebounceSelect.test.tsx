@@ -2,8 +2,10 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 vi.mock('antd', () => {
   const Form = { Item: ({ children }: any) => <div>{children}</div> };
+
   return {
     Form,
     Select: ({ onSearch, options }: any) => (
@@ -18,6 +20,7 @@ vi.mock('antd', () => {
   };
 });
 import { DebounceSelect } from './DebounceSelect';
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

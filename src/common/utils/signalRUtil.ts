@@ -24,6 +24,7 @@ export const signalRUtil = {
       if (!stopped)
         message.error(translate('Could not connect notifications. Reload to reconnect.'));
     });
+
     return () => {
       stopped = true;
       void started.then(() => connection.stop());

@@ -14,6 +14,7 @@ type Draft = Location & { fileVersion: string };
 
 const createDraftStorage = () => {
   const ownedDrafts = new Map<string, string>();
+
   return {
     read(key: string): string | null {
       let value: string | null = null;
@@ -22,12 +23,14 @@ const createDraftStorage = () => {
       } catch {
         /* Storage may be unavailable. */
       }
+
       if (!value) {
         try {
           value = localStorage.getItem(key);
         } catch {
           /* Storage may be unavailable. */
         }
+
         if (value)
           try {
             sessionStorage.setItem(key, value);
@@ -35,7 +38,9 @@ const createDraftStorage = () => {
             /* Storage may be unavailable. */
           }
       }
+
       if (value) ownedDrafts.set(key, value);
+
       return value;
     },
     write(key: string, value: string): void {
@@ -45,6 +50,7 @@ const createDraftStorage = () => {
       } catch {
         /* Storage may be unavailable. */
       }
+
       try {
         localStorage.setItem(key, value);
       } catch {
@@ -57,6 +63,7 @@ const createDraftStorage = () => {
       } catch {
         /* Storage may be unavailable. */
       }
+
       ownedDrafts.delete(key);
       try {
         sessionStorage.removeItem(key);
@@ -71,6 +78,7 @@ export default function Reader() {
   useLanguage();
   const { activeBookId = '' } = useParams();
   const [params] = useSearchParams();
+
   return (
     <ReaderForBook
       key={activeBookId}
@@ -111,6 +119,7 @@ function ReaderForBook({
         .find((button) => button.textContent === translate(direction) && !button.disabled)
         ?.click();
     };
+
     const interactive = (target: EventTarget | null) =>
       !!(target as Element | null)?.closest?.(
         'button, input, textarea, select, a, [role="slider"], [role="option"], [role="listbox"], [contenteditable], .reader-notes, .reader-help',
@@ -119,14 +128,17 @@ function ReaderForBook({
       if (document.querySelector('.reader-help')) return;
       if (event.key === 'Control' && !event.repeat) {
         setPanelsVisible(true);
+
         return;
       }
+
       if (interactive(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         navigate(event.key === 'ArrowLeft' ? 'Previous' : 'Next');
       }
     };
+
     const wheel = (event: WheelEvent) => {
       if (
         document.querySelector('.reader-help') ||
@@ -144,12 +156,14 @@ function ReaderForBook({
       lastWheel = Date.now();
       navigate(event.deltaY < 0 ? 'Previous' : 'Next');
     };
+
     const start = (event: TouchEvent) => {
       touch =
         event.touches.length === 1 && !interactive(event.target)
           ? { x: event.touches[0].clientX, y: event.touches[0].clientY, time: Date.now() }
           : null;
     };
+
     const end = (event: TouchEvent) => {
       if (!touch || !event.changedTouches.length) return;
       const first = touch;
@@ -161,26 +175,31 @@ function ReaderForBook({
         dy = point.clientY - first.y;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         navigate(dx > 0 ? 'Previous' : 'Next');
+
         return;
       }
+
       if (Math.abs(dx) > 15 || Math.abs(dy) > 15 || Date.now() - first.time > 500) return;
       const width = doc.defaultView?.innerWidth || window.innerWidth;
       if (point.clientX < width / 3) navigate('Previous');
       else if (point.clientX > (width * 2) / 3) navigate('Next');
       else setPanelsVisible((value) => !value);
     };
+
     const attach = (doc: Document) => {
       doc.addEventListener('keydown', key);
       doc.addEventListener('wheel', wheel, { passive: false });
       doc.addEventListener('touchstart', start, { passive: true });
       doc.addEventListener('touchend', end);
     };
+
     const detach = (doc: Document) => {
       doc.removeEventListener('keydown', key);
       doc.removeEventListener('wheel', wheel);
       doc.removeEventListener('touchstart', start);
       doc.removeEventListener('touchend', end);
     };
+
     const documents = new Set<Document>();
     controls.current = (doc) => {
       if (!documents.has(doc)) {
@@ -188,7 +207,9 @@ function ReaderForBook({
         attach(doc);
       }
     };
+
     controls.current(document);
+
     return () => {
       documents.forEach(detach);
       controls.current = () => {};
@@ -206,14 +227,18 @@ function ReaderForBook({
     const dismiss = (event: PointerEvent) => {
       if (!selectionRef.current?.contains(event.target as Node)) setSelection(null);
     };
+
     document.addEventListener('pointerdown', dismiss);
+
     return () => document.removeEventListener('pointerdown', dismiss);
   }, []);
   const showSelection = (selected: string, rect: DOMRect, location?: string) => {
     if (!selected.trim()) {
       setSelection(null);
+
       return;
     }
+
     setSelection({
       text: selected,
       x: Math.max(8, Math.min(window.innerWidth - 200, rect.left)),
@@ -222,12 +247,15 @@ function ReaderForBook({
     });
     setSelectionMenu(false);
   };
+
   const selectPdf = () => {
     const selected = window.getSelection();
     if (!selected || !selected.rangeCount || !selected.toString().trim()) {
       setSelection(null);
+
       return;
     }
+
     const range = selected.getRangeAt(0);
     const element = (node: Node | undefined) =>
       node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
@@ -250,8 +278,10 @@ function ReaderForBook({
           ? `pdf:${page.dataset.readerPage}:${start}:${end}`
           : `pdf:${page.dataset.readerPage}:${start}:${endPage.dataset.readerPage}:${end}`;
     }
+
     showSelection(selected.toString(), range.getBoundingClientRect(), location);
   };
+
   const [state, setState] = useState<ReaderState | null>(null);
   const stateRef = useRef<ReaderState | null>(null);
   const [data, setData] = useState<ArrayBuffer>();
@@ -267,6 +297,7 @@ function ReaderForBook({
       if (request !== notesRequest.current) return null;
       setNotes(latest);
       setNotesError(false);
+
       return latest;
     } catch (error) {
       if (request !== notesRequest.current) return null;
@@ -312,6 +343,7 @@ function ReaderForBook({
       .then((notes) => {
         if (request !== loadRequest.current || !notes) return false;
         bookExists = true;
+
         return true;
       })
       .catch((error: any) => {
@@ -328,6 +360,7 @@ function ReaderForBook({
               : 'Could not load the reader.',
           );
         }
+
         return false;
       });
     try {
@@ -339,8 +372,10 @@ function ReaderForBook({
         setNoFile(true);
         setNotesOpen(true);
         setStatus('');
+
         return;
       }
+
       bookExists = true;
       const bytes = await readerApi.file(activeBookId, next.version);
       if (denied || request !== loadRequest.current) return;
@@ -363,6 +398,7 @@ function ReaderForBook({
             saved.position = 'page:' + saved.page;
             saved.fraction = saved.page / saved.total;
           }
+
           if (
             typeof saved.position === 'string' &&
             saved.position.length <= 2048 &&
@@ -444,6 +480,7 @@ function ReaderForBook({
         recoveryRef.current = true;
         setRecovery({ ...pending.current, fileVersion: stateRef.current.version });
       }
+
       setStatus(
         error.response?.status === 409
           ? 'Position changed elsewhere. Reload to resolve the conflict.'
@@ -466,7 +503,9 @@ function ReaderForBook({
       clearTimeout(timer.current);
       if (!recoveryRef.current) void save();
     };
+
     window.addEventListener('pagehide', flush);
+
     return () => {
       window.removeEventListener('pagehide', flush);
       flush();
@@ -476,7 +515,9 @@ function ReaderForBook({
     const retry = () => {
       if (!recoveryRef.current) void save();
     };
+
     window.addEventListener('online', retry);
+
     return () => window.removeEventListener('online', retry);
   }, [save]);
   const onLocation = useCallback(
@@ -492,8 +533,10 @@ function ReaderForBook({
         clearTimeout(timer.current);
         draftStorage.remove(draftKey);
         setStatus('');
+
         return;
       }
+
       pending.current = { position, fraction };
       draftStorage.write(
         draftKey,
@@ -526,6 +569,7 @@ function ReaderForBook({
         setText('');
         setEditing(null);
       }
+
       try {
         await refreshNotes();
       } catch {
@@ -543,6 +587,7 @@ function ReaderForBook({
       setNoteSaving(false);
     }
   };
+
   return (
     <main className={panelsVisible ? 'reader-page' : 'reader-page reader-panels-hidden'}>
       <header className="reader-header">
@@ -599,6 +644,7 @@ function ReaderForBook({
                 } catch {
                   /* Reading remains available without storage. */
                 }
+
                 setHelp(false);
               }}
             >
@@ -627,8 +673,10 @@ function ReaderForBook({
                     const latest = await readerApi.state(activeBookId);
                     if (!latest || latest.version !== recovery.fileVersion) {
                       setStatus('The file was replaced; this position cannot be restored.');
+
                       return;
                     }
+
                     stateRef.current = latest;
                     recoveryRef.current = false;
                     setRecovery(null);

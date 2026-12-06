@@ -29,6 +29,7 @@ type Key = { type: string; id: string };
 function PostText({ content }: { content: string }) {
   try {
     const parts = JSON.parse(content) as Part[];
+
     return (
       <p style={{ whiteSpace: 'pre-wrap' }}>
         {parts.map((p, i) => (
@@ -73,6 +74,7 @@ function Composer({ onCreated }: { onCreated: () => void }) {
         }
       }
     };
+
     editor.current?.childNodes.forEach((n) => visit(n));
     if (!parts.some((p) => p.text.trim())) return;
     setSaving(true);
@@ -88,6 +90,7 @@ function Composer({ onCreated }: { onCreated: () => void }) {
       setSaving(false);
     }
   };
+
   return (
     <>
       <Button type="primary" onClick={() => setOpen(true)}>
@@ -213,12 +216,14 @@ export function FeedCard({
         timer = undefined;
       }
     };
+
     const observer = new IntersectionObserver(check, { threshold: [0, 0.5, 1] });
     observer.observe(element);
     window.addEventListener('scroll', check);
     window.addEventListener('resize', check);
     document.addEventListener('visibilitychange', check);
     check();
+
     return () => {
       observer.disconnect();
       window.removeEventListener('scroll', check);
@@ -232,6 +237,7 @@ export function FeedCard({
     : item.bookId && item.bookTitle
       ? [{ id: item.bookId, title: item.bookTitle, imageDataBase64: undefined }]
       : [];
+
   return (
     <div ref={ref}>
       <Card>
@@ -334,6 +340,7 @@ export function PostPage() {
       .catch(() => {
         if (active) setError(true);
       });
+
     return () => {
       active = false;
     };
@@ -341,6 +348,7 @@ export function PostPage() {
   if (error) return <Card>{language === 'ru' ? 'Пост недоступен' : 'Post unavailable'}</Card>;
   if (!item || item.id.toLowerCase() !== id?.toLowerCase())
     return <Card>{language === 'ru' ? 'Загрузка…' : 'Loading…'}</Card>;
+
   return (
     <FeedCard
       item={item}
@@ -383,6 +391,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
   useEffect(() => {
     load();
   }, [load]);
+
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <Typography.Title level={4}>{language === 'ru' ? 'Посты' : 'Posts'}</Typography.Title>
@@ -439,8 +448,10 @@ function GuestFeed() {
       { rootMargin: '300px' },
     );
     observer.observe(more.current);
+
     return () => observer.disconnect();
   }, [items, loading, finished, failed, load]);
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Title level={2}>{ru ? 'Лента' : 'Feed'}</Typography.Title>
@@ -529,6 +540,7 @@ export default function Feed() {
           /* Network delivery still works without local storage. */
         }
       }
+
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), 500);
     },
@@ -546,6 +558,7 @@ export default function Feed() {
       snapshot.current = null;
       lastPage.current = [];
     }
+
     try {
       await flush();
       if (generation !== sessionGeneration.current) return;
@@ -570,6 +583,7 @@ export default function Feed() {
       }
     }
   };
+
   const loadRef = useRef(load);
   loadRef.current = load;
   useEffect(() => {
@@ -586,17 +600,21 @@ export default function Feed() {
           const [type, id] = key.slice(prefix.length).split(':');
           if (type && id) pending.current.set(`${type}:${id}`, { type, id });
         }
+
         const legacy = JSON.parse(localStorage.getItem(storageKey) ?? '[]') as Key[];
         for (const item of legacy) {
           pending.current.set(`${item.type}:${item.id}`, item);
           localStorage.setItem(`${prefix}${item.type}:${item.id}`, '1');
         }
+
         localStorage.removeItem(storageKey);
       } catch {
         /* Keep any views already recovered. */
       }
+
       void loadRef.current(true);
     }
+
     return () => {
       generation.current++;
       loadingRef.current = false;
@@ -612,9 +630,11 @@ export default function Feed() {
       { rootMargin: '300px' },
     );
     observer.observe(more.current);
+
     return () => observer.disconnect();
   }, [current?.id, finished, loading, failed, items, seenMode]);
   if (!current) return <GuestFeed />;
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Title level={2}>{ru ? 'Лента' : 'Feed'}</Typography.Title>

@@ -12,6 +12,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     try {
       const saved = localStorage.getItem('language') === 'ru' ? 'ru' : 'en';
       document.documentElement.lang = saved;
+
       return saved;
     } catch {
       return 'en';
@@ -32,8 +33,10 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch {
       /* Storage may be unavailable. */
     }
+
     setLanguage(next);
   };
+
   return (
     <LanguageContext.Provider value={{ language, setLanguage: changeLanguage }}>
       {children}
@@ -54,5 +57,6 @@ export const translateNotification = (text: string): string => {
   if (subscribed) return `${subscribed[1]}: новая подписка на вас`;
   const book = text.match(/^(.*) has made the book id "(.*)" active$/s);
   if (book) return `${book[1]}: новая книга с ID "${book[2]}"`;
+
   return text;
 };

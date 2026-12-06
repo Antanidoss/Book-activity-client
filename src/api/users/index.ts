@@ -7,6 +7,7 @@ import { AuthUser, GetCurrentUser } from './models';
 export const userApi = {
   auth(email: string, password: string, rememberMe: boolean) {
     const generation = getSessionGeneration();
+
     return instanceAxios
       .post<ResponseType<AuthUser>>('/user/authentication', { email, password, rememberMe })
       .then(async (r) => {
@@ -35,11 +36,13 @@ export const userApi = {
     if (generation === getSessionGeneration()) {
       endSession();
       notifyOtherTabs();
+
       return true;
     }
 
     notifyOtherTabs();
     recheckSession();
+
     return false;
   },
   addUser(

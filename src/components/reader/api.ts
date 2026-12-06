@@ -27,12 +27,14 @@ export const readerApi = {
     const body = new FormData();
     body.append('bookId', bookId);
     body.append('file', file);
+
     return (await instanceAxios.post<{ activeBookId: string }>('/api/reader', body)).data;
   },
   state: async (id: string) => {
     const response = await instanceAxios.get<ReaderState>(`${base(id)}/position`, {
       validateStatus: (status) => status === 404 || (status >= 200 && status < 300),
     });
+
     return response.status === 404 ? null : response.data;
   },
   file: async (id: string, version: string) =>
@@ -45,6 +47,7 @@ export const readerApi = {
   upload: async (id: string, file: File) => {
     const body = new FormData();
     body.append('file', file);
+
     return instanceAxios.post(`${base(id)}/file`, body, { params: { createOnly: true } });
   },
   deleteFile: async (id: string, version: string) =>

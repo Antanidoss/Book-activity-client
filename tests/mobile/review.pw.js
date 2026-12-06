@@ -41,6 +41,7 @@ test('a reader can retry a failed review without losing the draft', async ({ pag
     expect([3.5, 4]).toContain(body.grade);
     if (requests === 1) return route.fulfill({ status: 500, json: {} });
     saved = true;
+
     return route.fulfill({ status: 200, json: { success: true } });
   });
   await page.goto('/book?bookId=book');

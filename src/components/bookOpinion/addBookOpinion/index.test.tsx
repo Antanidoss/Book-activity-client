@@ -28,6 +28,7 @@ vi.mock('antd', () => {
       Item: ({ children }: any) => <div>{children}</div>,
     },
   );
+
   return {
     Form,
     Modal: ({ open, children, footer }: any) =>

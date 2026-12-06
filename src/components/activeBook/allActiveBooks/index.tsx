@@ -79,8 +79,10 @@ const AllCurUserActiveBooks: React.FC = () => {
         const lastPage = Math.max(1, Math.ceil(totalCount / pageSize));
         if (paginationSkip >= lastPage * pageSize) {
           dispatch(updateActiveBookPageNumber(lastPage));
+
           return;
         }
+
         setLoading(false);
         setActiveBooks(res.data?.activeBooks.items);
       })
@@ -89,6 +91,7 @@ const AllCurUserActiveBooks: React.FC = () => {
         setError(true);
         setLoading(false);
       });
+
     return () => {
       active = false;
     };
@@ -97,6 +100,7 @@ const AllCurUserActiveBooks: React.FC = () => {
   useEffect(() => {
     const refresh = () => setAttempt((value) => value + 1);
     window.addEventListener('focus', refresh);
+
     return () => window.removeEventListener('focus', refresh);
   }, []);
 

@@ -62,6 +62,7 @@ beforeEach(() => {
   mocks.addNote.mockResolvedValue({});
   mocks.deleteFile.mockResolvedValue({});
 });
+
 function open() {
   return render(
     <MemoryRouter initialEntries={['/reader/book-id']}>
@@ -206,6 +207,7 @@ test('does not clear a newer draft written in another tab', async () => {
   await waitFor(() => expect(mocks.position).toHaveBeenCalled());
   expect(localStorage.getItem('reader-position:book-id')).toContain('page:7');
 });
+
 async function openNotes() {
   fireEvent.click(await screen.findByRole('button', { name: 'View private notes' }));
 }
@@ -245,6 +247,7 @@ test('mobile taps and swipes navigate while the centre toggles controls', async 
     fireEvent.touchStart(page, { touches: [{ clientX: from, clientY: 50 }] });
     fireEvent.touchEnd(page, { changedTouches: [{ clientX: to, clientY: 50 }] });
   };
+
   gesture(900, 900);
   expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
   gesture(700, 100);
@@ -441,10 +444,13 @@ test('does not show a previous book or its notes after changing reader routes', 
         }
       : null,
   );
+
   function Jump() {
     const navigate = useNavigate();
+
     return <button onClick={() => navigate('/reader/other-book')}>Other book</button>;
   }
+
   render(
     <MemoryRouter initialEntries={['/reader/book-id']}>
       <Jump />

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
   };
   builder.withUrl.mockReturnValue(builder);
   builder.withAutomaticReconnect.mockReturnValue(builder);
+
   return { connection, builder, setConnectionId: vi.fn(), error: vi.fn() };
 });
 vi.mock('@microsoft/signalr', () => ({

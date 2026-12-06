@@ -94,8 +94,10 @@ const AllBooks: React.FC = () => {
         const lastPage = Math.max(1, Math.ceil(totalCount / pageSize));
         if (paginationSkip >= lastPage * pageSize) {
           dispatch(updateBookPageNumber(lastPage));
+
           return;
         }
+
         setBooks(res.data?.books.items);
         setLoading(false);
       })
@@ -104,6 +106,7 @@ const AllBooks: React.FC = () => {
         setError(true);
         setLoading(false);
       });
+
     return () => {
       active = false;
     };

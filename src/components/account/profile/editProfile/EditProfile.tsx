@@ -55,6 +55,7 @@ const EditProfile: React.FC<{
       setLoading(false);
     }
   };
+
   return (
     <Card className="page-card" style={{ maxWidth: 600 }}>
       <Typography.Title level={2}>{translate('Edit profile')}</Typography.Title>
@@ -91,4 +92,5 @@ const EditProfile: React.FC<{
     </Card>
   );
 };
+
 export default EditProfile;

@@ -12,6 +12,7 @@ function read(key: string, fallback: string) {
     return fallback;
   }
 }
+
 function write(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
@@ -19,6 +20,7 @@ function write(key: string, value: string) {
     /* Settings still apply to this session. */
   }
 }
+
 const blocked = () =>
   '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>' +
   translate('Unable to safely display this chapter.') +
@@ -66,6 +68,7 @@ export default function EpubJsViewer({
   const [scroll, setScroll] = useState(() => read('reader-scroll', 'false') === 'true');
   const [font, setFont] = useState(() => {
     const n = Number(read('reader-font-size', '18'));
+
     return n >= 14 && n <= 30 ? n : 18;
   });
   const scrollRef = useRef(scroll);
@@ -84,6 +87,7 @@ export default function EpubJsViewer({
   useEffect(() => {
     const handler = wheel.current;
     window.addEventListener('wheel', handler, { passive: false });
+
     return () => window.removeEventListener('wheel', handler);
   }, []);
   const token = version.replace(/[^a-z0-9]/gi, '');
@@ -98,12 +102,16 @@ export default function EpubJsViewer({
       );
       if (!marker) return false;
       await rendition.display(section.cfiFromElement(marker));
+
       return true;
     }
+
     if (!position.startsWith('epubcfi(')) return false;
     await rendition.display(position);
+
     return true;
   };
+
   const goRef = useRef(go);
   goRef.current = go;
   const initialPositionRef = useRef(initialPosition);
@@ -172,6 +180,7 @@ export default function EpubJsViewer({
               } catch {
                 /* The quote can still be published without a location. */
               }
+
               selectionCallback.current?.(
                 selection.toString(),
                 new DOMRect(
@@ -183,6 +192,7 @@ export default function EpubJsViewer({
                 location,
               );
             };
+
             contents.document.addEventListener('pointerdown', () => clearSelection.current?.());
             contents.document.addEventListener('mouseup', select);
             contents.document.addEventListener('keyup', select);
@@ -228,7 +238,9 @@ export default function EpubJsViewer({
         if (live) setStatus('Could not open this EPUB. It may be damaged or protected.');
       }
     };
+
     void start();
+
     return () => {
       live = false;
       ready.current = false;
@@ -260,6 +272,7 @@ export default function EpubJsViewer({
           setStatus('Could not find this saved position.');
         }
       });
+
     return () => {
       live = false;
     };
@@ -269,6 +282,7 @@ export default function EpubJsViewer({
       { value: item.href, label: '　'.repeat(depth) + item.label },
       ...outline(item.subitems ?? [], depth + 1),
     ]);
+
   return (
     <section className="reader-epub">
       <div className="reader-viewer-toolbar">

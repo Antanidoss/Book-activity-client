@@ -11,6 +11,7 @@ vi.mock('components/common/DeleteQuote', () => ({
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useQuery: mocks.query }));
 vi.mock('antd', () => {
   const Search = ({ onSearch }: any) => <button onClick={() => onSearch('quote')}>Search</button>;
+
   return {
     Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>,
     Input: { Search },
@@ -24,6 +25,7 @@ vi.mock('antd', () => {
   };
 });
 import BookNotes from './BookNotes';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -110,6 +112,7 @@ it('returns to the last page if posts disappear in another session', async () =>
   mocks.query.mockImplementation((_query, { variables }) => {
     const second = variables.skip === 20;
     if (second) deleted = true;
+
     return {
       data: {
         bookNotes: {
@@ -131,6 +134,7 @@ it('returns to page one when the list becomes empty', async () => {
   let deleted = false;
   mocks.query.mockImplementation((_query, { variables }) => {
     if (variables.skip === 20) deleted = true;
+
     return {
       data: {
         bookNotes: {

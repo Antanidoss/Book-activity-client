@@ -20,13 +20,16 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4004) return 'Enter an author first name and surname, each up to 50 characters.';
   if (code === 4005) return 'Enter a valid note or position.';
   if (code === 4006) return 'Enter a valid category of up to 100 characters.';
+
   return 'Something went wrong. Please try again.';
 };
+
 export const apiErrorMessage = (data: unknown): string => translate(apiErrorKey(data));
 
 instanceAxios.interceptors.request.use((config) => {
   (config as typeof config & { sessionGeneration?: number }).sessionGeneration =
     getSessionGeneration();
+
   return config;
 });
 
@@ -35,6 +38,7 @@ instanceAxios.interceptors.response.use(
     if (response.data?.success === false) {
       message.error(apiErrorMessage(response.data));
     }
+
     return response;
   },
   (error) => {
@@ -54,6 +58,7 @@ instanceAxios.interceptors.response.use(
     } else {
       message.error(apiErrorMessage(error.response?.data));
     }
+
     return Promise.reject(error);
   },
 );

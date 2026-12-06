@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({ get: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn() }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
 vi.mock('query', () => ({ GET_USERS: {} }));
@@ -27,6 +28,7 @@ vi.mock('@ant-design/icons', () => ({
 }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
+
   return {
     Avatar: ({ src, icon, alt }: any) => (src ? <img src={src} alt={alt} /> : icon),
     Empty: Box,
@@ -72,6 +74,7 @@ it('applies both searches on the first page', async () => {
   );
 });
 import AllUsers from './index';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -113,6 +116,7 @@ it.each([20, 0])('returns to an existing page when results shrink to %s', async 
   let shrunk = false;
   mocks.get.mockImplementation(({ variables }) => {
     if (variables.skip === 20) shrunk = true;
+
     return Promise.resolve({
       data: {
         users: {

@@ -43,6 +43,7 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
         .finally(() => {
           if (active) setLoading(false);
         });
+
       return () => {
         active = false;
       };

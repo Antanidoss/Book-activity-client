@@ -9,6 +9,7 @@ import {
   InMemoryCache,
   Observable,
 } from '@apollo/client';
+
 const mocks = vi.hoisted(() => ({ connect: vi.fn(), authenticated: true }));
 vi.mock('store', () => ({
   commonSelectors: { initialized: 'init' },
@@ -35,6 +36,7 @@ vi.mock('antd', () => {
     ),
     { Item: Object.assign(Box, { Meta: ({ description }: any) => <div>{description}</div> }) },
   );
+
   return {
     Avatar: Box,
     Badge: Box,
@@ -51,6 +53,7 @@ vi.mock('antd', () => {
   };
 });
 import Notifications from './index';
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -62,6 +65,7 @@ it('requests a fresh snapshot when a live event arrives during initial loading',
   let receive!: (data: object) => void;
   mocks.connect.mockImplementation((callback) => {
     receive = callback;
+
     return () => {};
   });
   const client = new ApolloClient({

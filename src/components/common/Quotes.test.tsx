@@ -30,6 +30,7 @@ vi.mock('antd', () => {
     ({ dataSource, renderItem }: any) => <div>{dataSource.map(renderItem)}</div>,
     { Item: ({ children }: any) => <div>{children}</div> },
   );
+
   return {
     Modal: { confirm: (options: any) => options.onOk() },
     Button: ({ children, onClick, ...props }: any) => (
@@ -43,6 +44,7 @@ vi.mock('antd', () => {
   };
 });
 import Quotes from './Quotes';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -164,6 +166,7 @@ it('keeps the list unchanged when deletion fails', async () => {
 it('returns to the last available page if quotes disappear elsewhere', async () => {
   mocks.query.mockImplementation((_query, options) => {
     const second = options.variables.skip === 10;
+
     return {
       data: {
         quotes: {

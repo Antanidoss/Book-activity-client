@@ -53,6 +53,7 @@ const Notifications: React.FC = () => {
         description: translateNotification(data.MessageNotification),
       });
     });
+
     return () => {
       active = false;
       disconnect();
@@ -77,8 +78,10 @@ const Notifications: React.FC = () => {
         const lastPage = Math.max(1, Math.ceil(total / 20));
         if (page > lastPage) {
           setPage(lastPage);
+
           return;
         }
+
         setNotifications(res.data?.notifications.items ?? []);
         setLoading(false);
       })
@@ -88,6 +91,7 @@ const Notifications: React.FC = () => {
           setLoading(false);
         }
       });
+
     return () => {
       active = false;
     };

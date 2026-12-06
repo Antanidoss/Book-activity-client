@@ -3,6 +3,7 @@ import React from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('api', () => ({ activeBooksStatisticApi: { getActiveBooksStatisticByDay: mocks.get } }));
 vi.mock('commonComponents', () => ({
@@ -14,6 +15,7 @@ vi.mock('antd', () => ({
   Divider: ({ children }: any) => <div>{children}</div>,
 }));
 import StatisticsPerDay from './index';
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();

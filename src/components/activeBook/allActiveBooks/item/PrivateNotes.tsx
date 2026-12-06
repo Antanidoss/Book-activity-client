@@ -35,6 +35,7 @@ export default function PrivateNotes({
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
     };

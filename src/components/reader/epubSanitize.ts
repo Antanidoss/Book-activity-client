@@ -4,9 +4,11 @@ import valueParser from 'postcss-value-parser';
 
 function localReference(value: string): boolean {
   const v = value.trim();
+
   // eslint-disable-next-line no-control-regex -- Control characters are intentionally filtered.
   return !!v && !/[\\\x00-\x20\x7f]/.test(v) && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(v);
 }
+
 function safeValue(value: string): boolean {
   if (
     // eslint-disable-next-line no-control-regex -- Control characters are intentionally filtered.
@@ -24,8 +26,10 @@ function safeValue(value: string): boolean {
       if (!localReference(target)) safe = false;
     }
   });
+
   return safe;
 }
+
 function cleanCss(source: string): string {
   try {
     const root = postcss.parse(source);
@@ -54,6 +58,7 @@ function cleanCss(source: string): string {
     root.walkDecls((decl) => {
       if (!safeValue(decl.value)) decl.remove();
     });
+
     return root.toString();
   } catch {
     return '';
@@ -70,8 +75,10 @@ export function sanitizeMarkup(source: string, html = false, neutralizeResources
     });
     const doc = parser.parseFromString(source, type);
     if (invalid || !doc.documentElement) throw new Error('Invalid EPUB document');
+
     return doc;
   };
+
   let doc;
   try {
     doc = parse('application/xml');
@@ -79,38 +86,49 @@ export function sanitizeMarkup(source: string, html = false, neutralizeResources
     if (!html) throw error;
     doc = parse('text/html');
   }
+
   const remove = (node: any) => node.parentNode?.removeChild(node);
   const visit = (node: any) => {
     if (node.nodeType === 7 && node.target?.toLowerCase() !== 'xml') {
       remove(node);
+
       return;
     }
+
     if (node.nodeType === 10) {
       remove(node);
+
       return;
     }
+
     if (node.nodeType === 1) {
       const name = String(node.localName ?? node.nodeName).toLowerCase();
       if (
         ['script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'base', 'form'].includes(name)
       ) {
         remove(node);
+
         return;
       }
+
       if (
         name === 'meta' &&
         (node.getAttribute('http-equiv') ?? '').trim().toLowerCase() === 'refresh'
       ) {
         remove(node);
+
         return;
       }
+
       if (
         name === 'link' &&
         !(node.getAttribute('rel') ?? '').toLowerCase().split(/\s+/).includes('stylesheet')
       ) {
         remove(node);
+
         return;
       }
+
       for (const attr of Array.from(node.attributes as ArrayLike<any>)) {
         const key = String(attr.localName ?? attr.name).toLowerCase();
         if (
@@ -137,13 +155,18 @@ export function sanitizeMarkup(source: string, html = false, neutralizeResources
         } else if (/url\s*\(/i.test(attr.value) && !safeValue(attr.value))
           node.removeAttributeNode(attr);
       }
+
       if (name === 'style') node.textContent = cleanCss(node.textContent ?? '');
     }
+
     for (const child of Array.from(node.childNodes ?? [])) visit(child);
   };
+
   visit(doc);
+
   return new InertSerializer().serializeToString(doc);
 }
+
 export function sanitizeStylesheet(source: string): string {
   return cleanCss(source);
 }

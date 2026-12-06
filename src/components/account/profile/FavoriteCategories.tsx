@@ -41,10 +41,12 @@ export function CategorySelect({
   useEffect(() => {
     const requests = requestId;
     void search('');
+
     return () => {
       requests.current++;
     };
   }, [search]);
+
   return (
     <Select
       id={id}
@@ -66,6 +68,7 @@ export function CategorySelect({
     />
   );
 }
+
 export default function FavoriteCategories({ categories }: { categories: Category[] }) {
   return (
     <div aria-label={translate('Favorite categories')}>

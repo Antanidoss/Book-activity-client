@@ -82,6 +82,7 @@ for (const [path, heading] of pages) {
         viewport + 1,
       );
     }
+
     if (path === '/profile') {
       await page.getByRole('button', { name: 'Next book categories' }).click();
       const previous = page.getByRole('button', { name: 'Previous book categories' });

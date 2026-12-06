@@ -87,8 +87,10 @@ describe('registration errors', () => {
     const result = await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined);
     const Switch = () => {
       const { setLanguage } = useLanguage();
+
       return createElement('button', { onClick: () => setLanguage('en') }, 'English');
     };
+
     render(
       createElement(LanguageProvider, {
         children: createElement(
@@ -119,8 +121,10 @@ describe('sign-in errors', () => {
     const result = await userApi.auth('reader@example.com', 'invalid', false);
     const Switch = () => {
       const { setLanguage } = useLanguage();
+
       return createElement('button', { onClick: () => setLanguage('en') }, 'English');
     };
+
     render(
       createElement(LanguageProvider, {
         children: createElement(

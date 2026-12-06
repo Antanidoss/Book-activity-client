@@ -6,6 +6,7 @@ import { LanguageProvider, useLanguage } from './language';
 
 const Choice = () => {
   const { language, setLanguage } = useLanguage();
+
   return <button onClick={() => setLanguage('ru')}>{language}</button>;
 };
 

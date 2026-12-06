@@ -22,6 +22,7 @@ const AdministrationMain: React.FC = () => {
       </Card>
     );
   }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <Card className="page-card" style={{ padding: 16 }}>

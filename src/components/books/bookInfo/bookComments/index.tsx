@@ -53,8 +53,10 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
         const lastPage = Math.max(1, Math.ceil((res.data?.bookOpinions.totalCount ?? 0) / 8));
         if (page > lastPage) {
           setPage(lastPage);
+
           return;
         }
+
         setBookOpinions(res.data?.bookOpinions.items);
         setTotalCount(res.data?.bookOpinions.totalCount ?? 0);
         setLoading(false);
@@ -65,6 +67,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
           setLoading(false);
         }
       });
+
     return () => {
       active = false;
     };
@@ -73,8 +76,10 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
   const changeReaction = async (userId: string, reaction: 'like' | 'dislike', remove: boolean) => {
     if (!isAuthenticated) {
       navigate(ROUT_PAGE_NAME.USER_LOGIN);
+
       return;
     }
+
     if (pending.includes(userId)) return;
     setPending((previous) => [...previous, userId]);
     try {
@@ -93,6 +98,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
           if (opinion.user.id !== userId) return opinion;
           const hasLike = reaction === 'like' ? !remove : remove && opinion.hasLike;
           const hasDislike = reaction === 'dislike' ? !remove : remove && opinion.hasDislike;
+
           return {
             ...opinion,
             hasLike,

@@ -10,6 +10,7 @@ const AddCategory: React.FC<{ onAdded?: (category: { id: string; title: string }
   const [form] = Form.useForm();
   const formName = React.useId();
   const [loading, setLoading] = React.useState(false);
+
   return (
     <Form
       name={formName}
@@ -49,4 +50,5 @@ const AddCategory: React.FC<{ onAdded?: (category: { id: string; title: string }
     </Form>
   );
 };
+
 export default AddCategory;

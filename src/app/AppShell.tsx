@@ -48,11 +48,13 @@ export const AppShell: React.FC = () => {
     } catch {
       /* Storage may be disabled; cookie sessions still work. */
     }
+
     const clearSession = () => {
       dispatch(clearCurrentUser());
       setSessionVersion((version) => version + 1);
       void apolloClient.clearStore();
     };
+
     const onStorage = (event: StorageEvent) => {
       if (event.key === SESSION_CHANGED) {
         advanceSessionGeneration();
@@ -60,14 +62,17 @@ export const AppShell: React.FC = () => {
         dispatch(updateAppInitialized(false));
       }
     };
+
     const recheck = () => {
       void apolloClient.clearStore();
       dispatch(updateAppInitialized(false));
       setSessionVersion((version) => version + 1);
     };
+
     window.addEventListener(SESSION_ENDED, clearSession);
     window.addEventListener(SESSION_RECHECK, recheck);
     window.addEventListener('storage', onStorage);
+
     return () => {
       window.removeEventListener(SESSION_ENDED, clearSession);
       window.removeEventListener(SESSION_RECHECK, recheck);
@@ -89,6 +94,7 @@ export const AppShell: React.FC = () => {
         if (!active || generation !== getSessionGeneration()) return;
         if (res.success && res.result) {
           dispatch(setCurrentUser(res.result));
+
           return;
         }
 
@@ -100,6 +106,7 @@ export const AppShell: React.FC = () => {
       .finally(() => {
         if (active) dispatch(updateAppInitialized(true));
       });
+
     return () => {
       active = false;
     };

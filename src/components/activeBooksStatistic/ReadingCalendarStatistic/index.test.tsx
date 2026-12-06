@@ -2,8 +2,10 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
+
 vi.mock('./StatisticsPerDay', () => ({ default: () => null }));
 import ReadingCalendarStatistic from './index';
+
 it('shows the selected calendar year including its last day', async () => {
   const current = new Date().getUTCFullYear();
   const year = current - 1;

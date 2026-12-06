@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({ update: vi.fn(), categories: vi.fn(), dispatch: vi.fn() }));
 vi.mock('app/language', () => ({ translate: (value: string) => value, useLanguage: () => {} }));
 vi.mock('api', () => ({
@@ -23,6 +24,7 @@ vi.mock('../FavoriteCategories', () => ({
 }));
 import EditProfile from './EditProfile';
 import { advanceSessionGeneration } from '../../../../session';
+
 beforeAll(() => {
   window.matchMedia = vi.fn().mockReturnValue({
     matches: false,
@@ -50,8 +52,10 @@ const setup = () => {
       onClose={onClose}
     />,
   );
+
   return { onEditProfile, onEditCategories, onClose };
 };
+
 it('saves all fields and closes the editor', async () => {
   mocks.update.mockResolvedValue({ status: 200 });
   mocks.categories.mockResolvedValue({ status: 200 });

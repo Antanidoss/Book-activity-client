@@ -13,8 +13,10 @@ it('treats a missing reader file as an empty reader', async () => {
   instanceAxios.defaults.adapter = async (config) => {
     expect(config.url).toBe('/api/reader/book%2Fone/position');
     expect(config.validateStatus?.(404)).toBe(true);
+
     return { config, status: 404, statusText: 'Not Found', headers: {}, data: '' };
   };
+
   expect(await readerApi.state('book/one')).toBeNull();
 });
 
@@ -29,6 +31,7 @@ it('sends the file and position versions when saving progress', async () => {
       fraction: 0.4,
       page: 4,
     });
+
     return {
       config,
       status: 200,
@@ -37,6 +40,7 @@ it('sends the file and position versions when saving progress', async () => {
       data: { positionVersion: 'position-v3' },
     };
   };
+
   const state = {
     version: 'file-v1',
     fileName: 'book.pdf',
@@ -58,8 +62,10 @@ it('sends note and file versions when editing an anchored note', async () => {
       fileVersion: 'file-v1',
       position: 'page:4',
     });
+
     return { config, status: 204, statusText: 'No Content', headers: {}, data: '' };
   };
+
   await readerApi.updateNote(
     'book',
     {

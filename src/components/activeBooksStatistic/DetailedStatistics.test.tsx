@@ -2,6 +2,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import DetailedStatistics from './DetailedStatistics';
+
 vi.mock('./BookStatistics', () => ({
   default: ({ book }: any) => <div>{book.readingPercentage.toFixed(1)}</div>,
 }));

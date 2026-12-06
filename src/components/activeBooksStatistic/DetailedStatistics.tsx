@@ -23,6 +23,7 @@ export default function DetailedStatistics({
     const now = new Date();
     const result = Array.from({ length: 12 }, (_, i) => {
       const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + i, 1));
+
       return {
         key: `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`,
         progress: 0,
@@ -33,6 +34,7 @@ export default function DetailedStatistics({
       const entry = result.find((value) => value.key === `${year}-${month}`);
       if (entry) entry.progress += item.progress;
     }
+
     return result.map((item) => ({
       ...item,
       month: new Date(

@@ -172,6 +172,7 @@ it('refreshes the current user following list after unsubscribe', async () => {
         totalCount: 1,
       },
     });
+
     return { data, refetch: async () => setData({ followUsers: { items: [], totalCount: 0 } }) };
   });
   render(
@@ -225,6 +226,7 @@ it.each(['followers', 'following'] as const)(
     let shrunk = false;
     mocks.query.mockImplementation((_query, options) => {
       if (options.variables.skip === 20) shrunk = true;
+
       return {
         data: {
           followUsers: {

@@ -3,6 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+
 const mocks = vi.hoisted(() => ({ create: vi.fn(), completed: vi.fn() }));
 vi.mock('store', () => ({
   userSelectors: { isAuthenticated: () => true },
@@ -10,6 +11,7 @@ vi.mock('store', () => ({
 }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 import AddActiveBook from './index';
+
 afterEach(cleanup);
 beforeEach(() => {
   Object.defineProperty(window, 'matchMedia', {
@@ -26,6 +28,7 @@ beforeEach(() => {
   mocks.create.mockResolvedValue({ activeBookId: 'active-id' });
   mocks.completed.mockResolvedValue({ activeBookId: 'active-id' });
 });
+
 function open() {
   const done = vi.fn();
   render(
@@ -34,6 +37,7 @@ function open() {
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByText('Add to my books'));
+
   return done;
 }
 

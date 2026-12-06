@@ -56,6 +56,7 @@ const Login: React.FC = () => {
               roles: response.result.roles,
             }),
           );
+
           return navigate(returnTo, { replace: true });
         }
 

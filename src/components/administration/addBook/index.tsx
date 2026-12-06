@@ -40,6 +40,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
     }).then((res) => {
       if (res.error || !res.data?.authors?.items)
         throw res.error ?? new Error('Could not load authors');
+
       return res.data.authors.items;
     });
   };
@@ -53,6 +54,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
     }).then((res) => {
       if (res.error || !res.data?.categories?.items)
         throw res.error ?? new Error('Could not load categories');
+
       return res.data.categories.items;
     });
   };
@@ -84,6 +86,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
           });
           image = data.split(',')[1];
         }
+
         await bookApi.updateBook({
           bookId: book.id,
           title: model.title,
@@ -100,6 +103,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
           image: model.image.file.originFileObj as Blob,
         });
       }
+
       message.success(translate(book ? 'Book updated' : 'Book added'));
       onSaved?.();
     } catch {

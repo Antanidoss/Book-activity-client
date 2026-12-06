@@ -2,6 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   connect: vi.fn(),
@@ -51,6 +52,7 @@ vi.mock('antd', () => {
       ),
     },
   );
+
   return {
     Avatar: ({ src, icon, children }: any) =>
       src ? <img src={src} alt="avatar" /> : <div>{children || icon}</div>,
@@ -86,6 +88,7 @@ vi.mock('antd', () => {
   };
 });
 import Notifications from './index';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -117,6 +120,7 @@ it('keeps live notifications received before the initial list and disconnects on
   let resolve!: (value: object) => void;
   mocks.connect.mockImplementation((callback) => {
     received = callback;
+
     return mocks.disconnect;
   });
   mocks.get.mockReturnValue(

@@ -45,6 +45,7 @@ const AddBookNote: React.FC<{
       } catch {
         return;
       }
+
       if (version !== dialogVersion.current) return;
       const result = await bookNoteApi.addBookNote(
         activeBookId,
@@ -58,6 +59,7 @@ const AddBookNote: React.FC<{
           setIsModalVisible(false);
           form.resetFields();
         }
+
         message.success(
           translate(publicQuote ? 'Quote published' : 'Book note has been successfully added'),
           6,

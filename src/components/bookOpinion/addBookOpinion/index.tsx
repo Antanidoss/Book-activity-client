@@ -44,6 +44,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
       } catch {
         return;
       }
+
       if (version !== dialogVersion.current) return;
       const res = await bookOpinionApi.update(bookId, addOpinion.grade, addOpinion.description);
       if (version !== dialogVersion.current) return;
@@ -74,6 +75,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
   const showModal = () => {
     if (!isAuthenticated) {
       navigate(ROUT_PAGE_NAME.USER_LOGIN);
+
       return;
     }
 

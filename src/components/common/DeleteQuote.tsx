@@ -5,6 +5,7 @@ import { translate } from 'app/language';
 
 export default function DeleteQuote({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const [pending, setPending] = useState(false);
+
   return (
     <Button
       danger

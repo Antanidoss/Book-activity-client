@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({ accepted: vi.fn() }));
 vi.mock('antd', () => {
   const Upload = Object.assign(
@@ -20,6 +21,7 @@ vi.mock('antd', () => {
     ),
     { LIST_IGNORE: 'ignore' },
   );
+
   return {
     Upload,
     Form: { Item: ({ children }: any) => <div>{children}</div> },
@@ -27,6 +29,7 @@ vi.mock('antd', () => {
   };
 });
 import { UploadImage } from './UploadImage';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

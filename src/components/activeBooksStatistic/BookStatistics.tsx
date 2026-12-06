@@ -43,6 +43,7 @@ export default function BookStatistics(props: Props) {
       </p>
     );
   }
+
   return (
     <BookDetails
       {...props}
@@ -99,6 +100,7 @@ function BookDetails({
       .catch(() => {
         if (active) setNotesError(true);
       });
+
     return () => {
       active = false;
     };
@@ -108,6 +110,7 @@ function BookDetails({
     ...item,
     progress: Math.round(item.progress * 10) / 10,
   }));
+
   return (
     <div className={styles.bookStats}>
       <div className={styles.bookSummary}>

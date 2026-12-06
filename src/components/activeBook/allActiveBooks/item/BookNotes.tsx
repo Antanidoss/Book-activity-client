@@ -54,6 +54,7 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
   useEffect(() => {
     if (!loading && !error && data && page > lastPage) setPage(lastPage);
   }, [data, error, lastPage, loading, page]);
+
   return (
     <>
       <Input.Search
@@ -77,6 +78,7 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
         <>
           {data.bookNotes.items.map((note) => {
             const location = data.quoteLocations?.find((item) => item.id === note.id);
+
             return (
               <div key={note.id}>
                 <Typography.Paragraph style={{ ...quoteStyle, marginTop: 16 }}>
@@ -129,6 +131,7 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
 const BookNotes: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
   useLanguage();
   const [open, setOpen] = useState(false);
+
   return (
     <>
       <Button onClick={() => setOpen(true)}>{translate('View public posts')}</Button>
@@ -144,4 +147,5 @@ const BookNotes: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
     </>
   );
 };
+
 export default BookNotes;

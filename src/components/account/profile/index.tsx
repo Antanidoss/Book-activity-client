@@ -45,8 +45,10 @@ const Profile: React.FC = () => {
     if (!userId) {
       setLoading(false);
       setError(true);
+
       return;
     }
+
     let active = true;
     setLoading(true);
     setError(false);
@@ -60,6 +62,7 @@ const Profile: React.FC = () => {
         if (resGetUserProfile.error || !resGetUserProfile.data?.userById) {
           throw new Error('Profile unavailable');
         }
+
         setActiveBooksStatistic(resGetActiveBooksStatistic.data);
         setUserProfile(resGetUserProfile.data);
         setLoading(false);
@@ -70,6 +73,7 @@ const Profile: React.FC = () => {
           setLoading(false);
         }
       });
+
     return () => {
       active = false;
     };
@@ -90,12 +94,14 @@ const Profile: React.FC = () => {
           },
         };
       }
+
       if (
         !previous ||
         previous.userById.id !== userId ||
         previous.userById.isSubscribed === isSubscribed
       )
         return previous;
+
       return {
         ...previous,
         userById: {
@@ -105,6 +111,7 @@ const Profile: React.FC = () => {
         },
       };
     });
+
     return true;
   };
 
@@ -120,8 +127,10 @@ const Profile: React.FC = () => {
     if (!file || !userProfile || !currentUser || userProfile.userById.id !== currentUser.id) return;
     if (!file.type.startsWith('image/') || file.size === 0 || file.size > 5 * 1024 * 1024) {
       message.error(translate('Please select an image up to 5 MB'));
+
       return;
     }
+
     const generation = getSessionGeneration();
     setAvatarLoading(true);
     try {
@@ -207,6 +216,7 @@ const Profile: React.FC = () => {
                 disabled={editing || avatarLoading}
                 beforeUpload={(file) => {
                   void changeAvatar(file);
+
                   return Upload.LIST_IGNORE;
                 }}
               >

@@ -2,6 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({
   add: vi.fn(),
   reset: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('antd', () => {
     ],
     Item: Box,
   });
+
   return {
     Form,
     Button: ({ children, onClick, loading }: any) => (
@@ -44,6 +46,7 @@ vi.mock('antd', () => {
   };
 });
 import AddBookNote from './index';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

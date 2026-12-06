@@ -38,9 +38,11 @@ vi.mock('antd', () => {
   const Button = ({ children, loading }: { children: React.ReactNode; loading: boolean }) => (
     <button disabled={loading}>{children}</button>
   );
+
   return { Form, Input, Button, Card: Box, Typography: { Paragraph: Box, Title: Box } };
 });
 import Registration from './index';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
