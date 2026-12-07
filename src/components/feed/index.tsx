@@ -39,6 +39,7 @@ function PostText({ content }: { content: string }) {
       if (last && !!last[0].heading === !!part.heading) last.push(part);
       else groups.push([part]);
     });
+
     return (
       <div style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>
         {groups.map((group, index) => {
@@ -53,6 +54,7 @@ function PostText({ content }: { content: string }) {
               {p.text}
             </span>
           ));
+
           return group[0].heading ? (
             <span
               key={index}
