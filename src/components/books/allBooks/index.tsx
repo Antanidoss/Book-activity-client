@@ -65,6 +65,11 @@ const AllBooks: React.FC = () => {
                 ],
           },
           {
+            bookAuthors: bookFilter.author
+              ? { some: { author: { id: { eq: bookFilter.author.value } } } }
+              : undefined,
+          },
+          {
             bookCategories: !bookFilter.categories.length
               ? undefined
               : {

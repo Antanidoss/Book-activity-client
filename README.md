@@ -80,3 +80,5 @@ After unsubscribing from a reader in your own following list, the list refreshes
 
 Notifications show the sender's avatar, or a default icon when the avatar or sender is unavailable. An avatar upload is abandoned if the session changes while reading the file; a delayed response is ignored after a session change. A completed upload updates the owner's profile only if it is still open.
 GitHub Actions runs `npm run test:coverage` and `npm run test:mobile` on every push and on pull requests targeting `master`.
+
+При переходе по имени автора на странице книги каталог открывается с выбранным автором; фильтр можно очистить.

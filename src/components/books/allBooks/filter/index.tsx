@@ -1,7 +1,7 @@
 import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { FilterOutlined } from '@ant-design/icons';
-import { Badge, Button, Col, Form, Input, InputNumber, Row, Space, Typography } from 'antd';
+import { Badge, Button, Col, Form, Input, InputNumber, Row, Select, Space, Typography } from 'antd';
 import { CustomDrawer } from 'commonComponents';
 import { BookFilterType, isBookDefaultFilter } from 'common';
 import { DebounceSelect, PropsType as SelectProps } from 'commonComponents/DebounceSelect';
@@ -101,6 +101,7 @@ const BookFilter: React.FC = () => {
             [BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_FROM]: bookFilter.averageRatingFrom,
             [BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_TO]: bookFilter.averageRatingTo,
             [BOOK_FILTER_FIELD_NAMES.CATEGORIES]: bookFilter.categories,
+            author: bookFilter.author,
           }}
         >
           <Space direction="vertical" size={20} style={{ width: '100%' }}>
@@ -122,6 +123,12 @@ const BookFilter: React.FC = () => {
             >
               <Search placeholder={translate('Enter title or author')} />
             </Form.Item>
+
+            {bookFilter.author && (
+              <Form.Item label={translate('Authors')} name="author" style={{ marginBottom: 0 }}>
+                <Select labelInValue allowClear options={[bookFilter.author]} />
+              </Form.Item>
+            )}
 
             <Form.Item
               label={translate('Categories')}
