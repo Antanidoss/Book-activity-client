@@ -1,13 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Button, Card, Input, Space, Typography } from 'antd';
-import { LikeOutlined, LikeTwoTone } from '@ant-design/icons';
+import { Avatar, Button, Input } from 'antd';
+import { Comment as AntComment } from '@ant-design/compatible';
+import { CommentOutlined, LikeOutlined, LikeTwoTone, UserOutlined } from '@ant-design/icons';
 import { instanceAxios } from 'api/instanceAxios';
 import { bookNoteApi } from 'api/bookNotes';
 import { bookOpinionApi } from 'api/bookOpinions';
 
-type Item = { type: string; id: string; userId: string; bookId?: string };
-type Comment = { id: string; userId: string; userName: string; parentId?: string; text: string };
+type Item = { type: string; id: string; userId: string; bookId?: string; commentCount?: number };
+type Comment = {
+  id: string;
+  userId: string;
+  userName: string;
+  parentId?: string;
+  text: string;
+  avatarDataBase64?: string;
+};
 
 export function FeedActions({ item, userId, ru }: { item: Item; userId?: string; ru: boolean }) {
   const navigate = useNavigate();
@@ -21,6 +29,7 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
   const [likeAttempt, setLikeAttempt] = useState(0);
   const [open, setOpen] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
+  const [commentCount, setCommentCount] = useState(item.commentCount ?? 0);
   const [reply, setReply] = useState<string | undefined>();
   const [text, setText] = useState('');
   const [error, setError] = useState(false);
@@ -52,10 +61,15 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
     };
   }, [likeUrl, userId, likeAttempt]);
 
+  useEffect(() => {
+    setCommentCount(item.commentCount ?? 0);
+  }, [item.id, item.commentCount]);
+
   const loadComments = async () => {
     try {
       const r = await instanceAxios.get<Comment[]>(commentsUrl);
       setComments(r.data);
+      setCommentCount(r.data.length);
       setError(false);
     } catch {
       setError(true);
@@ -93,29 +107,34 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
     }
   };
 
-  const renderComments = (parentId?: string, depth = 0): React.ReactNode =>
+  const renderComments = (parentId?: string): React.ReactNode =>
     comments
       .filter((c) => (c.parentId || undefined) === parentId)
       .map((c) => (
-        <div key={c.id} style={{ marginLeft: depth ? 16 : 0, marginTop: 10 }}>
-          <Card size="small" style={{ overflowWrap: 'anywhere' }}>
-            <Space direction="vertical" size={4} style={{ width: '100%' }}>
-              <Typography.Text strong>
-                <Link to={`/profile?userId=${c.userId}`}>{c.userName}</Link>
-              </Typography.Text>
-              <Typography.Text style={{ whiteSpace: 'pre-wrap' }}>{c.text}</Typography.Text>
-              <Button
-                type="link"
-                size="small"
-                style={{ padding: 0 }}
-                onClick={() => (userId ? setReply(c.id) : signIn())}
-              >
-                {ru ? 'Ответить' : 'Reply'}
-              </Button>
-            </Space>
-          </Card>
-          {renderComments(c.id, Math.min(depth + 1, 1))}
-        </div>
+        <AntComment
+          key={c.id}
+          author={<Link to={`/profile?userId=${c.userId}`}>{c.userName}</Link>}
+          avatar={
+            <Avatar
+              src={c.avatarDataBase64 ? `data:image/png;base64,${c.avatarDataBase64}` : undefined}
+              icon={<UserOutlined />}
+            />
+          }
+          content={<div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.text}</div>}
+          actions={[
+            <Button
+              key="reply"
+              type="link"
+              size="small"
+              style={{ padding: 0 }}
+              onClick={() => (userId ? setReply(c.id) : signIn())}
+            >
+              {ru ? 'Ответить' : 'Reply'}
+            </Button>,
+          ]}
+        >
+          {renderComments(c.id)}
+        </AntComment>
       ));
 
   return (
@@ -139,12 +158,15 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
       {item.type === 'post' && (
         <>
           <Button
+            aria-label={ru ? 'Комментарии' : 'Comments'}
+            aria-expanded={open}
+            icon={<CommentOutlined />}
             onClick={() => {
               if (!open) void loadComments();
               setOpen(!open);
             }}
           >
-            {ru ? 'Комментарии' : 'Comments'}
+            {commentCount}
           </Button>
           {open && (
             <div>
@@ -161,6 +183,7 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
                   setBusy(true);
                   try {
                     await instanceAxios.post(commentsUrl, { text, parentId: reply || null });
+                    setCommentCount((count) => count + 1);
                     setText('');
                     setReply(undefined);
                     await loadComments();

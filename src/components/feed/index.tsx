@@ -17,6 +17,7 @@ type Item = {
   userId: string;
   userName: string;
   avatarDataBase64?: string;
+  commentCount?: number;
   content: string;
   createdAt: string;
   bookId?: string;
