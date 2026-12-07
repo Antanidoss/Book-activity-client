@@ -151,9 +151,29 @@ const BookInfo: React.FC = () => {
 
               <div>
                 <Text className={styles.authors}>
-                  {bookInfo.bookAuthors
-                    .map((a) => `${a.author.firstName} ${a.author.surname}`)
-                    .join(', ')}
+                  {bookInfo.bookAuthors.map(({ author }, index) => (
+                    <React.Fragment key={author.id}>
+                      {index > 0 && ', '}
+                      <Link
+                        to={ROUT_PAGE_NAME.ALL_BOOKS}
+                        onClick={() =>
+                          dispatch(
+                            updateBookFilter({
+                              averageRatingFrom: 0,
+                              averageRatingTo: 5,
+                              categories: [],
+                              author: {
+                                value: author.id,
+                                label: `${author.firstName} ${author.surname}`,
+                              },
+                            }),
+                          )
+                        }
+                      >
+                        {author.firstName} {author.surname}
+                      </Link>
+                    </React.Fragment>
+                  ))}
                 </Text>
               </div>
 

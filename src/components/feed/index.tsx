@@ -8,6 +8,8 @@ import { GET_BOOKS } from 'query/books';
 import { useLanguage } from 'app/language';
 import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
+import { FeedActions } from './FeedActions';
+import styles from './bookMention.module.css';
 
 type Part = { text: string; bold?: boolean; italic?: boolean };
 type Item = {
@@ -16,6 +18,7 @@ type Item = {
   userId: string;
   userName: string;
   avatarDataBase64?: string;
+  commentCount?: number;
   content: string;
   createdAt: string;
   bookId?: string;
@@ -31,7 +34,7 @@ function PostText({ content }: { content: string }) {
     const parts = JSON.parse(content) as Part[];
 
     return (
-      <p style={{ whiteSpace: 'pre-wrap' }}>
+      <p style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>
         {parts.map((p, i) => (
           <span
             key={i}
@@ -46,7 +49,7 @@ function PostText({ content }: { content: string }) {
       </p>
     );
   } catch {
-    return <p>{content}</p>;
+    return <p style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>{content}</p>;
   }
 }
 
@@ -297,18 +300,24 @@ export function FeedCard({
           </p>
         )}
         {item.type === 'post' && books.length > 0 && (
-          <Space wrap>
+          <Space direction="vertical" style={{ width: '100%' }}>
             {books.map((book) => (
-              <Link key={book.id} to={`/book?bookId=${book.id}`} aria-label={book.title}>
+              <Link
+                key={book.id}
+                to={`/book?bookId=${book.id}`}
+                aria-label={book.title}
+                className={styles.bookMention}
+              >
                 {book.imageDataBase64 ? (
                   <img
                     src={`data:image/png;base64,${book.imageDataBase64}`}
                     alt={book.title}
-                    style={{ width: 80, height: 112, objectFit: 'cover', borderRadius: 6 }}
+                    style={{ width: 54, height: 76, objectFit: 'cover', borderRadius: 6 }}
                   />
                 ) : (
                   <Avatar shape="square" size={80} icon={<BookOutlined />} />
                 )}
+                <strong>{book.title}</strong>
               </Link>
             ))}
           </Space>
@@ -318,9 +327,11 @@ export function FeedCard({
             {ru ? 'Оценка' : 'Rating'}: {item.grade}/5
           </p>
         )}
+        <FeedActions item={item} userId={currentUserId} ru={ru} />
         {item.type === 'post' && item.userId === currentUserId && (
           <Button
             danger
+            style={{ marginTop: 12 }}
             onClick={async () => {
               try {
                 await instanceAxios.delete(`/api/feed/posts/${item.id}`);

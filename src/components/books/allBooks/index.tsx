@@ -66,6 +66,11 @@ const AllBooks: React.FC = () => {
                 ],
           },
           {
+            bookAuthors: bookFilter.author
+              ? { some: { author: { id: { eq: bookFilter.author.value } } } }
+              : undefined,
+          },
+          {
             bookCategories: !bookFilter.categories.length
               ? undefined
               : {
@@ -137,6 +142,11 @@ const AllBooks: React.FC = () => {
         <BookFilter />
       </div>
       <div className={styles.filters}>
+        {bookFilter.author && (
+          <Button onClick={() => dispatch(updateBookFilter({ ...bookFilter, author: undefined }))}>
+            {bookFilter.author.label} ×
+          </Button>
+        )}
         {bookFilter.categories.map((category) => (
           <Button
             key={category.value}

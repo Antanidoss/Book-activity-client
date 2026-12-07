@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getBooks: vi.fn(),
   dispatch: vi.fn(),
   skip: 0,
-  filter: { categories: [], averageRatingFrom: 0, averageRatingTo: 5, bookTitle: 'missing' },
+  filter: {
+    categories: [],
+    averageRatingFrom: 0,
+    averageRatingTo: 5,
+    bookTitle: 'missing',
+    author: undefined as { value: string; label: string } | undefined,
+  },
 }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
 vi.mock('query', () => ({ GET_BOOKS: {} }));
@@ -18,7 +24,7 @@ vi.mock('store', () => ({
   useAppDispatch: () => mocks.dispatch,
   updateBookTotalCount: (n: number) => n,
   updateBookPageNumber: (n: number) => ({ type: 'page', payload: n }),
-  updateBookFilter: () => ({}),
+  updateBookFilter: (filter: unknown) => ({ type: 'filter', payload: filter }),
   clearBookFilter: () => ({}),
 }));
 vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
@@ -114,4 +120,23 @@ it('searches both book titles and author names', async () => {
     { bookAuthors: { some: { author: { firstName: { contains: 'missing' } } } } },
     { bookAuthors: { some: { author: { surname: { contains: 'missing' } } } } },
   ]);
+});
+
+it('filters books by the selected author id', async () => {
+  mocks.filter = {
+    ...mocks.filter,
+    bookTitle: '',
+    author: { value: 'author-2', label: 'Charlotte Brontë' },
+  };
+  mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
+  render(<AllBooks />);
+  await screen.findByText('No books match your filters');
+  expect(mocks.getBooks.mock.calls[0][0].variables.filter.and).toContainEqual({
+    bookAuthors: { some: { author: { id: { eq: 'author-2' } } } },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Charlotte Brontë ×' }));
+  expect(mocks.dispatch).toHaveBeenCalledWith({
+    type: 'filter',
+    payload: { ...mocks.filter, author: undefined },
+  });
 });

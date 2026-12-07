@@ -1,0 +1,15 @@
+.feed-comments .ant-comment-nested {
+  border-left: 1px solid #d9d9d9;
+  margin-left: 16px;
+  padding-left: 16px;
+}
+
+.feed-comments .ant-comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feed-comments form > .ant-btn {
+  margin-top: 8px;
+}

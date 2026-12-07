@@ -1,5 +1,6 @@
 export type BookFilterType = {
   bookTitle?: string | null;
+  author?: { label: string; value: string };
   averageRatingFrom: number;
   averageRatingTo: number;
   categories: Array<{ label: string; value: string }>;
@@ -10,6 +11,7 @@ export const isBookDefaultFilter = (filter: BookFilterType) => {
     (filter.bookTitle === undefined || filter.bookTitle === '') &&
     filter.averageRatingFrom === 0 &&
     filter.averageRatingTo === 5 &&
-    !filter.categories.length
+    !filter.categories.length &&
+    !filter.author
   );
 };

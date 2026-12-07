@@ -202,6 +202,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
         )}
       />
       <Pagination
+        style={{ marginTop: 12 }}
         hideOnSinglePage
         current={page}
         pageSize={8}
