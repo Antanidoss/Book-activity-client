@@ -83,6 +83,17 @@ for (const [path, heading] of pages) {
       );
     }
 
+    if (path === '/books' && viewport < 768) {
+      const input = page.getByRole('searchbox', { name: 'Search books by title or author' });
+      const wrapper = input.locator('..');
+      const inputBox = await input.boundingBox();
+      const wrapperBox = await wrapper.boundingBox();
+      const buttonBox = await page.getByRole('button', { name: 'Search', exact: true }).boundingBox();
+      expect(inputBox.y).toBeGreaterThanOrEqual(wrapperBox.y - 1);
+      expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(wrapperBox.y + wrapperBox.height + 1);
+      expect(Math.abs(wrapperBox.height - buttonBox.height)).toBeLessThanOrEqual(1);
+    }
+
     if (path === '/profile') {
       await page.getByRole('button', { name: 'Next book categories' }).click();
       const previous = page.getByRole('button', { name: 'Previous book categories' });
