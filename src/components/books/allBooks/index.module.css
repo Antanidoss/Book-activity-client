@@ -22,3 +22,26 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+.toolbar,
+.filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.toolbar > :first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.filters:empty {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .toolbar :global(.ant-input),
+  .toolbar :global(.ant-input-search-button),
+  .toolbar :global(button),
+  .filters :global(button) {
+    min-height: 44px;
+  }
+}

@@ -1,7 +1,7 @@
 import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { FilterOutlined } from '@ant-design/icons';
-import { Badge, Button, Col, Form, Input, InputNumber, Row, Space, Typography } from 'antd';
+import { Badge, Button, Col, Form, InputNumber, Row, Space, Typography } from 'antd';
 import { CustomDrawer } from 'commonComponents';
 import { BookFilterType, isBookDefaultFilter } from 'common';
 import { DebounceSelect, PropsType as SelectProps } from 'commonComponents/DebounceSelect';
@@ -16,7 +16,6 @@ import { useLazyQuery } from '@apollo/client';
 import { GetCategoriesByTitle, GET_CATEGORIES_BY_TITLE, GetCategoriesByTitleItem } from 'query';
 import { BOOK_FILTER_FIELD_NAMES } from './constants';
 
-const { Search } = Input;
 const { Paragraph, Title } = Typography;
 
 const BookFilter: React.FC = () => {
@@ -49,7 +48,14 @@ const BookFilter: React.FC = () => {
   };
 
   const onFinish = (bookFilterModel: BookFilterType) => {
-    dispatch(updateBookFilter(bookFilterModel));
+    dispatch(
+      updateBookFilter({
+        ...bookFilter,
+        ...bookFilterModel,
+        averageRatingFrom: bookFilterModel.averageRatingFrom ?? 0,
+        averageRatingTo: bookFilterModel.averageRatingTo ?? 5,
+      }),
+    );
     onClose();
   };
 
@@ -116,14 +122,6 @@ const BookFilter: React.FC = () => {
             </div>
 
             <Form.Item
-              label={translate('Book title or author')}
-              name={BOOK_FILTER_FIELD_NAMES.BOOK_TITLE}
-              style={{ marginBottom: 0 }}
-            >
-              <Search placeholder={translate('Enter title or author')} />
-            </Form.Item>
-
-            <Form.Item
               label={translate('Categories')}
               name={BOOK_FILTER_FIELD_NAMES.CATEGORIES}
               style={{ marginBottom: 0 }}
@@ -132,7 +130,7 @@ const BookFilter: React.FC = () => {
             </Form.Item>
 
             <div>
-              <Title level={5}>{translate('Rating')}</Title>
+              <Title level={5}>{translate('Rating')} (0–5)</Title>
             </div>
 
             <Row gutter={16}>
@@ -145,7 +143,23 @@ const BookFilter: React.FC = () => {
                 </Form.Item>
               </Col>
               <Col xs={12}>
-                <Form.Item label={translate('To')} name={BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_TO}>
+                <Form.Item
+                  label={translate('To')}
+                  name={BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_TO}
+                  dependencies={[BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_FROM]}
+                  rules={[
+                    ({ getFieldValue }) => ({
+                      validator(_, value) {
+                        return value == null ||
+                          value >= getFieldValue(BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_FROM)
+                          ? Promise.resolve()
+                          : Promise.reject(
+                              new Error(translate('Maximum rating must be at least the minimum')),
+                            );
+                      },
+                    }),
+                  ]}
+                >
                   <InputNumber min={0} max={5} style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
@@ -154,7 +168,7 @@ const BookFilter: React.FC = () => {
             <Row gutter={12}>
               <Col xs={12}>
                 <Button type="primary" htmlType="submit" shape="round" block size="large">
-                  {translate('Search')}
+                  {translate('Apply')}
                 </Button>
               </Col>
               <Col xs={12}>

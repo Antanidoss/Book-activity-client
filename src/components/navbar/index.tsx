@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Avatar, Button, Menu, Image, MenuProps } from 'antd';
-import { userApi } from 'api';
+import { Avatar, Menu, Image, MenuProps } from 'antd';
 import { MenuClickEventHandler, MenuInfo } from 'rc-menu/lib/interface';
 import {
   UserOutlined,
   TeamOutlined,
   BookOutlined,
+  ReadOutlined,
   LoginOutlined,
   HomeOutlined,
   SettingOutlined,
@@ -27,19 +27,6 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   const navigate = useNavigate();
 
   const currentUser = useAppSelector(userSelectors.curUser);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const logout = async () => {
-    setLoggingOut(true);
-    try {
-      if (!(await userApi.logout())) return;
-      navigate(ROUT_PAGE_NAME.USER_LOGIN);
-      onNavigate?.();
-    } catch {
-      /* The API displays the error; keep the session available for retry. */
-    } finally {
-      setLoggingOut(false);
-    }
-  };
 
   type MenuItem = Required<MenuProps>['items'][number];
 
@@ -88,7 +75,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
     getItem(
       ru ? 'Библиотека' : 'Library',
       ROUT_PAGE_NAME.ALL_BOOKS,
-      React.createElement(HomeOutlined),
+      React.createElement(ReadOutlined),
       onClickMenuItem,
     ),
     getItem(
@@ -103,6 +90,14 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
       React.createElement(TeamOutlined),
       onClickMenuItem,
     ),
+    currentUser
+      ? getItem(
+          ru ? 'Настройки' : 'Settings',
+          ROUT_PAGE_NAME.USER_SETTINGS,
+          React.createElement(SettingOutlined),
+          onClickMenuItem,
+        )
+      : null,
     currentUser?.roles?.includes(ROLE_NAME.ADMIN)
       ? getItem(
           ru ? 'Администрирование' : 'Administration',
@@ -148,18 +143,6 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
 
   return (
     <div className={styles.nav}>
-      <div className={styles.hero}>
-        <p className={styles.eyebrow}>{ru ? 'Книжный клуб' : 'Reading Hub'}</p>
-        <h2 className={styles.title}>
-          {ru ? 'Читайте с удовольствием.' : 'Shape a better reading routine.'}
-        </h2>
-        <p className={styles.description}>
-          {ru
-            ? 'Выбирайте книги, следите за прогрессом и узнавайте, что читают другие.'
-            : 'Browse books, keep your progress moving, and see what the community is reading.'}
-        </p>
-      </div>
-
       {currentUser ? (
         <Link
           to={ROUT_PAGE_NAME.USER_PROFILE}
@@ -183,15 +166,14 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
       <Menu
         theme="dark"
         mode="inline"
-        selectedKeys={[location.pathname]}
+        selectedKeys={[
+          location.pathname === ROUT_PAGE_NAME.BOOK_INFO
+            ? ROUT_PAGE_NAME.ALL_BOOKS
+            : location.pathname,
+        ]}
         items={items}
         className={styles.menu}
       />
-      {currentUser && (
-        <Button onClick={logout} loading={loggingOut}>
-          {ru ? 'Выйти на всех устройствах' : 'Sign out on all devices'}
-        </Button>
-      )}
     </div>
   );
 };

@@ -26,6 +26,7 @@ export const appRoutes = [
   { path: ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS, element: <AllCurUserActiveBooks /> },
   { path: ROUT_PAGE_NAME.ADMINISTRATION, element: <AdministrationMain /> },
   { path: ROUT_PAGE_NAME.USER_PROFILE, element: <Profile /> },
+  { path: ROUT_PAGE_NAME.USER_SETTINGS, element: <Profile /> },
   {
     path: ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
     element: <Navigate to={ROUT_PAGE_NAME.USER_PROFILE} replace />,

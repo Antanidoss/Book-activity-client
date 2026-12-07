@@ -153,9 +153,13 @@ it.each(['add', 'update'])(
     expect(request).toHaveBeenCalledTimes(1);
     reject(new Error('offline'));
     await waitFor(() =>
-      expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(
-        false,
-      ),
+      expect(
+        (
+          screen.getByRole('button', {
+            name: mode === 'update' ? 'Save changes' : 'Add book',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
     );
     fireEvent.submit(form);
     await waitFor(() => expect(request).toHaveBeenCalledTimes(2));

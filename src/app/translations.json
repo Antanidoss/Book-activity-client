@@ -425,5 +425,22 @@
   "Next book categories": "Следующие разделы книг",
   "Previous book categories": "Предыдущие разделы книг",
   "Add to want to read": "Добавить в «Буду читать»",
-  "Remove from want to read": "Убрать из «Буду читать»"
+  "Remove from want to read": "Убрать из «Буду читать»",
+  "My books": "Мои книги",
+  "You are not reading any books yet": "Вы пока ничего не читаете",
+  "You have no finished books yet": "Вы пока не добавили прочитанные книги",
+  "Your want to read list is empty": "Список желаемого пока пуст",
+  "Results": "Найдено",
+  "Maximum rating must be at least the minimum": "Максимальный рейтинг должен быть не меньше минимального",
+  "Apply": "Применить",
+  "No ratings yet": "Пока нет оценок",
+  "Book sections": "Разделы книги",
+  "The book will be marked as finished without uploading a file.": "Книга будет отмечена прочитанной без загрузки файла.",
+  "To track reading, upload a PDF or EPUB file up to 50 MB. Select Already read to add a finished book without a file.": "Для отслеживания чтения загрузите файл PDF или EPUB размером до 50 МБ. Чтобы добавить прочитанную книгу без файла, выберите «Уже прочитано».",
+  "Create a category if you cannot find a suitable one.": "Создайте категорию, если подходящей ещё нет.",
+  "Find a book in the library": "Найти книгу в библиотеке",
+  "Save changes": "Сохранить изменения",
+  "No reading activity in the selected year yet": "За выбранный год активности чтения пока нет",
+  "Profile settings": "Настройки профиля",
+  "Sign out on all devices": "Выйти на всех устройствах"
 }

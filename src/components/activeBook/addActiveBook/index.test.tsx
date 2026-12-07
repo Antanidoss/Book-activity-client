@@ -96,7 +96,7 @@ test('shows the file upload flow in Russian', async () => {
     </LanguageProvider>,
   );
   fireEvent.click(screen.getByText('Добавить в мои книги'));
-  expect(screen.getByText('Выберите файл PDF или EPUB для добавления книги.')).toBeTruthy();
+  expect(screen.getByText(/Для отслеживания чтения загрузите файл PDF или EPUB/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Файл книги' })).toBeTruthy();
   localStorage.removeItem('language');
   document.documentElement.lang = 'en';

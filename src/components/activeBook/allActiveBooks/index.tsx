@@ -110,7 +110,7 @@ const AllCurUserActiveBooks: React.FC = () => {
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
       <div className="page-card" style={{ padding: 28 }}>
         <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
-          {translate('Active reading flow')}
+          {translate('My books')}
         </Title>
         <Paragraph style={{ marginBottom: 0 }}>
           {translate(
@@ -157,14 +157,18 @@ const AllCurUserActiveBooks: React.FC = () => {
       ) : (
         <Empty
           description={
-            isActiveBookDefaultFilter(activeBookFilter) && status === 'All'
-              ? translate('You have no books yet')
-              : translate('No books match your filters')
+            !isActiveBookDefaultFilter(activeBookFilter)
+              ? translate('No books match your filters')
+              : status === 'Reading'
+                ? translate('You are not reading any books yet')
+                : status === 'Finished'
+                  ? translate('You have no finished books yet')
+                  : translate('You have no books yet')
           }
           image={React.createElement(FrownOutlined)}
           imageStyle={{ fontSize: '30px', display: 'inline' }}
         >
-          {isActiveBookDefaultFilter(activeBookFilter) && status === 'All' ? (
+          {isActiveBookDefaultFilter(activeBookFilter) ? (
             <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('Explore the library')}</Link>
           ) : (
             <Button

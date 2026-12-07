@@ -45,7 +45,7 @@ test('a reader can retry a failed review without losing the draft', async ({ pag
     return route.fulfill({ status: 200, json: { success: true } });
   });
   await page.goto('/book?bookId=book');
-  await page.getByRole('button', { name: 'Add review' }).click();
+  await page.getByRole('button', { name: 'Add review' }).last().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByPlaceholder('Description').fill('A thoughtful review');
   await dialog.locator('.ant-rate-star').nth(3).click();
@@ -55,6 +55,6 @@ test('a reader can retry a failed review without losing the draft', async ({ pag
   await expect(dialog.getByRole('button', { name: 'Submit' })).not.toHaveClass(/ant-btn-loading/);
   await dialog.getByRole('button', { name: 'Submit' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: 'View review' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View review' }).last()).toBeVisible();
   expect(requests).toBe(2);
 });
