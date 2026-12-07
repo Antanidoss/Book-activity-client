@@ -281,17 +281,6 @@ export function FeedCard({
           )}
           {!item.following && onSeen ? (ru ? ' · Рекомендация' : ' · Suggested') : ''}
         </Typography.Text>
-        {item.type !== 'post' && item.bookId && (
-          <div>
-            <Link to={`/book?bookId=${item.bookId}`}>{item.bookTitle}</Link>
-            {item.type === 'review' && item.grade != null && (
-              <>
-                {' '}
-                · {ru ? 'Оценка' : 'Rating'}: {item.grade}/5
-              </>
-            )}
-          </div>
-        )}
         {item.type === 'post' ? (
           <PostText content={item.content} />
         ) : (
@@ -299,7 +288,7 @@ export function FeedCard({
             {item.content}
           </p>
         )}
-        {item.type === 'post' && books.length > 0 && (
+        {books.length > 0 && (
           <Space direction="vertical" style={{ width: '100%' }}>
             {books.map((book) => (
               <Link
@@ -318,6 +307,11 @@ export function FeedCard({
                   <Avatar shape="square" size={80} icon={<BookOutlined />} />
                 )}
                 <strong>{book.title}</strong>
+                {item.type === 'review' && item.bookId === book.id && item.grade != null && (
+                  <span>
+                    {ru ? 'Оценка' : 'Rating'}: {item.grade}/5
+                  </span>
+                )}
               </Link>
             ))}
           </Space>
