@@ -7,7 +7,13 @@ const mocks = vi.hoisted(() => ({
   getBooks: vi.fn(),
   dispatch: vi.fn(),
   skip: 0,
-  filter: { categories: [], averageRatingFrom: 0, averageRatingTo: 5, bookTitle: 'missing' },
+  filter: {
+    categories: [],
+    averageRatingFrom: 0,
+    averageRatingTo: 5,
+    bookTitle: 'missing',
+    author: undefined as { value: string; label: string } | undefined,
+  },
 }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
 vi.mock('query', () => ({ GET_BOOKS: {} }));
@@ -114,4 +120,18 @@ it('searches both book titles and author names', async () => {
     { bookAuthors: { some: { author: { firstName: { contains: 'missing' } } } } },
     { bookAuthors: { some: { author: { surname: { contains: 'missing' } } } } },
   ]);
+});
+
+it('filters books by the selected author id', async () => {
+  mocks.filter = {
+    ...mocks.filter,
+    bookTitle: '',
+    author: { value: 'author-2', label: 'Charlotte Brontë' },
+  };
+  mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
+  render(<AllBooks />);
+  await screen.findByText('No books match your filters');
+  expect(mocks.getBooks.mock.calls[0][0].variables.filter.and).toContainEqual({
+    bookAuthors: { some: { author: { id: { eq: 'author-2' } } } },
+  });
 });

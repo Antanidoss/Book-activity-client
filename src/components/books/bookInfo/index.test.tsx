@@ -12,12 +12,13 @@ import {
 } from '@apollo/client';
 import { MemoryRouter, Link } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ added: false }));
+const mocks = vi.hoisted(() => ({ added: false, dispatch: vi.fn() }));
 vi.mock('store', () => ({
   bookSelectors: { filter: 'filter' },
   userSelectors: { curUser: 'user' },
   useAppSelector: () => ({}),
-  useAppDispatch: () => vi.fn(),
+  useAppDispatch: () => mocks.dispatch,
+  updateBookFilter: (filter: unknown) => ({ type: 'filter', payload: filter }),
 }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('../../activeBook/addActiveBook', () => ({
@@ -98,7 +99,10 @@ const setup = () => {
                   hasOpinion: mocks.added,
                   averageRating: mocks.added ? 5 : 0,
                   bookOpinionsCount: mocks.added ? 1 : 0,
-                  bookAuthors: [],
+                  bookAuthors: [
+                    { author: { id: 'author-1', firstName: 'Jane', surname: 'Austen' } },
+                    { author: { id: 'author-2', firstName: 'Charlotte', surname: 'Brontë' } },
+                  ],
                   bookCategories: [],
                 },
               ],
@@ -160,4 +164,20 @@ it('toggles the bookmark only after a successful save', async () => {
     screen.getByRole('button', { name: 'Remove from want to read' }).getAttribute('aria-pressed'),
   ).toBe('true');
   save.mockRestore();
+});
+
+it('opens the catalogue with the chosen author', async () => {
+  setup();
+  const author = await screen.findByRole('link', { name: 'Charlotte Brontë' });
+  expect(author.getAttribute('href')).toBe('/books');
+  fireEvent.click(author);
+  expect(mocks.dispatch).toHaveBeenCalledWith({
+    type: 'filter',
+    payload: {
+      averageRatingFrom: 0,
+      averageRatingTo: 5,
+      categories: [],
+      author: { value: 'author-2', label: 'Charlotte Brontë' },
+    },
+  });
 });
