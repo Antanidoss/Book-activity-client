@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -24,7 +24,7 @@ vi.mock('store', () => ({
   useAppDispatch: () => mocks.dispatch,
   updateBookTotalCount: (n: number) => n,
   updateBookPageNumber: (n: number) => ({ type: 'page', payload: n }),
-  updateBookFilter: () => ({}),
+  updateBookFilter: (filter: unknown) => ({ type: 'filter', payload: filter }),
   clearBookFilter: () => ({}),
 }));
 vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
@@ -133,5 +133,10 @@ it('filters books by the selected author id', async () => {
   await screen.findByText('No books match your filters');
   expect(mocks.getBooks.mock.calls[0][0].variables.filter.and).toContainEqual({
     bookAuthors: { some: { author: { id: { eq: 'author-2' } } } },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Charlotte Brontë ×' }));
+  expect(mocks.dispatch).toHaveBeenCalledWith({
+    type: 'filter',
+    payload: { ...mocks.filter, author: undefined },
   });
 });

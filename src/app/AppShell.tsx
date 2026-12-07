@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { Button, Drawer, Grid, Layout, Select } from 'antd';
-import { MenuOutlined, ReadOutlined } from '@ant-design/icons';
+import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import Navbar from 'components/navbar';
 import Notifications from 'components/notifications';
@@ -135,6 +135,7 @@ export const AppShell: React.FC = () => {
                 ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
                 ROUT_PAGE_NAME.READER,
                 ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
+                ROUT_PAGE_NAME.USER_SETTINGS,
               ].includes(route.path) ? (
                 <div className="page-card" style={{ padding: 28 }}>
                   <h2>
@@ -204,11 +205,6 @@ export const AppShell: React.FC = () => {
             </div>
             <div>
               <h1 className={styles.brandTitle}>Book Activity</h1>
-              <p className={styles.brandText}>
-                {ru
-                  ? 'Открывайте книги, следите за прогрессом и общайтесь с читателями.'
-                  : 'Discover thoughtful reads, track progress, and stay connected with readers.'}
-              </p>
             </div>
           </div>
           <div className={styles.headerActions}>
@@ -234,6 +230,41 @@ export const AppShell: React.FC = () => {
             {routeContent}
           </div>
         </Content>
+        {!isDesktop && (
+          <nav
+            className={styles.mobileNavigation}
+            aria-label={ru ? 'Основная навигация' : 'Main navigation'}
+          >
+            {[
+              { path: ROUT_PAGE_NAME.FEED, label: ru ? 'Лента' : 'Feed', icon: <HomeOutlined /> },
+              {
+                path: ROUT_PAGE_NAME.ALL_BOOKS,
+                label: ru ? 'Библиотека' : 'Library',
+                icon: <ReadOutlined />,
+              },
+              {
+                path: ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
+                label: ru ? 'Мои книги' : 'My books',
+                icon: <BookOutlined />,
+              },
+            ].map(({ path, label, icon }) => (
+              <Link
+                key={path}
+                to={path}
+                aria-current={
+                  location.pathname === path ||
+                  (path === ROUT_PAGE_NAME.ALL_BOOKS &&
+                    location.pathname === ROUT_PAGE_NAME.BOOK_INFO)
+                    ? 'page'
+                    : undefined
+                }
+              >
+                {icon}
+                <span>{label}</span>
+              </Link>
+            ))}
+          </nav>
+        )}
       </Layout>
     </Layout>
   );

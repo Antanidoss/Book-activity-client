@@ -12,7 +12,7 @@ import { apolloClient } from '../query/apolloClient';
 import { endSession, notifyOtherTabs, recheckSession } from '../session';
 import { LanguageProvider } from './language';
 
-const mocks = vi.hoisted(() => ({ current: vi.fn() }));
+const mocks = vi.hoisted(() => ({ current: vi.fn(), desktop: true }));
 vi.mock('api', () => ({ userApi: { getCurrentUser: mocks.current } }));
 vi.mock('components/navbar', () => ({ default: () => null }));
 vi.mock('components/notifications', () => ({ default: () => null }));
@@ -43,7 +43,7 @@ vi.mock('antd', () => {
     Button: Box,
     Drawer: Box,
     Select,
-    Grid: { useBreakpoint: () => ({ lg: true }) },
+    Grid: { useBreakpoint: () => ({ lg: mocks.desktop }) },
     Layout: Object.assign(Box, { Sider: Box, Header: Box, Content: Box }),
     message: { error: vi.fn() },
   };
@@ -53,6 +53,7 @@ import { AppShell } from './AppShell';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  mocks.desktop = true;
 });
 const user = { id: 'reader', userName: 'Reader', roles: [], avatarImage: null };
 const query = gql`
@@ -60,6 +61,23 @@ const query = gql`
     privateNote
   }
 `;
+
+it('offers main navigation links on mobile screens', () => {
+  mocks.desktop = false;
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(updateAppInitialized(true));
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/books']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+  expect(navigation.querySelector('a[href="/books"]')).toBeTruthy();
+  expect(navigation.querySelector('a[href="/activeBooks"]')).toBeTruthy();
+  expect(navigation.querySelector('a[href="/feed"]')).toBeTruthy();
+});
 
 it('rechecks the current cookie after a stale logout and replaces the old user', async () => {
   const store = configureStore({ reducer: { users, common } });

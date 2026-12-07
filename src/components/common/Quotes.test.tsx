@@ -38,6 +38,7 @@ vi.mock('antd', () => {
         {children}
       </button>
     ),
+    Avatar: ({ icon }: any) => <span>{icon}</span>,
     List,
     Pagination: ({ onChange }: any) => <button onClick={() => onChange(2)}>Next page</button>,
     Typography: { Title: ({ children }: any) => <h2>{children}</h2> },
@@ -326,4 +327,66 @@ it('loads profile quotes four at a time', () => {
       { fetchMoreResult: { quotes: { items: [{ id: 'q4' }], totalCount: 5 } } },
     ).quotes.items,
   ).toHaveLength(5);
+});
+
+it('shows a linked book cover below a profile quote', () => {
+  mocks.query.mockReturnValue({
+    data: {
+      quotes: {
+        totalCount: 1,
+        items: [
+          {
+            id: 'q1',
+            note: 'Passage',
+            userId: 'u1',
+            bookId: 'b1',
+            bookTitle: 'Book',
+            bookImageDataBase64: 'Aw==',
+            likesCount: 0,
+          },
+        ],
+      },
+    },
+    refetch: mocks.refetch,
+  });
+  render(
+    <MemoryRouter>
+      <Quotes userId="u1" />
+    </MemoryRouter>,
+  );
+  const link = screen.getByRole('link', { name: 'Book' });
+  expect(link.getAttribute('href')).toBe('/book?bookId=b1');
+  expect(screen.getByAltText('Book').getAttribute('src')).toContain('Aw==');
+  expect(
+    screen.getByText('Passage').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it('shows a book link when the cover is missing', () => {
+  mocks.query.mockReturnValue({
+    data: {
+      quotes: {
+        totalCount: 1,
+        items: [
+          {
+            id: 'q1',
+            note: 'Passage',
+            userId: 'u1',
+            bookId: 'b1',
+            bookTitle: 'Book',
+            bookImageDataBase64: null,
+            likesCount: 0,
+          },
+        ],
+      },
+    },
+    refetch: mocks.refetch,
+  });
+  render(
+    <MemoryRouter>
+      <Quotes userId="u1" />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('link', { name: 'Book' }).getAttribute('href')).toBe('/book?bookId=b1');
+  expect(screen.queryByAltText('Book')).toBeNull();
 });

@@ -67,8 +67,8 @@ it('shows one accessible numeric rating and the number of ratings', () => {
 
 it('handles books without ratings', () => {
   showBook({ averageRating: 0, bookOpinionsCount: 0 });
-  expect(screen.getByLabelText('0.0 out of 5')).toBeTruthy();
-  expect(screen.getByText('0 ratings')).toBeTruthy();
+  expect(screen.getByText('No ratings yet')).toBeTruthy();
+  expect(screen.queryByLabelText('0.0 out of 5')).toBeNull();
 });
 
 it('replaces the add action with membership status after successful addition', () => {

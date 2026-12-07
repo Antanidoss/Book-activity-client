@@ -70,6 +70,22 @@ it('saves all fields and closes the editor', async () => {
   expect(onEditProfile).toHaveBeenCalledWith('Jo', '');
   expect(onEditCategories).toHaveBeenCalledWith([{ id: '2', title: 'Fantasy' }]);
 });
+
+it('offers sign out in profile settings', () => {
+  const onSignOut = vi.fn();
+  render(
+    <EditProfile
+      userName="Jane"
+      categories={[]}
+      onEditProfile={vi.fn()}
+      onEditCategories={vi.fn()}
+      onClose={vi.fn()}
+      onSignOut={onSignOut}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out on all devices' }));
+  expect(onSignOut).toHaveBeenCalledOnce();
+});
 it('keeps edits open if categories fail after profile save', async () => {
   mocks.update.mockResolvedValue({ status: 200 });
   mocks.categories.mockRejectedValue(new Error('offline'));

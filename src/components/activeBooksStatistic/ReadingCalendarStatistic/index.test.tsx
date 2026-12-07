@@ -6,6 +6,22 @@ import { it, expect, vi } from 'vitest';
 vi.mock('./StatisticsPerDay', () => ({ default: () => null }));
 import ReadingCalendarStatistic from './index';
 
+it('explains when the selected year has no activity', () => {
+  const { unmount } = render(
+    <ReadingCalendarStatistic
+      statistic={{
+        averagePagesReadPerDay: 0,
+        averagePagesReadPerWeek: 0,
+        averagePagesReadPerMouth: 0,
+        numberPagesReadPerYear: 0,
+        readingProgressCalendar: [],
+      }}
+    />,
+  );
+  expect(screen.getByText('No reading activity in the selected year yet')).toBeTruthy();
+  unmount();
+});
+
 it('shows the selected calendar year including its last day', async () => {
   const current = new Date().getUTCFullYear();
   const year = current - 1;

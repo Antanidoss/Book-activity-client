@@ -12,7 +12,7 @@
 
 .profileCard {
   align-self: start;
-  min-height: 550px;
+  min-height: 0;
   padding: 28px;
   text-align: center;
 }
@@ -55,7 +55,6 @@
   .hero {
     grid-template-columns: minmax(0, 1fr);
   }
-
   .profileCard {
     min-height: 0;
   }

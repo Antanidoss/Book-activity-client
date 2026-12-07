@@ -1,6 +1,8 @@
 import { translate, useLanguage } from 'app/language';
 import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 'antd';
 import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ROUT_PAGE_NAME } from 'common';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
 import Quotes from 'components/common/Quotes';
 import { ProfilePosts } from 'components/feed';
@@ -26,10 +28,14 @@ const { Paragraph, Title } = Typography;
 const Profile: React.FC = () => {
   useLanguage();
   const query = useQuery();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const isSettings = location.pathname === ROUT_PAGE_NAME.USER_SETTINGS;
   const currentUser = useAppSelector(userSelectors.curUser);
   const dispatch = useAppDispatch();
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const [followList, setFollowList] = useState<'followers' | 'following'>();
   const [loading, setLoading] = useState(true);
@@ -41,7 +47,7 @@ const Profile: React.FC = () => {
   const [getUserProfile] = useLazyQuery<GetUserProfile>(GET_USER_PROFILE);
 
   useEffect(() => {
-    const userId = query.get('userId') ?? currentUser?.id;
+    const userId = isSettings ? currentUser?.id : (query.get('userId') ?? currentUser?.id);
     if (!userId) {
       setLoading(false);
       setError(true);
@@ -77,7 +83,7 @@ const Profile: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [currentUser?.id, getUserProfile, query, attempt]);
+  }, [currentUser?.id, getUserProfile, query, attempt, isSettings]);
 
   const changeSubscription = async (userId: string, isSubscribed: boolean) => {
     const res = await (isSubscribed
@@ -174,7 +180,7 @@ const Profile: React.FC = () => {
 
   const profile = userProfile?.userById;
 
-  if (editing && profile && currentUser?.id === profile.id)
+  if ((editing || isSettings) && profile && currentUser?.id === profile.id)
     return (
       <EditProfile
         userName={profile.userName}
@@ -188,7 +194,25 @@ const Profile: React.FC = () => {
               : previous,
           )
         }
-        onClose={() => setEditing(false)}
+        onClose={() => {
+          setEditing(false);
+          if (isSettings) navigate(ROUT_PAGE_NAME.USER_PROFILE);
+        }}
+        signingOut={signingOut}
+        onSignOut={
+          isSettings
+            ? async () => {
+                setSigningOut(true);
+                try {
+                  if (await userApi.logout()) navigate(ROUT_PAGE_NAME.USER_LOGIN);
+                } catch {
+                  /* The API reports errors. */
+                } finally {
+                  setSigningOut(false);
+                }
+              }
+            : undefined
+        }
       />
     );
 

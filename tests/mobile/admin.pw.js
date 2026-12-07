@@ -23,6 +23,7 @@ test('administrator adds a category and selects it for a new book', async ({ pag
     return route.fulfill({ json: { id: 'category-id', title: 'Fantasy' } });
   });
   await page.goto('/administration');
+  await page.getByText('Add category', { exact: true }).first().click();
   const category = page.getByLabel('New category');
   await expect(category).toBeVisible();
   await category.fill('   ');
@@ -50,7 +51,7 @@ test('administrator adds a category and selects it for a new book', async ({ pag
 
     return route.fulfill({ status: 200, json: {} });
   });
-  await page.getByRole('button', { name: 'Submit' }).click();
+  await page.getByRole('button', { name: 'Add book', exact: true }).click();
   await expect.poll(() => body).toContain('A new book');
   expect(body).toContain('author-id');
   expect(body).toContain('category-id');

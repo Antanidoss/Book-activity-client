@@ -8,6 +8,7 @@ export const ROUT_PAGE_NAME = {
   READER: '/reader/:activeBookId',
   ADMINISTRATION: '/administration',
   USER_PROFILE: '/profile',
+  USER_SETTINGS: '/settings',
   ACTIVE_BOOK_STATISTIC: '/statistic',
   ALL_USERS: '/users',
 };

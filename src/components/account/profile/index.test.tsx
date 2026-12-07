@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   dispatch: vi.fn(),
   editor: vi.fn(),
+  logout: vi.fn(),
 }));
 vi.mock('@apollo/client', () => ({
   useLazyQuery: (query: string) => [query === 'profile' ? mocks.profile : mocks.notes],
@@ -30,6 +31,7 @@ vi.mock('api', () => ({
     subscribeToUser: mocks.subscribe,
     unsubscribeUser: mocks.unsubscribe,
     updateUser: mocks.update,
+    logout: mocks.logout,
   },
   isBadStatusCode: (status: number) => status > 204,
 }));
@@ -93,6 +95,36 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   vi.restoreAllMocks();
+});
+
+it('opens settings for the current user and keeps the page on a stale logout', async () => {
+  mocks.profile.mockResolvedValue({
+    data: {
+      userById: {
+        id: 'me',
+        userName: 'Jane',
+        description: '',
+        favoriteCategories: [],
+        subscribersCount: 0,
+        subscriptionsCount: 0,
+      },
+    },
+  });
+  mocks.logout.mockResolvedValue(false);
+  render(
+    <MemoryRouter initialEntries={['/settings?userId=other']}>
+      <Profile />
+    </MemoryRouter>,
+  );
+  await screen.findByText('Close editor');
+  expect(mocks.profile).toHaveBeenCalledWith(
+    expect.objectContaining({ variables: { userId: 'me' } }),
+  );
+  await act(async () => {
+    await mocks.editor.mock.calls.at(-1)![0].onSignOut();
+  });
+  expect(mocks.logout).toHaveBeenCalledOnce();
+  expect(screen.getByText('Close editor')).toBeTruthy();
 });
 
 it('does not apply a late profile save to a different profile', async () => {

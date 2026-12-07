@@ -100,7 +100,9 @@ const BookInfo: React.FC = () => {
   return (
     <div className={styles.page}>
       {user?.roles?.includes(ROLE_NAME.ADMIN) && (
-        <Button onClick={() => setEditing(true)}>{translate('Edit book')}</Button>
+        <div>
+          <Button onClick={() => setEditing(true)}>{translate('Edit book')}</Button>
+        </div>
       )}
       {editing && (
         <Modal
@@ -137,6 +139,11 @@ const BookInfo: React.FC = () => {
             <Space direction="vertical" size={14} style={{ width: '100%' }}>
               <div className={styles.metaTop}>
                 <Rate value={bookInfo.averageRating} disabled allowHalf />
+                <Text>
+                  {bookInfo.bookOpinionsCount
+                    ? `${bookInfo.averageRating?.toFixed(1)} / 5`
+                    : translate('No ratings yet')}
+                </Text>
                 <a href="#reviews">
                   {bookInfo.bookOpinionsCount} {translate('community ratings')}
                 </a>
@@ -238,11 +245,17 @@ const BookInfo: React.FC = () => {
                       setBookmarkBusy(false);
                     }
                   }}
-                />
+                >
+                  {translate(
+                    bookInfo.isWanted ? 'Remove from want to read' : 'Add to want to read',
+                  )}
+                </Button>
                 {bookInfo.isActiveBook ? (
-                  <Button shape="round" type="primary" icon={<CheckOutlined />}>
-                    {translate('In your books')}
-                  </Button>
+                  <Link to={ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS}>
+                    <Button shape="round" type="primary" icon={<CheckOutlined />}>
+                      {translate('In your books')}
+                    </Button>
+                  </Link>
                 ) : (
                   <AddActiveBook
                     bookId={bookInfo.id}
@@ -253,7 +266,7 @@ const BookInfo: React.FC = () => {
                 {bookInfo.hasOpinion ? (
                   <BookOpinionView
                     trigger={
-                      <Button shape="round" type="primary" icon={<CommentOutlined />}>
+                      <Button shape="round" icon={<CommentOutlined />}>
                         {translate('View review')}
                       </Button>
                     }
@@ -263,7 +276,7 @@ const BookInfo: React.FC = () => {
                   <AddBookOpinion
                     onAddBookOpinion={() => setAttempt((value) => value + 1)}
                     trigger={
-                      <Button shape="round" type="primary" icon={<CommentOutlined />}>
+                      <Button shape="round" icon={<CommentOutlined />}>
                         {translate('Add review')}
                       </Button>
                     }
@@ -272,20 +285,41 @@ const BookInfo: React.FC = () => {
                 )}
               </div>
               <div>
-                <Title level={3}>{translate('Description')}</Title>
+                <Title id="description" level={3}>
+                  {translate('Description')}
+                </Title>
                 <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
               </div>
             </Space>
           </div>
         </div>
       </Card>
+      <nav className={styles.sectionLinks} aria-label={translate('Book sections')}>
+        <a href="#description">{translate('Description')}</a>
+        <a href="#reviews">{translate('Comments')}</a>
+        <a href="#quotes">{translate('Quotes')}</a>
+      </nav>
 
       <Card className={`page-card ${styles.description}`}>
-        <Quotes key={bookInfo.id} bookId={bookInfo.id} />
+        <div id="reviews">
+          {bookInfo.hasOpinion ? (
+            <BookOpinionView
+              bookId={bookInfo.id}
+              trigger={<Button icon={<CommentOutlined />}>{translate('View review')}</Button>}
+            />
+          ) : (
+            <AddBookOpinion
+              bookId={bookInfo.id}
+              onAddBookOpinion={() => setAttempt((value) => value + 1)}
+              trigger={<Button icon={<CommentOutlined />}>{translate('Add review')}</Button>}
+            />
+          )}
+          <BookComments key={bookInfo.id} bookId={bookInfo.id} />
+        </div>
       </Card>
       <Card className={`page-card ${styles.description}`}>
-        <div id="reviews">
-          <BookComments key={bookInfo.id} bookId={bookInfo.id} />
+        <div id="quotes">
+          <Quotes key={bookInfo.id} bookId={bookInfo.id} loadMore />
         </div>
       </Card>
     </div>
