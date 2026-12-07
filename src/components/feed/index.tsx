@@ -303,11 +303,6 @@ export function FeedCard({
           )}
           {!item.following && onSeen ? (ru ? ' · Рекомендация' : ' · Suggested') : ''}
         </Typography.Text>
-        {item.type !== 'post' && item.bookId && (
-          <div>
-            <Link to={`/book?bookId=${item.bookId}`}>{item.bookTitle}</Link>
-          </div>
-        )}
         {item.type === 'post' ? (
           <PostText content={item.content} />
         ) : (
@@ -315,7 +310,7 @@ export function FeedCard({
             {item.content}
           </p>
         )}
-        {item.type === 'post' && books.length > 0 && (
+        {books.length > 0 && (
           <Space direction="vertical" style={{ width: '100%' }}>
             {books.map((book) => (
               <Link

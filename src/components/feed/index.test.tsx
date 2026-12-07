@@ -408,3 +408,29 @@ it('publishes and displays a heading with formatted text', async () => {
   expect(screen.getByRole('heading', { name: 'A title' })).toBeTruthy();
   expect(screen.getByText('Body')).toBeTruthy();
 });
+
+it.each(['quote', 'review'])('shows the book card below a %s', (type) => {
+  const item = {
+    type,
+    id: 'item',
+    userId: 'u1',
+    userName: 'Jane',
+    content: 'Content',
+    createdAt: '2026-01-01',
+    following: true,
+    bookId: 'b1',
+    bookTitle: 'Book',
+    books: [{ id: 'b1', title: 'Book', imageDataBase64: 'Aw==' }],
+  };
+  render(
+    <MemoryRouter>
+      <FeedCard item={item} />
+    </MemoryRouter>,
+  );
+  const link = screen.getByRole('link', { name: 'Book' });
+  expect(link.getAttribute('href')).toBe('/book?bookId=b1');
+  expect(screen.getByAltText('Book').getAttribute('src')).toContain('Aw==');
+  expect(
+    screen.getByText('Content').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
