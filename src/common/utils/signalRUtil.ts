@@ -10,7 +10,9 @@ export const signalRUtil = {
     onNotificationReceived: (notificationInfo: SignalRNotification) => void,
   ) => {
     const connection = new signalR.HubConnectionBuilder()
-      .withUrl(`${SERVER_ADDRESS}/${hubsApiConstants.NOTIFICATION_HUB_NAME}`)
+      .withUrl(`${SERVER_ADDRESS}/${hubsApiConstants.NOTIFICATION_HUB_NAME}`, {
+        transport: signalR.HttpTransportType.LongPolling,
+      })
       .withAutomaticReconnect()
       .build();
     let stopped = false;

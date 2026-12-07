@@ -50,6 +50,8 @@ The existing Compose file is a legacy development stack; its HTTP backend does n
 
 CI runs `npm ci`, all client tests, the Docker production build, nginx configuration validation and an HTTP check of SPA routes. Images are built locally in CI and are not published. Set the repository variable `VITE_SERVER_ADDRESS` to the deployed API URL for the image build.
 
+SignalR notifications use HTTP long polling so they can connect through the Render static-site API rewrite.
+
 ## Reading and community updates
 
 The category form keeps edits made while an earlier save is in progress. Invalid category titles and note text or positions receive localized errors.

@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
   return { connection, builder, setConnectionId: vi.fn(), error: vi.fn() };
 });
 vi.mock('@microsoft/signalr', () => ({
+  HttpTransportType: { LongPolling: 4 },
   HubConnectionBuilder: vi.fn(function () {
     return mocks.builder;
   }),
@@ -36,6 +37,9 @@ beforeEach(() => {
 
 it('uses the cookie session without sending a client-selected identity and stops on cleanup', async () => {
   const disconnect = signalRUtil.connectToUserNotificationHub(vi.fn());
+  expect(mocks.builder.withUrl).toHaveBeenCalledWith('http://server/notificationsHub', {
+    transport: 4,
+  });
   await vi.waitFor(() => expect(mocks.connection.start).toHaveBeenCalledOnce());
   expect(mocks.connection.send).not.toHaveBeenCalled();
   disconnect();
