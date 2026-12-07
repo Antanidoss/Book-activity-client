@@ -316,6 +316,7 @@ export function FeedCard({
         {item.type === 'post' && item.userId === currentUserId && (
           <Button
             danger
+            style={{ marginTop: 12 }}
             onClick={async () => {
               try {
                 await instanceAxios.delete(`/api/feed/posts/${item.id}`);
