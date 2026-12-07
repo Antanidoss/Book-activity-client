@@ -5,6 +5,7 @@ import { bookNoteApi, isBadStatusCode } from 'api';
 import { translate, useLanguage } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
 import DeleteQuote from 'components/common/DeleteQuote';
+import BookMention from 'components/common/BookMention';
 import { quoteStyle } from 'components/common/quoteStyle';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -19,6 +20,7 @@ const GET_QUOTES = gql`
         note
         bookId
         bookTitle
+        bookImageDataBase64
         userId
         userName
         likesCount
@@ -36,6 +38,7 @@ type Quote = {
   note: string;
   bookId: string;
   bookTitle: string;
+  bookImageDataBase64: string | null;
   userId: string;
   userName: string;
   likesCount: number;
@@ -117,18 +120,25 @@ export default function Quotes({
             renderItem={(quote) => (
               <List.Item key={quote.id}>
                 <div style={{ width: '100%' }}>
-                  <div>
-                    <Link
-                      to={
-                        bookId
-                          ? `${ROUT_PAGE_NAME.USER_PROFILE}?userId=${quote.userId}`
-                          : `/book?bookId=${quote.bookId}`
-                      }
-                    >
-                      {bookId ? quote.userName : quote.bookTitle}
-                    </Link>
-                  </div>
+                  {bookId && (
+                    <div>
+                      <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${quote.userId}`}>
+                        {quote.userName}
+                      </Link>
+                    </div>
+                  )}
                   <p style={quoteStyle}>{quote.note}</p>
+                  {!bookId && (
+                    <div style={{ marginBottom: 12 }}>
+                      <BookMention
+                        book={{
+                          id: quote.bookId,
+                          title: quote.bookTitle,
+                          imageDataBase64: quote.bookImageDataBase64,
+                        }}
+                      />
+                    </div>
+                  )}
                   <Button
                     style={{ marginInlineEnd: 8 }}
                     aria-label={translate(quote.hasLike ? 'Remove like' : 'Like')}
