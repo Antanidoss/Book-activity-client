@@ -21,7 +21,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 const result = (title: string) => ({
-  data: { result: [{ bookId: title, bookTitle: title, countPagesRead: 10, progress: 10 }] },
+  data: { result: [{ bookId: title, bookTitle: title, progress: 10 }] },
 });
 const view = (day: string, show = true, userId = 'user') => (
   <MemoryRouter>
@@ -70,12 +70,12 @@ it('clears an error when retrying and reloads for another user', async () => {
   expect(await screen.findByText('Other reader')).toBeTruthy();
 });
 
-it('shows percentage progress and hides legacy page-only activity', async () => {
+it('shows percentage progress and hides zero progress', async () => {
   mocks.get.mockResolvedValueOnce({
     data: {
       result: [
-        { bookId: 'new', bookTitle: 'New progress', progress: 12.5, countPagesRead: 0 },
-        { bookId: 'old', bookTitle: 'Old pages', progress: 0, countPagesRead: 50 },
+        { bookId: 'new', bookTitle: 'New progress', progress: 12.5 },
+        { bookId: 'old', bookTitle: 'Old pages', progress: 0 },
       ],
     },
   });

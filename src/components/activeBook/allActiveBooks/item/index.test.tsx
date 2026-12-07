@@ -21,8 +21,6 @@ afterEach(cleanup);
 test('shows percentage without page controls for an EPUB with no page count', () => {
   const book = {
     id: 'id',
-    totalNumberPages: null,
-    numberPagesRead: 0,
     readingFraction: 0.35,
     book: {
       id: 'b',
@@ -46,8 +44,6 @@ test('shows percentage without page controls for an EPUB with no page count', ()
 
 const book = {
   id: 'id',
-  totalNumberPages: null,
-  numberPagesRead: 0,
   readingFraction: 0.35,
   book: {
     id: 'b',

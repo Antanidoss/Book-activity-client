@@ -12,10 +12,6 @@ it('shows the selected calendar year including its last day', async () => {
   const { container } = render(
     <ReadingCalendarStatistic
       statistic={{
-        averagePagesReadPerDay: 0,
-        averagePagesReadPerWeek: 0,
-        averagePagesReadPerMouth: 0,
-        numberPagesReadPerYear: 0,
         readingProgressCalendar: [{ date: `31-12-${year}`, progress: 4 }],
       }}
     />,
@@ -39,10 +35,6 @@ it('labels weekdays and shows progressively stronger colors with a legend', () =
   const { container } = render(
     <ReadingCalendarStatistic
       statistic={{
-        averagePagesReadPerDay: 0,
-        averagePagesReadPerWeek: 0,
-        averagePagesReadPerMouth: 0,
-        numberPagesReadPerYear: 0,
         readingProgressCalendar: values.map((progress, index) => ({
           date: `0${index + 1}-01-${year}`,
           progress,

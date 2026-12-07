@@ -235,11 +235,13 @@ export function FeedCard({
       if (timer) clearTimeout(timer);
     };
   }, [item.id, item.type, onSeen]);
-  const books = item.books?.length
-    ? item.books
-    : item.bookId && item.bookTitle
-      ? [{ id: item.bookId, title: item.bookTitle, imageDataBase64: undefined }]
-      : [];
+  const books = item.type === 'post'
+    ? item.books ?? []
+    : item.books?.length
+      ? item.books
+      : item.bookId && item.bookTitle
+        ? [{ id: item.bookId, title: item.bookTitle, imageDataBase64: undefined }]
+        : [];
 
   return (
     <div ref={ref}>

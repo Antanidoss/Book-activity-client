@@ -40,15 +40,11 @@ it.each(['ocr', 'book'])('keeps JSON requests working after %s upload', async (u
   }
 
   await instanceAxios.post('/activeBook/add', {
-    totalNumberPages: 100,
-    numberPagesRead: 0,
     bookId: 'book',
   });
   expect(requests[0].data).toBeInstanceOf(FormData);
   expect(requests[1].contentType).toBe('application/json');
   expect(JSON.parse(requests[1].data as string)).toEqual({
-    totalNumberPages: 100,
-    numberPagesRead: 0,
     bookId: 'book',
   });
 });

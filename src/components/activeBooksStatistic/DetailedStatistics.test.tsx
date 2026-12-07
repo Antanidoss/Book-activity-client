@@ -23,10 +23,6 @@ describe('detailed statistics', () => {
         userId="user"
         statistic={{
           averageProgressPerDay: 2,
-          averagePagesReadPerDay: 0,
-          averagePagesReadPerWeek: 0,
-          averagePagesReadPerMouth: 0,
-          numberPagesReadPerYear: 0,
           books: [
             {
               bookId: '1',
@@ -35,7 +31,6 @@ describe('detailed statistics', () => {
               readingPercentage: 25,
               dailyProgress: [],
               progress: 25,
-              countPagesRead: 10,
               activeDays: 2,
             },
             {
@@ -45,7 +40,6 @@ describe('detailed statistics', () => {
               readingPercentage: 10,
               dailyProgress: [],
               progress: 10,
-              countPagesRead: 3,
               activeDays: 1,
             },
           ],
