@@ -11,7 +11,7 @@ import { quoteStyle } from 'components/common/quoteStyle';
 import { FeedActions } from './FeedActions';
 import styles from './bookMention.module.css';
 
-type Part = { text: string; bold?: boolean; italic?: boolean };
+type Part = { text: string; bold?: boolean; italic?: boolean; heading?: boolean };
 type Item = {
   type: string;
   id: string;
@@ -33,20 +33,41 @@ function PostText({ content }: { content: string }) {
   try {
     const parts = JSON.parse(content) as Part[];
 
+    const groups: Part[][] = [];
+    parts.forEach((part) => {
+      const last = groups[groups.length - 1];
+      if (last && !!last[0].heading === !!part.heading) last.push(part);
+      else groups.push([part]);
+    });
     return (
-      <p style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>
-        {parts.map((p, i) => (
-          <span
-            key={i}
-            style={{
-              fontWeight: p.bold ? 'bold' : undefined,
-              fontStyle: p.italic ? 'italic' : undefined,
-            }}
-          >
-            {p.text}
-          </span>
-        ))}
-      </p>
+      <div style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>
+        {groups.map((group, index) => {
+          const text = group.map((p, i) => (
+            <span
+              key={i}
+              style={{
+                fontWeight: p.bold ? 'bold' : undefined,
+                fontStyle: p.italic ? 'italic' : undefined,
+              }}
+            >
+              {p.text}
+            </span>
+          ));
+          return group[0].heading ? (
+            <span
+              key={index}
+              role="heading"
+              aria-level={3}
+              aria-label={group.map((part) => part.text).join('')}
+              style={{ fontSize: '1.3em', fontWeight: 'bold' }}
+            >
+              {text}
+            </span>
+          ) : (
+            <span key={index}>{text}</span>
+          );
+        })}
+      </div>
     );
   } catch {
     return <p style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>{content}</p>;
@@ -64,16 +85,18 @@ function Composer({ onCreated }: { onCreated: () => void }) {
   const [search, { data }] = useLazyQuery(GET_BOOKS);
   const submit = async () => {
     const parts: Part[] = [];
-    const visit = (node: Node, bold = false, italic = false) => {
+    const visit = (node: Node, bold = false, italic = false, heading = false) => {
       if (node.nodeType === Node.TEXT_NODE)
-        parts.push({ text: node.textContent ?? '', bold, italic });
+        parts.push({ text: node.textContent ?? '', bold, italic, ...(heading && { heading }) });
       else if (node instanceof HTMLElement) {
         const b = bold || node.tagName === 'B' || node.tagName === 'STRONG';
         const i = italic || node.tagName === 'I' || node.tagName === 'EM';
+        const h = heading || node.tagName === 'H3';
         if (node.tagName === 'BR') parts.push({ text: '\n', bold: b, italic: i });
         else {
-          if (node.tagName === 'DIV' && parts.length) parts.push({ text: '\n' });
-          node.childNodes.forEach((child) => visit(child, b, i));
+          if ((node.tagName === 'DIV' || node.tagName === 'H3') && parts.length)
+            parts.push({ text: '\n' });
+          node.childNodes.forEach((child) => visit(child, b, i, h));
         }
       }
     };
@@ -112,6 +135,14 @@ function Composer({ onCreated }: { onCreated: () => void }) {
         footer={null}
       >
         <Space style={{ marginBottom: 8 }}>
+          <Button
+            disabled={saving}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => document.execCommand('formatBlock', false, 'h3')}
+            aria-label={ru ? 'Заголовок' : 'Heading'}
+          >
+            H
+          </Button>
           <Button
             disabled={saving}
             onMouseDown={(e) => e.preventDefault()}

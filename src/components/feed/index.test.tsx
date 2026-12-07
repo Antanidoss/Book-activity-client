@@ -262,7 +262,9 @@ it('shows author avatar and clickable book covers below a post and styles quotes
   );
   expect(screen.getByAltText('avatar').getAttribute('src')).toContain('AQI=');
   expect(screen.getByRole('link', { name: 'First' }).textContent).toContain('First');
-  expect(screen.getByText('Text').parentElement?.style.fontSize).toBe('18px');
+  expect(screen.getByText('Text').closest<HTMLDivElement>('div[style]')?.style.fontSize).toBe(
+    '18px',
+  );
   expect(screen.getByRole('link', { name: 'First' }).getAttribute('href')).toBe('/book?bookId=b1');
   expect(screen.getByRole('link', { name: 'Second' }).getAttribute('href')).toBe('/book?bookId=b2');
   expect(
@@ -350,4 +352,59 @@ it('shows four profile posts and reveals more in batches', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
   expect(screen.getByText('Post text 8')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+});
+
+it('publishes and displays a heading with formatted text', async () => {
+  mocks.post.mockImplementation((url: string) =>
+    Promise.resolve(url === '/api/feed/list' ? { data: { items: [], before: null } } : {}),
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
+  const command = vi.fn();
+  document.execCommand = command;
+  fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
+  expect(command).toHaveBeenCalledWith('formatBlock', false, 'h3');
+  const editor = screen.getByRole('textbox', { name: 'Post text' });
+  editor.innerHTML = '<h3>A <b>title</b></h3><div>Body</div>';
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  await waitFor(() =>
+    expect(mocks.post).toHaveBeenCalledWith('/api/feed/posts', expect.anything()),
+  );
+  const content = mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')![1].content;
+  expect(JSON.parse(content)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ text: 'A ', heading: true }),
+      expect.objectContaining({ text: 'title', heading: true, bold: true }),
+      expect.objectContaining({ text: 'Body' }),
+    ]),
+  );
+  cleanup();
+  render(
+    <MemoryRouter>
+      <FeedCard
+        item={{
+          type: 'post',
+          id: 'p',
+          userId: 'u',
+          userName: 'Jane',
+          content,
+          createdAt: '2026-01-01',
+          following: true,
+        }}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('heading', { name: 'A title' })).toBeTruthy();
+  expect(screen.getByText('Body')).toBeTruthy();
 });
