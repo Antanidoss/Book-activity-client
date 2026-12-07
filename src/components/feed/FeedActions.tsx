@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Button } from 'antd';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Button, Card, Input, Space, Typography } from 'antd';
+import { LikeOutlined, LikeTwoTone } from '@ant-design/icons';
 import { instanceAxios } from 'api/instanceAxios';
 import { bookNoteApi } from 'api/bookNotes';
 import { bookOpinionApi } from 'api/bookOpinions';
@@ -9,6 +10,10 @@ type Item = { type: string; id: string; userId: string; bookId?: string };
 type Comment = { id: string; userId: string; userName: string; parentId?: string; text: string };
 
 export function FeedActions({ item, userId, ru }: { item: Item; userId?: string; ru: boolean }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const signIn = () =>
+    navigate('/login', { state: { returnTo: location.pathname + location.search } });
   const [likes, setLikes] = useState({ count: 0, liked: false });
   const [busy, setBusy] = useState(false);
   const [likeLoaded, setLikeLoaded] = useState(false);
@@ -58,6 +63,12 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
   };
 
   const toggleLike = async () => {
+    if (!userId) {
+      signIn();
+
+      return;
+    }
+
     if (busy) return;
     setBusy(true);
     try {
@@ -86,40 +97,44 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
     comments
       .filter((c) => (c.parentId || undefined) === parentId)
       .map((c) => (
-        <div
-          key={c.id}
-          style={{
-            marginLeft: depth ? 16 : 0,
-            borderLeft: '2px solid #eee',
-            paddingLeft: 10,
-            marginTop: 10,
-            overflowWrap: 'anywhere',
-          }}
-        >
-          <Link to={`/profile?userId=${c.userId}`}>{c.userName}</Link>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{c.text}</div>
-          {userId && (
-            <button type="button" onClick={() => setReply(c.id)}>
-              {ru ? 'Ответить' : 'Reply'}
-            </button>
-          )}
+        <div key={c.id} style={{ marginLeft: depth ? 16 : 0, marginTop: 10 }}>
+          <Card size="small" style={{ overflowWrap: 'anywhere' }}>
+            <Space direction="vertical" size={4} style={{ width: '100%' }}>
+              <Typography.Text strong>
+                <Link to={`/profile?userId=${c.userId}`}>{c.userName}</Link>
+              </Typography.Text>
+              <Typography.Text style={{ whiteSpace: 'pre-wrap' }}>{c.text}</Typography.Text>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0 }}
+                onClick={() => (userId ? setReply(c.id) : signIn())}
+              >
+                {ru ? 'Ответить' : 'Reply'}
+              </Button>
+            </Space>
+          </Card>
           {renderComments(c.id, Math.min(depth + 1, 1))}
         </div>
       ));
 
   return (
     <div style={{ marginTop: 12 }}>
-      {userId ? (
-        <Button disabled={busy || !likeLoaded} aria-pressed={likes.liked} onClick={toggleLike}>
-          {likes.liked ? '♥' : '♡'} {likes.count} {ru ? 'Нравится' : 'Like'}
-        </Button>
-      ) : (
-        <Link to="/login">{ru ? 'Войдите, чтобы поставить лайк' : 'Sign in to like'}</Link>
-      )}
+      <Button
+        style={{ marginInlineEnd: 8 }}
+        aria-label={
+          ru ? (likes.liked ? 'Убрать лайк' : 'Нравится') : likes.liked ? 'Remove like' : 'Like'
+        }
+        disabled={busy || (!!userId && !likeLoaded)}
+        aria-pressed={likes.liked}
+        onClick={toggleLike}
+      >
+        {likes.liked ? <LikeTwoTone /> : <LikeOutlined />} {userId ? likes.count : null}
+      </Button>
       {likeError && (
-        <button type="button" onClick={() => setLikeAttempt((n) => n + 1)}>
+        <Button type="link" onClick={() => setLikeAttempt((n) => n + 1)}>
           {ru ? 'Повторить загрузку лайков' : 'Retry loading likes'}
-        </button>
+        </Button>
       )}
       {item.type === 'post' && (
         <>
@@ -139,48 +154,51 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
                 </div>
               )}
               {renderComments()}
-              {userId ? (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!text.trim() || busy) return;
-                    setBusy(true);
-                    try {
-                      await instanceAxios.post(commentsUrl, { text, parentId: reply || null });
-                      setText('');
-                      setReply(undefined);
-                      await loadComments();
-                    } catch {
-                      /* API reports the error. */
-                    } finally {
-                      setBusy(false);
-                    }
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!text.trim() || busy) return;
+                  setBusy(true);
+                  try {
+                    await instanceAxios.post(commentsUrl, { text, parentId: reply || null });
+                    setText('');
+                    setReply(undefined);
+                    await loadComments();
+                  } catch {
+                    /* API reports the error. */
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {reply && (
+                  <div>
+                    {ru ? 'Ответ на комментарий' : 'Replying to comment'}{' '}
+                    <Button type="link" size="small" onClick={() => setReply(undefined)}>
+                      {ru ? 'Отменить' : 'Cancel'}
+                    </Button>
+                  </div>
+                )}
+                <Input.TextArea
+                  aria-label={ru ? 'Комментарий' : 'Comment'}
+                  value={text}
+                  maxLength={2000}
+                  onFocus={() => {
+                    if (!userId) signIn();
+                  }}
+                  onChange={(e) => setText(e.target.value)}
+                  style={{ display: 'block', width: '100%', marginTop: 10 }}
+                />
+                <Button
+                  htmlType="submit"
+                  disabled={busy || (!!userId && !text.trim())}
+                  onClick={() => {
+                    if (!userId) signIn();
                   }}
                 >
-                  {reply && (
-                    <div>
-                      {ru ? 'Ответ на комментарий' : 'Replying to comment'}{' '}
-                      <button type="button" onClick={() => setReply(undefined)}>
-                        {ru ? 'Отменить' : 'Cancel'}
-                      </button>
-                    </div>
-                  )}
-                  <textarea
-                    aria-label={ru ? 'Комментарий' : 'Comment'}
-                    value={text}
-                    maxLength={2000}
-                    onChange={(e) => setText(e.target.value)}
-                    style={{ display: 'block', width: '100%', marginTop: 10 }}
-                  />
-                  <Button htmlType="submit" disabled={busy || !text.trim()}>
-                    {ru ? 'Отправить' : 'Send'}
-                  </Button>
-                </form>
-              ) : (
-                <Link to="/login">
-                  {ru ? 'Войдите, чтобы комментировать' : 'Sign in to comment'}
-                </Link>
-              )}
+                  {ru ? 'Отправить' : 'Send'}
+                </Button>
+              </form>
             </div>
           )}
         </>
