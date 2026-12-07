@@ -48,7 +48,7 @@ docker run --rm -p 3000:3000 book-activity-client
 
 The existing Compose file is a legacy development stack; its HTTP backend does not satisfy the current HTTPS cookie requirements. Its client build now accepts `VITE_SERVER_ADDRESS` through build arguments (`docker compose build client`); use the workspace README to run the matching HTTPS API. Do not use the legacy stack as a production authentication setup.
 
-CI runs `npm ci`, all client tests, the Docker production build, nginx configuration validation and an HTTP check of SPA routes. Pull requests build and check without Docker Hub credentials; only pushes to `master` publish after those checks. Set the repository variable `VITE_SERVER_ADDRESS` to the deployed API URL and secrets `DOCKER_USER_NAME` / `DOCKER_PASSWORD` for publishing.
+CI runs `npm ci`, all client tests, the Docker production build, nginx configuration validation and an HTTP check of SPA routes. Pull requests build and check without Docker Hub credentials; only pushes to `prod` publish after those checks. Set the repository variable `VITE_SERVER_ADDRESS` to the deployed API URL and secrets `DOCKER_USER_NAME` / `DOCKER_PASSWORD` for publishing.
 
 ## Reading and community updates
 
@@ -79,6 +79,6 @@ Reviews, readers and notifications have page navigation. The notification badge 
 After unsubscribing from a reader in your own following list, the list refreshes and returns to the previous page if the last page becomes empty.
 
 Notifications show the sender's avatar, or a default icon when the avatar or sender is unavailable. An avatar upload is abandoned if the session changes while reading the file; a delayed response is ignored after a session change. A completed upload updates the owner's profile only if it is still open.
-GitHub Actions runs `npm run test:coverage` and `npm run test:mobile` on every push and on pull requests targeting `master`.
+GitHub Actions runs `npm run test:coverage` and `npm run test:mobile` on every push and on pull requests targeting `dev` or `prod`.
 
 При переходе по имени автора на странице книги каталог открывается с выбранным автором; фильтр можно очистить.
