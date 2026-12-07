@@ -10,10 +10,6 @@ it('explains when the selected year has no activity', () => {
   const { unmount } = render(
     <ReadingCalendarStatistic
       statistic={{
-        averagePagesReadPerDay: 0,
-        averagePagesReadPerWeek: 0,
-        averagePagesReadPerMouth: 0,
-        numberPagesReadPerYear: 0,
         readingProgressCalendar: [],
       }}
     />,
