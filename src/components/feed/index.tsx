@@ -9,6 +9,7 @@ import { useLanguage } from 'app/language';
 import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { FeedActions } from './FeedActions';
+import styles from './bookMention.module.css';
 
 type Part = { text: string; bold?: boolean; italic?: boolean };
 type Item = {
@@ -290,15 +291,7 @@ export function FeedCard({
                 key={book.id}
                 to={`/book?bookId=${book.id}`}
                 aria-label={book.title}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: 12,
-                  borderRadius: 12,
-                  background: '#f4f1eb',
-                  color: '#292721',
-                }}
+                className={styles.bookMention}
               >
                 {book.imageDataBase64 ? (
                   <img

@@ -1,0 +1,36 @@
+.bookMention {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f4f1eb;
+  color: #292721;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.bookMention:hover,
+.bookMention:focus-visible {
+  background: #ece6da;
+  box-shadow: 0 4px 12px rgb(41 39 33 / 12%);
+  transform: translateY(-2px);
+}
+
+.bookMention:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bookMention {
+    transition: none;
+  }
+
+  .bookMention:hover,
+  .bookMention:focus-visible {
+    transform: none;
+  }
+}
