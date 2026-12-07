@@ -9,6 +9,7 @@ export type GetBooksItem = {
   id: string;
   title: string;
   description: string;
+  isbn?: string | null;
   imageDataBase64: string;
   isActiveBook: boolean;
   averageRating: number;
@@ -25,6 +26,7 @@ export type GetBookInfoItem = {
   id: string;
   title: string;
   description: string;
+  isbn?: string | null;
   imageDataBase64: string;
   isActiveBook: boolean;
   bookOpinionsCount: number;

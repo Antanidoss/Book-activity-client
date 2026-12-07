@@ -157,6 +157,7 @@
   "Add a new book with authors, categories, cover image, and description.": "Добавьте книгу с авторами, категориями, обложкой и описанием.",
   "Title": "Название",
   "Please input title!": "Введите название",
+  "Optional; ISBN-10 or ISBN-13": "Необязательно; ISBN-10 или ISBN-13",
   "Description": "Описание",
   "Please input description!": "Введите описание",
   "Image": "Изображение",

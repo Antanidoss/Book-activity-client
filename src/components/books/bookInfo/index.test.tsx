@@ -93,6 +93,7 @@ const setup = () => {
                   id: operation.variables.bookId,
                   title: operation.variables.bookId,
                   description: 'A book description',
+                  isbn: '9780306406157',
                   isWanted: false,
                   isActiveBook: mocks.added,
                   imageDataBase64: '',
@@ -142,6 +143,7 @@ it('shows the full-width title before the cover and includes the description in 
   const cover = screen.getByRole('img', { name: 'First' });
   expect(title.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(title.closest('section')).toBe(screen.getByText('A book description').closest('section'));
+  expect(screen.getByText('ISBN: 9780306406157')).toBeTruthy();
 });
 
 it('toggles the bookmark only after a successful save', async () => {

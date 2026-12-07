@@ -285,6 +285,7 @@ const BookInfo: React.FC = () => {
                 )}
               </div>
               <div>
+                {bookInfo.isbn && <Paragraph>ISBN: {bookInfo.isbn}</Paragraph>}
                 <Title id="description" level={3}>
                   {translate('Description')}
                 </Title>
