@@ -14,7 +14,18 @@ const EditProfile: React.FC<{
   onEditProfile: (userName: string, description: string) => void;
   onEditCategories: (categories: Category[]) => void;
   onClose: () => void;
-}> = ({ userName, description, categories, onEditProfile, onEditCategories, onClose }) => {
+  onSignOut?: () => void;
+  signingOut?: boolean;
+}> = ({
+  userName,
+  description,
+  categories,
+  onEditProfile,
+  onEditCategories,
+  onClose,
+  onSignOut,
+  signingOut,
+}) => {
   useLanguage();
   const [loading, setLoading] = useState(false);
   const currentUser = useAppSelector(userSelectors.curUser);
@@ -58,9 +69,11 @@ const EditProfile: React.FC<{
 
   return (
     <Card className="page-card" style={{ maxWidth: 600 }}>
-      <Typography.Title level={2}>{translate('Edit profile')}</Typography.Title>
+      <Typography.Title level={2}>
+        {translate(onSignOut ? 'Profile settings' : 'Edit profile')}
+      </Typography.Title>
       <Form
-        disabled={loading}
+        disabled={loading || signingOut}
         onFinish={save}
         layout="vertical"
         initialValues={{ userName, description: description ?? '', categories }}
@@ -89,6 +102,16 @@ const EditProfile: React.FC<{
           </Button>
         </Space>
       </Form>
+      {onSignOut && (
+        <Button
+          style={{ marginTop: 24 }}
+          onClick={onSignOut}
+          disabled={loading}
+          loading={signingOut}
+        >
+          {translate('Sign out on all devices')}
+        </Button>
+      )}
     </Card>
   );
 };

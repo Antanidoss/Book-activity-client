@@ -40,12 +40,18 @@ const BookOfList: React.FC<GetBooksItem> = (book) => {
       </Text>
 
       <div className={styles.metaRow}>
-        <Text strong aria-label={`${rating} ${translate('out of 5')}`}>
-          <StarFilled aria-hidden="true" className={styles.star} /> {rating}
-        </Text>
-        <Text type="secondary" className={styles.ratingCount}>
-          {bookState.bookOpinionsCount ?? 0} {translate('ratings')}
-        </Text>
+        {bookState.bookOpinionsCount ? (
+          <>
+            <Text strong aria-label={`${rating} ${translate('out of 5')}`}>
+              <StarFilled aria-hidden="true" className={styles.star} /> {rating}
+            </Text>
+            <Text type="secondary" className={styles.ratingCount}>
+              {bookState.bookOpinionsCount} {translate('ratings')}
+            </Text>
+          </>
+        ) : (
+          <Text type="secondary">{translate('No ratings yet')}</Text>
+        )}
       </div>
 
       <div className={styles.footer}>

@@ -67,7 +67,7 @@ const AddActiveBook: React.FC<{
     <>
       <Button
         shape="round"
-        type="primary"
+        type={isAuthenticated ? 'primary' : 'default'}
         onClick={() => {
           if (!isAuthenticated)
             navigate('/login', { state: { returnTo: location.pathname + location.search } });
@@ -132,9 +132,16 @@ const AddActiveBook: React.FC<{
             >
               {translate('Already read')}
             </Checkbox>
+            {completed && (
+              <p>{translate('The book will be marked as finished without uploading a file.')}</p>
+            )}
             {!completed && (
               <>
-                <p>{translate('Choose a PDF or EPUB file to add this book.')}</p>
+                <p>
+                  {translate(
+                    'To track reading, upload a PDF or EPUB file up to 50 MB. Select Already read to add a finished book without a file.',
+                  )}
+                </p>
                 <Upload
                   accept=".pdf,.epub"
                   showUploadList={false}

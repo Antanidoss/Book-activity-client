@@ -57,7 +57,7 @@ it('refreshes the reading filter after a book is finished', async () => {
   fireEvent.click(screen.getByText('Reading'));
   await screen.findByText('Remove book');
   fireEvent.focus(window);
-  expect(await screen.findByText('No books match your filters')).toBeTruthy();
+  expect(await screen.findByText('You are not reading any books yet')).toBeTruthy();
   expect(mocks.get.mock.calls.at(-1)?.[0].variables.withFullRead).toBe(false);
   expect(store.getState().activeBooks.allActiveBooksPage.totalCount).toBe(0);
 });

@@ -64,7 +64,7 @@ export default function WantedBooks() {
   const books = data?.wantedBooks.items ?? [];
   if (!books.length)
     return (
-      <Empty description={translate('You have no books yet')}>
+      <Empty description={translate('Your want to read list is empty')}>
         <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('Explore the library')}</Link>
       </Empty>
     );

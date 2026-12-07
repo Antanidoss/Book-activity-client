@@ -4,7 +4,7 @@ const pages = [
   ['/books', 'Explore the library'],
   ['/login', 'Welcome back'],
   ['/registration', 'Create your reader profile'],
-  ['/activeBooks', 'Active reading flow'],
+  ['/activeBooks', 'My books'],
   ['/users', 'Meet other readers'],
   ['/book?bookId=00000000-0000-0000-0000-000000000001', 'Book not found.'],
   ['/administration', 'Administration'],

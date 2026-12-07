@@ -50,6 +50,16 @@
 .description {
   padding: 28px;
 }
+.sectionLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.page :global(#description),
+.page :global(#reviews),
+.page :global(#quotes) {
+  scroll-margin-top: 100px;
+}
 
 @media (max-width: 991px) {
   .hero {

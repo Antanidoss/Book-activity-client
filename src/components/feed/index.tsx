@@ -285,9 +285,18 @@ export function FeedCard({
             />
           </Link>
           <Link to={`/profile?userId=${item.userId}`}>{item.userName}</Link>
-        </Space>{' '}
+        </Space>
+        <br />
         <Typography.Text type="secondary">
-          {new Date(item.createdAt).toLocaleString()} ·{' '}
+          <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>
+            {new Date(item.createdAt).toLocaleString(ru ? 'ru-RU' : 'en-US', {
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </time>{' '}
+          ·{' '}
           {item.type === 'post' ? (
             <Link to={`/post/${item.id}`}>{ru ? 'Пост' : 'Post'}</Link>
           ) : item.type === 'quote' ? (
@@ -329,11 +338,16 @@ export function FeedCard({
                   <Avatar shape="square" size={80} icon={<BookOutlined />} />
                 )}
                 <strong>{book.title}</strong>
+                {item.type === 'review' && item.bookId === book.id && item.grade != null && (
+                  <span>
+                    {ru ? 'Оценка' : 'Rating'}: {item.grade}/5
+                  </span>
+                )}
               </Link>
             ))}
           </Space>
         )}
-        {item.type === 'review' && item.grade != null && (
+        {item.type === 'review' && !item.bookId && item.grade != null && (
           <p>
             {ru ? 'Оценка' : 'Rating'}: {item.grade}/5
           </p>
@@ -500,7 +514,11 @@ function GuestFeed() {
   }, [items, loading, finished, failed, load]);
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space
+      direction="vertical"
+      size="middle"
+      style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
+    >
       <Typography.Title level={2}>{ru ? 'Лента' : 'Feed'}</Typography.Title>
       <Card>
         <Link to="/login" state={{ returnTo: '/feed' }}>
@@ -683,7 +701,11 @@ export default function Feed() {
   if (!current) return <GuestFeed />;
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space
+      direction="vertical"
+      size="middle"
+      style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
+    >
       <Typography.Title level={2}>{ru ? 'Лента' : 'Feed'}</Typography.Title>
       <Composer onCreated={() => void load(true)} />
       {items.map((item) => (

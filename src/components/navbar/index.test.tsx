@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -32,22 +32,15 @@ afterEach(() => {
   mocks.logout.mockReset();
 });
 
-it('does not navigate away when a delayed logout belongs to an old session', async () => {
+it('shows settings for the signed-in user', () => {
   mocks.user = { id: 'me', userName: 'Jane', avatarImage: null, roles: [] };
-  mocks.logout.mockResolvedValue(false);
-  const onNavigate = vi.fn();
   render(
     <MemoryRouter initialEntries={['/books']}>
-      <Navbar onNavigate={onNavigate} />
-      <Routes>
-        <Route path="/login" element={<div>Login page</div>} />
-      </Routes>
+      <Navbar />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Sign out on all devices' }));
-  await waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce());
-  expect(screen.queryByText('Login page')).toBeNull();
-  expect(onNavigate).not.toHaveBeenCalled();
+  expect(screen.getByText('Settings')).toBeTruthy();
+  expect(screen.queryByText('Account menu')).toBeNull();
 });
 
 it('opens the owner profile from the account card and closes mobile navigation', () => {

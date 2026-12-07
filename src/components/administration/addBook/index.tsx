@@ -157,16 +157,6 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
         </Paragraph>
       </div>
 
-      <AddCategory
-        onAdded={(category) => {
-          const selected = form.getFieldValue('categories') ?? [];
-          if (!selected.some((item: DefaultOptionType) => item.value === category.id))
-            form.setFieldValue('categories', [
-              ...selected,
-              { value: category.id, label: category.title },
-            ]);
-        }}
-      />
       <Form
         form={form}
         onFinish={handleSubmit}
@@ -234,11 +224,25 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
               shape="round"
               loading={loading}
             >
-              {translate('Submit')}
+              {translate(book ? 'Save changes' : 'Add book')}
             </Button>
           </Col>
         </Row>
       </Form>
+      <details>
+        <summary>{translate('Add category')}</summary>
+        <p>{translate('Create a category if you cannot find a suitable one.')}</p>
+        <AddCategory
+          onAdded={(category) => {
+            const selected = form.getFieldValue('categories') ?? [];
+            if (!selected.some((item: DefaultOptionType) => item.value === category.id))
+              form.setFieldValue('categories', [
+                ...selected,
+                { value: category.id, label: category.title },
+              ]);
+          }}
+        />
+      </details>
     </Space>
   );
 };
