@@ -47,6 +47,10 @@ const AdministrationMain: React.FC = () => {
                   {translate('Find a book using the')}{' '}
                   <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('catalogue filters')}</Link>
                   {translate(', then open it to edit.')}
+                  <br />
+                  <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>
+                    {translate('Find a book in the library')}
+                  </Link>
                 </Paragraph>
               ),
             },

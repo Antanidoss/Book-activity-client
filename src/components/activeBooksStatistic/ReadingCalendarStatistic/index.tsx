@@ -54,7 +54,13 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
             options={years.map((value) => ({ value, label: String(value) }))}
           />
           <div style={{ padding: '10px 0' }}>
-            {total.toFixed(1)} {translate('percentage points in the selected year')}
+            {total === 0 ? (
+              translate('No reading activity in the selected year yet')
+            ) : (
+              <>
+                {total.toFixed(1)} {translate('percentage points in the selected year')}
+              </>
+            )}
           </div>
           <table id="calendarStatistics-table">
             <thead>

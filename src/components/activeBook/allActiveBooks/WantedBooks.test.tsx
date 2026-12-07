@@ -92,7 +92,7 @@ it('returns to the last available page when books disappear elsewhere', async ()
   );
   fireEvent.click(screen.getByTitle('2'));
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Remaining book' })).toBeTruthy());
-  expect(screen.queryByText('You have no books yet')).toBeNull();
+  expect(screen.queryByText('Your want to read list is empty')).toBeNull();
 });
 
 it('returns to page one and shows an empty list when all books disappear', async () => {
@@ -117,7 +117,7 @@ it('returns to page one and shows an empty list when all books disappear', async
   );
   fireEvent.click(screen.getByTitle('2'));
   await waitFor(() => expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(0));
-  expect(screen.getByText('You have no books yet')).toBeTruthy();
+  expect(screen.getByText('Your want to read list is empty')).toBeTruthy();
 });
 
 it('jumps to the last remaining page after several pages disappear', async () => {

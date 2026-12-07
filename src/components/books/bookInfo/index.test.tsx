@@ -124,8 +124,8 @@ const setup = () => {
 
 it('refreshes review flags and ratings after a successful write', async () => {
   setup();
-  fireEvent.click(await screen.findByText('Save review'));
-  expect(await screen.findByText('View review')).toBeTruthy();
+  fireEvent.click((await screen.findAllByText('Save review'))[1]);
+  expect(await screen.findAllByText('View review')).toHaveLength(2);
   expect(screen.getByText('1 community ratings')).toBeTruthy();
 });
 it('loads a new book when only its query parameter changes', async () => {
