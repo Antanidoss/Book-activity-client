@@ -46,3 +46,35 @@ it('renders nested comments using Ant Design Comment', async () => {
     '/profile?userId=u1',
   );
 });
+
+it('shows one reply level by default and expands deeper branches with dates', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  api.get.mockResolvedValue({
+    data: [
+      { id: 'a', userId: 'u1', userName: 'Alice', text: 'Root', createdAt: '2026-12-07T10:30:00Z' },
+      { id: 'b', userId: 'u2', userName: 'Bob', text: 'First reply', parentId: 'a' },
+      { id: 'c', userId: 'u3', userName: 'Cara', text: 'Deep reply', parentId: 'b' },
+    ],
+  });
+  render(
+    <MemoryRouter>
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} ru={false} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
+  expect(await screen.findByText('First reply')).toBeTruthy();
+  expect(screen.queryByText('Deep reply')).toBeNull();
+  expect(document.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-07T10:30:00Z');
+  const expand = screen.getByRole('button', { name: 'Show replies (1)' });
+  expect(expand.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(expand);
+  expect(screen.getByText('Deep reply').closest('.ant-comment-nested')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Hide replies' }));
+  expect(screen.queryByText('Deep reply')).toBeNull();
+});

@@ -162,3 +162,94 @@ it('redirects a guest who replies to an existing comment', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
   expect(await screen.findByText('Login: /post/p1')).toBeTruthy();
 });
+
+it('toggles a comment like and retains the correct count', async () => {
+  api.get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.endsWith('/like')
+        ? { count: 0, liked: false }
+        : [
+            {
+              id: 'c1',
+              userId: 'u1',
+              userName: 'Alice',
+              text: 'First',
+              likesCount: 2,
+              hasLike: false,
+            },
+          ],
+    }),
+  );
+  api.post.mockResolvedValue({});
+  api.delete.mockResolvedValue({});
+  render(
+    <MemoryRouter>
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} userId="me" ru={false} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
+  const like = await screen.findByRole('button', { name: 'Like comment' });
+  expect(like.textContent).toContain('2');
+  fireEvent.click(like);
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/feed/posts/p1/comments/c1/like'));
+  const unlike = await screen.findByRole('button', { name: 'Unlike comment' });
+  expect(unlike.textContent).toContain('3');
+  fireEvent.click(unlike);
+  await waitFor(() =>
+    expect(api.delete).toHaveBeenCalledWith('/api/feed/posts/p1/comments/c1/like'),
+  );
+  expect((await screen.findByRole('button', { name: 'Like comment' })).textContent).toContain('2');
+});
+
+it('redirects guests who like a comment to login', async () => {
+  api.get.mockResolvedValue({
+    data: [{ id: 'c1', userId: 'u1', userName: 'Alice', text: 'First' }],
+  });
+  render(
+    <MemoryRouter initialEntries={['/post/p1']}>
+      <Routes>
+        <Route
+          path="/post/p1"
+          element={<FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} ru={false} />}
+        />
+        <Route path="/login" element={<Login />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Like comment' }));
+  expect(await screen.findByText('Login: /post/p1')).toBeTruthy();
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it('keeps a comment reaction unchanged when the request fails', async () => {
+  api.get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.endsWith('/like')
+        ? { count: 0, liked: false }
+        : [
+            {
+              id: 'c1',
+              userId: 'u1',
+              userName: 'Alice',
+              text: 'First',
+              likesCount: 2,
+              hasLike: false,
+            },
+          ],
+    }),
+  );
+  api.post.mockRejectedValue(new Error('offline'));
+  render(
+    <MemoryRouter>
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} userId="me" ru={false} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
+  const like = await screen.findByRole('button', { name: 'Like comment' });
+  fireEvent.click(like);
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/feed/posts/p1/comments/c1/like'));
+  await waitFor(() => expect(like.hasAttribute('disabled')).toBe(false));
+  expect(like.textContent).toContain('2');
+  expect(like.getAttribute('aria-pressed')).toBe('false');
+});
