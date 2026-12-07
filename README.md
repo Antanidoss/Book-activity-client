@@ -48,7 +48,7 @@ docker run --rm -p 3000:3000 book-activity-client
 
 The existing Compose file is a legacy development stack; its HTTP backend does not satisfy the current HTTPS cookie requirements. Its client build now accepts `VITE_SERVER_ADDRESS` through build arguments (`docker compose build client`); use the workspace README to run the matching HTTPS API. Do not use the legacy stack as a production authentication setup.
 
-CI runs `npm ci`, all client tests, the Docker production build, nginx configuration validation and an HTTP check of SPA routes. Pull requests build and check without Docker Hub credentials; only pushes to `prod` publish after those checks. Set the repository variable `VITE_SERVER_ADDRESS` to the deployed API URL and secrets `DOCKER_USER_NAME` / `DOCKER_PASSWORD` for publishing.
+CI runs `npm ci`, all client tests, the Docker production build, nginx configuration validation and an HTTP check of SPA routes. Images are built locally in CI and are not published. Set the repository variable `VITE_SERVER_ADDRESS` to the deployed API URL for the image build.
 
 ## Reading and community updates
 

@@ -21,29 +21,20 @@ jobs:
       - run: npm ci
       - run: npm test
       - uses: docker/setup-buildx-action@v3
-      - name: Login to Docker Hub
-        if: github.event_name == 'push' && github.ref == 'refs/heads/prod'
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USER_NAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
       - name: Build image
         uses: docker/build-push-action@v6
         with:
           context: .
           load: true
           push: false
-          tags: anton11/book-activity-client:latest
+          tags: book-activity-client:ci
           build-args: |
             VITE_SERVER_ADDRESS=${{ vars.VITE_SERVER_ADDRESS || 'https://localhost:5001' }}
       - name: Check production server and SPA routes
         run: |
-          docker run --rm anton11/book-activity-client:latest nginx -t
-          docker run -d --name client-smoke -p 3000:3000 anton11/book-activity-client:latest
+          docker run --rm book-activity-client:ci nginx -t
+          docker run -d --name client-smoke -p 3000:3000 book-activity-client:ci
           trap 'docker rm -f client-smoke' EXIT
           curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:3000/ -o /tmp/index.html
           curl --fail http://localhost:3000/books -o /tmp/books.html
           cmp /tmp/index.html /tmp/books.html
-      - name: Publish image
-        if: github.event_name == 'push' && github.ref == 'refs/heads/prod'
-        run: docker push anton11/book-activity-client:latest
