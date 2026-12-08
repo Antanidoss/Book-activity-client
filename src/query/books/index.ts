@@ -21,6 +21,8 @@ export const GET_BOOKS = gql`
         title
         isActiveBook
         imageDataBase64
+
+        openLibraryCoverId
         averageRating
         bookOpinionsCount
         bookAuthors {
@@ -44,6 +46,8 @@ export const GET_BOOK_INFO = gql`
       isWanted
       isActiveBook
       imageDataBase64
+
+      openLibraryCoverId
       hasOpinion
       averageRating
       bookOpinionsCount

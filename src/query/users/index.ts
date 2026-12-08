@@ -72,6 +72,8 @@ export const GET_PROFILE_SHELVES = gql`
           id
           title
           imageDataBase64
+
+          openLibraryCoverId
         }
       }
     }
@@ -82,6 +84,8 @@ export const GET_PROFILE_SHELVES = gql`
           id
           title
           imageDataBase64
+
+          openLibraryCoverId
         }
       }
     }
@@ -91,6 +95,8 @@ export const GET_PROFILE_SHELVES = gql`
         id
         title
         imageDataBase64
+
+        openLibraryCoverId
       }
     }
   }
@@ -103,6 +109,8 @@ export const GET_WANTED_BOOKS = gql`
         id
         title
         imageDataBase64
+
+        openLibraryCoverId
         isActiveBook
       }
     }
@@ -123,6 +131,8 @@ export const GET_PROFILE_ACTIVE_BOOKS = gql`
           id
           title
           imageDataBase64
+
+          openLibraryCoverId
         }
       }
     }

@@ -23,7 +23,12 @@ type Item = {
   createdAt: string;
   bookId?: string;
   bookTitle?: string;
-  books?: { id: string; title: string; imageDataBase64?: string }[];
+  books?: {
+    id: string;
+    title: string;
+    imageDataBase64?: string;
+    openLibraryCoverId?: number | null;
+  }[];
   following: boolean;
   grade?: number;
 };

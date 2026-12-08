@@ -1,3 +1,4 @@
+import BookCover from 'components/common/BookCover';
 import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { Typography } from 'antd';
@@ -20,9 +21,10 @@ const BookOfList: React.FC<GetBooksItem> = (book) => {
   return (
     <article className={styles.card}>
       <Link to={bookUrl} className={styles.coverLink}>
-        <img
+        <BookCover
           className={styles.cover}
-          src={`data:image/png;base64,${bookState.imageDataBase64}`}
+          imageDataBase64={bookState.imageDataBase64}
+          openLibraryCoverId={bookState.openLibraryCoverId}
           alt={bookState.title}
         />
       </Link>

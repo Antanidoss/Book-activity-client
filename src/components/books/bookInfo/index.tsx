@@ -1,3 +1,4 @@
+import BookCover from 'components/common/BookCover';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Button, Card, Modal, Rate, Space, Tag, Typography } from 'antd';
@@ -128,9 +129,10 @@ const BookInfo: React.FC = () => {
         </Title>
         <div className={styles.hero}>
           <div className={styles.coverWrap}>
-            <img
+            <BookCover
               className={styles.cover}
-              src={`data:image/png;base64,${bookInfo.imageDataBase64}`}
+              imageDataBase64={bookInfo.imageDataBase64}
+              openLibraryCoverId={bookInfo.openLibraryCoverId}
               alt={bookInfo.title}
             />
           </div>
