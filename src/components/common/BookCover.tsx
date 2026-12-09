@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import styles from './BookCover.module.css';
 
 export default function BookCover({
   imageDataBase64,
@@ -14,6 +15,7 @@ export default function BookCover({
   style?: React.CSSProperties;
 }) {
   const [failedId, setFailedId] = useState<number | null>(null);
+  const [finishedSrc, setFinishedSrc] = useState<string | null>(null);
   const fallback = `data:image/png;base64,${imageDataBase64 ?? ''}`;
   const src =
     openLibraryCoverId && failedId !== openLibraryCoverId
@@ -24,10 +26,13 @@ export default function BookCover({
     <img
       src={src}
       alt={alt}
-      className={className}
+      className={`${className ?? ''} ${finishedSrc !== src ? styles.loading : ''}`}
       style={style}
+      aria-busy={finishedSrc !== src}
+      onLoad={() => setFinishedSrc(src)}
       onError={() => {
-        if (openLibraryCoverId) setFailedId(openLibraryCoverId);
+        if (openLibraryCoverId && failedId !== openLibraryCoverId) setFailedId(openLibraryCoverId);
+        else setFinishedSrc(src);
       }}
     />
   );

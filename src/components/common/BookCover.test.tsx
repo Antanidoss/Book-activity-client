@@ -6,6 +6,25 @@ import BookCover from './BookCover';
 
 afterEach(cleanup);
 
+it('shows loading until the cover loads and starts again for a different cover', () => {
+  const { rerender } = render(<BookCover alt="Book" openLibraryCoverId={123} />);
+  const image = screen.getByRole('img');
+  expect(image.getAttribute('aria-busy')).toBe('true');
+  fireEvent.load(image);
+  expect(image.getAttribute('aria-busy')).toBe('false');
+  rerender(<BookCover alt="Other book" openLibraryCoverId={456} />);
+  expect(image.getAttribute('aria-busy')).toBe('true');
+});
+
+it('keeps loading the saved cover after an external image fails and stops on a final error', () => {
+  render(<BookCover alt="Book" imageDataBase64="YWJj" openLibraryCoverId={123} />);
+  const image = screen.getByRole('img');
+  fireEvent.error(image);
+  expect(image.getAttribute('aria-busy')).toBe('true');
+  fireEvent.error(image);
+  expect(image.getAttribute('aria-busy')).toBe('false');
+});
+
 it('uses the stored image when the Open Library cover is unavailable', () => {
   render(<BookCover alt="Book" imageDataBase64="YWJj" openLibraryCoverId={123} />);
   const image = screen.getByRole('img');
