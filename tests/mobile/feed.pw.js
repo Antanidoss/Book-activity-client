@@ -36,6 +36,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
             userName: 'Jane',
             avatarDataBase64: pixel,
             content: '[{"text":"A post"}]',
+            viewCount: 12,
             createdAt: '2026-01-01T00:00:00Z',
             following: true,
             books: [
@@ -49,6 +50,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
             userId: 'other',
             userName: 'Jane',
             content: 'A quote',
+            viewCount: 0,
             createdAt: '2026-01-01T00:00:00Z',
             following: true,
           },
@@ -60,6 +62,13 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await page.route('**/api/feed/posts', (route) => route.fulfill({ status: 204 }));
   await page.goto('/feed');
   await expect(page.getByText('A post')).toBeVisible();
+  const viewCounts = page.locator('.feed-view-count');
+  await expect(viewCounts).toHaveText(['12', '0']);
+  await expect(viewCounts.first().getByRole('img', { name: 'Views' })).toBeVisible();
+  const comments = await page.getByRole('button', { name: 'Comments', exact: true }).boundingBox();
+  const count = await viewCounts.first().boundingBox();
+  expect(count.x).toBeGreaterThan(comments.x + comments.width);
+  expect(count.y + count.height / 2).toBeCloseTo(comments.y + comments.height / 2, 0);
   await expect(page.getByRole('link', { name: 'First book' })).toHaveAttribute(
     'href',
     '/book?bookId=b1',
