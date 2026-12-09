@@ -13,7 +13,7 @@ export const bookApi = {
     description: string;
     isbn?: string;
     authorIds: string[];
-    categoryIds: string[];
+    categoryIds?: string[];
     image?: string;
   }) {
     return instanceAxios.put('/book/update', book);

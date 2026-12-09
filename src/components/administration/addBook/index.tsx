@@ -94,7 +94,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
           description: model.description,
           isbn: model.isbn ?? '',
           authorIds,
-          categoryIds,
+          categoryIds: categoryIds.length ? categoryIds : undefined,
           image,
         });
       } else {
@@ -135,7 +135,12 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
   const selectCategoryProps: SelectProps<GetCategoriesByTitleItem> = {
     fetchOptions: getCategories,
     debounceTimeout: 800,
-    rules: [{ required: true, message: translate('Please select categories!') }],
+    rules: [
+      {
+        required: !book || book.bookCategories.length > 0,
+        message: translate('Please select categories!'),
+      },
+    ],
     fieldName: 'categories',
     fieldLabel: translate('Categories'),
     transformToOptions(items) {
