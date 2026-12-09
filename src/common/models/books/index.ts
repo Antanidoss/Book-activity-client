@@ -1,3 +1,5 @@
+export type CatalogBookSort = 'NEWEST' | 'OLDEST' | 'POPULAR';
+
 export type BookFilterType = {
   bookTitle?: string | null;
   author?: { label: string; value: string };

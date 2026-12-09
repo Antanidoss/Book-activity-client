@@ -1,5 +1,5 @@
 import { PayloadAction, createSlice } from '@reduxjs/toolkit';
-import { BookFilterType } from 'common';
+import { BookFilterType, CatalogBookSort } from 'common';
 
 export type InitialBookStateType = {
   allBooksPage: {
@@ -7,6 +7,7 @@ export type InitialBookStateType = {
     pageNumber: number;
     totalBookCount: number;
     bookFilter: BookFilterType;
+    sort: CatalogBookSort;
   };
 };
 
@@ -22,6 +23,7 @@ const initialState: InitialBookStateType = {
     pageNumber: 1,
     totalBookCount: 0,
     bookFilter: defaultFilter,
+    sort: 'NEWEST',
   },
 };
 
@@ -36,6 +38,10 @@ export const bookSlice = createSlice({
       state.allBooksPage.bookFilter = action.payload;
       state.allBooksPage.pageNumber = 1;
     },
+    updateBookSort: (state, action: PayloadAction<CatalogBookSort>) => {
+      state.allBooksPage.sort = action.payload;
+      state.allBooksPage.pageNumber = 1;
+    },
     clearBookFilter: (state) => {
       state.allBooksPage.bookFilter = defaultFilter;
       state.allBooksPage.pageNumber = 1;
@@ -46,7 +52,12 @@ export const bookSlice = createSlice({
   },
 });
 
-export const { updateBookFilter, updateBookPageNumber, updateBookTotalCount, clearBookFilter } =
-  bookSlice.actions;
+export const {
+  updateBookFilter,
+  updateBookSort,
+  updateBookPageNumber,
+  updateBookTotalCount,
+  clearBookFilter,
+} = bookSlice.actions;
 
 export default bookSlice.reducer;

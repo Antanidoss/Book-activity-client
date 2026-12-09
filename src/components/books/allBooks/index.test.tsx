@@ -18,9 +18,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
 vi.mock('query', () => ({ GET_BOOKS: {} }));
 vi.mock('store', () => ({
-  bookSelectors: { filter: 'filter', pageSize: 'size', paginationSkip: 'skip' },
-  useAppSelector: (selector: string) =>
-    selector === 'filter' ? mocks.filter : selector === 'size' ? 10 : mocks.skip,
+  bookSelectors: { filter: 'filter', pageSize: 'size', paginationSkip: 'skip', sort: 'sort' },
+  useAppSelector: (selector: 'filter' | 'size' | 'skip' | 'sort') =>
+    ({ filter: mocks.filter, size: 10, skip: mocks.skip, sort: 'NEWEST' })[selector],
   useAppDispatch: () => mocks.dispatch,
   updateBookTotalCount: (n: number) => n,
   updateBookPageNumber: (n: number) => ({ type: 'page', payload: n }),
@@ -49,6 +49,7 @@ vi.mock('antd', () => {
     Empty,
     Input: { Search },
     Row: Box,
+    Select: () => null,
     Space: Box,
     Typography: { Paragraph: Box, Title: Box },
   };
