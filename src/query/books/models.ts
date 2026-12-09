@@ -23,6 +23,7 @@ export type GetBookInfo = {
 };
 
 export type GetBookInfoItem = {
+  isDescriptionMachineTranslated: boolean;
   isWanted: boolean;
   id: string;
   title: string;

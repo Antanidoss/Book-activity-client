@@ -190,7 +190,7 @@ const BookInfo: React.FC = () => {
                       }
                     }}
                     onClick={() => onTagClick(c.category.id, c.category.title)}
-                    style={{ cursor: 'pointer', padding: '8px 12px', borderRadius: 999 }}
+                    className={styles.categoryTag}
                   >
                     {c.category.title}
                   </Tag>
@@ -286,9 +286,14 @@ const BookInfo: React.FC = () => {
               </div>
               <div>
                 {bookInfo.isbn && <Paragraph>ISBN: {bookInfo.isbn}</Paragraph>}
-                <Title id="description" level={3}>
-                  {translate('Description')}
-                </Title>
+                <div className={styles.descriptionHeading}>
+                  <Title id="description" level={3} style={{ margin: 0 }}>
+                    {translate('Description')}
+                  </Title>
+                  {bookInfo.isDescriptionMachineTranslated && (
+                    <Tag className={styles.translationTag}>{translate('Machine translation')}</Tag>
+                  )}
+                </div>
                 <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
               </div>
             </Space>

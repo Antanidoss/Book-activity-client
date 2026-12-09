@@ -93,6 +93,7 @@ const setup = () => {
                   id: operation.variables.bookId,
                   title: operation.variables.bookId,
                   description: 'A book description',
+                  isDescriptionMachineTranslated: operation.variables.bookId === 'First',
                   isbn: '9780306406157',
                   isWanted: false,
                   isActiveBook: mocks.added,
@@ -135,9 +136,12 @@ it('refreshes review flags and ratings after a successful write', async () => {
 it('loads a new book when only its query parameter changes', async () => {
   setup();
   await screen.findByText('First');
+  const heading = screen.getByRole('heading', { name: 'Description' });
+  expect(heading.nextElementSibling).toBe(screen.getByText('Machine translation'));
   fireEvent.click(screen.getByText('Next book'));
   expect(await screen.findByText('Second')).toBeTruthy();
   expect(screen.queryByText('First')).toBeNull();
+  expect(screen.queryByText('Machine translation')).toBeNull();
 });
 
 it('shows the full-width title before the cover and includes the description in the book card', async () => {

@@ -42,6 +42,7 @@ export const GET_BOOK_INFO = gql`
       id
       title
       description
+      isDescriptionMachineTranslated
       isbn
       isWanted
       isActiveBook

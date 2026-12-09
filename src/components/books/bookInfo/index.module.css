@@ -47,6 +47,24 @@
   margin-top: 20px;
 }
 
+.descriptionHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 0.5em;
+}
+
+.hero .categoryTag,
+.hero .translationTag {
+  padding: 8px 12px;
+  border-radius: 999px;
+}
+
+.categoryTag {
+  cursor: pointer;
+}
+
 .description {
   padding: 28px;
 }
