@@ -19,6 +19,7 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4003) return 'Invalid email or password.';
   if (code === 4004) return 'Enter an author first name and surname, each up to 50 characters.';
   if (code === 4005) return 'Enter a valid note or position.';
+  if (code === 4007) return 'Check the post fields and choose valid PNG or JPG images.';
   if (code === 4006) return 'Enter a valid category of up to 100 characters.';
 
   return 'Something went wrong. Please try again.';

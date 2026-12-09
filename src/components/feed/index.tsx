@@ -1,17 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Avatar, Button, Card, Modal, Select, Space, Typography } from 'antd';
+import { Avatar, Button, Card, Space, Typography } from 'antd';
 import { UserOutlined, DownOutlined } from '@ant-design/icons';
-import { useLazyQuery } from '@apollo/client';
 import { Link, useParams } from 'react-router-dom';
-import { instanceAxios } from 'api/instanceAxios';
-import { GET_BOOKS } from 'query/books';
+import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
 import { useLanguage } from 'app/language';
 import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { FeedActions } from './FeedActions';
 import BookMention from 'components/common/BookMention';
 
-type Part = { text: string; bold?: boolean; italic?: boolean; heading?: boolean };
+import Composer, { type Part } from './Composer';
+import './posts.css';
+
 type Item = {
   type: string;
   id: string;
@@ -21,6 +21,10 @@ type Item = {
   commentCount?: number;
   viewCount?: number;
   content: string;
+  title?: string;
+  preview?: string;
+  coverIndex?: number | null;
+  imageCount?: number;
   createdAt: string;
   bookId?: string;
   bookTitle?: string;
@@ -67,7 +71,7 @@ function PostText({ content }: { content: string }) {
               role="heading"
               aria-level={3}
               aria-label={group.map((part) => part.text).join('')}
-              style={{ fontSize: '1.3em', fontWeight: 'bold' }}
+              style={{ fontSize: '2em', fontWeight: 'bold' }}
             >
               {text}
             </span>
@@ -82,153 +86,15 @@ function PostText({ content }: { content: string }) {
   }
 }
 
-function Composer({ onCreated }: { onCreated: () => void }) {
-  const { language } = useLanguage();
-  const ru = language === 'ru';
-  const editor = useRef<HTMLDivElement>(null);
-  const [bookIds, setBookIds] = useState<string[]>([]);
-  const [open, setOpen] = useState(false);
-  const [bookPickerOpen, setBookPickerOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [search, { data }] = useLazyQuery(GET_BOOKS);
-  const submit = async () => {
-    const parts: Part[] = [];
-    const visit = (node: Node, bold = false, italic = false, heading = false) => {
-      if (node.nodeType === Node.TEXT_NODE)
-        parts.push({ text: node.textContent ?? '', bold, italic, ...(heading && { heading }) });
-      else if (node instanceof HTMLElement) {
-        const b = bold || node.tagName === 'B' || node.tagName === 'STRONG';
-        const i = italic || node.tagName === 'I' || node.tagName === 'EM';
-        const h = heading || node.tagName === 'H3';
-        if (node.tagName === 'BR') parts.push({ text: '\n', bold: b, italic: i });
-        else {
-          if ((node.tagName === 'DIV' || node.tagName === 'H3') && parts.length)
-            parts.push({ text: '\n' });
-          node.childNodes.forEach((child) => visit(child, b, i, h));
-        }
-      }
-    };
-
-    editor.current?.childNodes.forEach((n) => visit(n));
-    if (!parts.some((p) => p.text.trim())) return;
-    setSaving(true);
-    try {
-      await instanceAxios.post('/api/feed/posts', { content: JSON.stringify(parts), bookIds });
-      if (editor.current) editor.current.innerHTML = '';
-      setBookIds([]);
-      setOpen(false);
-      onCreated();
-    } catch {
-      /* API reports the error. */
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <>
-      <Button type="primary" onClick={() => setOpen(true)}>
-        {ru ? 'Создать пост' : 'Create post'}
-      </Button>
-      <Modal
-        title={ru ? 'Новый пост' : 'New post'}
-        open={open}
-        onCancel={() => {
-          setBookPickerOpen(false);
-          setOpen(false);
-        }}
-        closable={!saving}
-        maskClosable={!saving}
-        keyboard={!saving}
-        footer={null}
-      >
-        <Space style={{ marginBottom: 8 }}>
-          <Button
-            disabled={saving}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => document.execCommand('formatBlock', false, 'h3')}
-            aria-label={ru ? 'Заголовок' : 'Heading'}
-          >
-            H
-          </Button>
-          <Button
-            disabled={saving}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => document.execCommand('bold')}
-            aria-label={ru ? 'Жирный' : 'Bold'}
-          >
-            <b>B</b>
-          </Button>
-          <Button
-            disabled={saving}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => document.execCommand('italic')}
-            aria-label={ru ? 'Курсив' : 'Italic'}
-          >
-            <i>I</i>
-          </Button>
-        </Space>
-        <div
-          ref={editor}
-          contentEditable={!saving}
-          role="textbox"
-          aria-label={ru ? 'Текст поста' : 'Post text'}
-          aria-multiline="true"
-          aria-disabled={saving}
-          suppressContentEditableWarning
-          style={{
-            minHeight: 100,
-            border: '1px solid #aaa',
-            borderRadius: 6,
-            padding: 8,
-            whiteSpace: 'pre-wrap',
-          }}
-          onPaste={(e) => {
-            e.preventDefault();
-            document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
-          }}
-        />
-        <Space wrap style={{ marginTop: 12 }}>
-          <Select
-            mode="multiple"
-            maxCount={20}
-            disabled={saving}
-            showSearch
-            allowClear
-            filterOption={false}
-            open={bookPickerOpen}
-            onOpenChange={setBookPickerOpen}
-            onSelect={() => setBookPickerOpen(false)}
-            value={bookIds}
-            onChange={setBookIds}
-            placeholder={ru ? 'Упомянуть книги' : 'Mention books'}
-            aria-label={ru ? 'Упомянуть книги' : 'Mention books'}
-            style={{ minWidth: 230, maxWidth: '100%' }}
-            onFocus={() => search({ variables: { skip: 0, take: 10 } })}
-            onSearch={(value) =>
-              search({ variables: { skip: 0, take: 10, filter: { title: { contains: value } } } })
-            }
-            options={(data?.books?.items ?? []).map((b: { id: string; title: string }) => ({
-              value: b.id,
-              label: b.title,
-            }))}
-          />
-          <Button type="primary" loading={saving} onClick={submit}>
-            {ru ? 'Опубликовать' : 'Publish'}
-          </Button>
-        </Space>
-      </Modal>
-    </>
-  );
-}
-
 export function FeedCard({
   item,
   onSeen,
   currentUserId,
   onDeleted,
+  fullPost = false,
 }: {
   item: Item;
+  fullPost?: boolean;
   onSeen?: (key: Key) => void;
   currentUserId?: string;
   onDeleted?: () => void;
@@ -324,7 +190,40 @@ export function FeedCard({
           {!item.following && onSeen ? (ru ? ' · Рекомендация' : ' · Suggested') : ''}
         </Typography.Text>
         {item.type === 'post' ? (
-          <PostText content={item.content} />
+          item.title ? (
+            <article className="post-article">
+              <h2>{fullPost ? item.title : <Link to={`/post/${item.id}`}>{item.title}</Link>}</h2>
+              {fullPost ? (
+                <>
+                  <PostText content={item.content} />
+                  {Array.from({ length: item.imageCount ?? 0 }, (_, i) => (
+                    <img
+                      key={i}
+                      className="post-illustration"
+                      loading="lazy"
+                      src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/images/${i}`}
+                      alt={`${item.title} — ${ru ? 'иллюстрация' : 'image'} ${i + 1}`}
+                    />
+                  ))}
+                </>
+              ) : (
+                <>
+                  {item.coverIndex != null && (
+                    <img
+                      className="post-cover"
+                      loading="lazy"
+                      src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/images/${item.coverIndex}`}
+                      alt=""
+                    />
+                  )}
+                  <p className="post-excerpt">{item.preview}</p>
+                  <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>
+                </>
+              )}
+            </article>
+          ) : (
+            <PostText content={item.content} />
+          )
         ) : (
           <p style={item.type === 'quote' ? quoteStyle : { whiteSpace: 'pre-wrap' }}>
             {item.content}
@@ -399,6 +298,7 @@ export function PostPage() {
   return (
     <FeedCard
       item={item}
+      fullPost
       currentUserId={current?.id}
       onDeleted={() => {
         setItem(undefined);

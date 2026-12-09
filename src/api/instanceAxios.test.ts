@@ -13,6 +13,9 @@ beforeEach(() => showError.mockClear());
 describe('REST errors', () => {
   it('maps invalid private notes and categories to safe messages', async () => {
     const { apiErrorKey } = await import('./instanceAxios');
+    expect(apiErrorKey({ errorCode: 4007 })).toBe(
+      'Check the post fields and choose valid PNG or JPG images.',
+    );
     expect(apiErrorKey({ errorCode: 4005 })).toBe('Enter a valid note or position.');
     expect(apiErrorKey({ errorCode: 4006 })).toBe(
       'Enter a valid category of up to 100 characters.',

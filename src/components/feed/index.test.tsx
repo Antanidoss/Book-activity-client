@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: () => mocks.user }));
 vi.mock('app/language', () => ({ useLanguage: () => ({ language: 'en' }) }));
 vi.mock('api/instanceAxios', () => ({
+  SERVER_ADDRESS: 'https://api.example',
   instanceAxios: { post: mocks.post, get: mocks.get, delete: vi.fn() },
 }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
@@ -229,13 +230,18 @@ it('locks the editor while the post is being saved', async () => {
   expect(screen.getByRole('dialog', { name: 'New post' })).toBeTruthy();
   const editor = screen.getByRole('textbox', { name: 'Post text' });
   editor.textContent = 'Draft';
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  expect(screen.getByRole('alert').textContent).toContain('Enter a title');
+  expect(mocks.post.mock.calls.some(([url]) => url === '/api/feed/posts')).toBe(false);
+  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
+  fireEvent.change(screen.getByLabelText('Feed excerpt'), { target: { value: 'Preview' } });
   fireEvent.click(screen.getByRole('button', { name: 'Choose books' }));
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
   expect(editor.getAttribute('contenteditable')).toBe('false');
-  expect(mocks.post).toHaveBeenCalledWith(
-    '/api/feed/posts',
-    expect.objectContaining({ bookIds: ['b1', 'b2'] }),
-  );
+  const form = mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')![1];
+  expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
+  expect(form.get('title')).toBe('Title');
+  expect(form.get('preview')).toBe('Preview');
   await act(async () => resolveSave());
   expect(screen.queryByRole('dialog', { name: 'New post' })).toBeNull();
 });
@@ -371,6 +377,8 @@ it('publishes and displays a heading with formatted text', async () => {
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
+  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
+  fireEvent.change(screen.getByLabelText('Feed excerpt'), { target: { value: 'Preview' } });
   const command = vi.fn();
   document.execCommand = command;
   fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
@@ -381,7 +389,9 @@ it('publishes and displays a heading with formatted text', async () => {
   await waitFor(() =>
     expect(mocks.post).toHaveBeenCalledWith('/api/feed/posts', expect.anything()),
   );
-  const content = mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')![1].content;
+  const content = mocks.post.mock.calls
+    .find(([url]) => url === '/api/feed/posts')![1]
+    .get('content');
   expect(JSON.parse(content)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ text: 'A ', heading: true }),
@@ -407,6 +417,38 @@ it('publishes and displays a heading with formatted text', async () => {
   );
   expect(screen.getByRole('heading', { name: 'A title' })).toBeTruthy();
   expect(screen.getByText('Body')).toBeTruthy();
+});
+
+it('shows the selected cover and excerpt in the feed and all images on the post page', () => {
+  const item = {
+    type: 'post',
+    id: 'p',
+    userId: 'u',
+    userName: 'Jane',
+    createdAt: '2026-01-01',
+    following: true,
+    title: 'Title',
+    preview: 'Introduction',
+    content: '[{"text":"Full text"}]',
+    imageCount: 2,
+    coverIndex: 1,
+  };
+  const card = (fullPost: boolean) => (
+    <MemoryRouter>
+      <FeedCard item={item} fullPost={fullPost} />
+    </MemoryRouter>
+  );
+  const { container, rerender } = render(card(false));
+  expect(screen.getByText('Introduction')).toBeTruthy();
+  expect(screen.queryByText('Full text')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Read more' }).getAttribute('href')).toBe('/post/p');
+  expect(container.querySelector('article img')?.getAttribute('src')).toBe(
+    'https://api.example/api/feed/posts/p/images/1',
+  );
+  rerender(card(true));
+  expect(screen.getByText('Full text')).toBeTruthy();
+  expect(container.querySelectorAll('article img')).toHaveLength(2);
+  expect(screen.queryByRole('link', { name: 'Read more' })).toBeNull();
 });
 
 it.each(['quote', 'review'])('shows the book card below a %s', (type) => {
