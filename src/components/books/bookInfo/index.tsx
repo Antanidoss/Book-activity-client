@@ -141,11 +141,9 @@ const BookInfo: React.FC = () => {
             <Space direction="vertical" size={14} style={{ width: '100%' }}>
               <div className={styles.metaTop}>
                 <Rate value={bookInfo.averageRating} disabled allowHalf />
-                <Text>
-                  {bookInfo.bookOpinionsCount
-                    ? `${bookInfo.averageRating?.toFixed(1)} / 5`
-                    : translate('No ratings yet')}
-                </Text>
+                {!!bookInfo.bookOpinionsCount && (
+                  <Text>{`${bookInfo.averageRating?.toFixed(1)} / 5`}</Text>
+                )}
                 <a href="#reviews">
                   {bookInfo.bookOpinionsCount} {translate('community ratings')}
                 </a>
