@@ -16,6 +16,7 @@ const StatisticsPerDay: React.FC<{
   const [error, setError] = useState(false);
   const [activeBookStatisticsByDay, setActiveBookStatisticByDay] =
     useState<ActiveBookStatisticByDay[]>();
+  const [month, day, year] = props.day.split('.').map(Number);
 
   useEffect(() => {
     if (props.show) {
@@ -69,7 +70,7 @@ const StatisticsPerDay: React.FC<{
       ) : (
         <Col style={{ fontSize: '15px' }}>
           <Divider>
-            {new Date(props.day).toLocaleDateString(
+            {new Date(year, month - 1, day).toLocaleDateString(
               document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US',
               { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' },
             )}
