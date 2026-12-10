@@ -75,6 +75,9 @@ export default function EpubJsViewer({
   });
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
+  useEffect(() => {
+    renditionRef.current?.flow(scroll ? 'scrolled-continuous' : 'paginated');
+  }, [scroll]);
   const fontRef = useRef(font);
   fontRef.current = font;
   const wheel = useRef((event: WheelEvent) => {
@@ -316,7 +319,6 @@ export default function EpubJsViewer({
                 const value = event.target.checked;
                 setScroll(value);
                 write('reader-scroll', String(value));
-                renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated');
               }}
             >
               {translate('Scroll through chapters')}

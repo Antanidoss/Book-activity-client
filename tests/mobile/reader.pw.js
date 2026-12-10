@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import JSZip from 'jszip';
 
-async function book() {
+async function book(repeats = 50) {
   const zip = new JSZip();
   zip.file('mimetype', 'application/epub+zip');
   zip.file(
@@ -10,17 +10,21 @@ async function book() {
   );
   zip.file(
     'OEBPS/book.opf',
-    '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">test</dc:identifier><dc:title>Test</dc:title><dc:language>ru</dc:language></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine><itemref idref="a"/></spine></package>',
+    '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">test</dc:identifier><dc:title>Test</dc:title><dc:language>ru</dc:language></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>',
   );
   zip.file(
     'OEBPS/nav.xhtml',
-    '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol><li><a href="a.xhtml">Chapter</a></li></ol></nav></body></html>',
+    '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol><li><a href="a.xhtml">Chapter</a></li><li><a href="b.xhtml">Second chapter</a></li></ol></nav></body></html>',
   );
   zip.file(
     'OEBPS/a.xhtml',
     '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body><p>' +
-      'Текст книги для проверки отображения на мобильном экране. '.repeat(50) +
+      'Текст книги для проверки отображения на мобильном экране. '.repeat(repeats) +
       '</p></body></html>',
+  );
+  zip.file(
+    'OEBPS/b.xhtml',
+    '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Second</title></head><body><p>Second chapter text</p></body></html>',
   );
 
   return zip.generateAsync({ type: 'nodebuffer' });
@@ -97,6 +101,53 @@ async function openReader(page, format, scroll, options = {}) {
   });
   await page.goto('/reader/book');
 }
+
+for (const scroll of [true, false])
+  test(`keeps chapter controls and settings visible after choosing a chapter (scroll: ${scroll})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openReader(page, 'epub', scroll);
+    await expect(page.frameLocator('iframe').first().locator('p')).toBeVisible();
+    await page.touchscreen.tap(195, 400);
+    const header = page.locator('.reader-header');
+    const settings = page.getByRole('button', { name: 'Настройки чтения' });
+    await expect(header).toBeVisible();
+    await page.getByRole('combobox', { name: 'Глава' }).click();
+    await page.locator('.ant-select-item-option').getByText('Second chapter').click();
+    await expect(
+      page.frameLocator('iframe').last().locator('p').getByText('Second chapter text'),
+    ).toBeVisible();
+    await expect(header).toBeInViewport({ ratio: 1 });
+    await expect(settings).toBeInViewport({ ratio: 1 });
+    await settings.click();
+    await expect(page.getByRole('dialog', { name: 'Настройки чтения' })).toBeVisible();
+  });
+
+test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openReader(page, 'epub', true, { file: await book(200) });
+  const container = page.locator('.epub-container');
+  const progress = page.getByRole('slider', { name: 'Позиция в книге' });
+  await expect(progress).toBeEnabled();
+  await progress.focus();
+  await page.keyboard.press('End');
+  await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Настройки чтения' }).click();
+  await page.getByRole('dialog', { name: 'Настройки чтения' }).getByRole('checkbox').uncheck();
+  await expect(progress).toHaveCount(0);
+  await expect(container.locator('iframe').first()).toBeVisible();
+  await expect.poll(() => container.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      container.evaluate((el) => {
+        const remainder = el.scrollLeft % el.clientWidth;
+        return Math.min(remainder, el.clientWidth - remainder);
+      }),
+    )
+    .toBeLessThan(2);
+});
 
 test('keeps the settings gear available on a landscape phone', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
