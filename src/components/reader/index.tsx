@@ -180,9 +180,12 @@ function ReaderForBook({
       }
 
       if (Math.abs(dx) > 15 || Math.abs(dy) > 15 || Date.now() - first.time > 500) return;
-      const width = doc.defaultView?.innerWidth || window.innerWidth;
-      if (point.clientX < width / 3) navigate('Previous');
-      else if (point.clientX > (width * 2) / 3) navigate('Next');
+      // A paginated EPUB chapter spans multiple screen widths inside its iframe.
+      const frame = doc.defaultView?.frameElement;
+      const x = point.clientX + (frame?.getBoundingClientRect().left ?? 0);
+      const width = window.innerWidth;
+      if (x < width / 3) navigate('Previous');
+      else if (x > (width * 2) / 3) navigate('Next');
       else setPanelsVisible((value) => !value);
     };
 

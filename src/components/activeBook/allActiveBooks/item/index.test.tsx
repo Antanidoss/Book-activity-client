@@ -93,7 +93,7 @@ test('keeps the same spacing before public posts with and without a file', async
   unmount();
   mocks.state.mockResolvedValue({ version: 'v1' });
   show();
-  const readerItem = (await screen.findByRole('button', { name: 'Open reader' })).closest(
+  const readerItem = (await screen.findByRole('button', { name: 'Read' })).closest(
     '.ant-space-item',
   )!;
   const readerPostsItem = screen
@@ -108,15 +108,13 @@ test('keeps the same spacing before public posts with and without a file', async
 test('uploads a file from the active book and then opens the reader', async () => {
   show();
   await screen.findByRole('button', { name: 'Add book file' });
-  expect(screen.queryByText('Open reader')).toBeNull();
+  expect(screen.queryByText('Read')).toBeNull();
   const file = new File(['pdf'], 'book.pdf', { type: 'application/pdf' });
   fireEvent.change(screen.getByLabelText('Add book file', { selector: 'input' }), {
     target: { files: [file] },
   });
   await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith('id', file));
-  expect((await screen.findByText('Open reader')).closest('a')?.getAttribute('href')).toBe(
-    '/reader/id',
-  );
+  expect((await screen.findByText('Read')).closest('a')?.getAttribute('href')).toBe('/reader/id');
 });
 
 test('rejects invalid files and reports upload failures', async () => {
@@ -135,6 +133,6 @@ test('rejects invalid files and reports upload failures', async () => {
 test('opens the reader when a file is already attached', async () => {
   mocks.state.mockResolvedValue({ version: 'v1' });
   show();
-  expect(await screen.findByText('Open reader')).toBeTruthy();
+  expect(await screen.findByText('Read')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Add book file' })).toBeNull();
 });

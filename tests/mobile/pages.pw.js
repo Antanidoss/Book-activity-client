@@ -113,12 +113,34 @@ for (const [path, heading] of pages) {
     }
 
     if (path === '/profile') {
+      const avatar = page.locator('main .ant-avatar').first();
+      const name = page.getByRole('heading', { name: 'Reader', exact: true });
+      const avatarBox = await avatar.boundingBox();
+      const nameBox = await name.boundingBox();
+      expect
+        .soft(Math.abs(avatarBox.x + avatarBox.width / 2 - nameBox.x - nameBox.width / 2))
+        .toBeLessThan(1);
       await page.getByRole('button', { name: 'Next book categories' }).click();
       const previous = page.getByRole('button', { name: 'Previous book categories' });
       await expect(previous).toBeVisible();
       const box = await previous.boundingBox();
       expect(box.x).toBeGreaterThanOrEqual(-1);
       expect(box.x + box.width).toBeLessThanOrEqual(viewport + 1);
+      await page.evaluate(() => localStorage.setItem('language', 'ru'));
+      await page.reload();
+      await page.getByText('Подробная статистика', { exact: true }).click();
+      const panel = page
+        .locator('.ant-collapse-item')
+        .filter({ has: page.locator('#statistics-book') })
+        .first();
+      const panelBox = await panel.boundingBox();
+      for (const element of await panel
+        .locator('section, .recharts-responsive-container, .ant-select')
+        .all()) {
+        const bounds = await element.boundingBox();
+        expect(bounds.x).toBeGreaterThanOrEqual(panelBox.x);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
+      }
     }
   });
 }
