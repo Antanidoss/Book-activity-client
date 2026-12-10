@@ -403,7 +403,10 @@ export function ProfilePosts({ userId }: { userId: string }) {
   }, [load]);
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space
+      direction="vertical"
+      style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
+    >
       <Typography.Title level={4}>{language === 'ru' ? 'Посты' : 'Posts'}</Typography.Title>
       {current?.id === userId && <Composer onCreated={() => load()} />}
       {items.slice(0, visible).map((item) => (
