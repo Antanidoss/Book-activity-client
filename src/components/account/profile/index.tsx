@@ -17,7 +17,6 @@ import ReadingCalendarStatistic from '../../activeBooksStatistic/ReadingCalendar
 import DetailedStatistics from '../../activeBooksStatistic/DetailedStatistics';
 import { CustomSpin, SubUnsubButton } from 'commonComponents';
 import EditProfile from './editProfile/EditProfile';
-import AboutMe from './aboutMe/AboutMe';
 import FollowUsers from './FollowUsers';
 import FavoriteCategories from './FavoriteCategories';
 import ProfileBooks from './ProfileBooks';
@@ -261,6 +260,12 @@ const Profile: React.FC = () => {
             </Title>
           </div>
 
+          {profile?.description && (
+            <Paragraph style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+              {profile.description}
+            </Paragraph>
+          )}
+
           {profile && <FavoriteCategories categories={profile.favoriteCategories ?? []} />}
 
           <div className={styles.stats}>
@@ -326,10 +331,6 @@ const Profile: React.FC = () => {
           onClose={() => setFollowList(undefined)}
         />
       )}
-
-      <Card className={`page-card ${styles.aboutCard}`}>
-        <AboutMe aboutMe={profile?.description} />
-      </Card>
 
       <Card className={`page-card ${styles.notesCard}`}>
         {profile && <Quotes key={profile.id} userId={profile.id} loadMore />}

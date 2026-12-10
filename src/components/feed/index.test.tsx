@@ -17,7 +17,7 @@ vi.mock('api/instanceAxios', () => ({
 }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
 vi.mock('antd', async (importOriginal) => {
-  const Box = ({ children }: any) => <div>{children}</div>;
+  const Box = ({ children, style }: any) => <div style={style}>{children}</div>;
 
   return {
     ...(await importOriginal<typeof import('antd')>()),
@@ -365,6 +365,7 @@ it('shows four profile posts and reveals more in batches', async () => {
     </MemoryRouter>,
   );
   expect(await screen.findByText('Post text 3')).toBeTruthy();
+  expect(screen.getByText('Posts').parentElement?.style.maxWidth).toBe('760px');
   expect(screen.queryByText('Post text 4')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
   expect(screen.getByText('Post text 7')).toBeTruthy();

@@ -231,6 +231,8 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   );
   await screen.findByText('Jane');
   expect(screen.getAllByText('Bio')).toHaveLength(1);
+  expect(screen.getByText('Jane').parentElement?.nextElementSibling).toBe(screen.getByText('Bio'));
+  expect(screen.queryByText('About')).toBeNull();
   expect(screen.getByText('Edit profile')).toBeTruthy();
   expect(
     screen
