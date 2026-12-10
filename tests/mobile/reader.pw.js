@@ -99,51 +99,116 @@ async function openReader(page, format, scroll) {
 }
 
 for (const format of ['epub', 'pdf'])
-  test(format + ' paginated reader handles gestures on the visible page', async ({ page }) => {
-    await openReader(page, format, false);
-    const header = page.locator('.reader-header');
-    const position = async () =>
-      format === 'pdf'
-        ? Number(await page.locator('[data-reader-page]').getAttribute('data-reader-page'))
-        : page.locator('.epub-container').evaluate((el) => el.scrollLeft);
-    await expect(page.locator('.reader-viewer-toolbar button').last()).toBeEnabled();
-    await expect(
-      format === 'pdf'
-        ? page.locator('[data-reader-page] canvas')
-        : page.frameLocator('iframe').first().locator('p'),
-    ).toBeVisible();
-    const { width } = page.viewportSize();
-    const tap = (fraction) => page.touchscreen.tap(Math.round(width * fraction), 390);
-    const start = await position();
-    await tap(0.9);
-    await expect.poll(position).toBeGreaterThan(start);
-    const next = await position();
-    await tap(0.5);
-    await expect(header).toBeVisible();
-    await tap(0.5);
-    await expect(header).toBeHidden();
-    await tap(0.1);
-    await expect.poll(position).toBe(start);
-    const session = await page.context().newCDPSession(page);
-    const swipe = async (from, to) => {
-      for (const [type, x] of [
-        ['touchStart', from],
-        ['touchMove', (from + to) / 2],
-        ['touchMove', to],
-        ['touchEnd', null],
-      ]) {
-        await session.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: x === null ? [] : [{ x: width * x, y: 390 }],
-        });
-      }
-    };
+  test(
+    format + ' paginated reader handles gestures on the visible page',
+    async ({ page, browserName }) => {
+      await openReader(page, format, false);
+      const header = page.locator('.reader-header');
+      const position = async () =>
+        format === 'pdf'
+          ? Number(await page.locator('[data-reader-page]').getAttribute('data-reader-page'))
+          : page.locator('.epub-container').evaluate((el) => el.scrollLeft);
+      await expect(page.locator('.reader-viewer-toolbar button').last()).toBeEnabled();
+      await expect(
+        format === 'pdf'
+          ? page.locator('[data-reader-page] canvas')
+          : page.frameLocator('iframe').first().locator('p'),
+      ).toBeVisible();
+      const { width } = page.viewportSize();
+      const tap = (fraction) => page.touchscreen.tap(Math.round(width * fraction), 390);
+      const start = await position();
+      await tap(0.9);
+      await expect.poll(position).toBeGreaterThan(start);
+      const next = await position();
+      await tap(0.5);
+      await expect(header).toBeVisible();
+      await tap(0.5);
+      await expect(header).toBeHidden();
+      await tap(0.1);
+      await expect.poll(position).toBe(start);
+      const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+      const swipe = async (from, to) => {
+        if (!session) {
+          // Playwright exposes native taps on WebKit but no native swipe API.
+          await page.evaluate(
+            ({ from, to, width }) => {
+              const target = document.elementFromPoint(width * from, 390);
+              for (const [type, fraction] of [
+                ['touchstart', from],
+                ['touchmove', to],
+                ['touchend', to],
+              ]) {
+                const point = { clientX: fraction * width, clientY: 390 };
+                const event = Object.assign(new Event(type, { bubbles: true }), {
+                  touches: type === 'touchend' ? [] : [point],
+                  changedTouches: [point],
+                });
+                target.dispatchEvent(event);
+              }
+            },
+            { from, to, width },
+          );
 
-    await swipe(0.8, 0.2);
-    await expect.poll(position).toBe(next);
-    await swipe(0.2, 0.8);
-    await expect.poll(position).toBe(start);
+          return;
+        }
+
+        for (const [type, x] of [
+          ['touchStart', from],
+          ['touchMove', (from + to) / 2],
+          ['touchMove', to],
+          ['touchEnd', null],
+        ]) {
+          await session.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: x === null ? [] : [{ x: width * x, y: 390 }],
+          });
+        }
+      };
+
+      await swipe(0.8, 0.2);
+      await expect.poll(position).toBe(next);
+      await swipe(0.2, 0.8);
+      await expect.poll(position).toBe(start);
+    },
+  );
+
+test('WebKit keeps EPUB word selection available while handling gestures', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'webkit');
+  await openReader(page, 'epub', false);
+  const frame = page.frameLocator('.reader-epub-pages iframe').first();
+  await expect(frame.locator('p')).toBeVisible();
+  const point = await frame.locator('p').evaluate((p) => {
+    const doc = p.ownerDocument;
+    const word = doc.createRange();
+    const text = doc.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode();
+    word.setStart(text, 1);
+    word.setEnd(text, 2);
+    const rect = word.getBoundingClientRect();
+    const offset = doc.defaultView.frameElement.getBoundingClientRect();
+
+    return {
+      clientX: offset.x + rect.x + rect.width / 2,
+      clientY: offset.y + rect.y + rect.height / 2,
+    };
   });
+  const surface = page.locator('.reader-chapter-touch');
+  await surface.evaluate((target, point) => {
+    target.dispatchEvent(
+      Object.assign(new Event('touchstart', { bubbles: true }), { touches: [point] }),
+    );
+  }, point);
+  await expect(page.locator('.reader-selection')).toBeVisible();
+  await expect
+    .poll(() =>
+      frame.locator('p').evaluate((p) => p.ownerDocument.getSelection().toString().trim()),
+    )
+    .toBe('Текст');
+  await frame.locator('p').evaluate((p) => p.ownerDocument.getSelection().removeAllRanges());
+  await expect(surface).toBeVisible();
+});
 
 for (const format of ['epub', 'pdf'])
   for (const width of [320, 200])
