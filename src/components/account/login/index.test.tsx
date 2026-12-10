@@ -8,6 +8,7 @@ vi.mock('api', () => ({
   userApi: { auth: mocks.auth },
   apiErrorKey: () => 'Something went wrong. Please try again.',
 }));
+vi.mock('../ExternalLoginButtons', () => ({ default: () => null }));
 vi.mock('store', () => ({
   setCurrentUser: vi.fn(),
   userSelectors: { isAuthenticated: 'auth' },

@@ -6,6 +6,9 @@ import { useForm } from 'antd/es/form/Form';
 import { ROUT_PAGE_NAME } from 'common';
 import { userApi } from 'api';
 import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
+import ExternalLoginButtons from '../ExternalLoginButtons';
+import { notifyOtherTabs } from '../../../session';
+import { apiErrorKey } from 'api/instanceAxios';
 import { LOGIN_FIELD_NAMES } from './constants';
 
 const { Paragraph, Title } = Typography;
@@ -14,12 +17,15 @@ const Login: React.FC = () => {
   useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const externalSuccess = params.get('external') === 'success';
+  const errorCode = params.get('errorCode');
+  const target = params.get('returnTo') ?? location.state?.returnTo;
   const returnTo =
-    typeof location.state?.returnTo === 'string' &&
-    location.state.returnTo.startsWith('/') &&
-    !location.state.returnTo.startsWith('//')
-      ? location.state.returnTo
+    typeof target === 'string' && /^\/(?!\/)/.test(target) && !/[\\\s]/.test(target)
+      ? target
       : ROUT_PAGE_NAME.ALL_BOOKS;
+  const [rememberMe, setRememberMe] = useState(true);
 
   const [form] = useForm();
 
@@ -31,9 +37,10 @@ const Login: React.FC = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
+      if (externalSuccess) notifyOtherTabs();
       void navigate(returnTo, { replace: true });
     }
-  }, [isAuthenticated, navigate, returnTo]);
+  }, [externalSuccess, isAuthenticated, navigate, returnTo]);
 
   type LoginDataType = {
     email: string;
@@ -81,6 +88,11 @@ const Login: React.FC = () => {
               )}
         </Paragraph>
 
+        {(errorCode || (externalSuccess && !isAuthenticated)) && (
+          <Paragraph role="alert">
+            {translate(apiErrorKey({ errorCode: Number(errorCode ?? 1003) }))}
+          </Paragraph>
+        )}
         <Form
           initialValues={{ [LOGIN_FIELD_NAMES.REMEMBER_ME]: true }}
           layout="vertical"
@@ -108,7 +120,9 @@ const Login: React.FC = () => {
             valuePropName="checked"
             style={{ marginBottom: 18 }}
           >
-            <Checkbox>{translate('Remember me')}</Checkbox>
+            <Checkbox onChange={(event) => setRememberMe(event.target.checked)}>
+              {translate('Remember me')}
+            </Checkbox>
           </Form.Item>
 
           <Form.Item style={{ marginBottom: 12 }}>
@@ -130,6 +144,7 @@ const Login: React.FC = () => {
             </Link>
           </Form.Item>
         </Form>
+        <ExternalLoginButtons rememberMe={rememberMe} returnTo={returnTo} />
       </Card>
     </div>
   );

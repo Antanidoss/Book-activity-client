@@ -1,4 +1,12 @@
 {
+  "Reload sign-in options": "Загрузить способы входа ещё раз",
+  "Link Google": "Привязать Google",
+  "Link Yandex": "Привязать Яндекс ID",
+  "Sign in with Google": "Войти через Google",
+  "Sign in with Yandex": "Войти через Яндекс ID",
+  "Account linked.": "Аккаунт привязан.",
+  "Could not complete external sign-in. Please try again.": "Не удалось завершить вход. Попробуйте ещё раз.",
+  "Sign in with your existing account, then link this provider in Settings.": "Войдите в существующий профиль и привяжите этот способ входа в настройках.",
   "Shorten the post text or simplify its formatting.": "Сократите текст поста или упростите форматирование.",
   "Choose a non-empty file of up to 5 MB.": "Выберите непустой файл размером до 5 МБ.",
   "Unsupported format. Choose a PNG or JPG image.": "Неподдерживаемый формат. Выберите изображение PNG или JPG.",

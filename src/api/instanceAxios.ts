@@ -14,6 +14,9 @@ export const apiErrorKey = (data: unknown): string => {
     typeof data === 'object' && data !== null && 'errorCode' in data ? data.errorCode : undefined;
   if (code === 1001) return 'An account with this email already exists.';
   if (code === 1002) return 'Invalid email or password.';
+  if (code === 1003) return 'Could not complete external sign-in. Please try again.';
+  if (code === 1004)
+    return 'Sign in with your existing account, then link this provider in Settings.';
   if (code === 4001) return 'Select a non-empty image.';
   if (code === 4002) return 'Enter note text from 1 to 3000 characters.';
   if (code === 4003) return 'Invalid email or password.';

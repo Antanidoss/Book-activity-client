@@ -9,6 +9,7 @@ vi.mock('api', () => ({
   userApi: { updateUser: mocks.update, updateFavoriteCategories: mocks.categories },
   isBadStatusCode: (status: number) => status >= 400,
 }));
+vi.mock('../../ExternalLoginButtons', () => ({ default: () => null }));
 vi.mock('store', () => ({
   useAppDispatch: () => mocks.dispatch,
   useAppSelector: () => ({ id: '1', userName: 'Jane' }),
