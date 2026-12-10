@@ -19,6 +19,14 @@
   border-color: #1f6feb;
 }
 
+.post-quote-hint {
+  display: none;
+}
+
+.post-editor-frame:has(blockquote) .post-quote-hint {
+  display: block;
+}
+
 .post-body-input:focus {
   outline: 0;
 }

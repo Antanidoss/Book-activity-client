@@ -1,6 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PictureOutlined, CommentOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Form, Input, Modal, Radio, Select, Space, Upload } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Form,
+  Input,
+  Modal,
+  Radio,
+  Select,
+  Space,
+  Typography,
+  Upload,
+} from 'antd';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { useLazyQuery } from '@apollo/client';
 import { GET_BOOKS } from 'query/books';
@@ -93,6 +105,55 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
     }
   };
 
+  useEffect(() => {
+    if (!open) return;
+
+    const finishQuote = (event: InputEvent) => {
+      if (
+        event.inputType !== 'insertParagraph' ||
+        event.isComposing ||
+        !event.cancelable ||
+        event.target !== editor.current
+      )
+        return;
+
+      const selected = window.getSelection();
+      if (!selected?.rangeCount || !selected.isCollapsed) return;
+      const caret = selected.getRangeAt(0);
+      const node = caret.startContainer;
+      const element = node instanceof Element ? node : node.parentElement;
+      const quote = element?.closest('blockquote:not(blockquote blockquote)');
+      if (!quote || !editor.current?.contains(quote)) return;
+
+      const tail = caret.cloneRange();
+      tail.setEnd(quote, quote.childNodes.length);
+      if (tail.toString()) return;
+
+      event.preventDefault();
+      // Start the paragraph outside inherited formatting, including headings around the quote.
+      let block: Element = quote;
+      while (block.parentElement && block.parentElement !== editor.current)
+        block = block.parentElement;
+      if (block !== quote) {
+        const rest = document.createRange();
+        rest.selectNode(block);
+        rest.setStartAfter(quote);
+        if (rest.toString() || rest.cloneContents().querySelector('br'))
+          block.after(rest.extractContents());
+      }
+
+      caret.setStartAfter(block);
+      caret.collapse(true);
+      selected.removeAllRanges();
+      selected.addRange(caret);
+      document.execCommand('insertHTML', false, '<div><br></div>');
+    };
+
+    document.addEventListener('beforeinput', finishQuote);
+
+    return () => document.removeEventListener('beforeinput', finishQuote);
+  }, [open]);
+
   const quoteSelection = () => {
     const selected = window.getSelection();
     const range =
@@ -148,13 +209,18 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         if (node.tagName === 'BR')
           parts.push({ text: '\n', bold: b, italic: i, ...(q && { quote: true }) });
         else {
-          if (
-            ['DIV', 'P', 'H3'].includes(node.tagName) &&
-            parts.length &&
-            !!parts[parts.length - 1].quote === q
-          )
+          const paragraph = node.matches('div,p,h3');
+          if (paragraph && parts.length && !!parts[parts.length - 1].quote === q)
             parts.push({ text: '\n', ...(q && { quote: true }) });
           node.childNodes.forEach((child) => visit(child, b, i, h, q));
+          const next = node.nextSibling;
+          if (
+            paragraph &&
+            next &&
+            !(next instanceof Element && next.matches('div,p,h3,blockquote'))
+          ) {
+            parts.push({ text: '\n', ...(q && { quote: true }) });
+          }
         }
       }
     };
@@ -329,6 +395,11 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               {ru ? 'Цитата' : 'Quote'}
             </Button>
           </Space>
+          <Typography.Text type="secondary" className="post-quote-hint">
+            {ru
+              ? 'Enter в конце цитаты — обычный абзац. Shift+Enter — новая строка внутри цитаты.'
+              : 'Press Enter at the end of a quote to start a normal paragraph. Shift+Enter adds a line inside the quote.'}
+          </Typography.Text>
         </Card>
         {error && <Alert role="alert" type="error" showIcon message={error} />}
         <section className="post-feed-settings">

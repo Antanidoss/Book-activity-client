@@ -104,8 +104,19 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     /^(20|24)px$/,
   );
   await expect(page.getByRole('textbox', { name: 'Post text' })).toHaveCSS('font-size', '18px');
-  await page.getByRole('textbox', { name: 'Post text' }).fill('Reading together');
   const editor = page.getByRole('textbox', { name: 'Post text' });
+  await editor.evaluate((el) => {
+    el.innerHTML = '<h3>Start<blockquote><blockquote>Passage</blockquote></blockquote>End</h3>';
+    el.focus();
+    const text = el.querySelector('blockquote blockquote').firstChild;
+    getSelection().collapse(text, text.length);
+  });
+  await editor.press('Enter');
+  await page.keyboard.insertText('Normal paragraph');
+  await expect(editor.locator(':scope > div')).toHaveText('Normal paragraph');
+  await expect(editor.locator('h3')).toHaveText(['StartPassage', 'End']);
+  await editor.evaluate((el) => el.replaceChildren());
+  await editor.fill('Reading together. Original ending');
   await editor.evaluate((el) => {
     const range = document.createRange();
     range.setStart(el.firstChild, 8);
@@ -116,6 +127,14 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await page.getByRole('button', { name: 'Quote', exact: true }).click();
   await expect(editor.locator('blockquote')).toHaveText('together');
   await expect(editor.locator('blockquote')).toHaveCSS('font-family', /Georgia/);
+  await editor.press('Shift+Enter');
+  await page.keyboard.insertText('Second line');
+  await expect(editor.locator('blockquote')).toContainText('Second line');
+  await editor.press('Enter');
+  await page.keyboard.insertText('After the quote');
+  await expect(editor.locator('blockquote')).toHaveCount(1);
+  await expect(editor.locator('blockquote')).not.toContainText('After the quote');
+  await expect(editor).toContainText('After the quote');
   await page.getByRole('textbox', { name: 'Post title' }).fill('Reading notes');
   await page.getByRole('textbox', { name: 'Feed excerpt' }).fill('Two books worth sharing');
   const upload = page.locator('input[type=file]');
@@ -140,7 +159,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await page.locator('.ant-select-item-option').getByText('First book', { exact: true }).click();
   await books.click();
   await page.locator('.ant-select-item-option').getByText('Second book', { exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Post text' })).toHaveText('Reading together');
+  await expect(editor).toContainText('Reading together');
   const request = page.waitForRequest(
     (req) => req.url().endsWith('/api/feed/posts') && req.method() === 'POST',
   );
@@ -152,6 +171,19 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   expect(JSON.parse(form.get('content'))).toContainEqual(
     expect.objectContaining({ text: 'together', quote: true }),
   );
+  const parts = JSON.parse(form.get('content'));
+  expect(parts.find((part) => part.text === 'Second line')?.quote).toBe(true);
+  expect(
+    parts
+      .filter((part) => !part.quote)
+      .map((part) => part.text)
+      .join(''),
+  ).toContain('After the quote');
+  const plainText = parts
+    .filter((part) => !part.quote)
+    .map((part) => part.text)
+    .join('');
+  expect(plainText).toContain('After the quote\n. Original ending');
   expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
   expect(form.get('coverIndex')).toBe('1');
   expect(form.getAll('images').map((file) => file.name)).toEqual(['first.png', 'second.png']);
