@@ -163,6 +163,7 @@ test('zooms the page without changing reading position', async () => {
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={3} targetPage={null} onPage={onPage} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reader settings' }));
   const zoom = await screen.findByRole('button', { name: 'Zoom in' });
   await waitFor(() => expect(viewport).toHaveBeenCalled());
   fireEvent.click(zoom);
@@ -405,6 +406,7 @@ test('works when localStorage is unavailable', async () => {
   render(
     <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
   );
+  fireEvent.click(await screen.findByRole('button', { name: 'Reader settings' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Zoom in' }));
   fireEvent.click(screen.getByLabelText('Scroll through pages'));
   expect(screen.getByText('145%')).toBeTruthy();
@@ -510,6 +512,7 @@ test('cancels the previous text layer when changing zoom', async () => {
     <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
   );
   await waitFor(() => expect(cancellations).toHaveLength(1));
+  fireEvent.click(await screen.findByRole('button', { name: 'Reader settings' }));
   fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
   await waitFor(() => expect(cancellations).toHaveLength(2));
   expect(cancellations[0]).toHaveBeenCalledOnce();
@@ -628,6 +631,7 @@ test('control wheel zooms the PDF and prevents browser zoom', async () => {
   render(
     <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
   );
+  fireEvent.click(await screen.findByRole('button', { name: 'Reader settings' }));
   await screen.findByText('120%');
   const event = new WheelEvent('wheel', {
     ctrlKey: true,
