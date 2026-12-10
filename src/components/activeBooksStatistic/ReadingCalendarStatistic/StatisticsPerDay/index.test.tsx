@@ -39,6 +39,7 @@ it('shows the selected date when the browser cannot parse dotted date strings', 
         if (typeof args[0] === 'string' && /^\d{2}\.\d{2}\.\d{4}$/.test(args[0])) {
           return new nativeDate(NaN);
         }
+
         return Reflect.construct(target, args);
       },
     }),

@@ -113,14 +113,14 @@ for (const scroll of [true, false])
     const header = page.locator('.reader-header');
     const settings = page.getByRole('button', { name: 'Настройки чтения' });
     await expect(header).toBeVisible();
-    await page.getByRole('combobox', { name: 'Глава' }).click();
-    await page.locator('.ant-select-item-option').getByText('Second chapter').click();
+    await page.getByRole('combobox', { name: 'Глава' }).tap();
+    await page.locator('.ant-select-item-option').getByText('Second chapter').tap();
     await expect(
       page.frameLocator('iframe').last().locator('p').getByText('Second chapter text'),
-    ).toBeVisible();
+    ).toBeInViewport();
     await expect(header).toBeInViewport({ ratio: 1 });
     await expect(settings).toBeInViewport({ ratio: 1 });
-    await settings.click();
+    await settings.tap();
     await expect(page.getByRole('dialog', { name: 'Настройки чтения' })).toBeVisible();
   });
 
@@ -143,6 +143,7 @@ test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
     .poll(() =>
       container.evaluate((el) => {
         const remainder = el.scrollLeft % el.clientWidth;
+
         return Math.min(remainder, el.clientWidth - remainder);
       }),
     )
