@@ -1,3 +1,4 @@
+import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
 import { Button, Checkbox, Select, Slider } from 'antd';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
@@ -304,34 +305,41 @@ export default function EpubJsViewer({
 
   return (
     <section className="reader-epub">
-      <div className="reader-viewer-toolbar">
-        <Checkbox
-          checked={scroll}
-          onChange={(event) => {
-            clearTimeout(seekTimer.current);
-            const value = event.target.checked;
-            setScroll(value);
-            write('reader-scroll', String(value));
-            renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated');
-          }}
-        >
-          {translate('Scroll through chapters')}
-        </Checkbox>
-        <div className="reader-font-size">
-          <span>{translate('Text size')}</span>
-          <Slider
-            ariaLabelForHandle={translate('Text size')}
-            min={14}
-            max={30}
-            value={font}
-            onChange={(value) => {
-              setFont(value);
-              write('reader-font-size', String(value));
-              renditionRef.current?.themes.fontSize(`${Math.round((value / 18) * 100)}%`);
-            }}
-          />
-        </div>
+      <ReaderToolbar
+        scroll={scroll}
+        settings={
+          <>
+            <Checkbox
+              checked={scroll}
+              onChange={(event) => {
+                clearTimeout(seekTimer.current);
+                const value = event.target.checked;
+                setScroll(value);
+                write('reader-scroll', String(value));
+                renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated');
+              }}
+            >
+              {translate('Scroll through chapters')}
+            </Checkbox>
+            <div className="reader-font-size">
+              <span>{translate('Text size')}</span>
+              <Slider
+                ariaLabelForHandle={translate('Text size')}
+                min={14}
+                max={30}
+                value={font}
+                onChange={(value) => {
+                  setFont(value);
+                  write('reader-font-size', String(value));
+                  renditionRef.current?.themes.fontSize(`${Math.round((value / 18) * 100)}%`);
+                }}
+              />
+            </div>
+          </>
+        }
+      >
         <Button
+          data-reader-turn="previous"
           disabled={!opened}
           onClick={() => {
             clearTimeout(seekTimer.current);
@@ -357,6 +365,7 @@ export default function EpubJsViewer({
           />
         )}
         <Button
+          data-reader-turn="next"
           disabled={!opened}
           onClick={() => {
             clearTimeout(seekTimer.current);
@@ -366,14 +375,14 @@ export default function EpubJsViewer({
         >
           {translate('Next')}
         </Button>
-      </div>
-      <p role="status">{translate(status)}</p>
+      </ReaderToolbar>
+      <ReaderOverlayContent>
+        <div className="reader-status" role="status">
+          {translate(status)}
+        </div>
+      </ReaderOverlayContent>
       <div className={scroll ? 'reader-epub-view reader-epub-scroll' : 'reader-epub-view'}>
-        <div
-          ref={host}
-          className="reader-epub-pages"
-          style={{ height: 'calc(100vh - 150px)', padding: 0 }}
-        />
+        <div ref={host} className="reader-epub-pages" />
         {scroll && (
           <Slider
             vertical
