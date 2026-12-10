@@ -499,6 +499,7 @@ test('publishes an EPUB selection and reopens its highlighted location', async (
   await page.route('**/bookNote/add', (route) => route.fulfill({ json: { success: true } }));
   await page.goto('/reader/book');
   const frame = page.frameLocator('.reader-epub-pages iframe').first();
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
   await expect(frame.locator('p')).toBeVisible();
   await frame.locator('p').evaluate((p) => {
     const range = p.ownerDocument.createRange();
