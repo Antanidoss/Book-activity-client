@@ -39,7 +39,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
             preview: 'A short introduction',
             coverIndex: 1,
             imageCount: 2,
-            content: 'A short introduction',
+            content: JSON.stringify([{ text: 'Reading notes. '.repeat(160) }]),
             viewCount: 12,
             createdAt: '2026-01-01T00:00:00Z',
             following: true,
@@ -66,6 +66,13 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     route.fulfill({ contentType: 'image/png', body: Buffer.from(pixel, 'base64') }),
   );
   await page.route('**/api/feed/views', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/feed/posts/validate-image', (route) => {
+    const invalid = route.request().postDataBuffer().includes(Buffer.from('wrong.jpg'));
+
+    return invalid
+      ? route.fulfill({ status: 400, json: { errorCode: 4009 } })
+      : route.fulfill({ status: 204 });
+  });
   await page.route('**/api/feed/posts', (route) => route.fulfill({ status: 204 }));
   await page.goto('/feed');
   await expect(page.getByRole('heading', { name: 'A post' })).toBeVisible();
@@ -92,9 +99,23 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await page.getByRole('button', { name: 'Create post' }).click();
   await expect(page.getByRole('dialog', { name: 'New post' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Post text' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Post title' })).toHaveCSS('font-size', '36px');
+  await expect(page.getByRole('textbox', { name: 'Post title' })).toHaveCSS(
+    'font-size',
+    /^(20|24)px$/,
+  );
   await expect(page.getByRole('textbox', { name: 'Post text' })).toHaveCSS('font-size', '18px');
   await page.getByRole('textbox', { name: 'Post text' }).fill('Reading together');
+  const editor = page.getByRole('textbox', { name: 'Post text' });
+  await editor.evaluate((el) => {
+    const range = document.createRange();
+    range.setStart(el.firstChild, 8);
+    range.setEnd(el.firstChild, 16);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+  });
+  await page.getByRole('button', { name: 'Quote', exact: true }).click();
+  await expect(editor.locator('blockquote')).toHaveText('together');
+  await expect(editor.locator('blockquote')).toHaveCSS('font-family', /Georgia/);
   await page.getByRole('textbox', { name: 'Post title' }).fill('Reading notes');
   await page.getByRole('textbox', { name: 'Feed excerpt' }).fill('Two books worth sharing');
   const upload = page.locator('input[type=file]');
@@ -105,12 +126,14 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   });
   await expect(page.getByRole('alert')).toContainText('5 MB');
   await upload.setInputFiles(
-    ['first.png', 'second.png'].map((name) => ({
+    ['wrong.jpg', 'first.png', 'second.png'].map((name) => ({
       name,
       mimeType: 'image/png',
       buffer: Buffer.from(pixel, 'base64'),
     })),
   );
+  await expect(page.getByRole('alert')).toContainText('wrong.jpg — Unsupported format');
+  await expect(page.getByRole('radio', { name: 'wrong.jpg' })).toHaveCount(0);
   await page.getByRole('radio', { name: 'second.png' }).check();
   const books = page.getByRole('combobox', { name: 'Mention books' });
   await books.click();
@@ -126,8 +149,47 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   const form = await new Response(sent.postDataBuffer(), {
     headers: { 'content-type': sent.headers()['content-type'] },
   }).formData();
+  expect(JSON.parse(form.get('content'))).toContainEqual(
+    expect.objectContaining({ text: 'together', quote: true }),
+  );
   expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
   expect(form.get('coverIndex')).toBe('1');
   expect(form.getAll('images').map((file) => file.name)).toEqual(['first.png', 'second.png']);
   await expect(page.getByRole('dialog', { name: 'New post' })).toBeHidden();
+});
+
+test('the feed shows a short post in full and adapts the excerpt to the card width', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('language', 'en'));
+  await page.route('**/user/getCurrentUser', (route) => route.fulfill({ status: 401 }));
+  const text = 'A sentence about a book. '.repeat(10).trim();
+  await page.route('**/api/feed/guest*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          type: 'post',
+          id: 'fits',
+          userId: 'reader',
+          userName: 'Reader',
+          title: 'Reading together',
+          createdAt: '2026-12-10',
+          content: JSON.stringify([{ text, quote: false }]),
+          preview: 'A shorter excerpt',
+          imageCount: 0,
+          following: false,
+        },
+      ],
+    }),
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/feed');
+  await expect(page.getByText(text)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.getByText('A shorter excerpt')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Read more' })).toHaveAttribute('href', '/post/fits');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByText(text)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
 });

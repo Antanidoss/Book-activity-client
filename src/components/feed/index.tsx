@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Avatar, Button, Card, Space, Typography } from 'antd';
 import { UserOutlined, DownOutlined } from '@ant-design/icons';
 import { Link, useParams } from 'react-router-dom';
@@ -46,7 +46,8 @@ function PostText({ content }: { content: string }) {
     const groups: Part[][] = [];
     parts.forEach((part) => {
       const last = groups[groups.length - 1];
-      if (last && !!last[0].heading === !!part.heading) last.push(part);
+      if (last && !!last[0].heading === !!part.heading && !!last[0].quote === !!part.quote)
+        last.push(part);
       else groups.push([part]);
     });
 
@@ -65,13 +66,20 @@ function PostText({ content }: { content: string }) {
             </span>
           ));
 
+          if (group[0].quote)
+            return (
+              <blockquote key={index} style={{ ...quoteStyle, marginInline: 0 }}>
+                {text}
+              </blockquote>
+            );
+
           return group[0].heading ? (
             <span
               key={index}
               role="heading"
               aria-level={3}
               aria-label={group.map((part) => part.text).join('')}
-              style={{ fontSize: '2em', fontWeight: 'bold' }}
+              style={{ fontSize: '1.2em', fontWeight: 'bold' }}
             >
               {text}
             </span>
@@ -84,6 +92,58 @@ function PostText({ content }: { content: string }) {
   } catch {
     return <p style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>{content}</p>;
   }
+}
+
+function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState(false);
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (!element) return;
+    const measure = () => {
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+      setOverflow(element.getBoundingClientRect().height > 6 * lineHeight + 1);
+    };
+
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+
+    return () => observer?.disconnect();
+  }, [item.content]);
+
+  const showExcerpt = overflow && !!item.preview;
+
+  return (
+    <div className="post-feed-copy">
+      {item.coverIndex != null && (
+        <img
+          className="post-cover"
+          loading="lazy"
+          src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/images/${item.coverIndex}`}
+          alt=""
+        />
+      )}
+      <div
+        className={showExcerpt ? 'post-measure-only' : overflow ? 'post-excerpt' : undefined}
+        aria-hidden={showExcerpt || undefined}
+      >
+        <div ref={body} className="post-measured-body">
+          <PostText content={item.content} />
+        </div>
+      </div>
+      {showExcerpt && <p className="post-excerpt">{item.preview}</p>}
+      {overflow ? (
+        <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>
+      ) : (
+        (item.imageCount ?? 0) > 1 && (
+          <Link to={`/post/${item.id}`}>
+            {ru ? 'Все изображения' : 'All images'} ({item.imageCount})
+          </Link>
+        )
+      )}
+    </div>
+  );
 }
 
 export function FeedCard({
@@ -207,22 +267,13 @@ export function FeedCard({
                   ))}
                 </>
               ) : (
-                <>
-                  {item.coverIndex != null && (
-                    <img
-                      className="post-cover"
-                      loading="lazy"
-                      src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/images/${item.coverIndex}`}
-                      alt=""
-                    />
-                  )}
-                  <p className="post-excerpt">{item.preview}</p>
-                  <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>
-                </>
+                <PostInFeed item={item} ru={ru} />
               )}
             </article>
-          ) : (
+          ) : fullPost ? (
             <PostText content={item.content} />
+          ) : (
+            <PostInFeed item={item} ru={ru} />
           )
         ) : (
           <p style={item.type === 'quote' ? quoteStyle : { whiteSpace: 'pre-wrap' }}>

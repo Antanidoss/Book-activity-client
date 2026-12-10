@@ -19,7 +19,16 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4003) return 'Invalid email or password.';
   if (code === 4004) return 'Enter an author first name and surname, each up to 50 characters.';
   if (code === 4005) return 'Enter a valid note or position.';
-  if (code === 4007) return 'Check the post fields and choose valid PNG or JPG images.';
+  if (code === 4007) return 'Shorten the post text or simplify its formatting.';
+  if (code === 4008) return 'Choose a non-empty file of up to 5 MB.';
+  if (code === 4009) return 'Unsupported format. Choose a PNG or JPG image.';
+  if (code === 4010) return 'Reduce the image resolution to 24 megapixels or less.';
+  if (code === 4011) return 'The image cannot be read. Export it again as PNG or JPG.';
+  if (code === 4012) return 'Attach up to four images per post.';
+  if (code === 4013) return 'Choose a cover from the attached images.';
+  if (code === 4014) return 'Enter a one-line post title of up to 200 characters.';
+  if (code === 4015) return 'Enter a feed excerpt of up to 500 characters.';
+  if (code === 4016) return 'Select up to 20 available books again.';
   if (code === 4006) return 'Enter a valid category of up to 100 characters.';
 
   return 'Something went wrong. Please try again.';

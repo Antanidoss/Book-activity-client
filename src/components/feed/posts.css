@@ -4,22 +4,23 @@
   padding: 4px;
 }
 
-.post-title-input,
-.post-body-input,
-.post-field textarea {
-  width: 100%;
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
+.post-composer .ant-form-item {
+  margin-bottom: 12px;
 }
 
-.post-title-input {
-  margin: 12px 0;
-  padding: 2px 0;
-  border: 0;
-  font-size: 36px;
+.post-composer .post-title-input {
+  font-size: clamp(20px, 3vw, 24px);
   font-weight: 700;
   line-height: 1.25;
+}
+
+.post-editor-frame:focus-within {
+  box-shadow: 0 0 0 2px #1f6feb40;
+  border-color: #1f6feb;
+}
+
+.post-body-input:focus {
+  outline: 0;
 }
 
 .post-body-input {
@@ -39,7 +40,7 @@
 .post-body-input h3,
 .post-article h2 {
   margin: 0.5em 0;
-  font-size: 2em;
+  font-size: 1.3em;
   line-height: 1.2;
 }
 
@@ -49,13 +50,6 @@
   margin-top: 8px;
   padding-top: 16px;
   border-top: 1px solid #8886;
-}
-
-.post-field {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  font-weight: 600;
 }
 
 .post-image-picker {
@@ -68,14 +62,6 @@
 .post-field-hint {
   opacity: 0.75;
   font-weight: 400;
-}
-
-.post-field textarea {
-  border: 1px solid #8888;
-  border-radius: 6px;
-  padding: 8px;
-  font-size: 16px;
-  resize: vertical;
 }
 
 .post-cover-picker {
@@ -95,8 +81,8 @@
   overflow-wrap: anywhere;
 }
 
-.post-thumbnail label {
-  display: grid;
+.post-thumbnail .ant-radio-wrapper {
+  display: inline-flex;
   gap: 4px;
   margin-bottom: 4px;
   cursor: pointer;
@@ -123,10 +109,31 @@
   margin-top: 1em;
 }
 
-.post-excerpt {
-  white-space: pre-wrap;
+.post-feed-copy {
+  position: relative;
+  font-size: 18px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
-.post-error {
-  color: #c43c3c;
+.post-measured-body {
+  display: flow-root;
+}
+
+.post-measured-body > p {
+  margin: 0;
+}
+
+.post-measure-only {
+  position: absolute;
+  inset-inline: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.post-excerpt {
+  white-space: pre-wrap;
+  max-height: 9.6em;
+  overflow: hidden;
 }

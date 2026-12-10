@@ -14,8 +14,23 @@ describe('REST errors', () => {
   it('maps invalid private notes and categories to safe messages', async () => {
     const { apiErrorKey } = await import('./instanceAxios');
     expect(apiErrorKey({ errorCode: 4007 })).toBe(
-      'Check the post fields and choose valid PNG or JPG images.',
+      'Shorten the post text or simplify its formatting.',
     );
+    expect(apiErrorKey({ errorCode: 4008 })).toBe('Choose a non-empty file of up to 5 MB.');
+    expect(apiErrorKey({ errorCode: 4009 })).toBe('Unsupported format. Choose a PNG or JPG image.');
+    expect(apiErrorKey({ errorCode: 4010 })).toBe(
+      'Reduce the image resolution to 24 megapixels or less.',
+    );
+    expect(apiErrorKey({ errorCode: 4011 })).toBe(
+      'The image cannot be read. Export it again as PNG or JPG.',
+    );
+    expect(apiErrorKey({ errorCode: 4012 })).toBe('Attach up to four images per post.');
+    expect(apiErrorKey({ errorCode: 4013 })).toBe('Choose a cover from the attached images.');
+    expect(apiErrorKey({ errorCode: 4014 })).toBe(
+      'Enter a one-line post title of up to 200 characters.',
+    );
+    expect(apiErrorKey({ errorCode: 4015 })).toBe('Enter a feed excerpt of up to 500 characters.');
+    expect(apiErrorKey({ errorCode: 4016 })).toBe('Select up to 20 available books again.');
     expect(apiErrorKey({ errorCode: 4005 })).toBe('Enter a valid note or position.');
     expect(apiErrorKey({ errorCode: 4006 })).toBe(
       'Enter a valid category of up to 100 characters.',
