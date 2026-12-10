@@ -24,6 +24,8 @@ it('submits only enabled providers with the selected session and destination', a
   render(<ExternalLoginButtons rememberMe returnTo="/activeBooks" />);
   post.mockRejectedValue(new Error('offline'));
   const button = await screen.findByRole('button', { name: 'Sign in with Google' });
+  expect(button.textContent).toBe('');
+  expect(button.querySelector('img')?.alt).toBe('');
   fireEvent.click(button);
   expect(post.mock.calls[0][0]).toBe('/user/external/Google/login');
   expect(Object.fromEntries(post.mock.calls[0][1])).toEqual({
@@ -42,7 +44,10 @@ it('starts an explicit link from settings', async () => {
   post.mockRejectedValue(new Error('expired'));
   render(<ExternalLoginButtons link />);
   fireEvent.click(await screen.findByRole('button', { name: 'Reload sign-in options' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Link Yandex' }));
+  const button = await screen.findByRole('button', { name: 'Link Yandex' });
+  expect(button.textContent).toBe('');
+  expect(button.querySelector('img')?.alt).toBe('');
+  fireEvent.click(button);
   expect(post.mock.calls[0][0]).toBe('/user/external/Yandex/link');
 });
 

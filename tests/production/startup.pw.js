@@ -12,6 +12,26 @@ test('production build opens the login page without startup errors', async ({ pa
   expect(errors).toEqual([]);
 });
 
+test('provider icons stay square and show the action on keyboard focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: null } }),
+  );
+  await page.route('**/user/external', (route) => route.fulfill({ json: ['Google', 'Yandex'] }));
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Sign in with Google' }).focus();
+
+  for (const provider of ['Google', 'Yandex']) {
+    const name = `Sign in with ${provider}`;
+    const button = page.getByRole('button', { name });
+    await expect(button).toBeFocused();
+    await expect(page.getByRole('tooltip', { name })).toBeVisible();
+    await expect(button.locator('img')).toHaveCSS('width', '40px');
+    await expect(button.locator('img')).toHaveCSS('height', '40px');
+    await page.keyboard.press('Tab');
+  }
+});
+
 for (const provider of ['Google', 'Yandex']) {
   test(`starts ${provider} sign-in from the login page`, async ({ page }) => {
     await page.route('**/user/getCurrentUser', (route) =>
