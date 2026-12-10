@@ -62,7 +62,7 @@ async function fits(locator, width) {
     .toBe(true);
 }
 
-async function openReader(page, format, scroll) {
+async function openReader(page, format, scroll, options = {}) {
   const file = format === 'epub' ? await book() : pdf();
   await page.addInitScript((scroll) => {
     localStorage.setItem('language', 'ru');
@@ -90,13 +90,43 @@ async function openReader(page, format, scroll) {
       return route.fulfill({
         status: 200,
         contentType: format === 'epub' ? 'application/epub+zip' : 'application/pdf',
-        body: file,
+        body: options.file ?? file,
       });
 
     return route.abort();
   });
   await page.goto('/reader/book');
 }
+
+test('keeps the settings gear available on a landscape phone', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openReader(page, 'epub', false);
+  await expect(page.frameLocator('iframe').first().locator('p')).toBeVisible();
+  const header = page.locator('.reader-header');
+  const settings = page.getByRole('button', { name: 'Настройки чтения' });
+  await expect(header).toBeHidden();
+  await expect(settings).toBeVisible();
+  await page.touchscreen.tap(320, 220);
+  await expect(header).toBeVisible();
+  await expect(page.locator('[data-reader-turn=next]')).toHaveCSS('clip-path', 'inset(50%)');
+  await settings.tap();
+  await expect(page.getByRole('dialog').getByRole('checkbox')).toBeVisible();
+});
+
+test('shows the file error and reader navigation when a PDF cannot open', async ({ page }) => {
+  await openReader(page, 'pdf', false, { file: Buffer.from('invalid pdf') });
+  const alert = page.getByRole('alert').filter({ hasText: 'PDF' });
+  await expect(alert).toBeVisible();
+  await expect(page.locator('.reader-header')).toBeVisible();
+  await expect(alert).toBeInViewport();
+  expect(
+    await alert.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+
+      return el.contains(document.elementFromPoint(rect.left + 4, rect.top + rect.height / 2));
+    }),
+  ).toBe(true);
+});
 
 for (const format of ['epub', 'pdf'])
   test(
@@ -108,7 +138,7 @@ for (const format of ['epub', 'pdf'])
         format === 'pdf'
           ? Number(await page.locator('[data-reader-page]').getAttribute('data-reader-page'))
           : page.locator('.epub-container').evaluate((el) => el.scrollLeft);
-      await expect(page.locator('.reader-viewer-toolbar button').last()).toBeEnabled();
+      await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
       await expect(
         format === 'pdf'
           ? page.locator('[data-reader-page] canvas')
@@ -117,15 +147,40 @@ for (const format of ['epub', 'pdf'])
       const { width } = page.viewportSize();
       const tap = (fraction) => page.touchscreen.tap(Math.round(width * fraction), 390);
       const start = await position();
-      await tap(0.9);
-      await expect.poll(position).toBeGreaterThan(start);
-      const next = await position();
-      await tap(0.5);
-      await expect(header).toBeVisible();
-      await tap(0.5);
+      const surface = page
+        .locator(format === 'pdf' ? '.reader-pdf-pages canvas' : '.reader-epub-pages iframe')
+        .first();
+      const bounds = await surface.boundingBox();
+      const settings = page.getByRole('button', { name: 'Настройки чтения' });
+      await expect(settings).toBeVisible();
+      for (const fraction of [0.9, 0.5, 0.1]) {
+        await tap(fraction);
+        await expect(header).toBeVisible();
+        for (const direction of ['previous', 'next']) {
+          await expect(page.locator('[data-reader-turn=' + direction + ']')).toHaveCSS(
+            'clip-path',
+            'inset(50%)',
+          );
+        }
+
+        expect(await surface.boundingBox()).toEqual(bounds);
+        expect(await position()).toBe(start);
+        await tap(fraction);
+        await expect(header).toBeHidden();
+        expect(await surface.boundingBox()).toEqual(bounds);
+      }
+
+      await settings.tap();
+      const dialog = page.getByRole('dialog', { name: 'Настройки чтения' });
+      await expect(dialog.getByRole('checkbox')).toBeVisible();
+      await expect(
+        format === 'pdf'
+          ? dialog.getByRole('button', { name: 'Увеличить' })
+          : dialog.getByRole('slider'),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Close' }).tap();
+      await expect(dialog).toBeHidden();
       await expect(header).toBeHidden();
-      await tap(0.1);
-      await expect.poll(position).toBe(start);
       const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
       const swipe = async (from, to) => {
         if (!session) {
@@ -166,7 +221,7 @@ for (const format of ['epub', 'pdf'])
       };
 
       await swipe(0.8, 0.2);
-      await expect.poll(position).toBe(next);
+      await expect.poll(position).toBeGreaterThan(start);
       await swipe(0.2, 0.8);
       await expect.poll(position).toBe(start);
     },
@@ -225,13 +280,15 @@ for (const format of ['epub', 'pdf'])
       await fits(page.locator('.reader-header'), width);
       for (const control of await page
         .locator(
-          '.reader-header a, .reader-header button, .reader-viewer-toolbar button, .reader-viewer-toolbar input, .reader-viewer-toolbar .ant-checkbox-wrapper, .reader-viewer-toolbar .ant-select, .reader-font-size',
+          '.reader-header a:visible, .reader-header button:visible, .reader-settings-button, .reader-viewer-toolbar button:visible, .reader-viewer-toolbar input:visible, .reader-viewer-toolbar .ant-select:visible',
         )
         .all())
         await fits(control, width);
       if (width === 320) {
         if (format === 'epub') {
-          await page.getByRole('combobox', { name: 'Глава' }).click();
+          const contents = page.getByRole('combobox', { name: 'Глава' });
+          await expect(contents).toHaveAttribute('aria-expanded', 'false');
+          await contents.tap();
           await page
             .locator('.ant-select-item-option')
             .getByText('Chapter', { exact: true })
