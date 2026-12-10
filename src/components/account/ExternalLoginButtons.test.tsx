@@ -4,14 +4,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import ExternalLoginButtons from './ExternalLoginButtons';
 
-const { post } = vi.hoisted(() => ({ post: vi.fn() }));
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('api/instanceAxios', () => ({
   SERVER_ADDRESS: 'https://books.example/api',
-  instanceAxios: { post },
+  instanceAxios: { get, post },
 }));
 
 afterEach(() => {
   cleanup();
+  get.mockReset();
   post.mockReset();
   vi.unstubAllGlobals();
 });
@@ -24,6 +25,7 @@ it('submits only enabled providers with the selected session and destination', a
   render(<ExternalLoginButtons rememberMe returnTo="/activeBooks" />);
   post.mockRejectedValue(new Error('offline'));
   const button = await screen.findByRole('button', { name: 'Sign in with Google' });
+  expect(fetch).toHaveBeenCalledWith('https://books.example/api/user/external', expect.anything());
   expect(button.textContent).toBe('');
   expect(button.querySelector('img')?.alt).toBe('');
   fireEvent.click(button);
@@ -37,24 +39,24 @@ it('submits only enabled providers with the selected session and destination', a
 });
 
 it('starts an explicit link from settings', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(new Response('["Yandex"]')),
-  );
+  get.mockRejectedValueOnce(new Error()).mockResolvedValue({ data: ['Yandex'] });
   post.mockRejectedValue(new Error('expired'));
   render(<ExternalLoginButtons link />);
   fireEvent.click(await screen.findByRole('button', { name: 'Reload sign-in options' }));
   const button = await screen.findByRole('button', { name: 'Link Yandex' });
+  expect(get).toHaveBeenCalledWith('/user/external/linkable');
+  expect(screen.queryByRole('button', { name: 'Link Google' })).toBeNull();
   expect(button.textContent).toBe('');
   expect(button.querySelector('img')?.alt).toBe('');
   fireEvent.click(button);
   expect(post.mock.calls[0][0]).toBe('/user/external/Yandex/link');
 });
 
-it('omits external buttons when no provider is configured', async () => {
+it.each([false, true])('omits the whole section when the list is empty (link=%s)', async (link) => {
   const json = vi.fn().mockResolvedValue([]);
+  get.mockResolvedValue({ data: [] });
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json }));
-  render(<ExternalLoginButtons />);
-  await waitFor(() => expect(json).toHaveBeenCalled());
-  expect(screen.queryByRole('button')).toBeNull();
+  const { container } = render(<ExternalLoginButtons link={link} />);
+  await waitFor(() => expect(link ? get : json).toHaveBeenCalled());
+  expect(container.childElementCount).toBe(0);
 });
