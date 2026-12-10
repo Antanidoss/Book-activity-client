@@ -1,17 +1,17 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Avatar, Button, Card, Modal, Select, Space, Typography } from 'antd';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Avatar, Button, Card, Space, Typography } from 'antd';
 import { UserOutlined, DownOutlined } from '@ant-design/icons';
-import { useLazyQuery } from '@apollo/client';
 import { Link, useParams } from 'react-router-dom';
-import { instanceAxios } from 'api/instanceAxios';
-import { GET_BOOKS } from 'query/books';
+import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
 import { useLanguage } from 'app/language';
 import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { FeedActions } from './FeedActions';
 import BookMention from 'components/common/BookMention';
 
-type Part = { text: string; bold?: boolean; italic?: boolean; heading?: boolean };
+import Composer, { type Part } from './Composer';
+import './posts.css';
+
 type Item = {
   type: string;
   id: string;
@@ -19,30 +19,62 @@ type Item = {
   userName: string;
   avatarDataBase64?: string;
   commentCount?: number;
+  viewCount?: number;
   content: string;
+  title?: string;
+  preview?: string;
+  hasCover?: boolean;
+  imageCount?: number;
   createdAt: string;
   bookId?: string;
   bookTitle?: string;
-  books?: { id: string; title: string; imageDataBase64?: string }[];
+  books?: {
+    id: string;
+    title: string;
+    imageDataBase64?: string;
+    openLibraryCoverId?: number | null;
+  }[];
   following: boolean;
   grade?: number;
 };
 type Key = { type: string; id: string };
 
-function PostText({ content }: { content: string }) {
+function PostText({ content, postId, ru }: { content: string; postId?: string; ru: boolean }) {
   try {
     const parts = JSON.parse(content) as Part[];
 
     const groups: Part[][] = [];
     parts.forEach((part) => {
       const last = groups[groups.length - 1];
-      if (last && !!last[0].heading === !!part.heading) last.push(part);
+      if (
+        last &&
+        part.imageIndex == null &&
+        last[0].imageIndex == null &&
+        !!last[0].heading === !!part.heading &&
+        !!last[0].quote === !!part.quote
+      )
+        last.push(part);
       else groups.push([part]);
     });
 
     return (
       <div style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>
         {groups.map((group, index) => {
+          const imageIndex = group[0].imageIndex;
+          if (imageIndex != null) {
+            return postId ? (
+              <img
+                key={index}
+                className="post-illustration"
+                loading="lazy"
+                src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${postId}/images/${imageIndex}`}
+                alt={`${ru ? 'Иллюстрация' : 'Illustration'} ${imageIndex + 1}`}
+              />
+            ) : (
+              <React.Fragment key={index}> </React.Fragment>
+            );
+          }
+
           const text = group.map((p, i) => (
             <span
               key={i}
@@ -55,13 +87,20 @@ function PostText({ content }: { content: string }) {
             </span>
           ));
 
+          if (group[0].quote)
+            return (
+              <blockquote key={index} style={{ ...quoteStyle, marginInline: 0 }}>
+                {text}
+              </blockquote>
+            );
+
           return group[0].heading ? (
             <span
               key={index}
               role="heading"
               aria-level={3}
               aria-label={group.map((part) => part.text).join('')}
-              style={{ fontSize: '1.3em', fontWeight: 'bold' }}
+              style={{ fontSize: '1.2em', fontWeight: 'bold' }}
             >
               {text}
             </span>
@@ -76,143 +115,55 @@ function PostText({ content }: { content: string }) {
   }
 }
 
-function Composer({ onCreated }: { onCreated: () => void }) {
-  const { language } = useLanguage();
-  const ru = language === 'ru';
-  const editor = useRef<HTMLDivElement>(null);
-  const [bookIds, setBookIds] = useState<string[]>([]);
-  const [open, setOpen] = useState(false);
-  const [bookPickerOpen, setBookPickerOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [search, { data }] = useLazyQuery(GET_BOOKS);
-  const submit = async () => {
-    const parts: Part[] = [];
-    const visit = (node: Node, bold = false, italic = false, heading = false) => {
-      if (node.nodeType === Node.TEXT_NODE)
-        parts.push({ text: node.textContent ?? '', bold, italic, ...(heading && { heading }) });
-      else if (node instanceof HTMLElement) {
-        const b = bold || node.tagName === 'B' || node.tagName === 'STRONG';
-        const i = italic || node.tagName === 'I' || node.tagName === 'EM';
-        const h = heading || node.tagName === 'H3';
-        if (node.tagName === 'BR') parts.push({ text: '\n', bold: b, italic: i });
-        else {
-          if ((node.tagName === 'DIV' || node.tagName === 'H3') && parts.length)
-            parts.push({ text: '\n' });
-          node.childNodes.forEach((child) => visit(child, b, i, h));
-        }
-      }
+function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState(false);
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (!element) return;
+    const measure = () => {
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+      setOverflow(element.getBoundingClientRect().height > 6 * lineHeight + 1);
     };
 
-    editor.current?.childNodes.forEach((n) => visit(n));
-    if (!parts.some((p) => p.text.trim())) return;
-    setSaving(true);
-    try {
-      await instanceAxios.post('/api/feed/posts', { content: JSON.stringify(parts), bookIds });
-      if (editor.current) editor.current.innerHTML = '';
-      setBookIds([]);
-      setOpen(false);
-      onCreated();
-    } catch {
-      /* API reports the error. */
-    } finally {
-      setSaving(false);
-    }
-  };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+
+    return () => observer?.disconnect();
+  }, [item.content]);
+
+  const showExcerpt = overflow && !!item.preview;
 
   return (
-    <>
-      <Button type="primary" onClick={() => setOpen(true)}>
-        {ru ? 'Создать пост' : 'Create post'}
-      </Button>
-      <Modal
-        title={ru ? 'Новый пост' : 'New post'}
-        open={open}
-        onCancel={() => {
-          setBookPickerOpen(false);
-          setOpen(false);
-        }}
-        closable={!saving}
-        maskClosable={!saving}
-        keyboard={!saving}
-        footer={null}
-      >
-        <Space style={{ marginBottom: 8 }}>
-          <Button
-            disabled={saving}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => document.execCommand('formatBlock', false, 'h3')}
-            aria-label={ru ? 'Заголовок' : 'Heading'}
-          >
-            H
-          </Button>
-          <Button
-            disabled={saving}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => document.execCommand('bold')}
-            aria-label={ru ? 'Жирный' : 'Bold'}
-          >
-            <b>B</b>
-          </Button>
-          <Button
-            disabled={saving}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => document.execCommand('italic')}
-            aria-label={ru ? 'Курсив' : 'Italic'}
-          >
-            <i>I</i>
-          </Button>
-        </Space>
-        <div
-          ref={editor}
-          contentEditable={!saving}
-          role="textbox"
-          aria-label={ru ? 'Текст поста' : 'Post text'}
-          aria-multiline="true"
-          aria-disabled={saving}
-          suppressContentEditableWarning
-          style={{
-            minHeight: 100,
-            border: '1px solid #aaa',
-            borderRadius: 6,
-            padding: 8,
-            whiteSpace: 'pre-wrap',
-          }}
-          onPaste={(e) => {
-            e.preventDefault();
-            document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
-          }}
+    <div className="post-feed-copy">
+      {item.hasCover && (
+        <img
+          className="post-cover"
+          loading="lazy"
+          src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/cover`}
+          alt=""
         />
-        <Space wrap style={{ marginTop: 12 }}>
-          <Select
-            mode="multiple"
-            maxCount={20}
-            disabled={saving}
-            showSearch
-            allowClear
-            filterOption={false}
-            open={bookPickerOpen}
-            onOpenChange={setBookPickerOpen}
-            onSelect={() => setBookPickerOpen(false)}
-            value={bookIds}
-            onChange={setBookIds}
-            placeholder={ru ? 'Упомянуть книги' : 'Mention books'}
-            aria-label={ru ? 'Упомянуть книги' : 'Mention books'}
-            style={{ minWidth: 230, maxWidth: '100%' }}
-            onFocus={() => search({ variables: { skip: 0, take: 10 } })}
-            onSearch={(value) =>
-              search({ variables: { skip: 0, take: 10, filter: { title: { contains: value } } } })
-            }
-            options={(data?.books?.items ?? []).map((b: { id: string; title: string }) => ({
-              value: b.id,
-              label: b.title,
-            }))}
-          />
-          <Button type="primary" loading={saving} onClick={submit}>
-            {ru ? 'Опубликовать' : 'Publish'}
-          </Button>
-        </Space>
-      </Modal>
-    </>
+      )}
+      <div
+        className={showExcerpt ? 'post-measure-only' : overflow ? 'post-excerpt' : undefined}
+        aria-hidden={showExcerpt || undefined}
+      >
+        <div ref={body} className="post-measured-body">
+          <PostText content={item.content} ru={ru} />
+        </div>
+      </div>
+      {showExcerpt && <p className="post-excerpt">{item.preview}</p>}
+      {overflow ? (
+        <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>
+      ) : (
+        (item.imageCount ?? 0) > 0 && (
+          <Link to={`/post/${item.id}`}>
+            {ru ? 'Все изображения' : 'All images'} ({item.imageCount})
+          </Link>
+        )
+      )}
+    </div>
   );
 }
 
@@ -221,8 +172,10 @@ export function FeedCard({
   onSeen,
   currentUserId,
   onDeleted,
+  fullPost = false,
 }: {
   item: Item;
+  fullPost?: boolean;
   onSeen?: (key: Key) => void;
   currentUserId?: string;
   onDeleted?: () => void;
@@ -318,7 +271,20 @@ export function FeedCard({
           {!item.following && onSeen ? (ru ? ' · Рекомендация' : ' · Suggested') : ''}
         </Typography.Text>
         {item.type === 'post' ? (
-          <PostText content={item.content} />
+          item.title ? (
+            <article className="post-article">
+              <h2>{fullPost ? item.title : <Link to={`/post/${item.id}`}>{item.title}</Link>}</h2>
+              {fullPost ? (
+                <PostText content={item.content} postId={item.id} ru={ru} />
+              ) : (
+                <PostInFeed item={item} ru={ru} />
+              )}
+            </article>
+          ) : fullPost ? (
+            <PostText content={item.content} postId={item.id} ru={ru} />
+          ) : (
+            <PostInFeed item={item} ru={ru} />
+          )
         ) : (
           <p style={item.type === 'quote' ? quoteStyle : { whiteSpace: 'pre-wrap' }}>
             {item.content}
@@ -393,6 +359,7 @@ export function PostPage() {
   return (
     <FeedCard
       item={item}
+      fullPost
       currentUserId={current?.id}
       onDeleted={() => {
         setItem(undefined);
@@ -436,7 +403,10 @@ export function ProfilePosts({ userId }: { userId: string }) {
   }, [load]);
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }}>
+    <Space
+      direction="vertical"
+      style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
+    >
       <Typography.Title level={4}>{language === 'ru' ? 'Посты' : 'Posts'}</Typography.Title>
       {current?.id === userId && <Composer onCreated={() => load()} />}
       {items.slice(0, visible).map((item) => (

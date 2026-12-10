@@ -62,6 +62,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
   type AddBookModelType = {
     title: string;
     description: string;
+    isbn?: string;
     image: UploadChangeParam<UploadFile>;
     authors: Array<DefaultOptionType>;
     categories: Array<DefaultOptionType>;
@@ -91,8 +92,9 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
           bookId: book.id,
           title: model.title,
           description: model.description,
+          isbn: model.isbn ?? '',
           authorIds,
-          categoryIds,
+          categoryIds: categoryIds.length ? categoryIds : undefined,
           image,
         });
       } else {
@@ -133,7 +135,12 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
   const selectCategoryProps: SelectProps<GetCategoriesByTitleItem> = {
     fetchOptions: getCategories,
     debounceTimeout: 800,
-    rules: [{ required: true, message: translate('Please select categories!') }],
+    rules: [
+      {
+        required: !book || book.bookCategories.length > 0,
+        message: translate('Please select categories!'),
+      },
+    ],
     fieldName: 'categories',
     fieldLabel: translate('Categories'),
     transformToOptions(items) {
@@ -166,6 +173,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
             ? {
                 title: book.title,
                 description: book.description,
+                isbn: book.isbn ?? '',
                 authors: book.bookAuthors.map(({ author }) => ({
                   value: author.id,
                   label: author.firstName + ' ' + author.surname,
@@ -178,6 +186,9 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
             : undefined
         }
       >
+        <Form.Item label="ISBN" name="isbn" extra={translate('Optional; ISBN-10 or ISBN-13')}>
+          <Input maxLength={17} />
+        </Form.Item>
         <Row gutter={[24, 24]}>
           <Col xs={24} lg={10}>
             <Form.Item

@@ -11,8 +11,9 @@ export const bookApi = {
     bookId: string;
     title: string;
     description: string;
+    isbn?: string;
     authorIds: string[];
-    categoryIds: string[];
+    categoryIds?: string[];
     image?: string;
   }) {
     return instanceAxios.put('/book/update', book);
@@ -21,6 +22,7 @@ export const bookApi = {
     const formData = new FormData();
     formData.append('title', addBookModel.title);
     formData.append('description', addBookModel.description);
+    if (addBookModel.isbn) formData.append('isbn', addBookModel.isbn);
     formData.append('image', addBookModel.image);
 
     addBookModel.authorIds.forEach((authorId, index) => {

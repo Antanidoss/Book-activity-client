@@ -35,7 +35,12 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
             userId: 'other',
             userName: 'Jane',
             avatarDataBase64: pixel,
-            content: '[{"text":"A post"}]',
+            title: 'A post',
+            preview: 'A short introduction',
+            hasCover: true,
+            imageCount: 2,
+            content: JSON.stringify([{ text: 'Reading notes. '.repeat(160) }]),
+            viewCount: 12,
             createdAt: '2026-01-01T00:00:00Z',
             following: true,
             books: [
@@ -49,6 +54,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
             userId: 'other',
             userName: 'Jane',
             content: 'A quote',
+            viewCount: 0,
             createdAt: '2026-01-01T00:00:00Z',
             following: true,
           },
@@ -56,10 +62,33 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
       },
     }),
   );
+  await page.route('**/api/feed/posts/post/cover', (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(pixel, 'base64') }),
+  );
   await page.route('**/api/feed/views', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/feed/posts/validate-image', (route) => {
+    const invalid = route.request().postDataBuffer().includes(Buffer.from('wrong.jpg'));
+
+    return invalid
+      ? route.fulfill({ status: 400, json: { errorCode: 4009 } })
+      : route.fulfill({ status: 204 });
+  });
   await page.route('**/api/feed/posts', (route) => route.fulfill({ status: 204 }));
   await page.goto('/feed');
-  await expect(page.getByText('A post')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'A post' })).toBeVisible();
+  await expect(page.getByText('A short introduction')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Read more' })).toHaveAttribute('href', '/post/post');
+  const cover = page.locator('article .post-cover');
+  await expect(cover).toHaveCSS('object-fit', 'cover');
+  const frame = await cover.boundingBox();
+  expect(frame.width / frame.height).toBeCloseTo(16 / 9, 2);
+  const viewCounts = page.locator('.feed-view-count');
+  await expect(viewCounts).toHaveText(['12', '0']);
+  await expect(viewCounts.first().getByRole('img', { name: 'Views' })).toBeVisible();
+  const comments = await page.getByRole('button', { name: 'Comments', exact: true }).boundingBox();
+  const count = await viewCounts.first().boundingBox();
+  expect(count.x).toBeGreaterThan(comments.x + comments.width);
+  expect(count.y + count.height / 2).toBeCloseTo(comments.y + comments.height / 2, 0);
   await expect(page.getByRole('link', { name: 'First book' })).toHaveAttribute(
     'href',
     '/book?bookId=b1',
@@ -70,17 +99,195 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await page.getByRole('button', { name: 'Create post' }).click();
   await expect(page.getByRole('dialog', { name: 'New post' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Post text' })).toBeVisible();
-  await page.getByRole('textbox', { name: 'Post text' }).fill('Reading together');
+  await expect(page.getByRole('textbox', { name: 'Post title' })).toHaveCSS(
+    'font-size',
+    /^(20|24)px$/,
+  );
+  await expect(page.getByRole('textbox', { name: 'Post text' })).toHaveCSS('font-size', '18px');
+  const editor = page.getByRole('textbox', { name: 'Post text' });
+  await editor.evaluate((el) => {
+    el.innerHTML = '<h3>Start<blockquote><blockquote>Passage</blockquote></blockquote>End</h3>';
+    el.focus();
+    const text = el.querySelector('blockquote blockquote').firstChild;
+    getSelection().collapse(text, text.length);
+  });
+  await editor.press('Enter');
+  await page.keyboard.insertText('Normal paragraph');
+  await expect(editor.locator(':scope > div')).toHaveText('Normal paragraph');
+  await expect(editor.locator('h3')).toHaveText(['StartPassage', 'End']);
+  await editor.evaluate((el) => el.replaceChildren());
+  await editor.fill('Reading together. Original ending');
+  await editor.evaluate((el) => {
+    const range = document.createRange();
+    range.setStart(el.firstChild, 8);
+    range.setEnd(el.firstChild, 16);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+  });
+  await page.getByRole('button', { name: 'Quote', exact: true }).click();
+  await expect(editor.locator('blockquote')).toHaveText('together');
+  await expect(editor.locator('blockquote')).toHaveCSS('font-family', /Georgia/);
+  await editor.press('Shift+Enter');
+  await page.keyboard.insertText('Second line');
+  await expect(editor.locator('blockquote')).toContainText('Second line');
+  await editor.press('Enter');
+  await page.keyboard.insertText('After the quote');
+  await expect(editor.locator('blockquote')).toHaveCount(1);
+  await expect(editor.locator('blockquote')).not.toContainText('After the quote');
+  await expect(editor).toContainText('After the quote');
+  await page.getByRole('textbox', { name: 'Post title' }).fill('Reading notes');
+  await page.getByRole('checkbox', { name: 'Add a feed excerpt' }).check();
+  await page.getByRole('textbox', { name: 'Feed excerpt' }).fill('Two books worth sharing');
+  const upload = page.locator('input[type=file][multiple]');
+  await upload.setInputFiles({
+    name: 'too-large.png',
+    mimeType: 'image/png',
+    buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+  });
+  await expect(page.getByRole('alert')).toContainText('5 MB');
+  await editor.evaluate((field) => {
+    field.focus();
+    const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode;
+      if (text.textContent.includes('Original ending')) {
+        getSelection().collapse(text, text.textContent.indexOf(' ending'));
+
+        return;
+      }
+    }
+
+    throw new Error('Expected the original ending in the draft');
+  });
+  await upload.setInputFiles(
+    ['wrong.jpg', 'first.png', 'remove.png', 'second.png'].map((name) => ({
+      name,
+      mimeType: 'image/png',
+      buffer: Buffer.from(pixel, 'base64'),
+    })),
+  );
+  await expect(page.getByRole('alert')).toContainText('wrong.jpg — Unsupported format');
+  await expect(editor.getByAltText('wrong.jpg')).toHaveCount(0);
+  await expect(editor.getByAltText('first.png')).toBeVisible();
+  await expect(editor.getByAltText('second.png')).toBeVisible();
+  await page.keyboard.type(' here');
+  await expect(editor).toContainText(' here ending');
+  await editor.getByRole('button', { name: 'Remove remove.png' }).click();
+  await expect(editor.getByAltText('remove.png')).toHaveCount(0);
+  await editor.press('Control+z');
+  await expect(editor.getByAltText('remove.png')).toBeVisible();
+  await editor.getByRole('button', { name: 'Remove remove.png' }).click();
+  await expect(editor.getByAltText('remove.png')).toHaveCount(0);
+  await editor.press('Control+End');
+  await upload.setInputFiles({
+    name: 'last.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pixel, 'base64'),
+  });
+  await expect(editor.getByAltText('last.png')).toBeVisible();
+  await page.keyboard.type('Last line');
+  await expect(editor).toContainText('Last line');
+  await page.locator('input[type=file]:not([multiple])').setInputFiles({
+    name: 'cover.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pixel, 'base64'),
+  });
+  await expect(page.getByRole('button', { name: 'Remove cover' })).toBeVisible();
   const books = page.getByRole('combobox', { name: 'Mention books' });
   await books.click();
   await page.locator('.ant-select-item-option').getByText('First book', { exact: true }).click();
   await books.click();
   await page.locator('.ant-select-item-option').getByText('Second book', { exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Post text' })).toHaveText('Reading together');
+  await expect(editor).toContainText('Reading together');
   const request = page.waitForRequest(
     (req) => req.url().endsWith('/api/feed/posts') && req.method() === 'POST',
   );
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  expect((await request).postDataJSON().bookIds).toEqual(['b1', 'b2']);
+  const sent = await request;
+  const form = await new Response(sent.postDataBuffer(), {
+    headers: { 'content-type': sent.headers()['content-type'] },
+  }).formData();
+  expect(JSON.parse(form.get('content'))).toContainEqual(
+    expect.objectContaining({ text: 'together', quote: true }),
+  );
+  const parts = JSON.parse(form.get('content'));
+  expect(parts.find((part) => part.text === 'Second line')?.quote).toBe(true);
+  expect(
+    parts
+      .filter((part) => !part.quote)
+      .map((part) => part.text)
+      .join(''),
+  ).toContain('After the quote');
+  const plainText = parts
+    .filter((part) => !part.quote)
+    .map((part) => part.text)
+    .join('');
+  expect(plainText).toContain('After the quote\n. Original here ending');
+  expect(parts.map((part) => part.text ?? `[image ${part.imageIndex}]`).join('')).toContain(
+    'Original[image 0][image 1] here ending',
+  );
+  expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
+  expect(form.get('preview')).toBe('Two books worth sharing');
+  expect(form.get('cover').name).toBe('cover.png');
+  expect(parts.filter((part) => part.imageIndex !== undefined)).toEqual([
+    { imageIndex: 0 },
+    { imageIndex: 1 },
+    { imageIndex: 2 },
+  ]);
+  expect(form.getAll('images').map((file) => file.name)).toEqual([
+    'first.png',
+    'second.png',
+    'last.png',
+  ]);
   await expect(page.getByRole('dialog', { name: 'New post' })).toBeHidden();
 });
+
+for (const preview of ['A shorter excerpt', null]) {
+  test(`the feed adapts to card width ${preview ? 'with' : 'without'} an author excerpt`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('language', 'en'));
+    await page.route('**/user/getCurrentUser', (route) => route.fulfill({ status: 401 }));
+    const text = 'A sentence about a book. '.repeat(10).trim();
+    await page.route('**/api/feed/guest*', (route) =>
+      route.fulfill({
+        json: [
+          {
+            type: 'post',
+            id: 'fits',
+            userId: 'reader',
+            userName: 'Reader',
+            title: 'Reading together',
+            createdAt: '2026-12-10',
+            content: JSON.stringify([{ text, quote: false }]),
+            preview,
+            imageCount: 0,
+            following: false,
+          },
+        ],
+      }),
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/feed');
+    await expect(page.getByText(text)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 700 });
+    if (preview) {
+      await expect(page.getByText(preview)).toBeVisible();
+    } else {
+      const beginning = page.locator('.post-excerpt');
+      await expect(beginning).toContainText(text);
+      expect(
+        await beginning.evaluate((element) => element.scrollHeight > element.clientHeight),
+      ).toBe(true);
+    }
+
+    await expect(page.getByRole('link', { name: 'Read more' })).toHaveAttribute(
+      'href',
+      '/post/fits',
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.getByText(text)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
+  });
+}

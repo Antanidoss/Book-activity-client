@@ -2,13 +2,26 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Button, Input } from 'antd';
 import { Comment as AntComment } from '@ant-design/compatible';
-import { CommentOutlined, LikeOutlined, LikeTwoTone, UserOutlined } from '@ant-design/icons';
+import {
+  CommentOutlined,
+  EyeOutlined,
+  LikeOutlined,
+  LikeTwoTone,
+  UserOutlined,
+} from '@ant-design/icons';
 import { instanceAxios } from 'api/instanceAxios';
 import { bookNoteApi } from 'api/bookNotes';
 import { bookOpinionApi } from 'api/bookOpinions';
 import './comments.css';
 
-type Item = { type: string; id: string; userId: string; bookId?: string; commentCount?: number };
+type Item = {
+  type: string;
+  id: string;
+  userId: string;
+  bookId?: string;
+  commentCount?: number;
+  viewCount?: number;
+};
 type Comment = {
   id: string;
   userId: string;
@@ -231,9 +244,8 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
       });
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div className="feed-actions">
       <Button
-        style={{ marginInlineEnd: 8 }}
         aria-label={
           ru ? (likes.liked ? 'Убрать лайк' : 'Нравится') : likes.liked ? 'Remove like' : 'Like'
         }
@@ -249,77 +261,80 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
         </Button>
       )}
       {item.type === 'post' && (
-        <>
-          <Button
-            aria-label={ru ? 'Комментарии' : 'Comments'}
-            aria-expanded={open}
-            icon={<CommentOutlined />}
-            onClick={() => {
-              if (!open) void loadComments();
-              setOpen(!open);
-            }}
-          >
-            {commentCount}
-          </Button>
-          {open && (
-            <div className="feed-comments">
-              {error && (
-                <div role="alert">
-                  {ru ? 'Не удалось загрузить комментарии' : 'Could not load comments'}
-                </div>
-              )}
-              {renderComments()}
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!text.trim() || busy) return;
-                  setBusy(true);
-                  try {
-                    await instanceAxios.post(commentsUrl, { text, parentId: reply || null });
-                    setCommentCount((count) => count + 1);
-                    if (reply)
-                      setExpanded((items) => (items.includes(reply) ? items : [...items, reply]));
-                    setText('');
-                    setReply(undefined);
-                    await loadComments();
-                  } catch {
-                    /* API reports the error. */
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                {reply && (
-                  <div>
-                    {ru ? 'Ответ на комментарий' : 'Replying to comment'}{' '}
-                    <Button type="link" size="small" onClick={() => setReply(undefined)}>
-                      {ru ? 'Отменить' : 'Cancel'}
-                    </Button>
-                  </div>
-                )}
-                <Input.TextArea
-                  aria-label={ru ? 'Комментарий' : 'Comment'}
-                  value={text}
-                  maxLength={2000}
-                  onFocus={() => {
-                    if (!userId) signIn();
-                  }}
-                  onChange={(e) => setText(e.target.value)}
-                  style={{ display: 'block', width: '100%', marginTop: 10 }}
-                />
-                <Button
-                  htmlType="submit"
-                  disabled={busy || (!!userId && !text.trim())}
-                  onClick={() => {
-                    if (!userId) signIn();
-                  }}
-                >
-                  {ru ? 'Отправить' : 'Send'}
-                </Button>
-              </form>
+        <Button
+          aria-label={ru ? 'Комментарии' : 'Comments'}
+          aria-expanded={open}
+          icon={<CommentOutlined />}
+          onClick={() => {
+            if (!open) void loadComments();
+            setOpen(!open);
+          }}
+        >
+          {commentCount}
+        </Button>
+      )}
+      {item.viewCount != null && (
+        <span className="feed-view-count">
+          <EyeOutlined aria-label={ru ? 'Просмотры' : 'Views'} /> {item.viewCount}
+        </span>
+      )}
+      {item.type === 'post' && open && (
+        <div className="feed-comments">
+          {error && (
+            <div role="alert">
+              {ru ? 'Не удалось загрузить комментарии' : 'Could not load comments'}
             </div>
           )}
-        </>
+          {renderComments()}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!text.trim() || busy) return;
+              setBusy(true);
+              try {
+                await instanceAxios.post(commentsUrl, { text, parentId: reply || null });
+                setCommentCount((count) => count + 1);
+                if (reply)
+                  setExpanded((items) => (items.includes(reply) ? items : [...items, reply]));
+                setText('');
+                setReply(undefined);
+                await loadComments();
+              } catch {
+                /* API reports the error. */
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {reply && (
+              <div>
+                {ru ? 'Ответ на комментарий' : 'Replying to comment'}{' '}
+                <Button type="link" size="small" onClick={() => setReply(undefined)}>
+                  {ru ? 'Отменить' : 'Cancel'}
+                </Button>
+              </div>
+            )}
+            <Input.TextArea
+              aria-label={ru ? 'Комментарий' : 'Comment'}
+              value={text}
+              maxLength={2000}
+              onFocus={() => {
+                if (!userId) signIn();
+              }}
+              onChange={(e) => setText(e.target.value)}
+              style={{ display: 'block', width: '100%', marginTop: 10 }}
+            />
+            <Button
+              htmlType="submit"
+              disabled={busy || (!!userId && !text.trim())}
+              onClick={() => {
+                if (!userId) signIn();
+              }}
+            >
+              {ru ? 'Отправить' : 'Send'}
+            </Button>
+          </form>
+        </div>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { translate, useLanguage } from 'app/language';
 import React, { useState } from 'react';
 import { FilterOutlined } from '@ant-design/icons';
-import { Badge, Button, Col, Form, InputNumber, Row, Select, Space, Typography } from 'antd';
+import { Badge, Button, Col, Form, Row, Select, Slider, Space, Typography } from 'antd';
 import { CustomDrawer } from 'commonComponents';
 import { BookFilterType, isBookDefaultFilter } from 'common';
 import { DebounceSelect, PropsType as SelectProps } from 'commonComponents/DebounceSelect';
@@ -47,13 +47,16 @@ const BookFilter: React.FC = () => {
     setOpen(false);
   };
 
-  const onFinish = (bookFilterModel: BookFilterType) => {
+  const onFinish = ({
+    ratingRange: [averageRatingFrom, averageRatingTo],
+    ...fields
+  }: Pick<BookFilterType, 'author' | 'categories'> & { ratingRange: [number, number] }) => {
     dispatch(
       updateBookFilter({
         ...bookFilter,
-        ...bookFilterModel,
-        averageRatingFrom: bookFilterModel.averageRatingFrom ?? 0,
-        averageRatingTo: bookFilterModel.averageRatingTo ?? 5,
+        ...fields,
+        averageRatingFrom,
+        averageRatingTo,
       }),
     );
     onClose();
@@ -103,9 +106,10 @@ const BookFilter: React.FC = () => {
         <Form
           onFinish={onFinish}
           initialValues={{
-            [BOOK_FILTER_FIELD_NAMES.BOOK_TITLE]: bookFilter.bookTitle,
-            [BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_FROM]: bookFilter.averageRatingFrom,
-            [BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_TO]: bookFilter.averageRatingTo,
+            [BOOK_FILTER_FIELD_NAMES.RATING_RANGE]: [
+              bookFilter.averageRatingFrom,
+              bookFilter.averageRatingTo,
+            ],
             [BOOK_FILTER_FIELD_NAMES.CATEGORIES]: bookFilter.categories,
             author: bookFilter.author,
           }}
@@ -136,41 +140,15 @@ const BookFilter: React.FC = () => {
               <DebounceSelect {...selectCategoryProps} />
             </Form.Item>
 
-            <div>
-              <Title level={5}>{translate('Rating')} (0–5)</Title>
-            </div>
-
-            <Row gutter={16}>
-              <Col xs={12}>
-                <Form.Item
-                  label={translate('From')}
-                  name={BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_FROM}
-                >
-                  <InputNumber min={0} max={5} style={{ width: '100%' }} />
-                </Form.Item>
-              </Col>
-              <Col xs={12}>
-                <Form.Item
-                  label={translate('To')}
-                  name={BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_TO}
-                  dependencies={[BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_FROM]}
-                  rules={[
-                    ({ getFieldValue }) => ({
-                      validator(_, value) {
-                        return value == null ||
-                          value >= getFieldValue(BOOK_FILTER_FIELD_NAMES.AVERAGE_RATING_FROM)
-                          ? Promise.resolve()
-                          : Promise.reject(
-                              new Error(translate('Maximum rating must be at least the minimum')),
-                            );
-                      },
-                    }),
-                  ]}
-                >
-                  <InputNumber min={0} max={5} style={{ width: '100%' }} />
-                </Form.Item>
-              </Col>
-            </Row>
+            <Form.Item label={translate('Rating')} name={BOOK_FILTER_FIELD_NAMES.RATING_RANGE}>
+              <Slider
+                range
+                min={0}
+                max={5}
+                marks={{ 0: '0', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' }}
+                ariaLabelForHandle={[translate('Minimum rating'), translate('Maximum rating')]}
+              />
+            </Form.Item>
 
             <Row gutter={12}>
               <Col xs={12}>

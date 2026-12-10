@@ -9,6 +9,7 @@ const pages = [
   ['/book?bookId=00000000-0000-0000-0000-000000000001', 'Book not found.'],
   ['/administration', 'Administration'],
   ['/profile', 'Reader'],
+  ['/settings', 'Profile settings'],
 ];
 
 for (const [path, heading] of pages) {
@@ -96,6 +97,19 @@ for (const [path, heading] of pages) {
         wrapperBox.y + wrapperBox.height + 1,
       );
       expect(Math.abs(wrapperBox.height - buttonBox.height)).toBeLessThanOrEqual(1);
+    }
+
+    if (path === '/settings') {
+      const card = page
+        .getByRole('heading', { name: 'Profile settings' })
+        .locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
+      const cardBox = await card.boundingBox();
+      const mainBox = await page.locator('main').boundingBox();
+      expect(Math.abs(cardBox.x + cardBox.width / 2 - mainBox.x - mainBox.width / 2)).toBeLessThan(
+        1,
+      );
+      expect(cardBox.x).toBeGreaterThanOrEqual(mainBox.x);
+      expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(mainBox.x + mainBox.width);
     }
 
     if (path === '/profile') {

@@ -14,11 +14,24 @@ export const apiErrorKey = (data: unknown): string => {
     typeof data === 'object' && data !== null && 'errorCode' in data ? data.errorCode : undefined;
   if (code === 1001) return 'An account with this email already exists.';
   if (code === 1002) return 'Invalid email or password.';
+  if (code === 1003) return 'Could not complete external sign-in. Please try again.';
+  if (code === 1004)
+    return 'Sign in with your existing account, then link this provider in Settings.';
   if (code === 4001) return 'Select a non-empty image.';
   if (code === 4002) return 'Enter note text from 1 to 3000 characters.';
   if (code === 4003) return 'Invalid email or password.';
   if (code === 4004) return 'Enter an author first name and surname, each up to 50 characters.';
   if (code === 4005) return 'Enter a valid note or position.';
+  if (code === 4007) return 'Shorten the post text or simplify its formatting.';
+  if (code === 4008) return 'Choose a non-empty file of up to 5 MB.';
+  if (code === 4009) return 'Unsupported format. Choose a PNG or JPG image.';
+  if (code === 4011) return 'The image cannot be read. Export it again as PNG or JPG.';
+  if (code === 4012) return 'Insert up to 20 images in the post text.';
+  if (code === 4014) return 'Enter a one-line post title of up to 200 characters.';
+  if (code === 4015) return 'Use up to 500 characters for the optional feed excerpt.';
+  if (code === 4016) return 'Select up to 20 available books again.';
+  if (code === 4017)
+    return 'The server could not process this image. Try again or export another copy.';
   if (code === 4006) return 'Enter a valid category of up to 100 characters.';
 
   return 'Something went wrong. Please try again.';

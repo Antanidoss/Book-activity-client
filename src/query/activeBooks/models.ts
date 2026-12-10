@@ -12,6 +12,7 @@ export type GetActiveBooksItem = {
     id: string;
     title: string;
     imageDataBase64: string;
+    openLibraryCoverId?: number | null;
     averageRating: number;
     hasOpinion: boolean;
     bookOpinionCount: number;

@@ -17,6 +17,7 @@ test('a reader can retry a failed review without losing the draft', async ({ pag
               id: 'book',
               title: 'A book',
               description: 'A description',
+              isDescriptionMachineTranslated: false,
               isActiveBook: true,
               imageDataBase64: '',
               hasOpinion: saved,

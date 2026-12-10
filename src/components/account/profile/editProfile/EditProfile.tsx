@@ -1,5 +1,7 @@
 import { translate, useLanguage } from 'app/language';
 import { Button, Card, Form, Input, Space, Typography, message } from 'antd';
+import { apiErrorKey } from 'api/instanceAxios';
+import ExternalLoginButtons from '../../ExternalLoginButtons';
 import { useState } from 'react';
 import { isBadStatusCode, userApi } from 'api';
 import { updateCurrentUserName, userSelectors, useAppDispatch, useAppSelector } from 'store';
@@ -67,8 +69,10 @@ const EditProfile: React.FC<{
     }
   };
 
+  const params = new URLSearchParams(window.location.search);
+
   return (
-    <Card className="page-card" style={{ maxWidth: 600 }}>
+    <Card className="page-card" style={{ maxWidth: 600, margin: '0 auto' }}>
       <Typography.Title level={2}>
         {translate(onSignOut ? 'Profile settings' : 'Edit profile')}
       </Typography.Title>
@@ -102,6 +106,19 @@ const EditProfile: React.FC<{
           </Button>
         </Space>
       </Form>
+      {onSignOut && (
+        <div>
+          {params.has('errorCode') && (
+            <p role="alert">
+              {translate(apiErrorKey({ errorCode: Number(params.get('errorCode')) }))}
+            </p>
+          )}
+          {params.get('external') === 'success' && (
+            <p role="status">{translate('Account linked.')}</p>
+          )}
+          <ExternalLoginButtons link />
+        </div>
+      )}
       {onSignOut && (
         <Button
           style={{ marginTop: 24 }}

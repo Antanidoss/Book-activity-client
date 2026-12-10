@@ -1,3 +1,4 @@
+import BookCover from 'components/common/BookCover';
 import React from 'react';
 import { Card, Col, Space, Typography } from 'antd';
 import { Link } from 'react-router-dom';
@@ -8,7 +9,12 @@ import styles from './item/index.module.css';
 const { Title } = Typography;
 
 const BookCard: React.FC<{
-  book: { id: string; title: string; imageDataBase64: string | null };
+  book: {
+    id: string;
+    title: string;
+    imageDataBase64: string | null;
+    openLibraryCoverId?: number | null;
+  };
   children?: React.ReactNode;
 }> = ({ book, children }) => {
   const bookUrl = `${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`;
@@ -20,9 +26,10 @@ const BookCard: React.FC<{
         cover={
           book.imageDataBase64 !== null && (
             <Link to={bookUrl} className={styles.coverLink}>
-              <img
+              <BookCover
                 className={styles.cover}
-                src={`data:image/png;base64,${book.imageDataBase64}`}
+                imageDataBase64={book.imageDataBase64}
+                openLibraryCoverId={book.openLibraryCoverId}
                 alt={book.title}
               />
             </Link>

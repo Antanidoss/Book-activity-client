@@ -1,6 +1,7 @@
 import { RootState } from '../redux-store';
 
 export const bookSelectors = {
+  sort: (state: RootState) => state.books.allBooksPage.sort,
   pageNumber: (state: RootState) => {
     return state.books.allBooksPage.pageNumber;
   },

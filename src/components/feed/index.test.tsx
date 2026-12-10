@@ -12,13 +12,15 @@ const mocks = vi.hoisted(() => ({
 vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: () => mocks.user }));
 vi.mock('app/language', () => ({ useLanguage: () => ({ language: 'en' }) }));
 vi.mock('api/instanceAxios', () => ({
+  SERVER_ADDRESS: 'https://api.example',
   instanceAxios: { post: mocks.post, get: mocks.get, delete: vi.fn() },
 }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
-vi.mock('antd', () => {
-  const Box = ({ children }: any) => <div>{children}</div>;
+vi.mock('antd', async (importOriginal) => {
+  const Box = ({ children, style }: any) => <div style={style}>{children}</div>;
 
   return {
+    ...(await importOriginal<typeof import('antd')>()),
     Button: ({ children, onClick, ...props }: any) => (
       <button onClick={onClick} {...props}>
         {children}
@@ -45,6 +47,18 @@ vi.mock('antd', () => {
   };
 });
 import Feed, { FeedCard } from './index';
+
+Object.defineProperty(window, 'matchMedia', {
+  configurable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }),
+});
 
 afterEach(() => {
   cleanup();
@@ -208,8 +222,8 @@ it('locks the editor while the post is being saved', async () => {
   mocks.post.mockImplementation((url: string) =>
     url === '/api/feed/list'
       ? Promise.resolve({ data: { items: [], before: '2026-01-02T00:00:00Z' } })
-      : new Promise<void>((resolve) => {
-          resolveSave = resolve;
+      : new Promise<{ status: number }>((resolve) => {
+          resolveSave = () => resolve({ status: 204 });
         }),
   );
   vi.stubGlobal(
@@ -229,13 +243,20 @@ it('locks the editor while the post is being saved', async () => {
   expect(screen.getByRole('dialog', { name: 'New post' })).toBeTruthy();
   const editor = screen.getByRole('textbox', { name: 'Post text' });
   editor.textContent = 'Draft';
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  expect(await screen.findByText('Enter the post title.')).toBeTruthy();
+  expect(screen.queryByLabelText('Feed excerpt')).toBeNull();
+  expect(mocks.post.mock.calls.some(([url]) => url === '/api/feed/posts')).toBe(false);
+  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Add a feed excerpt' }));
+  fireEvent.change(screen.getByLabelText('Feed excerpt'), { target: { value: 'Preview' } });
   fireEvent.click(screen.getByRole('button', { name: 'Choose books' }));
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
   expect(editor.getAttribute('contenteditable')).toBe('false');
-  expect(mocks.post).toHaveBeenCalledWith(
-    '/api/feed/posts',
-    expect.objectContaining({ bookIds: ['b1', 'b2'] }),
-  );
+  const form = mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')![1];
+  expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
+  expect(form.get('title')).toBe('Title');
+  expect(form.get('preview')).toBe('Preview');
   await act(async () => resolveSave());
   expect(screen.queryByRole('dialog', { name: 'New post' })).toBeNull();
 });
@@ -345,6 +366,7 @@ it('shows four profile posts and reveals more in batches', async () => {
     </MemoryRouter>,
   );
   expect(await screen.findByText('Post text 3')).toBeTruthy();
+  expect(screen.getByText('Posts').parentElement?.style.maxWidth).toBe('760px');
   expect(screen.queryByText('Post text 4')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
   expect(screen.getByText('Post text 7')).toBeTruthy();
@@ -371,22 +393,32 @@ it('publishes and displays a heading with formatted text', async () => {
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
+  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
   const command = vi.fn();
   document.execCommand = command;
   fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
   expect(command).toHaveBeenCalledWith('formatBlock', false, 'h3');
   const editor = screen.getByRole('textbox', { name: 'Post text' });
-  editor.innerHTML = '<h3>A <b>title</b></h3><div>Body</div>';
+  editor.innerHTML =
+    '<h3>A <b>title</b></h3><div>Body</div><blockquote><div>First line</div><div><b>Second line</b></div></blockquote>';
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
   await waitFor(() =>
-    expect(mocks.post).toHaveBeenCalledWith('/api/feed/posts', expect.anything()),
+    expect(mocks.post).toHaveBeenCalledWith(
+      '/api/feed/posts',
+      expect.anything(),
+      expect.anything(),
+    ),
   );
-  const content = mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')![1].content;
+  const form = mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')![1];
+  expect(form.has('preview')).toBe(false);
+  const content = form.get('content');
   expect(JSON.parse(content)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ text: 'A ', heading: true }),
       expect.objectContaining({ text: 'title', heading: true, bold: true }),
       expect.objectContaining({ text: 'Body' }),
+      expect.objectContaining({ text: '\n', quote: true }),
+      expect.objectContaining({ text: 'Second line', quote: true, bold: true }),
     ]),
   );
   cleanup();
@@ -405,8 +437,49 @@ it('publishes and displays a heading with formatted text', async () => {
       />
     </MemoryRouter>,
   );
+  const quotes = document.querySelectorAll('blockquote');
+  expect(quotes).toHaveLength(1);
+  expect(quotes[0].textContent).toBe('First line\nSecond line');
   expect(screen.getByRole('heading', { name: 'A title' })).toBeTruthy();
   expect(screen.getByText('Body')).toBeTruthy();
+});
+
+it('shows the selected cover and excerpt in the feed and all images on the post page', () => {
+  const item = {
+    type: 'post',
+    id: 'p',
+    userId: 'u',
+    userName: 'Jane',
+    createdAt: '2026-01-01',
+    following: true,
+    title: 'Title',
+    preview: 'Introduction',
+    content: '[{"text":"Full text"},{"imageIndex":0},{"text":"Middle paragraph"},{"imageIndex":1}]',
+    imageCount: 2,
+    hasCover: true,
+  };
+  const card = (fullPost: boolean) => (
+    <MemoryRouter>
+      <FeedCard item={item} fullPost={fullPost} />
+    </MemoryRouter>
+  );
+  const { container, rerender } = render(card(false));
+  expect(screen.getByText('Full text')).toBeTruthy();
+  expect(screen.queryByText('Introduction')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Read more' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'All images (2)' }).getAttribute('href')).toBe('/post/p');
+  expect(container.querySelector('article img')?.getAttribute('src')).toBe(
+    'https://api.example/api/feed/posts/p/cover',
+  );
+  rerender(card(true));
+  expect(screen.getByText('Full text')).toBeTruthy();
+  const images = container.querySelectorAll('article img');
+  expect(Array.from(images, (image) => image.getAttribute('src'))).toEqual([
+    'https://api.example/api/feed/posts/p/images/0',
+    'https://api.example/api/feed/posts/p/images/1',
+  ]);
+  expect(images[0].nextElementSibling?.textContent).toBe('Middle paragraph');
+  expect(screen.queryByRole('link', { name: 'Read more' })).toBeNull();
 });
 
 it.each(['quote', 'review'])('shows the book card below a %s', (type) => {

@@ -9,7 +9,9 @@ export type GetBooksItem = {
   id: string;
   title: string;
   description: string;
+  isbn?: string | null;
   imageDataBase64: string;
+  openLibraryCoverId?: number | null;
   isActiveBook: boolean;
   averageRating: number;
   bookOpinionsCount: number;
@@ -21,11 +23,14 @@ export type GetBookInfo = {
 };
 
 export type GetBookInfoItem = {
+  isDescriptionMachineTranslated: boolean;
   isWanted: boolean;
   id: string;
   title: string;
   description: string;
+  isbn?: string | null;
   imageDataBase64: string;
+  openLibraryCoverId?: number | null;
   isActiveBook: boolean;
   bookOpinionsCount: number;
   bookAuthors: Array<{ author: { id: string; firstName: string; surname: string } }>;

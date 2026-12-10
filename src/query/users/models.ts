@@ -2,6 +2,7 @@ export type ProfileBook = {
   id: string;
   title: string;
   imageDataBase64: string | null;
+  openLibraryCoverId?: number | null;
   isActiveBook?: boolean;
 };
 

@@ -48,3 +48,22 @@ it.each(['ocr', 'book'])('keeps JSON requests working after %s upload', async (u
     bookId: 'book',
   });
 });
+
+it('includes ISBN in book uploads when supplied', async () => {
+  let sent: FormData | undefined;
+  instanceAxios.defaults.adapter = async (config) => {
+    sent = config.data as FormData;
+
+    return { config, status: 200, statusText: 'OK', headers: {}, data: {} };
+  };
+
+  await bookApi.addBook({
+    title: 'Book',
+    description: 'Description',
+    isbn: '9780306406157',
+    image: new Blob(['image']),
+    authorIds: ['author'],
+    categoryIds: ['category'],
+  });
+  expect(sent?.get('isbn')).toBe('9780306406157');
+});

@@ -1,3 +1,4 @@
+import BookCover from 'components/common/BookCover';
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Modal, Pagination, Spin } from 'antd';
@@ -18,7 +19,11 @@ type Shelves = {
 const bookLink = (book: ProfileBook) => (
   <Link key={book.id} to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`} title={book.title}>
     {book.imageDataBase64 ? (
-      <img src={`data:image/png;base64,${book.imageDataBase64}`} alt={book.title} />
+      <BookCover
+        imageDataBase64={book.imageDataBase64}
+        openLibraryCoverId={book.openLibraryCoverId}
+        alt={book.title}
+      />
     ) : (
       <span>{book.title}</span>
     )}

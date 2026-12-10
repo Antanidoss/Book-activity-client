@@ -6,6 +6,7 @@ export const GET_BOOKS = gql`
     $take: Int!
     $averageRatingFrom: Int
     $averageRatingTo: Int
+    $sort: CatalogBookSort
     $filter: BookFilterInput
   ) {
     books(
@@ -13,6 +14,7 @@ export const GET_BOOKS = gql`
       take: $take
       averageRatingFrom: $averageRatingFrom
       averageRatingTo: $averageRatingTo
+      sort: $sort
       where: $filter
     ) {
       totalCount
@@ -21,6 +23,8 @@ export const GET_BOOKS = gql`
         title
         isActiveBook
         imageDataBase64
+
+        openLibraryCoverId
         averageRating
         bookOpinionsCount
         bookAuthors {
@@ -40,9 +44,13 @@ export const GET_BOOK_INFO = gql`
       id
       title
       description
+      isDescriptionMachineTranslated
+      isbn
       isWanted
       isActiveBook
       imageDataBase64
+
+      openLibraryCoverId
       hasOpinion
       averageRating
       bookOpinionsCount

@@ -1,3 +1,4 @@
+import BookCover from 'components/common/BookCover';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Button, Card, Modal, Rate, Space, Tag, Typography } from 'antd';
@@ -128,9 +129,10 @@ const BookInfo: React.FC = () => {
         </Title>
         <div className={styles.hero}>
           <div className={styles.coverWrap}>
-            <img
+            <BookCover
               className={styles.cover}
-              src={`data:image/png;base64,${bookInfo.imageDataBase64}`}
+              imageDataBase64={bookInfo.imageDataBase64}
+              openLibraryCoverId={bookInfo.openLibraryCoverId}
               alt={bookInfo.title}
             />
           </div>
@@ -139,11 +141,9 @@ const BookInfo: React.FC = () => {
             <Space direction="vertical" size={14} style={{ width: '100%' }}>
               <div className={styles.metaTop}>
                 <Rate value={bookInfo.averageRating} disabled allowHalf />
-                <Text>
-                  {bookInfo.bookOpinionsCount
-                    ? `${bookInfo.averageRating?.toFixed(1)} / 5`
-                    : translate('No ratings yet')}
-                </Text>
+                {!!bookInfo.bookOpinionsCount && (
+                  <Text>{`${bookInfo.averageRating?.toFixed(1)} / 5`}</Text>
+                )}
                 <a href="#reviews">
                   {bookInfo.bookOpinionsCount} {translate('community ratings')}
                 </a>
@@ -190,7 +190,7 @@ const BookInfo: React.FC = () => {
                       }
                     }}
                     onClick={() => onTagClick(c.category.id, c.category.title)}
-                    style={{ cursor: 'pointer', padding: '8px 12px', borderRadius: 999 }}
+                    className={styles.categoryTag}
                   >
                     {c.category.title}
                   </Tag>
@@ -285,9 +285,15 @@ const BookInfo: React.FC = () => {
                 )}
               </div>
               <div>
-                <Title id="description" level={3}>
-                  {translate('Description')}
-                </Title>
+                {bookInfo.isbn && <Paragraph>ISBN: {bookInfo.isbn}</Paragraph>}
+                <div className={styles.descriptionHeading}>
+                  <Title id="description" level={3} style={{ margin: 0 }}>
+                    {translate('Description')}
+                  </Title>
+                  {bookInfo.isDescriptionMachineTranslated && (
+                    <Tag className={styles.translationTag}>{translate('Machine translation')}</Tag>
+                  )}
+                </div>
                 <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
               </div>
             </Space>

@@ -20,7 +20,7 @@ vi.mock('antd/es/input/TextArea', () => ({ default: () => null }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   const Form = Object.assign(
-    ({ children, onFinish }: any) => (
+    ({ children, onFinish, initialValues }: any) => (
       <form
         aria-label="book form"
         onSubmit={(e) => {
@@ -29,7 +29,7 @@ vi.mock('antd', () => {
             title: 'Title',
             description: 'Description',
             authors: [{ value: 'a' }],
-            categories: [{ value: 'c' }],
+            categories: initialValues?.categories ?? [{ value: 'c' }],
             image: { file: { originFileObj: undefined } },
           });
         }}
@@ -151,6 +151,7 @@ it.each(['add', 'update'])(
     fireEvent.submit(form);
     fireEvent.submit(form);
     expect(request).toHaveBeenCalledTimes(1);
+    if (mode === 'update') expect(request.mock.calls[0][0].categoryIds).toBeUndefined();
     reject(new Error('offline'));
     await waitFor(() =>
       expect(

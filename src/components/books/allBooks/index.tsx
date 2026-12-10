@@ -1,5 +1,5 @@
 import { translate, useLanguage } from 'app/language';
-import { Button, Empty, Input, Space, Typography } from 'antd';
+import { Button, Empty, Input, Select, Space, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
@@ -11,6 +11,7 @@ import {
   updateBookTotalCount,
   updateBookPageNumber,
   updateBookFilter,
+  updateBookSort,
   clearBookFilter,
   bookSelectors,
   useAppDispatch,
@@ -25,6 +26,7 @@ const { Title } = Typography;
 const AllBooks: React.FC = () => {
   useLanguage();
   const bookFilter = useAppSelector(bookSelectors.filter);
+  const sort = useAppSelector(bookSelectors.sort);
   const pageSize = useAppSelector(bookSelectors.pageSize);
   const paginationSkip = useAppSelector(bookSelectors.paginationSkip);
 
@@ -44,6 +46,7 @@ const AllBooks: React.FC = () => {
     () => ({
       skip: paginationSkip,
       take: pageSize,
+      sort,
       averageRatingFrom: bookFilter.averageRatingFrom,
       averageRatingTo: bookFilter.averageRatingTo,
       filter: {
@@ -84,7 +87,7 @@ const AllBooks: React.FC = () => {
         ],
       },
     }),
-    [paginationSkip, pageSize, bookFilter],
+    [paginationSkip, pageSize, bookFilter, sort],
   );
 
   useEffect(() => {
@@ -140,6 +143,17 @@ const AllBooks: React.FC = () => {
           enterButton={translate('Search')}
         />
         <BookFilter />
+        <Select
+          aria-label={translate('Sort by')}
+          value={sort}
+          onChange={(value) => dispatch(updateBookSort(value))}
+          popupMatchSelectWidth={false}
+          options={[
+            { value: 'NEWEST', label: translate('Newest first') },
+            { value: 'OLDEST', label: translate('Oldest first') },
+            { value: 'POPULAR', label: translate('Most readers') },
+          ]}
+        />
       </div>
       <div className={styles.filters}>
         {bookFilter.author && (

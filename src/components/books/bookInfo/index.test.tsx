@@ -93,6 +93,8 @@ const setup = () => {
                   id: operation.variables.bookId,
                   title: operation.variables.bookId,
                   description: 'A book description',
+                  isDescriptionMachineTranslated: operation.variables.bookId === 'First',
+                  isbn: '9780306406157',
                   isWanted: false,
                   isActiveBook: mocks.added,
                   imageDataBase64: '',
@@ -124,16 +126,22 @@ const setup = () => {
 
 it('refreshes review flags and ratings after a successful write', async () => {
   setup();
+  expect(await screen.findByText('0 community ratings')).toBeTruthy();
+  expect(screen.queryByText('No ratings yet')).toBeNull();
   fireEvent.click((await screen.findAllByText('Save review'))[1]);
   expect(await screen.findAllByText('View review')).toHaveLength(2);
   expect(screen.getByText('1 community ratings')).toBeTruthy();
+  expect(screen.getByText('5.0 / 5')).toBeTruthy();
 });
 it('loads a new book when only its query parameter changes', async () => {
   setup();
   await screen.findByText('First');
+  const heading = screen.getByRole('heading', { name: 'Description' });
+  expect(heading.nextElementSibling).toBe(screen.getByText('Machine translation'));
   fireEvent.click(screen.getByText('Next book'));
   expect(await screen.findByText('Second')).toBeTruthy();
   expect(screen.queryByText('First')).toBeNull();
+  expect(screen.queryByText('Machine translation')).toBeNull();
 });
 
 it('shows the full-width title before the cover and includes the description in the book card', async () => {
@@ -142,6 +150,7 @@ it('shows the full-width title before the cover and includes the description in 
   const cover = screen.getByRole('img', { name: 'First' });
   expect(title.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(title.closest('section')).toBe(screen.getByText('A book description').closest('section'));
+  expect(screen.getByText('ISBN: 9780306406157')).toBeTruthy();
 });
 
 it('toggles the bookmark only after a successful save', async () => {
