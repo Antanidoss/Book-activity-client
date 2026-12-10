@@ -62,43 +62,94 @@ async function fits(locator, width) {
     .toBe(true);
 }
 
+async function openReader(page, format, scroll) {
+  const file = format === 'epub' ? await book() : pdf();
+  await page.addInitScript((scroll) => {
+    localStorage.setItem('language', 'ru');
+    localStorage.setItem('reader-navigation-help', 'seen');
+    localStorage.setItem('reader-scroll', String(scroll));
+  }, scroll);
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({
+      json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
+    }),
+  );
+  await page.route('**/api/reader/book/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/notes')) return route.fulfill({ json: [] });
+    if (path.endsWith('/position'))
+      return route.fulfill({
+        json: {
+          version: 'v1',
+          fileName: `Очень длинное название книги.${format}`,
+          position: null,
+          positionVersion: 'v1',
+        },
+      });
+    if (path.endsWith('/file'))
+      return route.fulfill({
+        status: 200,
+        contentType: format === 'epub' ? 'application/epub+zip' : 'application/pdf',
+        body: file,
+      });
+
+    return route.abort();
+  });
+  await page.goto('/reader/book');
+}
+
+for (const format of ['epub', 'pdf'])
+  test(format + ' paginated reader handles gestures on the visible page', async ({ page }) => {
+    await openReader(page, format, false);
+    const header = page.locator('.reader-header');
+    const position = async () =>
+      format === 'pdf'
+        ? Number(await page.locator('[data-reader-page]').getAttribute('data-reader-page'))
+        : page.locator('.epub-container').evaluate((el) => el.scrollLeft);
+    await expect(page.locator('.reader-viewer-toolbar button').last()).toBeEnabled();
+    await expect(
+      format === 'pdf'
+        ? page.locator('[data-reader-page] canvas')
+        : page.frameLocator('iframe').first().locator('p'),
+    ).toBeVisible();
+    const { width } = page.viewportSize();
+    const tap = (fraction) => page.touchscreen.tap(Math.round(width * fraction), 390);
+    const start = await position();
+    await tap(0.9);
+    await expect.poll(position).toBeGreaterThan(start);
+    const next = await position();
+    await tap(0.5);
+    await expect(header).toBeVisible();
+    await tap(0.5);
+    await expect(header).toBeHidden();
+    await tap(0.1);
+    await expect.poll(position).toBe(start);
+    const session = await page.context().newCDPSession(page);
+    const swipe = async (from, to) => {
+      for (const [type, x] of [
+        ['touchStart', from],
+        ['touchMove', (from + to) / 2],
+        ['touchMove', to],
+        ['touchEnd', null],
+      ]) {
+        await session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: x === null ? [] : [{ x: width * x, y: 390 }],
+        });
+      }
+    };
+
+    await swipe(0.8, 0.2);
+    await expect.poll(position).toBe(next);
+    await swipe(0.2, 0.8);
+    await expect.poll(position).toBe(start);
+  });
+
 for (const format of ['epub', 'pdf'])
   for (const width of [320, 200])
     test(`${format} reader controls fit at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
-      const file = format === 'epub' ? await book() : pdf();
-      await page.addInitScript(() => {
-        localStorage.setItem('language', 'ru');
-        localStorage.setItem('reader-navigation-help', 'seen');
-        localStorage.setItem('reader-scroll', 'true');
-      });
-      await page.route('**/user/getCurrentUser', (route) =>
-        route.fulfill({
-          json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
-        }),
-      );
-      await page.route('**/api/reader/book/**', (route) => {
-        const path = new URL(route.request().url()).pathname;
-        if (path.endsWith('/notes')) return route.fulfill({ json: [] });
-        if (path.endsWith('/position'))
-          return route.fulfill({
-            json: {
-              version: 'v1',
-              fileName: `Очень длинное название книги.${format}`,
-              position: null,
-              positionVersion: 'v1',
-            },
-          });
-        if (path.endsWith('/file'))
-          return route.fulfill({
-            status: 200,
-            contentType: format === 'epub' ? 'application/epub+zip' : 'application/pdf',
-            body: file,
-          });
-
-        return route.abort();
-      });
-      await page.goto('/reader/book');
+      await openReader(page, format, true);
       const content =
         format === 'epub' ? page.locator('.reader-epub-pages') : page.locator('.reader-pdf-pages');
       await expect(
