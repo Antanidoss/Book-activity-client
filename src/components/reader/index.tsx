@@ -6,6 +6,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
 import PdfViewer from './PdfViewer';
 import EpubJsViewer from './EpubJsViewer';
+import { ToolbarHost } from './ReaderToolbar';
 import './reader.css';
 import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 
@@ -101,7 +102,10 @@ function ReaderForBook({
   useLanguage();
   const draftStorage = useMemo(createDraftStorage, []);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [panelsVisible, setPanelsVisible] = useState(() => window.innerWidth > 700);
+  const [panelsVisible, setPanelsVisible] = useState(
+    () =>
+      !window.matchMedia?.('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches,
+  );
   const [help, setHelp] = useState(() => {
     try {
       return localStorage.getItem('reader-navigation-help') !== 'seen';
@@ -109,20 +113,20 @@ function ReaderForBook({
       return true;
     }
   });
+  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const controls = useRef<(doc: Document) => void>(() => {});
   useEffect(() => {
     let lastWheel = 0;
     let touch: { x: number; y: number; time: number } | null = null;
-    const navigate = (direction: 'Previous' | 'Next') => {
-      const buttons = document.querySelectorAll<HTMLButtonElement>('.reader-viewer-toolbar button');
-      Array.from(buttons)
-        .find((button) => button.textContent === translate(direction) && !button.disabled)
+    const navigate = (direction: 'previous' | 'next') => {
+      document
+        .querySelector<HTMLButtonElement>('[data-reader-turn="' + direction + '"]:not(:disabled)')
         ?.click();
     };
 
     const interactive = (target: EventTarget | null) =>
       !!(target as Element | null)?.closest?.(
-        'button, input, textarea, select, a, [role="slider"], [role="option"], [role="listbox"], [contenteditable], .reader-notes, .reader-help',
+        'button, input, textarea, select, a, [role="slider"], [role="option"], [role="listbox"], [contenteditable], .reader-overlay, [role="dialog"], .reader-help',
       );
     const key = (event: KeyboardEvent) => {
       if (document.querySelector('.reader-help')) return;
@@ -135,7 +139,7 @@ function ReaderForBook({
       if (interactive(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
-        navigate(event.key === 'ArrowLeft' ? 'Previous' : 'Next');
+        navigate(event.key === 'ArrowLeft' ? 'previous' : 'next');
       }
     };
 
@@ -147,19 +151,21 @@ function ReaderForBook({
         !event.deltaY ||
         interactive(event.target) ||
         !document.querySelector('.reader-viewer-toolbar') ||
-        document.querySelector<HTMLInputElement>('.reader-viewer-toolbar input[type=checkbox]')
-          ?.checked
+        document.querySelector('.reader-viewer-toolbar[data-scroll="true"]')
       )
         return;
       event.preventDefault();
       if (Date.now() - lastWheel < 400) return;
       lastWheel = Date.now();
-      navigate(event.deltaY < 0 ? 'Previous' : 'Next');
+      navigate(event.deltaY < 0 ? 'previous' : 'next');
     };
 
     const start = (event: TouchEvent) => {
       touch =
-        event.touches.length === 1 && !interactive(event.target)
+        event.touches.length === 1 &&
+        !interactive(event.target) &&
+        (event.currentTarget !== document ||
+          (event.target as Element | null)?.closest?.('.reader-pdf-pages, .reader-epub-pages'))
           ? { x: event.touches[0].clientX, y: event.touches[0].clientY, time: Date.now() }
           : null;
     };
@@ -174,26 +180,27 @@ function ReaderForBook({
         dx = point.clientX - first.x,
         dy = point.clientY - first.y;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-        navigate(dx > 0 ? 'Previous' : 'Next');
+        navigate(dx > 0 ? 'previous' : 'next');
 
         return;
       }
 
       if (Math.abs(dx) > 15 || Math.abs(dy) > 15 || Date.now() - first.time > 500) return;
-      // A paginated EPUB chapter spans multiple screen widths inside its iframe.
-      const frame = doc.defaultView?.frameElement;
-      const x = point.clientX + (frame?.getBoundingClientRect().left ?? 0);
-      const width = window.innerWidth;
-      if (x < width / 3) navigate('Previous');
-      else if (x > (width * 2) / 3) navigate('Next');
-      else setPanelsVisible((value) => !value);
+      // Suppress the synthetic click on controls revealed under the finger.
+      if (event.cancelable) event.preventDefault();
+      setPanelsVisible((value) => !value);
+    };
+
+    const cancel = () => {
+      touch = null;
     };
 
     const attach = (doc: Document) => {
       doc.addEventListener('keydown', key);
       doc.addEventListener('wheel', wheel, { passive: false });
       doc.addEventListener('touchstart', start, { passive: true });
-      doc.addEventListener('touchend', end);
+      doc.addEventListener('touchend', end, { passive: false });
+      doc.addEventListener('touchcancel', cancel);
     };
 
     const detach = (doc: Document) => {
@@ -201,6 +208,7 @@ function ReaderForBook({
       doc.removeEventListener('wheel', wheel);
       doc.removeEventListener('touchstart', start);
       doc.removeEventListener('touchend', end);
+      doc.removeEventListener('touchcancel', cancel);
     };
 
     const documents = new Set<Document>();
@@ -593,28 +601,89 @@ function ReaderForBook({
 
   return (
     <main className={panelsVisible ? 'reader-page' : 'reader-page reader-panels-hidden'}>
-      <header className="reader-header">
-        <Link to="/activeBooks">{translate('← Active books')}</Link>
-        <Checkbox
-          className="reader-hide-panels"
-          checked={!panelsVisible}
-          onChange={(event) => setPanelsVisible(!event.target.checked)}
-        >
-          {translate('Hide panels (Ctrl to show)')}
-        </Checkbox>
-        <strong className="reader-filename">{state?.fileName ?? translate('Reader')}</strong>
-        {(state || noFile) && (
-          <Button
-            className="reader-open-notes"
-            aria-label={translate('View private notes')}
-            aria-expanded={notesOpen}
-            icon={<FileTextOutlined />}
-            onClick={() => setNotesOpen(true)}
+      <div className="reader-overlay">
+        <header className="reader-header">
+          <Link to="/activeBooks">{translate('← Active books')}</Link>
+          <Checkbox
+            className="reader-hide-panels"
+            checked={!panelsVisible}
+            onChange={(event) => setPanelsVisible(!event.target.checked)}
           >
-            <span className="reader-notes-label">{translate('View private notes')}</span>
-          </Button>
-        )}
-      </header>
+            {translate('Hide panels (Ctrl to show)')}
+          </Checkbox>
+          <strong className="reader-filename">{state?.fileName ?? translate('Reader')}</strong>
+          {(state || noFile) && (
+            <Button
+              className="reader-open-notes"
+              aria-label={translate('View private notes')}
+              aria-expanded={notesOpen}
+              icon={<FileTextOutlined />}
+              onClick={() => setNotesOpen(true)}
+            >
+              <span className="reader-notes-label">{translate('View private notes')}</span>
+            </Button>
+          )}
+        </header>
+        <div ref={setToolbarHost} />
+        <div className="reader-status">
+          <p role="status">
+            {!notesOpen && translate(status)}{' '}
+            {status.includes('Retry') && (
+              <Button onClick={() => void save()}>{translate('Retry')}</Button>
+            )}
+            {status === 'Could not load the reader.' && (
+              <Button onClick={() => void load()}>{translate('Retry loading')}</Button>
+            )}
+          </p>
+          {noFile && <p>{translate('Add a book file on the active books page.')}</p>}
+          {recovery && (
+            <div role="alert">
+              {translate('An unsaved reading position exists.')}
+              {state && recovery.fileVersion === state.version && (
+                <Button
+                  onClick={async () => {
+                    try {
+                      const latest = await readerApi.state(activeBookId);
+                      if (!latest || latest.version !== recovery.fileVersion) {
+                        setStatus('The file was replaced; this position cannot be restored.');
+
+                        return;
+                      }
+
+                      stateRef.current = latest;
+                      recoveryRef.current = false;
+                      setRecovery(null);
+                      pending.current = {
+                        position: recovery.position,
+                        fraction: recovery.fraction,
+                      };
+                      setTargetPosition({ position: recovery.position });
+                      if (recovery.position.startsWith('page:'))
+                        setTargetPage({ page: Number(recovery.position.slice(5)) });
+                      void save();
+                    } catch {
+                      setStatus('Could not resolve the conflict. Try again.');
+                    }
+                  }}
+                >
+                  {translate('Use unsaved position')}
+                </Button>
+              )}
+              <Button
+                onClick={() => {
+                  recoveryRef.current = false;
+                  setRecovery(null);
+                  pending.current = null;
+                  draftStorage.remove(draftKey);
+                  void load();
+                }}
+              >
+                {translate('Use server position')}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
       {state && data && help && (
         <div
           className="reader-help"
@@ -630,7 +699,7 @@ function ReaderForBook({
             <p>{translate('Use ← and → or the mouse wheel to turn pages.')}</p>
             <p>
               {translate(
-                'On mobile, tap the left or right side, or swipe to turn a page. Tap the centre to show the controls.',
+                'Tap the text to show or hide controls. Swipe left or right to turn a page. Hold a word to select it.',
               )}
             </p>
             <p>
@@ -656,65 +725,7 @@ function ReaderForBook({
           </div>
         </div>
       )}
-      <div className="reader-status">
-        <p role="status">
-          {!notesOpen && translate(status)}{' '}
-          {status.includes('Retry') && (
-            <Button onClick={() => void save()}>{translate('Retry')}</Button>
-          )}
-          {status === 'Could not load the reader.' && (
-            <Button onClick={() => void load()}>{translate('Retry loading')}</Button>
-          )}
-        </p>
-        {recovery && (
-          <div role="alert">
-            {translate('An unsaved reading position exists.')}
-            {state && recovery.fileVersion === state.version && (
-              <Button
-                onClick={async () => {
-                  try {
-                    const latest = await readerApi.state(activeBookId);
-                    if (!latest || latest.version !== recovery.fileVersion) {
-                      setStatus('The file was replaced; this position cannot be restored.');
 
-                      return;
-                    }
-
-                    stateRef.current = latest;
-                    recoveryRef.current = false;
-                    setRecovery(null);
-                    pending.current = { position: recovery.position, fraction: recovery.fraction };
-                    setTargetPosition({ position: recovery.position });
-                    if (recovery.position.startsWith('page:'))
-                      setTargetPage({ page: Number(recovery.position.slice(5)) });
-                    void save();
-                  } catch {
-                    setStatus('Could not resolve the conflict. Try again.');
-                  }
-                }}
-              >
-                {translate('Use unsaved position')}
-              </Button>
-            )}
-            <Button
-              onClick={() => {
-                recoveryRef.current = false;
-                setRecovery(null);
-                pending.current = null;
-                draftStorage.remove(draftKey);
-                void load();
-              }}
-            >
-              {translate('Use server position')}
-            </Button>
-          </div>
-        )}
-      </div>
-      {noFile && (
-        <div className="reader-upload">
-          <p>{translate('Add a book file on the active books page.')}</p>
-        </div>
-      )}
       <div className="reader-content">
         <div
           className="reader-document"
@@ -728,31 +739,33 @@ function ReaderForBook({
             if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf();
           }}
         >
-          {state &&
-            data &&
-            (state.fileName.toLowerCase().endsWith('.pdf') ? (
-              <PdfViewer
-                key={state.version}
-                data={data}
-                targetPage={targetPage}
-                quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}
-                initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)}
-                onPage={onPage}
-              />
-            ) : (
-              <EpubJsViewer
-                key={state.version}
-                version={state.version}
-                data={data}
-                initialPosition={state.position}
-                quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}
-                targetPosition={targetPosition}
-                onLocation={onLocation}
-                onSelection={showSelection}
-                onSelectionClear={() => setSelection(null)}
-                onDocument={(doc) => controls.current(doc)}
-              />
-            ))}
+          <ToolbarHost.Provider value={toolbarHost}>
+            {state &&
+              data &&
+              (state.fileName.toLowerCase().endsWith('.pdf') ? (
+                <PdfViewer
+                  key={state.version}
+                  data={data}
+                  targetPage={targetPage}
+                  quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}
+                  initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)}
+                  onPage={onPage}
+                />
+              ) : (
+                <EpubJsViewer
+                  key={state.version}
+                  version={state.version}
+                  data={data}
+                  initialPosition={state.position}
+                  quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}
+                  targetPosition={targetPosition}
+                  onLocation={onLocation}
+                  onSelection={showSelection}
+                  onSelectionClear={() => setSelection(null)}
+                  onDocument={(doc) => controls.current(doc)}
+                />
+              ))}
+          </ToolbarHost.Provider>
         </div>
         <div
           ref={selectionRef}
