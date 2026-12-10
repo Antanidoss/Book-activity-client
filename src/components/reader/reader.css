@@ -298,3 +298,9 @@
 .reader-font-size .ant-slider {
   width: 100px;
 }
+
+.reader-chapter-touch {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y pinch-zoom;
+}

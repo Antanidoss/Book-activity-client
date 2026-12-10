@@ -3,6 +3,7 @@ import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import ePub, { type Book, type Rendition, type Location, type NavItem } from 'epubjs';
 import type Section from 'epubjs/types/section';
+import { installChapterTouchSurface } from './chapterTouchSurface';
 import { addLegacyMarkers, protectChapter, validateArchive } from './epubAdapter';
 
 function read(key: string, fallback: string) {
@@ -165,7 +166,11 @@ export default function EpubJsViewer({
           contents.document.addEventListener('wheel', wheel.current, { passive: false }),
         );
         rendition.hooks.content.register(
-          (contents: { document: Document; cfiFromRange: (range: Range) => string }) => {
+          (contents: {
+            document: Document;
+            sectionIndex: number;
+            cfiFromRange: (range: Range) => string;
+          }) => {
             documentCallback.current?.(contents.document);
             const select = () => {
               const selection = contents.document.getSelection();
@@ -193,6 +198,20 @@ export default function EpubJsViewer({
               );
             };
 
+            installChapterTouchSurface(
+              contents.document,
+              select,
+              () => clearSelection.current?.(),
+              (href) => {
+                const section = book?.spine.get(contents.sectionIndex);
+                if (!book || !section) return;
+                const target = new URL(href, new URL(section.url, window.location.origin));
+                const path = book.path.relative(target.pathname);
+                if (target.origin === window.location.origin && book.spine.get(path)) {
+                  void rendition?.display(path + target.hash);
+                }
+              },
+            );
             contents.document.addEventListener('pointerdown', () => clearSelection.current?.());
             contents.document.addEventListener('mouseup', select);
             contents.document.addEventListener('keyup', select);
