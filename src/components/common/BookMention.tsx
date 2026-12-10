@@ -8,6 +8,7 @@ import styles from 'components/feed/bookMention.module.css';
 export default function BookMention({
   book,
   children,
+  preview = false,
 }: {
   book: {
     id: string;
@@ -16,9 +17,10 @@ export default function BookMention({
     openLibraryCoverId?: number | null;
   };
   children?: React.ReactNode;
+  preview?: boolean;
 }) {
-  return (
-    <Link to={`/book?bookId=${book.id}`} aria-label={book.title} className={styles.bookMention}>
+  const content = (
+    <>
       {book.imageDataBase64 ? (
         <BookCover
           imageDataBase64={book.imageDataBase64}
@@ -31,6 +33,14 @@ export default function BookMention({
       )}
       <strong>{book.title}</strong>
       {children}
+    </>
+  );
+
+  return preview ? (
+    <div className={styles.bookMention}>{content}</div>
+  ) : (
+    <Link to={`/book?bookId=${book.id}`} aria-label={book.title} className={styles.bookMention}>
+      {content}
     </Link>
   );
 }
