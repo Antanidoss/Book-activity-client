@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PictureOutlined, CommentOutlined } from '@ant-design/icons';
+import {
+  PictureOutlined,
+  CommentOutlined,
+  OrderedListOutlined,
+  UnorderedListOutlined,
+} from '@ant-design/icons';
 import {
   Alert,
   Button,
@@ -9,27 +14,27 @@ import {
   Input,
   Modal,
   Select,
+  Segmented,
   Space,
   Typography,
   Upload,
 } from 'antd';
-import {
-  type DraftIllustration,
-  illustrationFile,
-  insertIllustrations,
-  readIllustration,
-} from './draftImages';
+import { type DraftIllustration, insertIllustrations, readIllustration } from './draftImages';
+import { readPostDraft } from './readPostDraft';
+import PostText from './PostText';
+import BookMention from 'components/common/BookMention';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { useLazyQuery } from '@apollo/client';
 import { GET_BOOKS } from 'query/books';
 import { apiErrorMessage, instanceAxios } from 'api/instanceAxios';
 import { useLanguage } from 'app/language';
 
-export type Part = ({ text: string; imageIndex?: never } | { imageIndex: number; text?: never }) & {
-  bold?: boolean;
-  italic?: boolean;
-  heading?: boolean;
-  quote?: boolean;
+type DraftPreview = { content: string; imageUrls: string[] };
+type MentionedBook = {
+  id: string;
+  title: string;
+  imageDataBase64?: string;
+  openLibraryCoverId?: number;
 };
 
 function Thumbnail({ file }: { file: File }) {
@@ -58,7 +63,8 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const [preview, setPreview] = useState('');
   const [cover, setCover] = useState<File>();
   const [error, setError] = useState('');
-  const [bookIds, setBookIds] = useState<string[]>([]);
+  const [books, setBooks] = useState<MentionedBook[]>([]);
+  const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
   const [open, setOpen] = useState(false);
   const [bookPickerOpen, setBookPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -162,8 +168,8 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
       event.preventDefault();
       // Start the paragraph outside inherited formatting, including headings around the quote.
       let block: Element = quote;
-      while (block.parentElement && block.parentElement !== editor.current)
-        block = block.parentElement;
+      const container = quote.closest('li') ?? editor.current;
+      while (block.parentElement && block.parentElement !== container) block = block.parentElement;
       if (block !== quote) {
         const rest = document.createRange();
         rest.selectNode(block);
@@ -204,12 +210,23 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
       return;
     }
 
+    const contents = range.cloneContents();
+    if (contents.querySelector('li,ul,ol')) {
+      setError(
+        ru
+          ? 'Выделите текст внутри одного пункта списка, чтобы оформить цитату.'
+          : 'Select text within a single list item to quote it.',
+      );
+
+      return;
+    }
+
     const quote = document.createElement('blockquote');
     Object.assign(quote.style, quoteStyle, {
       borderRadius: quoteStyle.borderRadius + 'px',
       marginInline: '0',
     });
-    quote.append(range.cloneContents());
+    quote.append(contents);
     editor.current.focus();
     selected.removeAllRanges();
     selected.addRange(range);
@@ -221,66 +238,16 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const submit = async () => {
     if (checking.current || saving) return;
     setSubmitted(true);
-    const parts: Part[] = [];
-    const images: File[] = [];
-    const visit = (node: Node, bold = false, italic = false, heading = false, quote = false) => {
-      if (node.nodeType === Node.TEXT_NODE)
-        parts.push({
-          text: node.textContent ?? '',
-          bold,
-          italic,
-          ...(heading && { heading }),
-          ...(quote && { quote }),
-        });
-      else if (node instanceof HTMLElement) {
-        if (node.hasAttribute('data-post-image')) {
-          const image = node.querySelector('img');
-          if (image) {
-            parts.push({ imageIndex: images.length });
-            images.push(illustrationFile(image));
-          }
-
-          return;
-        }
-
-        const b = bold || node.tagName === 'B' || node.tagName === 'STRONG';
-        const i = italic || node.tagName === 'I' || node.tagName === 'EM';
-        const h = heading || node.tagName === 'H3';
-        const q = quote || node.tagName === 'BLOCKQUOTE';
-        if (node.tagName === 'BR')
-          parts.push({ text: '\n', bold: b, italic: i, ...(q && { quote: true }) });
-        else {
-          const paragraph = node.matches('div,p,h3');
-          if (paragraph && parts.length && !!parts[parts.length - 1].quote === q)
-            parts.push({ text: '\n', ...(q && { quote: true }) });
-          node.childNodes.forEach((child) => visit(child, b, i, h, q));
-          const next = node.nextSibling;
-          if (
-            paragraph &&
-            next &&
-            !(next instanceof Element && next.matches('div,p,h3,blockquote'))
-          ) {
-            parts.push({ text: '\n', ...(q && { quote: true }) });
-          }
-        }
-      }
-    };
-
-    editor.current?.childNodes.forEach((n) => visit(n));
-    const content = JSON.stringify(parts);
-    if (!title.trim() || !parts.some((p) => p.text?.trim())) {
-      setError(
-        parts.some((p) => p.text?.trim())
-          ? ''
-          : ru
-            ? 'Введите текст поста.'
-            : 'Enter the post text.',
-      );
+    const { content, images, partCount, hasText } = readPostDraft(editor.current);
+    if (!title.trim() || !hasText) {
+      setDraftPreview(null);
+      setError(hasText ? '' : ru ? 'Введите текст поста.' : 'Enter the post text.');
 
       return;
     }
 
-    if (parts.length > 200 || content.length > 30000) {
+    if (partCount > 200 || content.length > 30000) {
+      setDraftPreview(null);
       setError(
         ru
           ? 'Сократите текст или упростите форматирование.'
@@ -294,7 +261,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
     form.append('title', title.trim());
     if (showPreview && preview.trim()) form.append('preview', preview.trim());
     form.append('content', content);
-    bookIds.forEach((id) => form.append('bookIds', id));
+    books.forEach((book) => form.append('bookIds', book.id));
     images.forEach((image) => form.append('images', image));
     if (cover) form.append('cover', cover);
     setError('');
@@ -304,6 +271,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         validateStatus: (status) => status === 204 || status === 400 || status === 413,
       });
       if (result.status === 400 || result.status === 413) {
+        setDraftPreview(null);
         setError(apiErrorMessage(result.status === 413 ? { errorCode: 4008 } : result.data));
 
         return;
@@ -311,13 +279,14 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
 
       setImageErrors([]);
       setSubmitted(false);
+      setDraftPreview(null);
       selection.current = null;
       setTitle('');
       setPreview('');
       setShowPreview(false);
       setCover(undefined);
       if (editor.current) editor.current.innerHTML = '';
-      setBookIds([]);
+      setBooks([]);
       setOpen(false);
       onCreated();
     } catch {
@@ -339,6 +308,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         open={open}
         onCancel={() => {
           setBookPickerOpen(false);
+          setDraftPreview(null);
           setOpen(false);
         }}
         closable={!saving && !checkingImages}
@@ -346,238 +316,314 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         keyboard={!saving && !checkingImages}
         footer={null}
       >
-        <Form.Item
-          validateStatus={submitted && !title.trim() ? 'error' : undefined}
-          help={
-            submitted && !title.trim()
-              ? ru
-                ? 'Введите заголовок поста.'
-                : 'Enter the post title.'
-              : undefined
-          }
-        >
-          <Input
-            className="post-title-input"
-            value={title}
-            disabled={saving}
-            maxLength={200}
-            required
-            aria-label={ru ? 'Заголовок поста' : 'Post title'}
-            placeholder={ru ? 'Заголовок' : 'Title'}
-            onChange={(event) => setTitle(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                editor.current?.focus();
-              }
-            }}
-          />
-        </Form.Item>
-        <Card size="small" className="post-editor-frame">
-          <div
-            ref={editor}
-            onFocus={() => {
-              selection.current = null;
-            }}
-            onBlur={() => {
-              const selected = window.getSelection();
-              selection.current =
-                selected?.rangeCount && editor.current?.contains(selected.anchorNode)
-                  ? selected.getRangeAt(0).cloneRange()
-                  : null;
-            }}
-            onClick={(event) => {
-              const button = (event.target as HTMLElement).closest('button');
-              const block = button?.closest('[data-post-image]');
-              if (!block || saving || checking.current) return;
-              const range = document.createRange();
-              range.selectNode(block);
-              editor.current?.focus();
-              const selected = window.getSelection();
-              selected?.removeAllRanges();
-              selected?.addRange(range);
-              document.execCommand('delete');
-            }}
-            onInput={() => setError('')}
-            onDrop={(event) => event.preventDefault()}
-            contentEditable={!saving}
-            role="textbox"
-            aria-label={ru ? 'Текст поста' : 'Post text'}
-            aria-multiline="true"
-            aria-disabled={saving}
-            suppressContentEditableWarning
-            className="post-body-input"
-            aria-required="true"
-            data-placeholder={ru ? 'Начните писать пост…' : 'Start writing your post…'}
-            onPaste={(e) => {
-              e.preventDefault();
-              document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
-            }}
-          />
-          <Space wrap style={{ marginBlock: 8 }}>
-            <Button
-              disabled={saving}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => document.execCommand('formatBlock', false, 'h3')}
-              aria-label={ru ? 'Заголовок' : 'Heading'}
-            >
-              H
-            </Button>
-            <Button
-              disabled={saving}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => document.execCommand('bold')}
-              aria-label={ru ? 'Жирный' : 'Bold'}
-            >
-              <b>B</b>
-            </Button>
-            <Button
-              disabled={saving}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => document.execCommand('italic')}
-              aria-label={ru ? 'Курсив' : 'Italic'}
-            >
-              <i>I</i>
-            </Button>
-            <Upload
-              multiple
-              showUploadList={false}
-              disabled={saving || checkingImages}
-              beforeUpload={(file, batch) => {
-                if (file === batch[0]) void checkImages(batch, false);
-
-                return Upload.LIST_IGNORE;
-              }}
-            >
-              <Button icon={<PictureOutlined />} disabled={saving || checkingImages}>
-                {ru ? 'Вставить изображения' : 'Insert images'}
-              </Button>
-            </Upload>
-            <Button
-              disabled={saving}
-              icon={<CommentOutlined aria-hidden="true" />}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={quoteSelection}
-            >
-              {ru ? 'Цитата' : 'Quote'}
-            </Button>
-          </Space>
-          <Typography.Text type="secondary" className="post-quote-hint">
-            {ru
-              ? 'Enter в конце цитаты — обычный абзац. Shift+Enter — новая строка внутри цитаты.'
-              : 'Press Enter at the end of a quote to start a normal paragraph. Shift+Enter adds a line inside the quote.'}
-          </Typography.Text>
-        </Card>
-        {error && <Alert role="alert" type="error" showIcon message={error} />}
-        <section className="post-feed-settings">
-          <Checkbox
-            checked={showPreview}
-            disabled={saving}
-            onChange={(event) => setShowPreview(event.target.checked)}
+        <Segmented
+          className="post-mode"
+          aria-label={ru ? 'Режим редактора' : 'Editor mode'}
+          value={draftPreview ? 'preview' : 'edit'}
+          disabled={saving || checkingImages}
+          options={[
+            { value: 'edit', label: ru ? 'Редактор' : 'Editor' },
+            { value: 'preview', label: ru ? 'Предпросмотр' : 'Preview' },
+          ]}
+          onChange={(mode) => {
+            if (mode === 'edit') setDraftPreview(null);
+            else {
+              const { content, imageUrls } = readPostDraft(editor.current);
+              setDraftPreview({ content, imageUrls });
+              setBookPickerOpen(false);
+            }
+          }}
+        />
+        {draftPreview && (
+          <article className="post-article">
+            <h2>{title.trim() || (ru ? 'Заголовок' : 'Title')}</h2>
+            <PostText content={draftPreview.content} imageUrls={draftPreview.imageUrls} ru={ru} />
+            {books.length > 0 && (
+              <Space direction="vertical" style={{ width: '100%' }}>
+                {books.map((book) => (
+                  <BookMention key={book.id} book={book} preview />
+                ))}
+              </Space>
+            )}
+          </article>
+        )}
+        <div hidden={!!draftPreview}>
+          <Form.Item
+            validateStatus={submitted && !title.trim() ? 'error' : undefined}
+            help={
+              submitted && !title.trim()
+                ? ru
+                  ? 'Введите заголовок поста.'
+                  : 'Enter the post title.'
+                : undefined
+            }
           >
-            {ru ? 'Добавить анонс для ленты' : 'Add a feed excerpt'}
-          </Checkbox>
-          {showPreview && (
-            <Form.Item
-              layout="vertical"
-              label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
-              htmlFor="post-preview"
-            >
-              <Input.TextArea
-                id="post-preview"
-                aria-label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
-                rows={2}
-                maxLength={500}
-                value={preview}
-                disabled={saving}
-                placeholder={
-                  ru
-                    ? 'Если пост не поместится в ленте, читатели увидят этот анонс'
-                    : 'Readers will see this excerpt if the full post does not fit in the feed'
+            <Input
+              className="post-title-input"
+              value={title}
+              disabled={saving}
+              maxLength={200}
+              required
+              aria-label={ru ? 'Заголовок поста' : 'Post title'}
+              placeholder={ru ? 'Заголовок' : 'Title'}
+              onChange={(event) => setTitle(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  editor.current?.focus();
                 }
-                onChange={(event) => setPreview(event.target.value)}
-              />
-            </Form.Item>
-          )}
-          <div className="post-image-picker">
-            <Upload
-              showUploadList={false}
-              disabled={saving || checkingImages}
-              beforeUpload={(file) => {
-                void checkImages([file], true);
-
-                return Upload.LIST_IGNORE;
               }}
-            >
-              <Button icon={<PictureOutlined />} disabled={saving || checkingImages}>
-                {cover
-                  ? ru
-                    ? 'Заменить обложку анонса'
-                    : 'Replace feed cover'
-                  : ru
-                    ? 'Добавить обложку анонса'
-                    : 'Add feed cover'}
+            />
+          </Form.Item>
+          <Card size="small" className="post-editor-frame">
+            <div
+              ref={editor}
+              onFocus={() => {
+                selection.current = null;
+              }}
+              onBlur={() => {
+                const selected = window.getSelection();
+                selection.current =
+                  selected?.rangeCount && editor.current?.contains(selected.anchorNode)
+                    ? selected.getRangeAt(0).cloneRange()
+                    : null;
+              }}
+              onClick={(event) => {
+                const button = (event.target as HTMLElement).closest('button');
+                const block = button?.closest('[data-post-image]');
+                if (!block || saving || checking.current) return;
+                const range = document.createRange();
+                range.selectNode(block);
+                editor.current?.focus();
+                const selected = window.getSelection();
+                selected?.removeAllRanges();
+                selected?.addRange(range);
+                document.execCommand('delete');
+              }}
+              onInput={() => setError('')}
+              onDrop={(event) => event.preventDefault()}
+              contentEditable={!saving}
+              role="textbox"
+              aria-label={ru ? 'Текст поста' : 'Post text'}
+              aria-multiline="true"
+              aria-disabled={saving}
+              suppressContentEditableWarning
+              className="post-body-input"
+              aria-required="true"
+              data-placeholder={ru ? 'Начните писать пост…' : 'Start writing your post…'}
+              onPaste={(e) => {
+                e.preventDefault();
+                document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+              }}
+            />
+            <Space wrap style={{ marginBlock: 8 }}>
+              <Button
+                disabled={saving}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => document.execCommand('formatBlock', false, 'h3')}
+                aria-label={ru ? 'Заголовок' : 'Heading'}
+              >
+                H
               </Button>
-            </Upload>
-            {cover && (
-              <div className="post-cover-preview">
-                <Thumbnail file={cover} />
+              <Button
+                disabled={saving}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => document.execCommand('bold')}
+                aria-label={ru ? 'Жирный' : 'Bold'}
+              >
+                <b>B</b>
+              </Button>
+              <Button
+                disabled={saving}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => document.execCommand('italic')}
+                aria-label={ru ? 'Курсив' : 'Italic'}
+              >
+                <i>I</i>
+              </Button>
+              {[
+                {
+                  command: 'insertOrderedList',
+                  label: ru ? 'Нумерованный список' : 'Numbered list',
+                  icon: <OrderedListOutlined />,
+                },
+                {
+                  command: 'insertUnorderedList',
+                  label: ru ? 'Маркированный список' : 'Bulleted list',
+                  icon: <UnorderedListOutlined />,
+                },
+              ].map(({ command, label, icon }) => (
                 <Button
-                  size="small"
-                  disabled={saving || checkingImages}
-                  onClick={() => setCover(undefined)}
-                >
-                  {ru ? 'Убрать обложку' : 'Remove cover'}
-                </Button>
-              </div>
-            )}
-            {checkingImages && (
-              <Typography.Text role="status">
-                {ru ? 'Проверяем изображения…' : 'Checking images…'}
-              </Typography.Text>
-            )}
-            <span className="post-field-hint">
-              {ru
-                ? 'Одна обложка для ленты и до 20 изображений в тексте. PNG или JPG, до 5 МБ каждый.'
-                : 'One feed cover and up to 20 images in the text. PNG or JPG, up to 5 MB each.'}
-            </span>
-          </div>
-          {imageErrors.length > 0 && (
-            <Alert
-              role="alert"
-              type="error"
-              showIcon
-              message={imageErrors.map((reason, i) => (
-                <div key={i}>{reason}</div>
+                  key={command}
+                  disabled={saving}
+                  icon={icon}
+                  aria-label={label}
+                  title={label}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    const range = selection.current;
+                    editor.current?.focus();
+                    const selected = window.getSelection();
+                    if (
+                      range &&
+                      selected &&
+                      editor.current?.contains(range.commonAncestorContainer)
+                    ) {
+                      selected.removeAllRanges();
+                      selected.addRange(range);
+                    }
+
+                    document.execCommand(command);
+                  }}
+                />
               ))}
+              <Upload
+                multiple
+                showUploadList={false}
+                disabled={saving || checkingImages}
+                beforeUpload={(file, batch) => {
+                  if (file === batch[0]) void checkImages(batch, false);
+
+                  return Upload.LIST_IGNORE;
+                }}
+              >
+                <Button icon={<PictureOutlined />} disabled={saving || checkingImages}>
+                  {ru ? 'Вставить изображения' : 'Insert images'}
+                </Button>
+              </Upload>
+              <Button
+                disabled={saving}
+                icon={<CommentOutlined aria-hidden="true" />}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={quoteSelection}
+              >
+                {ru ? 'Цитата' : 'Quote'}
+              </Button>
+            </Space>
+            <Typography.Text type="secondary" className="post-quote-hint">
+              {ru
+                ? 'Enter в конце цитаты — обычный абзац. Shift+Enter — новая строка внутри цитаты.'
+                : 'Press Enter at the end of a quote to start a normal paragraph. Shift+Enter adds a line inside the quote.'}
+            </Typography.Text>
+          </Card>
+          {error && <Alert role="alert" type="error" showIcon message={error} />}
+          <section className="post-feed-settings">
+            <Checkbox
+              checked={showPreview}
+              disabled={saving}
+              onChange={(event) => setShowPreview(event.target.checked)}
+            >
+              {ru ? 'Добавить анонс для ленты' : 'Add a feed excerpt'}
+            </Checkbox>
+            {showPreview && (
+              <Form.Item
+                layout="vertical"
+                label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
+                htmlFor="post-preview"
+              >
+                <Input.TextArea
+                  id="post-preview"
+                  aria-label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
+                  rows={2}
+                  maxLength={500}
+                  value={preview}
+                  disabled={saving}
+                  placeholder={
+                    ru
+                      ? 'Если пост не поместится в ленте, читатели увидят этот анонс'
+                      : 'Readers will see this excerpt if the full post does not fit in the feed'
+                  }
+                  onChange={(event) => setPreview(event.target.value)}
+                />
+              </Form.Item>
+            )}
+            <div className="post-image-picker">
+              <Upload
+                showUploadList={false}
+                disabled={saving || checkingImages}
+                beforeUpload={(file) => {
+                  void checkImages([file], true);
+
+                  return Upload.LIST_IGNORE;
+                }}
+              >
+                <Button icon={<PictureOutlined />} disabled={saving || checkingImages}>
+                  {cover
+                    ? ru
+                      ? 'Заменить обложку анонса'
+                      : 'Replace feed cover'
+                    : ru
+                      ? 'Добавить обложку анонса'
+                      : 'Add feed cover'}
+                </Button>
+              </Upload>
+              {cover && (
+                <div className="post-cover-preview">
+                  <Thumbnail file={cover} />
+                  <Button
+                    size="small"
+                    disabled={saving || checkingImages}
+                    onClick={() => setCover(undefined)}
+                  >
+                    {ru ? 'Убрать обложку' : 'Remove cover'}
+                  </Button>
+                </div>
+              )}
+              {checkingImages && (
+                <Typography.Text role="status">
+                  {ru ? 'Проверяем изображения…' : 'Checking images…'}
+                </Typography.Text>
+              )}
+              <span className="post-field-hint">
+                {ru
+                  ? 'Одна обложка для ленты и до 20 изображений в тексте. PNG или JPG, до 5 МБ каждый.'
+                  : 'One feed cover and up to 20 images in the text. PNG or JPG, up to 5 MB each.'}
+              </span>
+            </div>
+            {imageErrors.length > 0 && (
+              <Alert
+                role="alert"
+                type="error"
+                showIcon
+                message={imageErrors.map((reason, i) => (
+                  <div key={i}>{reason}</div>
+                ))}
+              />
+            )}
+          </section>
+        </div>
+        <Space wrap style={{ marginTop: 12 }}>
+          {!draftPreview && (
+            <Select
+              mode="multiple"
+              maxCount={20}
+              disabled={saving}
+              showSearch
+              allowClear
+              filterOption={false}
+              open={bookPickerOpen}
+              onOpenChange={setBookPickerOpen}
+              onSelect={() => setBookPickerOpen(false)}
+              value={books.map((book) => book.id)}
+              onChange={(ids: string[]) => {
+                const options: MentionedBook[] = [...books, ...(data?.books?.items ?? [])];
+                setBooks(
+                  ids.map((id) => options.find((book) => book.id === id) ?? { id, title: id }),
+                );
+              }}
+              placeholder={ru ? 'Упомянуть книги' : 'Mention books'}
+              aria-label={ru ? 'Упомянуть книги' : 'Mention books'}
+              style={{ minWidth: 230, maxWidth: '100%' }}
+              onFocus={() => search({ variables: { skip: 0, take: 10 } })}
+              onSearch={(value) =>
+                search({ variables: { skip: 0, take: 10, filter: { title: { contains: value } } } })
+              }
+              options={(data?.books?.items ?? []).map((b: { id: string; title: string }) => ({
+                value: b.id,
+                label: b.title,
+              }))}
             />
           )}
-        </section>
-        <Space wrap style={{ marginTop: 12 }}>
-          <Select
-            mode="multiple"
-            maxCount={20}
-            disabled={saving}
-            showSearch
-            allowClear
-            filterOption={false}
-            open={bookPickerOpen}
-            onOpenChange={setBookPickerOpen}
-            onSelect={() => setBookPickerOpen(false)}
-            value={bookIds}
-            onChange={setBookIds}
-            placeholder={ru ? 'Упомянуть книги' : 'Mention books'}
-            aria-label={ru ? 'Упомянуть книги' : 'Mention books'}
-            style={{ minWidth: 230, maxWidth: '100%' }}
-            onFocus={() => search({ variables: { skip: 0, take: 10 } })}
-            onSearch={(value) =>
-              search({ variables: { skip: 0, take: 10, filter: { title: { contains: value } } } })
-            }
-            options={(data?.books?.items ?? []).map((b: { id: string; title: string }) => ({
-              value: b.id,
-              label: b.title,
-            }))}
-          />
           <Button type="primary" loading={saving} disabled={checkingImages} onClick={submit}>
             {ru ? 'Опубликовать' : 'Publish'}
           </Button>

@@ -9,7 +9,8 @@ import { quoteStyle } from 'components/common/quoteStyle';
 import { FeedActions } from './FeedActions';
 import BookMention from 'components/common/BookMention';
 
-import Composer, { type Part } from './Composer';
+import Composer from './Composer';
+import PostText from './PostText';
 import './posts.css';
 
 type Item = {
@@ -38,82 +39,6 @@ type Item = {
   grade?: number;
 };
 type Key = { type: string; id: string };
-
-function PostText({ content, postId, ru }: { content: string; postId?: string; ru: boolean }) {
-  try {
-    const parts = JSON.parse(content) as Part[];
-
-    const groups: Part[][] = [];
-    parts.forEach((part) => {
-      const last = groups[groups.length - 1];
-      if (
-        last &&
-        part.imageIndex == null &&
-        last[0].imageIndex == null &&
-        !!last[0].heading === !!part.heading &&
-        !!last[0].quote === !!part.quote
-      )
-        last.push(part);
-      else groups.push([part]);
-    });
-
-    return (
-      <div style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>
-        {groups.map((group, index) => {
-          const imageIndex = group[0].imageIndex;
-          if (imageIndex != null) {
-            return postId ? (
-              <img
-                key={index}
-                className="post-illustration"
-                loading="lazy"
-                src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${postId}/images/${imageIndex}`}
-                alt={`${ru ? 'Иллюстрация' : 'Illustration'} ${imageIndex + 1}`}
-              />
-            ) : (
-              <React.Fragment key={index}> </React.Fragment>
-            );
-          }
-
-          const text = group.map((p, i) => (
-            <span
-              key={i}
-              style={{
-                fontWeight: p.bold ? 'bold' : undefined,
-                fontStyle: p.italic ? 'italic' : undefined,
-              }}
-            >
-              {p.text}
-            </span>
-          ));
-
-          if (group[0].quote)
-            return (
-              <blockquote key={index} style={{ ...quoteStyle, marginInline: 0 }}>
-                {text}
-              </blockquote>
-            );
-
-          return group[0].heading ? (
-            <span
-              key={index}
-              role="heading"
-              aria-level={3}
-              aria-label={group.map((part) => part.text).join('')}
-              style={{ fontSize: '1.2em', fontWeight: 'bold' }}
-            >
-              {text}
-            </span>
-          ) : (
-            <span key={index}>{text}</span>
-          );
-        })}
-      </div>
-    );
-  } catch {
-    return <p style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>{content}</p>;
-  }
-}
 
 function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
   const body = useRef<HTMLDivElement>(null);
