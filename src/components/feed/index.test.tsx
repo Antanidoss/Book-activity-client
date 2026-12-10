@@ -245,9 +245,10 @@ it('locks the editor while the post is being saved', async () => {
   editor.textContent = 'Draft';
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
   expect(await screen.findByText('Enter the post title.')).toBeTruthy();
-  expect(screen.getByText('Enter the feed excerpt.')).toBeTruthy();
+  expect(screen.queryByLabelText('Feed excerpt')).toBeNull();
   expect(mocks.post.mock.calls.some(([url]) => url === '/api/feed/posts')).toBe(false);
   fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Add a feed excerpt' }));
   fireEvent.change(screen.getByLabelText('Feed excerpt'), { target: { value: 'Preview' } });
   fireEvent.click(screen.getByRole('button', { name: 'Choose books' }));
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
@@ -392,7 +393,6 @@ it('publishes and displays a heading with formatted text', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
   fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
-  fireEvent.change(screen.getByLabelText('Feed excerpt'), { target: { value: 'Preview' } });
   const command = vi.fn();
   document.execCommand = command;
   fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
@@ -408,9 +408,9 @@ it('publishes and displays a heading with formatted text', async () => {
       expect.anything(),
     ),
   );
-  const content = mocks.post.mock.calls
-    .find(([url]) => url === '/api/feed/posts')![1]
-    .get('content');
+  const form = mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')![1];
+  expect(form.has('preview')).toBe(false);
+  const content = form.get('content');
   expect(JSON.parse(content)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ text: 'A ', heading: true }),

@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Form,
   Input,
   Modal,
@@ -49,6 +50,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const [submitted, setSubmitted] = useState(false);
   const editor = useRef<HTMLDivElement>(null);
   const [title, setTitle] = useState('');
+  const [showPreview, setShowPreview] = useState(false);
   const [preview, setPreview] = useState('');
   const [images, setImages] = useState<File[]>([]);
   const [cover, setCover] = useState<File>();
@@ -227,7 +229,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
 
     editor.current?.childNodes.forEach((n) => visit(n));
     const content = JSON.stringify(parts);
-    if (!title.trim() || !preview.trim() || !parts.some((p) => p.text.trim())) {
+    if (!title.trim() || !parts.some((p) => p.text.trim())) {
       setError(
         parts.some((p) => p.text.trim())
           ? ''
@@ -251,7 +253,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
 
     const form = new FormData();
     form.append('title', title.trim());
-    form.append('preview', preview.trim());
+    if (showPreview && preview.trim()) form.append('preview', preview.trim());
     form.append('content', content);
     bookIds.forEach((id) => form.append('bookIds', id));
     images.forEach((image) => form.append('images', image));
@@ -273,6 +275,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
       selection.current = null;
       setTitle('');
       setPreview('');
+      setShowPreview(false);
       setImages([]);
       setCover(undefined);
       if (editor.current) editor.current.innerHTML = '';
@@ -403,33 +406,35 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         </Card>
         {error && <Alert role="alert" type="error" showIcon message={error} />}
         <section className="post-feed-settings">
-          <Form.Item
-            layout="vertical"
-            label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
-            htmlFor="post-preview"
-            validateStatus={submitted && !preview.trim() ? 'error' : undefined}
-            help={
-              submitted && !preview.trim()
-                ? ru
-                  ? 'Введите анонс для ленты.'
-                  : 'Enter the feed excerpt.'
-                : undefined
-            }
+          <Checkbox
+            checked={showPreview}
+            disabled={saving}
+            onChange={(event) => setShowPreview(event.target.checked)}
           >
-            <Input.TextArea
-              id="post-preview"
-              aria-label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
-              required
-              rows={2}
-              maxLength={500}
-              value={preview}
-              disabled={saving}
-              placeholder={
-                ru ? 'Коротко о том, что ждёт читателя' : 'Introduce your post to readers'
-              }
-              onChange={(event) => setPreview(event.target.value)}
-            />
-          </Form.Item>
+            {ru ? 'Добавить анонс для ленты' : 'Add a feed excerpt'}
+          </Checkbox>
+          {showPreview && (
+            <Form.Item
+              layout="vertical"
+              label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
+              htmlFor="post-preview"
+            >
+              <Input.TextArea
+                id="post-preview"
+                aria-label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
+                rows={2}
+                maxLength={500}
+                value={preview}
+                disabled={saving}
+                placeholder={
+                  ru
+                    ? 'Если пост не поместится в ленте, читатели увидят этот анонс'
+                    : 'Readers will see this excerpt if the full post does not fit in the feed'
+                }
+                onChange={(event) => setPreview(event.target.value)}
+              />
+            </Form.Item>
+          )}
           <div className="post-image-picker">
             <Upload
               multiple
@@ -457,8 +462,8 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
             </Upload>
             <span className="post-field-hint">
               {ru
-                ? 'До 4 файлов PNG или JPG, до 5 МБ и 24 Мп каждый'
-                : 'Up to 4 PNG or JPG files, up to 5 MB and 24 MP each'}
+                ? 'До 4 файлов PNG или JPG, до 5 МБ каждый'
+                : 'Up to 4 PNG or JPG files, up to 5 MB each'}
             </span>
           </div>
           {imageErrors.length > 0 && (

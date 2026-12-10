@@ -136,6 +136,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await expect(editor.locator('blockquote')).not.toContainText('After the quote');
   await expect(editor).toContainText('After the quote');
   await page.getByRole('textbox', { name: 'Post title' }).fill('Reading notes');
+  await page.getByRole('checkbox', { name: 'Add a feed excerpt' }).check();
   await page.getByRole('textbox', { name: 'Feed excerpt' }).fill('Two books worth sharing');
   const upload = page.locator('input[type=file]');
   await upload.setInputFiles({
@@ -185,43 +186,58 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     .join('');
   expect(plainText).toContain('After the quote\n. Original ending');
   expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
+  expect(form.get('preview')).toBe('Two books worth sharing');
   expect(form.get('coverIndex')).toBe('1');
   expect(form.getAll('images').map((file) => file.name)).toEqual(['first.png', 'second.png']);
   await expect(page.getByRole('dialog', { name: 'New post' })).toBeHidden();
 });
 
-test('the feed shows a short post in full and adapts the excerpt to the card width', async ({
-  page,
-}) => {
-  await page.addInitScript(() => localStorage.setItem('language', 'en'));
-  await page.route('**/user/getCurrentUser', (route) => route.fulfill({ status: 401 }));
-  const text = 'A sentence about a book. '.repeat(10).trim();
-  await page.route('**/api/feed/guest*', (route) =>
-    route.fulfill({
-      json: [
-        {
-          type: 'post',
-          id: 'fits',
-          userId: 'reader',
-          userName: 'Reader',
-          title: 'Reading together',
-          createdAt: '2026-12-10',
-          content: JSON.stringify([{ text, quote: false }]),
-          preview: 'A shorter excerpt',
-          imageCount: 0,
-          following: false,
-        },
-      ],
-    }),
-  );
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/feed');
-  await expect(page.getByText(text)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
-  await page.setViewportSize({ width: 320, height: 700 });
-  await expect(page.getByText('A shorter excerpt')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Read more' })).toHaveAttribute('href', '/post/fits');
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.getByText(text)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
-});
+for (const preview of ['A shorter excerpt', null]) {
+  test(`the feed adapts to card width ${preview ? 'with' : 'without'} an author excerpt`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('language', 'en'));
+    await page.route('**/user/getCurrentUser', (route) => route.fulfill({ status: 401 }));
+    const text = 'A sentence about a book. '.repeat(10).trim();
+    await page.route('**/api/feed/guest*', (route) =>
+      route.fulfill({
+        json: [
+          {
+            type: 'post',
+            id: 'fits',
+            userId: 'reader',
+            userName: 'Reader',
+            title: 'Reading together',
+            createdAt: '2026-12-10',
+            content: JSON.stringify([{ text, quote: false }]),
+            preview,
+            imageCount: 0,
+            following: false,
+          },
+        ],
+      }),
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/feed');
+    await expect(page.getByText(text)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 700 });
+    if (preview) {
+      await expect(page.getByText(preview)).toBeVisible();
+    } else {
+      const beginning = page.locator('.post-excerpt');
+      await expect(beginning).toContainText(text);
+      expect(
+        await beginning.evaluate((element) => element.scrollHeight > element.clientHeight),
+      ).toBe(true);
+    }
+
+    await expect(page.getByRole('link', { name: 'Read more' })).toHaveAttribute(
+      'href',
+      '/post/fits',
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.getByText(text)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
+  });
+}
