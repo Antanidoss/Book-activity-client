@@ -22,10 +22,23 @@ export default function ExternalLoginButtons({ link = false, rememberMe, returnT
   useEffect(() => {
     const controller = new AbortController();
     setLoadFailed(false);
-    fetch(`${SERVER_ADDRESS}/user/external`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        const data: unknown = await response.json();
+    const load = async () => {
+      if (link) {
+        const { data } = await instanceAxios.get<unknown>('/user/external/linkable');
+
+        return data;
+      }
+
+      const response = await fetch(`${SERVER_ADDRESS}/user/external`, {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error();
+
+      return response.json() as Promise<unknown>;
+    };
+
+    load()
+      .then((data) => {
         if (!Array.isArray(data)) throw new Error();
         if (!controller.signal.aborted)
           setProviders(data.filter((p) => p === 'Google' || p === 'Yandex'));
@@ -35,7 +48,7 @@ export default function ExternalLoginButtons({ link = false, rememberMe, returnT
       });
 
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, link]);
 
   const start = async (provider: Provider) => {
     setPending(provider);
