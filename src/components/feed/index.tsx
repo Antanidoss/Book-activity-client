@@ -23,7 +23,7 @@ type Item = {
   content: string;
   title?: string;
   preview?: string;
-  coverIndex?: number | null;
+  hasCover?: boolean;
   imageCount?: number;
   createdAt: string;
   bookId?: string;
@@ -39,14 +39,20 @@ type Item = {
 };
 type Key = { type: string; id: string };
 
-function PostText({ content }: { content: string }) {
+function PostText({ content, postId, ru }: { content: string; postId?: string; ru: boolean }) {
   try {
     const parts = JSON.parse(content) as Part[];
 
     const groups: Part[][] = [];
     parts.forEach((part) => {
       const last = groups[groups.length - 1];
-      if (last && !!last[0].heading === !!part.heading && !!last[0].quote === !!part.quote)
+      if (
+        last &&
+        part.imageIndex == null &&
+        last[0].imageIndex == null &&
+        !!last[0].heading === !!part.heading &&
+        !!last[0].quote === !!part.quote
+      )
         last.push(part);
       else groups.push([part]);
     });
@@ -54,6 +60,21 @@ function PostText({ content }: { content: string }) {
     return (
       <div style={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 }}>
         {groups.map((group, index) => {
+          const imageIndex = group[0].imageIndex;
+          if (imageIndex != null) {
+            return postId ? (
+              <img
+                key={index}
+                className="post-illustration"
+                loading="lazy"
+                src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${postId}/images/${imageIndex}`}
+                alt={`${ru ? 'Иллюстрация' : 'Illustration'} ${imageIndex + 1}`}
+              />
+            ) : (
+              <React.Fragment key={index}> </React.Fragment>
+            );
+          }
+
           const text = group.map((p, i) => (
             <span
               key={i}
@@ -116,11 +137,11 @@ function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
 
   return (
     <div className="post-feed-copy">
-      {item.coverIndex != null && (
+      {item.hasCover && (
         <img
           className="post-cover"
           loading="lazy"
-          src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/images/${item.coverIndex}`}
+          src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/cover`}
           alt=""
         />
       )}
@@ -129,14 +150,14 @@ function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
         aria-hidden={showExcerpt || undefined}
       >
         <div ref={body} className="post-measured-body">
-          <PostText content={item.content} />
+          <PostText content={item.content} ru={ru} />
         </div>
       </div>
       {showExcerpt && <p className="post-excerpt">{item.preview}</p>}
       {overflow ? (
         <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>
       ) : (
-        (item.imageCount ?? 0) > 1 && (
+        (item.imageCount ?? 0) > 0 && (
           <Link to={`/post/${item.id}`}>
             {ru ? 'Все изображения' : 'All images'} ({item.imageCount})
           </Link>
@@ -254,24 +275,13 @@ export function FeedCard({
             <article className="post-article">
               <h2>{fullPost ? item.title : <Link to={`/post/${item.id}`}>{item.title}</Link>}</h2>
               {fullPost ? (
-                <>
-                  <PostText content={item.content} />
-                  {Array.from({ length: item.imageCount ?? 0 }, (_, i) => (
-                    <img
-                      key={i}
-                      className="post-illustration"
-                      loading="lazy"
-                      src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/images/${i}`}
-                      alt={`${item.title} — ${ru ? 'иллюстрация' : 'image'} ${i + 1}`}
-                    />
-                  ))}
-                </>
+                <PostText content={item.content} postId={item.id} ru={ru} />
               ) : (
                 <PostInFeed item={item} ru={ru} />
               )}
             </article>
           ) : fullPost ? (
-            <PostText content={item.content} />
+            <PostText content={item.content} postId={item.id} ru={ru} />
           ) : (
             <PostInFeed item={item} ru={ru} />
           )

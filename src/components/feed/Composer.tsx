@@ -8,20 +8,24 @@ import {
   Form,
   Input,
   Modal,
-  Radio,
   Select,
   Space,
   Typography,
   Upload,
 } from 'antd';
+import {
+  type DraftIllustration,
+  illustrationFile,
+  insertIllustrations,
+  readIllustration,
+} from './draftImages';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { useLazyQuery } from '@apollo/client';
 import { GET_BOOKS } from 'query/books';
 import { apiErrorMessage, instanceAxios } from 'api/instanceAxios';
 import { useLanguage } from 'app/language';
 
-export type Part = {
-  text: string;
+export type Part = ({ text: string; imageIndex?: never } | { imageIndex: number; text?: never }) & {
   bold?: boolean;
   italic?: boolean;
   heading?: boolean;
@@ -52,7 +56,6 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const [title, setTitle] = useState('');
   const [showPreview, setShowPreview] = useState(false);
   const [preview, setPreview] = useState('');
-  const [images, setImages] = useState<File[]>([]);
   const [cover, setCover] = useState<File>();
   const [error, setError] = useState('');
   const [bookIds, setBookIds] = useState<string[]>([]);
@@ -60,19 +63,25 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const [bookPickerOpen, setBookPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, { data }] = useLazyQuery(GET_BOOKS);
-  const checkImages = async (files: File[]) => {
+  const checkImages = async (files: File[], forCover: boolean) => {
     if (checking.current || saving) return;
     checking.current = true;
     setCheckingImages(true);
     setImageErrors([]);
-    const accepted: File[] = [];
+    const current = window.getSelection();
+    const insertionPoint =
+      current?.rangeCount && editor.current?.contains(current.anchorNode)
+        ? current.getRangeAt(0).cloneRange()
+        : selection.current?.cloneRange();
+    const attached = editor.current?.querySelectorAll('[data-post-image]').length ?? 0;
+    const accepted: DraftIllustration[] = [];
     const errors: string[] = [];
     try {
       for (const file of files) {
         let reason = '';
         if (!file.size || file.size > 5 * 1024 * 1024) {
           reason = apiErrorMessage({ errorCode: 4008 });
-        } else if (images.length + accepted.length >= 4) {
+        } else if (!forCover && attached + accepted.length >= 20) {
           reason = apiErrorMessage({ errorCode: 4012 });
         } else {
           const form = new FormData();
@@ -94,12 +103,31 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
           }
         }
 
+        if (!reason) {
+          if (forCover) setCover(file);
+          else {
+            try {
+              accepted.push(await readIllustration(file));
+            } catch {
+              reason = ru
+                ? 'Не удалось прочитать файл. Выберите его ещё раз.'
+                : 'Could not read the file. Select it again.';
+            }
+          }
+        }
+
         if (reason) errors.push(file.name + ' — ' + reason);
-        else accepted.push(file);
       }
 
-      setImages((previous) => [...previous, ...accepted]);
-      setCover((previous) => previous ?? accepted[0]);
+      if (accepted.length && editor.current) {
+        selection.current = insertIllustrations(
+          editor.current,
+          insertionPoint ?? null,
+          accepted,
+          ru ? 'Убрать ' : 'Remove ',
+        );
+      }
+
       setImageErrors(errors);
     } finally {
       checking.current = false;
@@ -194,6 +222,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
     if (checking.current || saving) return;
     setSubmitted(true);
     const parts: Part[] = [];
+    const images: File[] = [];
     const visit = (node: Node, bold = false, italic = false, heading = false, quote = false) => {
       if (node.nodeType === Node.TEXT_NODE)
         parts.push({
@@ -204,6 +233,16 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
           ...(quote && { quote }),
         });
       else if (node instanceof HTMLElement) {
+        if (node.hasAttribute('data-post-image')) {
+          const image = node.querySelector('img');
+          if (image) {
+            parts.push({ imageIndex: images.length });
+            images.push(illustrationFile(image));
+          }
+
+          return;
+        }
+
         const b = bold || node.tagName === 'B' || node.tagName === 'STRONG';
         const i = italic || node.tagName === 'I' || node.tagName === 'EM';
         const h = heading || node.tagName === 'H3';
@@ -229,9 +268,9 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
 
     editor.current?.childNodes.forEach((n) => visit(n));
     const content = JSON.stringify(parts);
-    if (!title.trim() || !parts.some((p) => p.text.trim())) {
+    if (!title.trim() || !parts.some((p) => p.text?.trim())) {
       setError(
-        parts.some((p) => p.text.trim())
+        parts.some((p) => p.text?.trim())
           ? ''
           : ru
             ? 'Введите текст поста.'
@@ -257,7 +296,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
     form.append('content', content);
     bookIds.forEach((id) => form.append('bookIds', id));
     images.forEach((image) => form.append('images', image));
-    if (cover) form.append('coverIndex', String(images.indexOf(cover)));
+    if (cover) form.append('cover', cover);
     setError('');
     setSaving(true);
     try {
@@ -276,7 +315,6 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
       setTitle('');
       setPreview('');
       setShowPreview(false);
-      setImages([]);
       setCover(undefined);
       if (editor.current) editor.current.innerHTML = '';
       setBookIds([]);
@@ -303,9 +341,9 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
           setBookPickerOpen(false);
           setOpen(false);
         }}
-        closable={!saving}
-        maskClosable={!saving}
-        keyboard={!saving}
+        closable={!saving && !checkingImages}
+        maskClosable={!saving && !checkingImages}
+        keyboard={!saving && !checkingImages}
         footer={null}
       >
         <Form.Item
@@ -348,6 +386,18 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                   ? selected.getRangeAt(0).cloneRange()
                   : null;
             }}
+            onClick={(event) => {
+              const button = (event.target as HTMLElement).closest('button');
+              const block = button?.closest('[data-post-image]');
+              if (!block || saving || checking.current) return;
+              const range = document.createRange();
+              range.selectNode(block);
+              editor.current?.focus();
+              const selected = window.getSelection();
+              selected?.removeAllRanges();
+              selected?.addRange(range);
+              document.execCommand('delete');
+            }}
             onInput={() => setError('')}
             onDrop={(event) => event.preventDefault()}
             contentEditable={!saving}
@@ -364,7 +414,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
             }}
           />
-          <Space style={{ marginBlock: 8 }}>
+          <Space wrap style={{ marginBlock: 8 }}>
             <Button
               disabled={saving}
               onMouseDown={(e) => e.preventDefault()}
@@ -389,6 +439,20 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
             >
               <i>I</i>
             </Button>
+            <Upload
+              multiple
+              showUploadList={false}
+              disabled={saving || checkingImages}
+              beforeUpload={(file, batch) => {
+                if (file === batch[0]) void checkImages(batch, false);
+
+                return Upload.LIST_IGNORE;
+              }}
+            >
+              <Button icon={<PictureOutlined />} disabled={saving || checkingImages}>
+                {ru ? 'Вставить изображения' : 'Insert images'}
+              </Button>
+            </Upload>
             <Button
               disabled={saving}
               icon={<CommentOutlined aria-hidden="true" />}
@@ -437,33 +501,45 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
           )}
           <div className="post-image-picker">
             <Upload
-              multiple
               showUploadList={false}
-              disabled={saving || checkingImages || images.length >= 4}
-              beforeUpload={(file, batch) => {
-                if (file === batch[0]) void checkImages(batch);
+              disabled={saving || checkingImages}
+              beforeUpload={(file) => {
+                void checkImages([file], true);
 
                 return Upload.LIST_IGNORE;
               }}
             >
-              <Button
-                icon={<PictureOutlined />}
-                loading={checkingImages}
-                disabled={saving || images.length >= 4}
-              >
-                {checkingImages
+              <Button icon={<PictureOutlined />} disabled={saving || checkingImages}>
+                {cover
                   ? ru
-                    ? 'Проверяем изображения…'
-                    : 'Checking images…'
+                    ? 'Заменить обложку анонса'
+                    : 'Replace feed cover'
                   : ru
-                    ? 'Добавить изображения'
-                    : 'Add images'}
+                    ? 'Добавить обложку анонса'
+                    : 'Add feed cover'}
               </Button>
             </Upload>
+            {cover && (
+              <div className="post-cover-preview">
+                <Thumbnail file={cover} />
+                <Button
+                  size="small"
+                  disabled={saving || checkingImages}
+                  onClick={() => setCover(undefined)}
+                >
+                  {ru ? 'Убрать обложку' : 'Remove cover'}
+                </Button>
+              </div>
+            )}
+            {checkingImages && (
+              <Typography.Text role="status">
+                {ru ? 'Проверяем изображения…' : 'Checking images…'}
+              </Typography.Text>
+            )}
             <span className="post-field-hint">
               {ru
-                ? 'До 4 файлов PNG или JPG, до 5 МБ каждый'
-                : 'Up to 4 PNG or JPG files, up to 5 MB each'}
+                ? 'Одна обложка для ленты и до 20 изображений в тексте. PNG или JPG, до 5 МБ каждый.'
+                : 'One feed cover and up to 20 images in the text. PNG or JPG, up to 5 MB each.'}
             </span>
           </div>
           {imageErrors.length > 0 && (
@@ -475,38 +551,6 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                 <div key={i}>{reason}</div>
               ))}
             />
-          )}
-          {images.length > 0 && (
-            <fieldset className="post-cover-picker">
-              <legend>{ru ? 'Обложка для ленты' : 'Feed cover'}</legend>
-              <div className="post-thumbnails">
-                {images.map((file, index) => (
-                  <div key={index} className="post-thumbnail">
-                    <Thumbnail file={file} />
-                    <Radio
-                      name="post-cover"
-                      checked={cover === file}
-                      disabled={saving || checkingImages}
-                      onChange={() => setCover(file)}
-                    >
-                      {file.name}
-                    </Radio>
-                    <Button
-                      size="small"
-                      disabled={saving || checkingImages}
-                      aria-label={(ru ? 'Убрать ' : 'Remove ') + file.name}
-                      onClick={() => {
-                        const rest = images.filter((_, position) => position !== index);
-                        setImages(rest);
-                        if (cover === file) setCover(rest[0]);
-                      }}
-                    >
-                      {ru ? 'Убрать' : 'Remove'}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </fieldset>
           )}
         </section>
         <Space wrap style={{ marginTop: 12 }}>

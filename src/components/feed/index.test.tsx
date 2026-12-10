@@ -453,9 +453,9 @@ it('shows the selected cover and excerpt in the feed and all images on the post 
     following: true,
     title: 'Title',
     preview: 'Introduction',
-    content: '[{"text":"Full text"}]',
+    content: '[{"text":"Full text"},{"imageIndex":0},{"text":"Middle paragraph"},{"imageIndex":1}]',
     imageCount: 2,
-    coverIndex: 1,
+    hasCover: true,
   };
   const card = (fullPost: boolean) => (
     <MemoryRouter>
@@ -468,11 +468,16 @@ it('shows the selected cover and excerpt in the feed and all images on the post 
   expect(screen.queryByRole('link', { name: 'Read more' })).toBeNull();
   expect(screen.getByRole('link', { name: 'All images (2)' }).getAttribute('href')).toBe('/post/p');
   expect(container.querySelector('article img')?.getAttribute('src')).toBe(
-    'https://api.example/api/feed/posts/p/images/1',
+    'https://api.example/api/feed/posts/p/cover',
   );
   rerender(card(true));
   expect(screen.getByText('Full text')).toBeTruthy();
-  expect(container.querySelectorAll('article img')).toHaveLength(2);
+  const images = container.querySelectorAll('article img');
+  expect(Array.from(images, (image) => image.getAttribute('src'))).toEqual([
+    'https://api.example/api/feed/posts/p/images/0',
+    'https://api.example/api/feed/posts/p/images/1',
+  ]);
+  expect(images[0].nextElementSibling?.textContent).toBe('Middle paragraph');
   expect(screen.queryByRole('link', { name: 'Read more' })).toBeNull();
 });
 

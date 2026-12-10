@@ -37,7 +37,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
             avatarDataBase64: pixel,
             title: 'A post',
             preview: 'A short introduction',
-            coverIndex: 1,
+            hasCover: true,
             imageCount: 2,
             content: JSON.stringify([{ text: 'Reading notes. '.repeat(160) }]),
             viewCount: 12,
@@ -62,7 +62,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
       },
     }),
   );
-  await page.route('**/api/feed/posts/post/images/1', (route) =>
+  await page.route('**/api/feed/posts/post/cover', (route) =>
     route.fulfill({ contentType: 'image/png', body: Buffer.from(pixel, 'base64') }),
   );
   await page.route('**/api/feed/views', (route) => route.fulfill({ status: 204 }));
@@ -138,23 +138,61 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await page.getByRole('textbox', { name: 'Post title' }).fill('Reading notes');
   await page.getByRole('checkbox', { name: 'Add a feed excerpt' }).check();
   await page.getByRole('textbox', { name: 'Feed excerpt' }).fill('Two books worth sharing');
-  const upload = page.locator('input[type=file]');
+  const upload = page.locator('input[type=file][multiple]');
   await upload.setInputFiles({
     name: 'too-large.png',
     mimeType: 'image/png',
     buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
   });
   await expect(page.getByRole('alert')).toContainText('5 MB');
+  await editor.evaluate((field) => {
+    field.focus();
+    const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode;
+      if (text.textContent.includes('Original ending')) {
+        getSelection().collapse(text, text.textContent.indexOf(' ending'));
+
+        return;
+      }
+    }
+
+    throw new Error('Expected the original ending in the draft');
+  });
   await upload.setInputFiles(
-    ['wrong.jpg', 'first.png', 'second.png'].map((name) => ({
+    ['wrong.jpg', 'first.png', 'remove.png', 'second.png'].map((name) => ({
       name,
       mimeType: 'image/png',
       buffer: Buffer.from(pixel, 'base64'),
     })),
   );
   await expect(page.getByRole('alert')).toContainText('wrong.jpg — Unsupported format');
-  await expect(page.getByRole('radio', { name: 'wrong.jpg' })).toHaveCount(0);
-  await page.getByRole('radio', { name: 'second.png' }).check();
+  await expect(editor.getByAltText('wrong.jpg')).toHaveCount(0);
+  await expect(editor.getByAltText('first.png')).toBeVisible();
+  await expect(editor.getByAltText('second.png')).toBeVisible();
+  await page.keyboard.type(' here');
+  await expect(editor).toContainText(' here ending');
+  await editor.getByRole('button', { name: 'Remove remove.png' }).click();
+  await expect(editor.getByAltText('remove.png')).toHaveCount(0);
+  await editor.press('Control+z');
+  await expect(editor.getByAltText('remove.png')).toBeVisible();
+  await editor.getByRole('button', { name: 'Remove remove.png' }).click();
+  await expect(editor.getByAltText('remove.png')).toHaveCount(0);
+  await editor.press('Control+End');
+  await upload.setInputFiles({
+    name: 'last.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pixel, 'base64'),
+  });
+  await expect(editor.getByAltText('last.png')).toBeVisible();
+  await page.keyboard.type('Last line');
+  await expect(editor).toContainText('Last line');
+  await page.locator('input[type=file]:not([multiple])').setInputFiles({
+    name: 'cover.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pixel, 'base64'),
+  });
+  await expect(page.getByRole('button', { name: 'Remove cover' })).toBeVisible();
   const books = page.getByRole('combobox', { name: 'Mention books' });
   await books.click();
   await page.locator('.ant-select-item-option').getByText('First book', { exact: true }).click();
@@ -184,11 +222,23 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     .filter((part) => !part.quote)
     .map((part) => part.text)
     .join('');
-  expect(plainText).toContain('After the quote\n. Original ending');
+  expect(plainText).toContain('After the quote\n. Original here ending');
+  expect(parts.map((part) => part.text ?? `[image ${part.imageIndex}]`).join('')).toContain(
+    'Original[image 0][image 1] here ending',
+  );
   expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
   expect(form.get('preview')).toBe('Two books worth sharing');
-  expect(form.get('coverIndex')).toBe('1');
-  expect(form.getAll('images').map((file) => file.name)).toEqual(['first.png', 'second.png']);
+  expect(form.get('cover').name).toBe('cover.png');
+  expect(parts.filter((part) => part.imageIndex !== undefined)).toEqual([
+    { imageIndex: 0 },
+    { imageIndex: 1 },
+    { imageIndex: 2 },
+  ]);
+  expect(form.getAll('images').map((file) => file.name)).toEqual([
+    'first.png',
+    'second.png',
+    'last.png',
+  ]);
   await expect(page.getByRole('dialog', { name: 'New post' })).toBeHidden();
 });
 

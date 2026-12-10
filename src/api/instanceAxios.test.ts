@@ -21,8 +21,7 @@ describe('REST errors', () => {
     expect(apiErrorKey({ errorCode: 4011 })).toBe(
       'The image cannot be read. Export it again as PNG or JPG.',
     );
-    expect(apiErrorKey({ errorCode: 4012 })).toBe('Attach up to four images per post.');
-    expect(apiErrorKey({ errorCode: 4013 })).toBe('Choose a cover from the attached images.');
+    expect(apiErrorKey({ errorCode: 4012 })).toBe('Insert up to 20 images in the post text.');
     expect(apiErrorKey({ errorCode: 4014 })).toBe(
       'Enter a one-line post title of up to 200 characters.',
     );
