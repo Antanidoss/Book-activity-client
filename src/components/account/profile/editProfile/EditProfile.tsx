@@ -72,7 +72,7 @@ const EditProfile: React.FC<{
   const params = new URLSearchParams(window.location.search);
 
   return (
-    <Card className="page-card" style={{ maxWidth: 600 }}>
+    <Card className="page-card" style={{ maxWidth: 600, margin: '0 auto' }}>
       <Typography.Title level={2}>
         {translate(onSignOut ? 'Profile settings' : 'Edit profile')}
       </Typography.Title>
