@@ -36,7 +36,6 @@ const AdministrationMain: React.FC = () => {
       <Card className="page-card">
         <Tabs
           size="large"
-          destroyOnHidden
           items={[
             { key: '1', label: translate('Add Book'), children: <AddBook /> },
             {

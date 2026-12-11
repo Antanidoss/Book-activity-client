@@ -165,6 +165,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
       </div>
 
       <Form
+        name={book ? 'edit-book' : 'add-book'}
         form={form}
         onFinish={handleSubmit}
         layout="vertical"

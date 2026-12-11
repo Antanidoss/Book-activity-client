@@ -37,8 +37,11 @@ test('administrator adds a category and selects it for a new book', async ({ pag
   await expect(category).toHaveValue('');
   await page.getByLabel('Title', { exact: true }).fill('A new book');
   await page.getByLabel('Description', { exact: true }).fill('A description');
-  await page.locator('#authors').click();
-  await page.locator('#authors').fill('Jane', { timeout: 4000 });
+  await page.getByRole('tab', { name: 'Edit Book' }).click();
+  await page.getByRole('tab', { name: 'Add Book' }).click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('A new book');
+  await page.locator('#add-book_authors').click();
+  await page.locator('#add-book_authors').fill('Jane', { timeout: 4000 });
   await page.locator('.ant-select-item-option').getByText('Jane Austen').click({ timeout: 4000 });
   await page.locator('input[type=file]').setInputFiles({
     name: 'cover.png',
