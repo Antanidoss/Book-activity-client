@@ -79,12 +79,8 @@ function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
         </div>
       </div>
       {showExcerpt && <p className="post-excerpt">{item.preview}</p>}
-      {overflow ? (
+      {overflow && (
         <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>
-      ) : (
-        (item.imageCount ?? 0) > 0 && (
-          <Link to={`/post/${item.id}`}>{ru ? 'Все изображения' : 'All images'}</Link>
-        )
       )}
     </div>
   );

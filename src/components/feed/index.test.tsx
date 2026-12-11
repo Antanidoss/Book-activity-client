@@ -593,7 +593,8 @@ it('shows the selected cover and excerpt in the feed and all images on the post 
   expect(screen.getByText('Full text')).toBeTruthy();
   expect(screen.queryByText('Introduction')).toBeNull();
   expect(screen.queryByRole('link', { name: 'Read more' })).toBeNull();
-  expect(screen.getByRole('link', { name: 'All images' }).getAttribute('href')).toBe('/post/p');
+  expect(screen.queryByRole('link', { name: 'All images' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Title' }).getAttribute('href')).toBe('/post/p');
   expect(container.querySelector('article img')?.getAttribute('src')).toBe(
     'https://api.example/api/feed/posts/p/cover',
   );
