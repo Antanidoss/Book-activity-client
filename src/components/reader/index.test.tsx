@@ -25,20 +25,29 @@ vi.mock('./EpubJsViewer', () => ({
   ),
 }));
 vi.mock('./PdfViewer', () => ({
-  default: ({ onPage }: { onPage: (p: number, t: number) => void }) => (
-    <>
-      <div className="reader-viewer-toolbar">
-        <label>
-          <input type="checkbox" /> Scroll through pages
-        </label>
-        <button onClick={() => onPage(1, 10)}>Previous</button>
-        <button onClick={() => onPage(3, 10)}>Next</button>
-      </div>
-      <div className="reader-pdf-pages">Selectable passage</div>
-      <button onClick={() => onPage(5, 10)}>Read page five</button>
-      <button onClick={() => onPage(2, 10)}>Return to page two</button>
-    </>
-  ),
+  default: function MockPdfViewer({ onPage }: { onPage: (p: number, t: number) => void }) {
+    const [scroll, setScroll] = React.useState(false);
+
+    return (
+      <>
+        <div className="reader-viewer-toolbar" data-scroll={scroll}>
+          <label>
+            <input type="checkbox" checked={scroll} onChange={(e) => setScroll(e.target.checked)} />{' '}
+            Scroll through pages
+          </label>
+          <button data-reader-turn="previous" onClick={() => onPage(1, 10)}>
+            Previous
+          </button>
+          <button data-reader-turn="next" onClick={() => onPage(3, 10)}>
+            Next
+          </button>
+        </div>
+        <div className="reader-pdf-pages">Selectable passage</div>
+        <button onClick={() => onPage(5, 10)}>Read page five</button>
+        <button onClick={() => onPage(2, 10)}>Return to page two</button>
+      </>
+    );
+  },
 }));
 import Reader from './index';
 
@@ -240,7 +249,7 @@ test('explains controls once and supports keyboard, wheel and hidden panels', as
   expect(document.querySelector('.reader-panels-hidden')).toBeNull();
 });
 
-test('mobile taps and swipes navigate while the centre toggles controls', async () => {
+test('taps anywhere toggle controls without turning a page, while swipes navigate', async () => {
   open();
   const page = await screen.findByText('Selectable passage');
   const gesture = (from: number, to: number) => {
@@ -249,7 +258,10 @@ test('mobile taps and swipes navigate while the centre toggles controls', async 
   };
 
   gesture(900, 900);
-  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+  expect(document.querySelector('.reader-panels-hidden')).toBeTruthy();
+  gesture(100, 100);
+  expect(document.querySelector('.reader-panels-hidden')).toBeNull();
+  expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
   gesture(700, 100);
   expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
   gesture(512, 512);
@@ -714,7 +726,7 @@ test('shows device-specific reader instructions', async () => {
   localStorage.removeItem('reader-navigation-help');
   open();
   expect(await screen.findByText('Use ← and → or the mouse wheel to turn pages.')).toBeTruthy();
-  expect(screen.queryByText(/On mobile, tap/)).toBeNull();
+  expect(screen.queryByText(/Tap the text to show or hide controls/)).toBeNull();
 });
 
 test('shows mobile instructions on a narrow screen', async () => {
@@ -722,7 +734,7 @@ test('shows mobile instructions on a narrow screen', async () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   try {
     open();
-    expect(await screen.findByText(/On mobile, tap/)).toBeTruthy();
+    expect(await screen.findByText(/Tap the text to show or hide controls/)).toBeTruthy();
     expect(screen.queryByText('Use ← and → or the mouse wheel to turn pages.')).toBeNull();
   } finally {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
@@ -860,7 +872,7 @@ test('keeps the notes icon visible when the mobile label is hidden', async () =>
   const css = postcss.parse(readFileSync('src/components/reader/reader.css', 'utf8'));
   const hiddenSelectors: string[] = [];
   css.walkAtRules('media', (media) => {
-    if (media.params !== '(max-width: 700px)') return;
+    if (!media.params.includes('(max-width: 700px)')) return;
     media.walkRules((rule) => {
       if (
         rule.nodes.some(

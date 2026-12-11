@@ -1,8 +1,10 @@
+import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
 import { Button, Checkbox, Select, Slider, Spin } from 'antd';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import ePub, { type Book, type Rendition, type Location, type NavItem } from 'epubjs';
 import type Section from 'epubjs/types/section';
+import { installChapterTouchSurface } from './chapterTouchSurface';
 import { addLegacyMarkers, protectChapter, validateArchive } from './epubAdapter';
 
 function read(key: string, fallback: string) {
@@ -25,6 +27,12 @@ const blocked = () =>
   '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>' +
   translate('Unable to safely display this chapter.') +
   '</body></html>';
+
+const outline = (items: NavItem[], depth = 0): { value: string; label: string }[] =>
+  items.flatMap((item) => [
+    { value: item.href, label: '　'.repeat(depth) + item.label },
+    ...outline(item.subitems ?? [], depth + 1),
+  ]);
 
 export default function EpubJsViewer({
   data,
@@ -74,6 +82,9 @@ export default function EpubJsViewer({
   });
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
+  useEffect(() => {
+    renditionRef.current?.flow(scroll ? 'scrolled-continuous' : 'paginated');
+  }, [scroll]);
   const fontRef = useRef(font);
   fontRef.current = font;
   const wheel = useRef((event: WheelEvent) => {
@@ -166,7 +177,11 @@ export default function EpubJsViewer({
           contents.document.addEventListener('wheel', wheel.current, { passive: false }),
         );
         rendition.hooks.content.register(
-          (contents: { document: Document; cfiFromRange: (range: Range) => string }) => {
+          (contents: {
+            document: Document;
+            sectionIndex: number;
+            cfiFromRange: (range: Range) => string;
+          }) => {
             documentCallback.current?.(contents.document);
             const select = () => {
               const selection = contents.document.getSelection();
@@ -194,6 +209,20 @@ export default function EpubJsViewer({
               );
             };
 
+            installChapterTouchSurface(
+              contents.document,
+              select,
+              () => clearSelection.current?.(),
+              (href) => {
+                const section = book?.spine.get(contents.sectionIndex);
+                if (!book || !section) return;
+                const target = new URL(href, new URL(section.url, window.location.origin));
+                const path = book.path.relative(target.pathname);
+                if (target.origin === window.location.origin && book.spine.get(path)) {
+                  void rendition?.display(path + target.hash);
+                }
+              },
+            );
             contents.document.addEventListener('pointerdown', () => clearSelection.current?.());
             contents.document.addEventListener('mouseup', select);
             contents.document.addEventListener('keyup', select);
@@ -209,6 +238,7 @@ export default function EpubJsViewer({
           const section = book.spine.get(location.start.href);
           const matching = items.filter((item) => {
             const target = book!.spine.get(item.value);
+
             return target && section && target.index <= section.index;
           });
           const exact = items.find((item) => item.value.split('#')[0] === href);
@@ -287,42 +317,43 @@ export default function EpubJsViewer({
       live = false;
     };
   }, [targetPosition, opened]);
-  const outline = (items: NavItem[], depth = 0): { value: string; label: string }[] =>
-    items.flatMap((item) => [
-      { value: item.href, label: '　'.repeat(depth) + item.label },
-      ...outline(item.subitems ?? [], depth + 1),
-    ]);
 
   return (
     <section className="reader-epub">
-      <div className="reader-viewer-toolbar">
-        <Checkbox
-          checked={scroll}
-          onChange={(event) => {
-            clearTimeout(seekTimer.current);
-            const value = event.target.checked;
-            setScroll(value);
-            write('reader-scroll', String(value));
-            renditionRef.current?.flow(value ? 'scrolled-continuous' : 'paginated');
-          }}
-        >
-          {translate('Scroll through chapters')}
-        </Checkbox>
-        <div className="reader-font-size">
-          <span>{translate('Text size')}</span>
-          <Slider
-            ariaLabelForHandle={translate('Text size')}
-            min={14}
-            max={30}
-            value={font}
-            onChange={(value) => {
-              setFont(value);
-              write('reader-font-size', String(value));
-              renditionRef.current?.themes.fontSize(`${Math.round((value / 18) * 100)}%`);
-            }}
-          />
-        </div>
+      <ReaderToolbar
+        scroll={scroll}
+        settings={
+          <>
+            <Checkbox
+              checked={scroll}
+              onChange={(event) => {
+                clearTimeout(seekTimer.current);
+                const value = event.target.checked;
+                setScroll(value);
+                write('reader-scroll', String(value));
+              }}
+            >
+              {translate('Scroll through chapters')}
+            </Checkbox>
+            <div className="reader-font-size">
+              <span>{translate('Text size')}</span>
+              <Slider
+                ariaLabelForHandle={translate('Text size')}
+                min={14}
+                max={30}
+                value={font}
+                onChange={(value) => {
+                  setFont(value);
+                  write('reader-font-size', String(value));
+                  renditionRef.current?.themes.fontSize(`${Math.round((value / 18) * 100)}%`);
+                }}
+              />
+            </div>
+          </>
+        }
+      >
         <Button
+          data-reader-turn="previous"
           disabled={!opened}
           onClick={() => {
             clearTimeout(seekTimer.current);
@@ -348,6 +379,7 @@ export default function EpubJsViewer({
           />
         )}
         <Button
+          data-reader-turn="next"
           disabled={!opened}
           onClick={() => {
             clearTimeout(seekTimer.current);
@@ -357,20 +389,18 @@ export default function EpubJsViewer({
         >
           {translate('Next')}
         </Button>
-      </div>
-      <p role="status">
-        {status === 'Opening EPUB…' ? (
-          <Spin aria-label={translate('Loading…')} />
-        ) : (
-          translate(status)
-        )}
-      </p>
+      </ReaderToolbar>
+      <ReaderOverlayContent>
+        <div className="reader-status" role="status">
+          {status === 'Opening EPUB…' ? (
+            <Spin aria-label={translate('Loading…')} />
+          ) : (
+            translate(status)
+          )}
+        </div>
+      </ReaderOverlayContent>
       <div className={scroll ? 'reader-epub-view reader-epub-scroll' : 'reader-epub-view'}>
-        <div
-          ref={host}
-          className="reader-epub-pages"
-          style={{ height: 'calc(100vh - 150px)', padding: 0 }}
-        />
+        <div ref={host} className="reader-epub-pages" />
         {scroll && (
           <Slider
             vertical

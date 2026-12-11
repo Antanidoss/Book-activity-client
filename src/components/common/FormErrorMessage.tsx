@@ -15,7 +15,7 @@ export const FormErrorMessage: React.FC<PropsType> = (props) => {
       {props.errorMessage
         ? props.errorMessage
             .split(/(?<=\.),\s*/)
-            .map(translate)
+            .map((message) => translate(message))
             .join(' ')
         : ''}
     </div>

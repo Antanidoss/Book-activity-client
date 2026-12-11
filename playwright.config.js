@@ -10,6 +10,17 @@ export default defineConfig({
       use: { viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true },
     },
     {
+      name: 'webkit-reader',
+      testMatch: '**/reader.pw.js',
+      grep: /paginated reader handles|WebKit keeps EPUB|keeps chapter controls|switching from scrolling/,
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
+    {
       name: 'desktop',
       testIgnore: '**/reader.pw.js',
       use: { viewport: { width: 1280, height: 800 } },

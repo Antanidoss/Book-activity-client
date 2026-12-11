@@ -219,21 +219,25 @@ const Profile: React.FC = () => {
     <div className={styles.page}>
       <div className={styles.hero}>
         <Card className={`page-card ${styles.profileCard}`}>
-          {profile?.avatarDataBase64 ? (
-            <Avatar
-              size={170}
-              className={styles.avatar}
-              src={
-                <Image preview={false} src={`data:image/png;base64,${profile.avatarDataBase64}`} />
-              }
-            />
-          ) : (
-            <Avatar size={170} icon={<UserOutlined />} className={styles.avatar} />
-          )}
+          <div className={styles.avatarRow}>
+            {profile?.avatarDataBase64 ? (
+              <Avatar
+                size={170}
+                className={styles.avatar}
+                src={
+                  <Image
+                    preview={false}
+                    src={`data:image/png;base64,${profile.avatarDataBase64}`}
+                  />
+                }
+              />
+            ) : (
+              <Avatar size={170} icon={<UserOutlined />} className={styles.avatar} />
+            )}
 
-          {currentUser?.id === profile?.id && (
-            <>
+            {currentUser?.id === profile?.id && (
               <Upload
+                className={styles.editAvatar}
                 accept="image/*"
                 showUploadList={false}
                 disabled={editing || avatarLoading}
@@ -251,8 +255,8 @@ const Profile: React.FC = () => {
                   disabled={editing}
                 />
               </Upload>
-            </>
-          )}
+            )}
+          </div>
 
           <div className={styles.nameRow}>
             <Title level={2} style={{ marginBottom: 8 }}>

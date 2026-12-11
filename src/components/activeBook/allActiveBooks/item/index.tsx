@@ -155,7 +155,7 @@ const ActiveBookForList: React.FC<{
 
         {hasFile === true && (
           <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer">
-            <Button>{translate('Open reader')}</Button>
+            <Button>{translate('Read', 'Read (action)')}</Button>
           </Link>
         )}
         {hasFile === false && (

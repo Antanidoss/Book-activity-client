@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import JSZip from 'jszip';
 
-async function book() {
+async function book(repeats = 50) {
   const zip = new JSZip();
   zip.file('mimetype', 'application/epub+zip');
   zip.file(
@@ -10,17 +10,21 @@ async function book() {
   );
   zip.file(
     'OEBPS/book.opf',
-    '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">test</dc:identifier><dc:title>Test</dc:title><dc:language>ru</dc:language></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine><itemref idref="a"/></spine></package>',
+    '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">test</dc:identifier><dc:title>Test</dc:title><dc:language>ru</dc:language></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>',
   );
   zip.file(
     'OEBPS/nav.xhtml',
-    '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol><li><a href="a.xhtml">Chapter</a></li></ol></nav></body></html>',
+    '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol><li><a href="a.xhtml">Chapter</a></li><li><a href="b.xhtml">Second chapter</a></li></ol></nav></body></html>',
   );
   zip.file(
     'OEBPS/a.xhtml',
     '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body><p>' +
-      'Текст книги для проверки отображения на мобильном экране. '.repeat(50) +
+      'Текст книги для проверки отображения на мобильном экране. '.repeat(repeats) +
       '</p></body></html>',
+  );
+  zip.file(
+    'OEBPS/b.xhtml',
+    '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Second</title></head><body><p>Second chapter text</p></body></html>',
   );
 
   return zip.generateAsync({ type: 'nodebuffer' });
@@ -62,43 +66,262 @@ async function fits(locator, width) {
     .toBe(true);
 }
 
+async function openReader(page, format, scroll, options = {}) {
+  const file = format === 'epub' ? await book() : pdf();
+  await page.addInitScript((scroll) => {
+    localStorage.setItem('language', 'ru');
+    localStorage.setItem('reader-navigation-help', 'seen');
+    localStorage.setItem('reader-scroll', String(scroll));
+  }, scroll);
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({
+      json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
+    }),
+  );
+  await page.route('**/api/reader/book/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/notes')) return route.fulfill({ json: [] });
+    if (path.endsWith('/position'))
+      return route.fulfill({
+        json: {
+          version: 'v1',
+          fileName: `Очень длинное название книги.${format}`,
+          position: null,
+          positionVersion: 'v1',
+        },
+      });
+    if (path.endsWith('/file'))
+      return route.fulfill({
+        status: 200,
+        contentType: format === 'epub' ? 'application/epub+zip' : 'application/pdf',
+        body: options.file ?? file,
+      });
+
+    return route.abort();
+  });
+  await page.goto('/reader/book');
+}
+
+for (const scroll of [true, false])
+  test(`keeps chapter controls and settings visible after choosing a chapter (scroll: ${scroll})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openReader(page, 'epub', scroll);
+    await expect(page.frameLocator('iframe').first().locator('p')).toBeVisible();
+    await page.touchscreen.tap(195, 400);
+    const header = page.locator('.reader-header');
+    const settings = page.getByRole('button', { name: 'Настройки чтения' });
+    await expect(header).toBeVisible();
+    await page.getByRole('combobox', { name: 'Глава' }).tap();
+    await page.locator('.ant-select-item-option').getByText('Second chapter').tap();
+    await expect(
+      page.frameLocator('iframe').last().locator('p').getByText('Second chapter text'),
+    ).toBeInViewport();
+    await expect(header).toBeInViewport({ ratio: 1 });
+    await expect(settings).toBeInViewport({ ratio: 1 });
+    await settings.tap();
+    await expect(page.getByRole('dialog', { name: 'Настройки чтения' })).toBeVisible();
+  });
+
+test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openReader(page, 'epub', true, { file: await book(200) });
+  const container = page.locator('.epub-container');
+  const progress = page.getByRole('slider', { name: 'Позиция в книге' });
+  await expect(progress).toBeEnabled();
+  await progress.focus();
+  await page.keyboard.press('End');
+  await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Настройки чтения' }).click();
+  await page.getByRole('dialog', { name: 'Настройки чтения' }).getByRole('checkbox').uncheck();
+  await expect(progress).toHaveCount(0);
+  await expect(container.locator('iframe').first()).toBeVisible();
+  await expect.poll(() => container.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      container.evaluate((el) => {
+        const remainder = el.scrollLeft % el.clientWidth;
+
+        return Math.min(remainder, el.clientWidth - remainder);
+      }),
+    )
+    .toBeLessThan(2);
+});
+
+test('keeps the settings gear available on a landscape phone', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openReader(page, 'epub', false);
+  await expect(page.frameLocator('iframe').first().locator('p')).toBeVisible();
+  const header = page.locator('.reader-header');
+  const settings = page.getByRole('button', { name: 'Настройки чтения' });
+  await expect(header).toBeHidden();
+  await expect(settings).toBeVisible();
+  await page.touchscreen.tap(320, 220);
+  await expect(header).toBeVisible();
+  await expect(page.locator('[data-reader-turn=next]')).toHaveCSS('clip-path', 'inset(50%)');
+  await settings.tap();
+  await expect(page.getByRole('dialog').getByRole('checkbox')).toBeVisible();
+});
+
+test('shows the file error and reader navigation when a PDF cannot open', async ({ page }) => {
+  await openReader(page, 'pdf', false, { file: Buffer.from('invalid pdf') });
+  const alert = page.getByRole('alert').filter({ hasText: 'PDF' });
+  await expect(alert).toBeVisible();
+  await expect(page.locator('.reader-header')).toBeVisible();
+  await expect(alert).toBeInViewport();
+  expect(
+    await alert.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+
+      return el.contains(document.elementFromPoint(rect.left + 4, rect.top + rect.height / 2));
+    }),
+  ).toBe(true);
+});
+
+for (const format of ['epub', 'pdf'])
+  test(
+    format + ' paginated reader handles gestures on the visible page',
+    async ({ page, browserName }) => {
+      await openReader(page, format, false);
+      const header = page.locator('.reader-header');
+      const position = async () =>
+        format === 'pdf'
+          ? Number(await page.locator('[data-reader-page]').getAttribute('data-reader-page'))
+          : page.locator('.epub-container').evaluate((el) => el.scrollLeft);
+      await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+      await expect(
+        format === 'pdf'
+          ? page.locator('[data-reader-page] canvas')
+          : page.frameLocator('iframe').first().locator('p'),
+      ).toBeVisible();
+      const { width } = page.viewportSize();
+      const tap = (fraction) => page.touchscreen.tap(Math.round(width * fraction), 390);
+      const start = await position();
+      const surface = page
+        .locator(format === 'pdf' ? '.reader-pdf-pages canvas' : '.reader-epub-pages iframe')
+        .first();
+      const bounds = await surface.boundingBox();
+      const settings = page.getByRole('button', { name: 'Настройки чтения' });
+      await expect(settings).toBeVisible();
+      for (const fraction of [0.9, 0.5, 0.1]) {
+        await tap(fraction);
+        await expect(header).toBeVisible();
+        for (const direction of ['previous', 'next']) {
+          await expect(page.locator('[data-reader-turn=' + direction + ']')).toHaveCSS(
+            'clip-path',
+            'inset(50%)',
+          );
+        }
+
+        expect(await surface.boundingBox()).toEqual(bounds);
+        expect(await position()).toBe(start);
+        await tap(fraction);
+        await expect(header).toBeHidden();
+        expect(await surface.boundingBox()).toEqual(bounds);
+      }
+
+      await settings.tap();
+      const dialog = page.getByRole('dialog', { name: 'Настройки чтения' });
+      await expect(dialog.getByRole('checkbox')).toBeVisible();
+      await expect(
+        format === 'pdf'
+          ? dialog.getByRole('button', { name: 'Увеличить' })
+          : dialog.getByRole('slider'),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Close' }).tap();
+      await expect(dialog).toBeHidden();
+      await expect(header).toBeHidden();
+      const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+      const swipe = async (from, to) => {
+        if (!session) {
+          // Playwright exposes native taps on WebKit but no native swipe API.
+          await page.evaluate(
+            ({ from, to, width }) => {
+              const target = document.elementFromPoint(width * from, 390);
+              for (const [type, fraction] of [
+                ['touchstart', from],
+                ['touchmove', to],
+                ['touchend', to],
+              ]) {
+                const point = { clientX: fraction * width, clientY: 390 };
+                const event = Object.assign(new Event(type, { bubbles: true }), {
+                  touches: type === 'touchend' ? [] : [point],
+                  changedTouches: [point],
+                });
+                target.dispatchEvent(event);
+              }
+            },
+            { from, to, width },
+          );
+
+          return;
+        }
+
+        for (const [type, x] of [
+          ['touchStart', from],
+          ['touchMove', (from + to) / 2],
+          ['touchMove', to],
+          ['touchEnd', null],
+        ]) {
+          await session.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: x === null ? [] : [{ x: width * x, y: 390 }],
+          });
+        }
+      };
+
+      await swipe(0.8, 0.2);
+      await expect.poll(position).toBeGreaterThan(start);
+      await swipe(0.2, 0.8);
+      await expect.poll(position).toBe(start);
+    },
+  );
+
+test('WebKit keeps EPUB word selection available while handling gestures', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'webkit');
+  await openReader(page, 'epub', false);
+  const frame = page.frameLocator('.reader-epub-pages iframe').first();
+  await expect(frame.locator('p')).toBeVisible();
+  const point = await frame.locator('p').evaluate((p) => {
+    const doc = p.ownerDocument;
+    const word = doc.createRange();
+    const text = doc.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode();
+    word.setStart(text, 1);
+    word.setEnd(text, 2);
+    const rect = word.getBoundingClientRect();
+    const offset = doc.defaultView.frameElement.getBoundingClientRect();
+
+    return {
+      clientX: offset.x + rect.x + rect.width / 2,
+      clientY: offset.y + rect.y + rect.height / 2,
+    };
+  });
+  const surface = page.locator('.reader-chapter-touch');
+  await surface.evaluate((target, point) => {
+    target.dispatchEvent(
+      Object.assign(new Event('touchstart', { bubbles: true }), { touches: [point] }),
+    );
+  }, point);
+  await expect(page.locator('.reader-selection')).toBeVisible();
+  await expect
+    .poll(() =>
+      frame.locator('p').evaluate((p) => p.ownerDocument.getSelection().toString().trim()),
+    )
+    .toBe('Текст');
+  await frame.locator('p').evaluate((p) => p.ownerDocument.getSelection().removeAllRanges());
+  await expect(surface).toBeVisible();
+});
+
 for (const format of ['epub', 'pdf'])
   for (const width of [320, 200])
     test(`${format} reader controls fit at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
-      const file = format === 'epub' ? await book() : pdf();
-      await page.addInitScript(() => {
-        localStorage.setItem('language', 'ru');
-        localStorage.setItem('reader-navigation-help', 'seen');
-        localStorage.setItem('reader-scroll', 'true');
-      });
-      await page.route('**/user/getCurrentUser', (route) =>
-        route.fulfill({
-          json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
-        }),
-      );
-      await page.route('**/api/reader/book/**', (route) => {
-        const path = new URL(route.request().url()).pathname;
-        if (path.endsWith('/notes')) return route.fulfill({ json: [] });
-        if (path.endsWith('/position'))
-          return route.fulfill({
-            json: {
-              version: 'v1',
-              fileName: `Очень длинное название книги.${format}`,
-              position: null,
-              positionVersion: 'v1',
-            },
-          });
-        if (path.endsWith('/file'))
-          return route.fulfill({
-            status: 200,
-            contentType: format === 'epub' ? 'application/epub+zip' : 'application/pdf',
-            body: file,
-          });
-
-        return route.abort();
-      });
-      await page.goto('/reader/book');
+      await openReader(page, format, true);
       const content =
         format === 'epub' ? page.locator('.reader-epub-pages') : page.locator('.reader-pdf-pages');
       await expect(
@@ -109,13 +332,15 @@ for (const format of ['epub', 'pdf'])
       await fits(page.locator('.reader-header'), width);
       for (const control of await page
         .locator(
-          '.reader-header a, .reader-header button, .reader-viewer-toolbar button, .reader-viewer-toolbar input, .reader-viewer-toolbar .ant-checkbox-wrapper, .reader-viewer-toolbar .ant-select, .reader-font-size',
+          '.reader-header a:visible, .reader-header button:visible, .reader-settings-button, .reader-viewer-toolbar button:visible, .reader-viewer-toolbar input:visible, .reader-viewer-toolbar .ant-select:visible',
         )
         .all())
         await fits(control, width);
       if (width === 320) {
         if (format === 'epub') {
-          await page.getByRole('combobox', { name: 'Глава' }).click();
+          const contents = page.getByRole('combobox', { name: 'Глава' });
+          await expect(contents).toHaveAttribute('aria-expanded', 'false');
+          await contents.tap();
           await page
             .locator('.ant-select-item-option')
             .getByText('Chapter', { exact: true })
@@ -274,6 +499,7 @@ test('publishes an EPUB selection and reopens its highlighted location', async (
   await page.route('**/bookNote/add', (route) => route.fulfill({ json: { success: true } }));
   await page.goto('/reader/book');
   const frame = page.frameLocator('.reader-epub-pages iframe').first();
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
   await expect(frame.locator('p')).toBeVisible();
   await frame.locator('p').evaluate((p) => {
     const range = p.ownerDocument.createRange();

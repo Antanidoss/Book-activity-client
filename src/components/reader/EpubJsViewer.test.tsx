@@ -155,6 +155,7 @@ test('converts a saved old paragraph to CFI and preserves settings', async () =>
     />,
   );
   await waitFor(() => expect(mocks.display).toHaveBeenCalledWith('epubcfi(/6/2!/4/2)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }));
   fireEvent.click(screen.getByLabelText('Scroll through chapters'));
   expect(mocks.flow).toHaveBeenCalledWith('scrolled-continuous');
 });
@@ -204,6 +205,7 @@ test('control wheel adjusts EPUB text size and prevents browser zoom', async () 
   });
   act(() => window.dispatchEvent(event));
   expect(event.defaultPrevented).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }));
   expect(screen.getByLabelText('Text size').getAttribute('aria-valuenow')).toBe('19');
 });
 
@@ -226,6 +228,7 @@ test('control wheel inside an EPUB chapter changes its text size', async () => {
   const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -1, cancelable: true });
   act(() => chapter.dispatchEvent(event));
   expect(event.defaultPrevented).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }));
   expect(screen.getByLabelText('Text size').getAttribute('aria-valuenow')).toBe('19');
 });
 

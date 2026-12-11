@@ -1,3 +1,4 @@
+import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
 import { Button, Checkbox, Input, Spin } from 'antd';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
@@ -444,8 +445,18 @@ export default function PdfViewer({
       if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView();
     }
   }, [doc, targetPage, onPage]);
-  if (error) return <p role="alert">{translate('Could not open this PDF.')}</p>;
-  if (!doc) return <Spin aria-label={translate('Loading…')} />;
+  if (error || !doc)
+    return (
+      <ReaderOverlayContent>
+        <div className="reader-status" role={error ? 'alert' : 'status'}>
+          {error ? (
+            translate('Could not open this PDF.')
+          ) : (
+            <Spin aria-label={translate('Loading…')} />
+          )}
+        </div>
+      </ReaderOverlayContent>
+    );
   const go = (n: number) => {
     outlineRequest.current++;
     const next = Math.max(1, Math.min(doc.numPages, n));
@@ -492,24 +503,51 @@ export default function PdfViewer({
   return (
     <section ref={reader} className="reader-pdf">
       <style>{textLayerStyles}</style>
-      <div className="reader-viewer-toolbar">
-        <Checkbox
-          checked={scroll}
-          onChange={(e) => {
-            setScroll(e.target.checked);
-            writeSetting('reader-scroll', String(e.target.checked));
-          }}
-        >
-          {translate('Scroll through pages')}
-        </Checkbox>
+      <ReaderToolbar
+        scroll={scroll}
+        settings={
+          <>
+            <Checkbox
+              checked={scroll}
+              onChange={(e) => {
+                setScroll(e.target.checked);
+                writeSetting('reader-scroll', String(e.target.checked));
+              }}
+            >
+              {translate('Scroll through pages')}
+            </Checkbox>
+            <div className="reader-zoom">
+              <Button
+                aria-label={translate('Zoom out')}
+                disabled={scale <= 0.5}
+                onClick={() => updateScale(scale - 0.25)}
+              >
+                −
+              </Button>{' '}
+              <span>{Math.round(scale * 100)}%</span>{' '}
+              <Button
+                aria-label={translate('Zoom in')}
+                disabled={scale >= 3}
+                onClick={() => updateScale(scale + 0.25)}
+              >
+                +
+              </Button>
+            </div>
+          </>
+        }
+      >
         <div>
-          <Button onClick={() => go(page - 1)} disabled={page <= 1}>
+          <Button data-reader-turn="previous" onClick={() => go(page - 1)} disabled={page <= 1}>
             {translate('Previous')}
           </Button>{' '}
           <span>
             {translate('Page')} {page} {translate('of')} {doc.numPages}
           </span>{' '}
-          <Button onClick={() => go(page + 1)} disabled={page >= doc.numPages}>
+          <Button
+            data-reader-turn="next"
+            onClick={() => go(page + 1)}
+            disabled={page >= doc.numPages}
+          >
             {translate('Next')}
           </Button>
         </div>
@@ -555,23 +593,7 @@ export default function PdfViewer({
             </span>
           )}
         </form>
-        <div>
-          <Button
-            aria-label={translate('Zoom out')}
-            disabled={scale <= 0.5}
-            onClick={() => updateScale(scale - 0.25)}
-          >
-            −
-          </Button>{' '}
-          <span>{Math.round(scale * 100)}%</span>{' '}
-          <Button
-            aria-label={translate('Zoom in')}
-            disabled={scale >= 3}
-            onClick={() => updateScale(scale + 0.25)}
-          >
-            +
-          </Button>
-        </div>
+
         {outline.length > 0 && (
           <details>
             <summary>{translate('Contents')}</summary>
@@ -579,7 +601,7 @@ export default function PdfViewer({
             {outlineError && <p role="alert">{translate('Could not open this section.')}</p>}
           </details>
         )}
-      </div>
+      </ReaderToolbar>
       <div className="reader-pdf-pages">
         {scroll ? (
           Array.from({ length: doc.numPages }, (_, i) => (

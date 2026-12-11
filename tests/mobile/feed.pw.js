@@ -199,6 +199,16 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await books.click();
   await page.locator('.ant-select-item-option').getByText('Second book', { exact: true }).click();
   await expect(editor).toContainText('Reading together');
+  await page.getByText('Preview', { exact: true }).click();
+  const draft = page.getByRole('dialog').getByRole('article');
+  await expect(draft.getByRole('heading', { name: 'Reading notes' })).toBeVisible();
+  await expect(draft.locator('blockquote')).toContainText('Second line');
+  await expect(draft.getByRole('img', { name: 'Illustration 1' })).toHaveAttribute(
+    'src',
+    /^data:image/,
+  );
+  await expect(draft.getByText('Second book')).toBeVisible();
+  await page.getByText('Editor', { exact: true }).click();
   const request = page.waitForRequest(
     (req) => req.url().endsWith('/api/feed/posts') && req.method() === 'POST',
   );
@@ -291,3 +301,79 @@ for (const preview of ['A shorter excerpt', null]) {
     await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
   });
 }
+
+test('authors can preview and publish numbered and bulleted lists', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('language', 'en'));
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
+  );
+  let published = null;
+  await page.route('**/api/feed/list', (route) =>
+    route.fulfill({ json: { items: published ? [published] : [], before: null } }),
+  );
+  await page.route('**/api/feed/posts', async (route) => {
+    const req = route.request();
+    const form = await new Response(req.postDataBuffer(), {
+      headers: { 'content-type': req.headers()['content-type'] },
+    }).formData();
+    published = {
+      type: 'post',
+      id: 'post',
+      userId: 'me',
+      userName: 'Reader',
+      title: form.get('title'),
+      content: form.get('content'),
+      createdAt: '2026-12-10',
+      following: true,
+    };
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/feed');
+  await page.getByRole('button', { name: 'Create post' }).click();
+  await page.getByRole('textbox', { name: 'Post title' }).fill('My reading list');
+  const field = page.getByRole('textbox', { name: 'Post text' });
+  await field.click();
+  await page.getByRole('button', { name: 'Numbered list' }).click();
+  await page.keyboard.type('First');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Bold' }).click();
+  await page.keyboard.type('Second');
+  await page.getByRole('button', { name: 'Bold' }).click();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Other books');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Bulleted list' }).click();
+  await page.keyboard.type('Third');
+  await field.evaluate((el) => {
+    const [first, second] = el.querySelectorAll('ol li');
+    const range = document.createRange();
+    range.setStart(first, 0);
+    range.setEnd(second, second.childNodes.length);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  });
+  await page.getByRole('button', { name: 'Quote', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('single list item');
+  await expect(field.locator('ol > li')).toHaveText(['First', 'Second']);
+  await page.getByText('Preview', { exact: true }).click();
+  const preview = page.getByRole('dialog').locator('article');
+  await expect(preview.locator('ol > li')).toHaveText(['First', 'Second']);
+  await expect(preview.getByText('Second', { exact: true })).toHaveCSS('font-weight', '700');
+  await expect(preview.locator('ul > li')).toHaveText(['Third']);
+  await expect(preview.getByText('Other books', { exact: true })).toBeVisible();
+  expect(published).toBeNull();
+  await page.getByText('Editor', { exact: true }).click();
+  await expect(field.locator('ol > li')).toHaveText(['First', 'Second']);
+  await field.press('Control+End');
+  await page.keyboard.type(' book');
+  await page.getByText('Preview', { exact: true }).click();
+  await expect(preview.locator('ul > li')).toHaveText(['Third book']);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  const card = page
+    .locator('article')
+    .filter({ has: page.getByRole('heading', { name: 'My reading list' }) });
+  await expect(card.locator('ol > li')).toHaveText(['First', 'Second']);
+  await expect(card.locator('ul > li')).toHaveText(['Third book']);
+});

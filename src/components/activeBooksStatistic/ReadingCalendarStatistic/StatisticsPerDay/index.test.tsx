@@ -19,6 +19,7 @@ import StatisticsPerDay from './index';
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 const result = (title: string) => ({
   data: { result: [{ bookId: title, bookTitle: title, progress: 10 }] },
@@ -28,6 +29,27 @@ const view = (day: string, show = true, userId = 'user') => (
     <StatisticsPerDay day={day} show={show} userId={userId} onClose={() => {}} />
   </MemoryRouter>
 );
+
+it('shows the selected date when the browser cannot parse dotted date strings', async () => {
+  const nativeDate = Date;
+  vi.stubGlobal(
+    'Date',
+    new Proxy(nativeDate, {
+      construct(target, args) {
+        if (typeof args[0] === 'string' && /^\d{2}\.\d{2}\.\d{4}$/.test(args[0])) {
+          return new nativeDate(NaN);
+        }
+
+        return Reflect.construct(target, args);
+      },
+    }),
+  );
+  mocks.get.mockResolvedValueOnce(result('Book'));
+  render(view('12.01.2026'));
+  await screen.findByText('Book');
+  expect(screen.getByText('Tue, Dec 1, 2026')).toBeTruthy();
+  expect(mocks.get).toHaveBeenCalledWith('12.01.2026', 'user');
+});
 
 it('loads a different day after closing the previous day', async () => {
   mocks.get.mockResolvedValueOnce(result('Monday')).mockResolvedValueOnce(result('Tuesday'));

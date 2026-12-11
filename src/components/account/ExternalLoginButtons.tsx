@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Space } from 'antd';
+import { Button, Space, Tooltip, Typography } from 'antd';
 import { translate } from 'app/language';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
+import googleIcon from './google-sign-in.png';
+import yandexIcon from './yandex-sign-in.svg';
 
 type Provider = 'Google' | 'Yandex';
 
@@ -20,10 +22,23 @@ export default function ExternalLoginButtons({ link = false, rememberMe, returnT
   useEffect(() => {
     const controller = new AbortController();
     setLoadFailed(false);
-    fetch(`${SERVER_ADDRESS}/user/external`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        const data: unknown = await response.json();
+    const load = async () => {
+      if (link) {
+        const { data } = await instanceAxios.get<unknown>('/user/external/linkable');
+
+        return data;
+      }
+
+      const response = await fetch(`${SERVER_ADDRESS}/user/external`, {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error();
+
+      return response.json() as Promise<unknown>;
+    };
+
+    load()
+      .then((data) => {
         if (!Array.isArray(data)) throw new Error();
         if (!controller.signal.aborted)
           setProviders(data.filter((p) => p === 'Google' || p === 'Yandex'));
@@ -33,7 +48,7 @@ export default function ExternalLoginButtons({ link = false, rememberMe, returnT
       });
 
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, link]);
 
   const start = async (provider: Provider) => {
     setPending(provider);
@@ -63,17 +78,37 @@ export default function ExternalLoginButtons({ link = false, rememberMe, returnT
   if (!providers.length) return null;
 
   return (
-    <Space wrap style={{ marginTop: 16 }}>
-      {providers.map((provider) => (
-        <Button
-          key={provider}
-          loading={pending === provider}
-          disabled={!!pending}
-          onClick={() => void start(provider)}
-        >
-          {translate(link ? `Link ${provider}` : `Sign in with ${provider}`)}
-        </Button>
-      ))}
+    <Space direction="vertical" style={{ marginTop: 16 }}>
+      <Typography.Text strong>
+        {translate(link ? 'Link an account' : 'Sign in with')}
+      </Typography.Text>
+      <Space wrap>
+        {providers.map((provider) => {
+          const label = translate(link ? `Link ${provider}` : `Sign in with ${provider}`);
+
+          return (
+            <Tooltip key={provider} title={label} trigger={['hover', 'focus']}>
+              <Button
+                type="text"
+                aria-label={label}
+                style={{ width: 40, height: 40, padding: 0, border: 0 }}
+                icon={
+                  <img
+                    src={provider === 'Google' ? googleIcon : yandexIcon}
+                    alt=""
+                    style={{ display: 'block' }}
+                    width={40}
+                    height={40}
+                  />
+                }
+                loading={pending === provider}
+                disabled={!!pending}
+                onClick={() => void start(provider)}
+              />
+            </Tooltip>
+          );
+        })}
+      </Space>
     </Space>
   );
 }

@@ -46,9 +46,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 export const useLanguage = () => useContext(LanguageContext);
 
-export const translate = (text: string): string =>
+export const translate = (text: string, key = text): string =>
   typeof document !== 'undefined' && document.documentElement.lang === 'ru'
-    ? ((translations as Record<string, string>)[text] ?? text)
+    ? ((translations as Record<string, string>)[key] ?? text)
     : text;
 
 export const translateNotification = (text: string): string => {
