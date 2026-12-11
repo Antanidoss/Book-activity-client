@@ -22,7 +22,7 @@ test('administrator adds a category and selects it for a new book', async ({ pag
 
     return route.fulfill({ json: { id: 'category-id', title: 'Fantasy' } });
   });
-  await page.goto('/administration');
+  await page.goto('/admin/');
   await page.getByText('Add category', { exact: true }).first().click();
   const category = page.getByLabel('New category');
   await expect(category).toBeVisible();
@@ -37,8 +37,11 @@ test('administrator adds a category and selects it for a new book', async ({ pag
   await expect(category).toHaveValue('');
   await page.getByLabel('Title', { exact: true }).fill('A new book');
   await page.getByLabel('Description', { exact: true }).fill('A description');
-  await page.locator('#authors').click();
-  await page.locator('#authors').fill('Jane', { timeout: 4000 });
+  await page.getByRole('tab', { name: 'Edit Book' }).click();
+  await page.getByRole('tab', { name: 'Add Book' }).click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('A new book');
+  await page.locator('#add-book_authors').click();
+  await page.locator('#add-book_authors').fill('Jane', { timeout: 4000 });
   await page.locator('.ant-select-item-option').getByText('Jane Austen').click({ timeout: 4000 });
   await page.locator('input[type=file]').setInputFiles({
     name: 'cover.png',
@@ -57,4 +60,48 @@ test('administrator adds a category and selects it for a new book', async ({ pag
   expect(body).toContain('category-id');
   expect(body).toContain('cover.png');
   await expect(page.getByText('Book added', { exact: true })).toBeVisible();
+});
+
+test('administrator finds and edits a book in the separate app', async ({ page }) => {
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({
+      json: { success: true, result: { id: 'admin', userName: 'Admin', roles: ['Admin'] } },
+    }),
+  );
+  await page.route('**/graphql', (route) => {
+    const query = route.request().postDataJSON().query;
+    const data = query.includes('bookById')
+      ? {
+          bookById: [
+            {
+              id: 'book-id',
+              title: 'Old title',
+              description: 'Description',
+              isbn: '',
+              bookAuthors: [{ author: { id: 'author-id', firstName: 'Jane', surname: 'Austen' } }],
+              bookCategories: [],
+            },
+          ],
+        }
+      : { books: { totalCount: 1, items: [{ id: 'book-id', title: 'Old title' }] } };
+
+    return route.fulfill({ json: { data } });
+  });
+  let update;
+  await page.route('**/book/update', (route) => {
+    update = route.request().postDataJSON();
+
+    return route.fulfill({ status: 200, json: {} });
+  });
+  await page.goto('/admin/');
+  await page.getByRole('tab', { name: 'Edit Book' }).click();
+  await page.getByLabel('Book title').fill('Old title');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('combobox', { name: 'Select a book' }).click();
+  await page.getByTitle('Old title').last().click();
+  const editPanel = page.getByRole('tabpanel', { name: 'Edit Book' });
+  await editPanel.getByLabel('Title', { exact: true }).fill('Updated title');
+  await editPanel.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => update?.title).toBe('Updated title');
+  expect(update.bookId).toBe('book-id');
 });

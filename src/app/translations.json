@@ -468,5 +468,11 @@
   "Save changes": "Сохранить изменения",
   "No reading activity in the selected year yet": "За выбранный год активности чтения пока нет",
   "Profile settings": "Настройки профиля",
-  "Sign out on all devices": "Выйти на всех устройствах"
+  "Sign out on all devices": "Выйти на всех устройствах",
+  "Search by book title to edit a book.": "Найдите книгу по названию, чтобы отредактировать её.",
+  "Book title": "Название книги",
+  "Select a book": "Выберите книгу",
+  "Refine the search to see more results.": "Уточните запрос, чтобы увидеть другие результаты.",
+  "Could not load books. Try again.": "Не удалось загрузить книги. Попробуйте снова.",
+  "Loading...": "Загрузка..."
 }
