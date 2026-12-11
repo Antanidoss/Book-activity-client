@@ -642,7 +642,7 @@ function ReaderForBook({
         </header>
         <div ref={setToolbarHost} />
         <div className="reader-status">
-          <p role="status">
+          <div role="status">
             {!notesOpen &&
               (status === 'Loading…' ? (
                 <Spin aria-label={translate('Loading…')} />
@@ -655,7 +655,7 @@ function ReaderForBook({
             {status === 'Could not load the reader.' && (
               <Button onClick={() => void load()}>{translate('Retry loading')}</Button>
             )}
-          </p>
+          </div>
           {noFile && <p>{translate('Add a book file on the active books page.')}</p>}
           {recovery && (
             <div role="alert">
