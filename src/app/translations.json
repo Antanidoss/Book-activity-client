@@ -472,5 +472,7 @@
   "Search by book title to edit a book.": "Найдите книгу по названию, чтобы отредактировать её.",
   "Book title": "Название книги",
   "Select a book": "Выберите книгу",
-  "Refine the search to see more results.": "Уточните запрос, чтобы увидеть другие результаты."
+  "Refine the search to see more results.": "Уточните запрос, чтобы увидеть другие результаты.",
+  "Could not load books. Try again.": "Не удалось загрузить книги. Попробуйте снова.",
+  "Loading...": "Загрузка..."
 }
