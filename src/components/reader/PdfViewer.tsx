@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input } from 'antd';
+import { Button, Checkbox, Input, Spin } from 'antd';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
@@ -445,7 +445,7 @@ export default function PdfViewer({
     }
   }, [doc, targetPage, onPage]);
   if (error) return <p role="alert">{translate('Could not open this PDF.')}</p>;
-  if (!doc) return <p>{translate('Opening PDF…')}</p>;
+  if (!doc) return <Spin aria-label={translate('Loading…')} />;
   const go = (n: number) => {
     outlineRequest.current++;
     const next = Math.max(1, Math.min(doc.numPages, n));

@@ -1,6 +1,6 @@
 import { translate, useLanguage } from 'app/language';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, Checkbox, Input, Modal, Space } from 'antd';
+import { Button, Card, Checkbox, Input, Modal, Space, Spin, message } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
@@ -101,6 +101,13 @@ function ReaderForBook({
   useLanguage();
   const draftStorage = useMemo(createDraftStorage, []);
   const [notesOpen, setNotesOpen] = useState(false);
+  const selectionSaving = useRef(false);
+  const [mobile, setMobile] = useState(() => window.innerWidth <= 700);
+  useEffect(() => {
+    const resize = () => setMobile(window.innerWidth <= 700);
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
   const [panelsVisible, setPanelsVisible] = useState(() => window.innerWidth > 700);
   const [help, setHelp] = useState(() => {
     try {
@@ -624,17 +631,21 @@ function ReaderForBook({
               ← →
             </span>
             <h2>{translate('Make reading your own')}</h2>
-            <p>{translate('Use ← and → or the mouse wheel to turn pages.')}</p>
-            <p>
-              {translate(
-                'On mobile, tap the left or right side, or swipe to turn a page. Tap the centre to show the controls.',
-              )}
-            </p>
-            <p>
-              {translate(
-                'On a computer, hide the panels with the checkbox and press Ctrl to bring them back. Ctrl + wheel changes the size.',
-              )}
-            </p>
+            {!mobile && <p>{translate('Use ← and → or the mouse wheel to turn pages.')}</p>}
+            {mobile && (
+              <p>
+                {translate(
+                  'On mobile, tap the left or right side, or swipe to turn a page. Tap the centre to show the controls.',
+                )}
+              </p>
+            )}
+            {!mobile && (
+              <p>
+                {translate(
+                  'On a computer, hide the panels with the checkbox and press Ctrl to bring them back. Ctrl + wheel changes the size.',
+                )}
+              </p>
+            )}
             <Button
               autoFocus
               type="primary"
@@ -655,7 +666,12 @@ function ReaderForBook({
       )}
       <div className="reader-status">
         <p role="status">
-          {!notesOpen && translate(status)}{' '}
+          {!notesOpen &&
+            (status === 'Loading…' ? (
+              <Spin aria-label={translate('Loading…')} />
+            ) : (
+              translate(status)
+            ))}{' '}
           {status.includes('Retry') && (
             <Button onClick={() => void save()}>{translate('Retry')}</Button>
           )}
@@ -765,13 +781,24 @@ function ReaderForBook({
           />
           <div className="reader-selection-menu" hidden={!selectionMenu}>
             <Button
-              onClick={() => {
-                noteDraftVersion.current++;
-                setText((value) =>
-                  value ? value + '\n\n' + (selection?.text ?? '') : (selection?.text ?? ''),
-                );
-                setNotesOpen(true);
-                setSelection(null);
+              onClick={async () => {
+                if (!selection || selectionSaving.current) return;
+                selectionSaving.current = true;
+                try {
+                  await readerApi.addNote(
+                    activeBookId,
+                    selection.text,
+                    state?.version ?? null,
+                    state ? current : null,
+                  );
+                  setSelection(null);
+                  message.success(translate('Book note has been successfully added'), 6);
+                  void refreshNotes().catch(() => {});
+                } catch {
+                  message.error(translate('Failed to add note. Try again'), 6);
+                } finally {
+                  selectionSaving.current = false;
+                }
               }}
             >
               {translate('Add private note')}

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   renditionContent: vi.fn(),
   cfiFromPercentage: vi.fn(),
   highlight: vi.fn(),
+  toc: [] as any[],
 }));
 vi.mock('./epubAdapter', () => ({
   validateArchive: mocks.validate,
@@ -38,7 +39,7 @@ vi.mock('epubjs', () => ({
       percentageFromCfi: () => 0.5,
       cfiFromPercentage: mocks.cfiFromPercentage,
     },
-    navigation: { toc: [] },
+    navigation: { toc: mocks.toc },
     load: vi.fn(),
     renderTo: () => ({
       hooks: { content: { register: mocks.renditionContent } },
@@ -248,4 +249,27 @@ test('dismisses selection when pressing inside an EPUB chapter', async () => {
   mocks.renditionContent.mock.calls[1][0]({ document: chapter });
   act(() => chapter.dispatchEvent(new Event('pointerdown')));
   expect(onSelectionClear).toHaveBeenCalledTimes(1);
+});
+
+test('updates the chapter selector as the reading location changes', async () => {
+  mocks.toc = [
+    { href: 'one.xhtml', label: 'Chapter one', subitems: [] },
+    { href: 'two.xhtml', label: 'Chapter two', subitems: [] },
+  ];
+  mocks.validate.mockResolvedValue(undefined);
+  mocks.generate.mockResolvedValue(undefined);
+  mocks.display.mockResolvedValue(undefined);
+  render(
+    <EpubJsViewer
+      data={new ArrayBuffer(1)}
+      version="file"
+      initialPosition={null}
+      targetPosition={null}
+      onLocation={vi.fn()}
+    />,
+  );
+  await waitFor(() => expect(mocks.report).toHaveBeenCalled());
+  const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
+  act(() => relocated({ start: { cfi: 'epubcfi(/6/4!/4/2)', href: 'two.xhtml' } }));
+  expect(screen.getByText('Chapter two')).toBeTruthy();
 });
