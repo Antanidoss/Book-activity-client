@@ -24,6 +24,7 @@ import { readPostDraft } from './readPostDraft';
 import PostText from './PostText';
 import BookMention from 'components/common/BookMention';
 import { quoteStyle } from 'components/common/quoteStyle';
+import { coverCrop, cropCover } from './coverCrop';
 import { useLazyQuery } from '@apollo/client';
 import { GET_BOOKS } from 'query/books';
 import { apiErrorMessage, instanceAxios } from 'api/instanceAxios';
@@ -37,16 +38,42 @@ type MentionedBook = {
   openLibraryCoverId?: number;
 };
 
-function Thumbnail({ file }: { file: File }) {
+function Thumbnail({ file, x, y, zoom }: { file: File; x: number; y: number; zoom: number }) {
   const [url, setUrl] = useState('');
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const preview = URL.createObjectURL(file);
     setUrl(preview);
+    setSize({ width: 0, height: 0 });
 
     return () => URL.revokeObjectURL(preview);
   }, [file]);
+  const crop = size.width && size.height ? coverCrop(size.width, size.height, x, y, zoom) : null;
 
-  return url ? <img src={url} alt="" className="post-cover" /> : null;
+  return url ? (
+    <div className="post-cover-crop">
+      <img
+        src={url}
+        alt=""
+        onLoad={(event) =>
+          setSize({
+            width: event.currentTarget.naturalWidth,
+            height: event.currentTarget.naturalHeight,
+          })
+        }
+        style={
+          crop
+            ? {
+                width: `${(size.width / crop.width) * 100}%`,
+                height: `${(size.height / crop.height) * 100}%`,
+                left: `${(-crop.x / crop.width) * 100}%`,
+                top: `${(-crop.y / crop.height) * 100}%`,
+              }
+            : undefined
+        }
+      />
+    </div>
+  ) : null;
 }
 
 export default function Composer({ onCreated }: { onCreated: () => void }) {
@@ -62,6 +89,9 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const [showPreview, setShowPreview] = useState(false);
   const [preview, setPreview] = useState('');
   const [cover, setCover] = useState<File>();
+  const [cropX, setCropX] = useState(50);
+  const [cropY, setCropY] = useState(50);
+  const [cropZoom, setCropZoom] = useState(1);
   const [error, setError] = useState('');
   const [books, setBooks] = useState<MentionedBook[]>([]);
   const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
@@ -110,8 +140,12 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         }
 
         if (!reason) {
-          if (forCover) setCover(file);
-          else {
+          if (forCover) {
+            setCover(file);
+            setCropX(50);
+            setCropY(50);
+            setCropZoom(1);
+          } else {
             try {
               accepted.push(await readIllustration(file));
             } catch {
@@ -263,10 +297,23 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
     form.append('content', content);
     books.forEach((book) => form.append('bookIds', book.id));
     images.forEach((image) => form.append('images', image));
-    if (cover) form.append('cover', cover);
     setError('');
     setSaving(true);
     try {
+      if (cover) {
+        try {
+          form.append('cover', await cropCover(cover, cropX, cropY, cropZoom));
+        } catch {
+          setError(
+            ru
+              ? 'Не удалось обработать обложку. Выберите изображение ещё раз.'
+              : 'Could not process the cover. Select the image again.',
+          );
+
+          return;
+        }
+      }
+
       const result = await instanceAxios.post('/api/feed/posts', form, {
         validateStatus: (status) => status === 204 || status === 400 || status === 413,
       });
@@ -559,7 +606,41 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               </Upload>
               {cover && (
                 <div className="post-cover-preview">
-                  <Thumbnail file={cover} />
+                  <Thumbnail file={cover} x={cropX} y={cropY} zoom={cropZoom} />
+                  <label>
+                    {ru ? 'По горизонтали' : 'Horizontal position'}
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={cropX}
+                      disabled={saving || checkingImages}
+                      onChange={(event) => setCropX(Number(event.target.value))}
+                    />
+                  </label>
+                  <label>
+                    {ru ? 'По вертикали' : 'Vertical position'}
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={cropY}
+                      disabled={saving || checkingImages}
+                      onChange={(event) => setCropY(Number(event.target.value))}
+                    />
+                  </label>
+                  <label>
+                    {ru ? 'Масштаб' : 'Zoom'}
+                    <input
+                      type="range"
+                      min="1"
+                      max="3"
+                      step="0.05"
+                      value={cropZoom}
+                      disabled={saving || checkingImages}
+                      onChange={(event) => setCropZoom(Number(event.target.value))}
+                    />
+                  </label>
                   <Button
                     size="small"
                     disabled={saving || checkingImages}
