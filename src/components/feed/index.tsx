@@ -79,9 +79,7 @@ function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
         </div>
       </div>
       {showExcerpt && <p className="post-excerpt">{item.preview}</p>}
-      {overflow && (
-        <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>
-      )}
+      {overflow && <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>}
     </div>
   );
 }
