@@ -702,11 +702,9 @@ test('opens saved notes from the header and closes the panel', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Private notes' })).toBeNull());
 });
 
-test('offers actions for selected PDF text and preserves a private draft', async () => {
+test('saves selected text without opening the notes list', async () => {
   open();
   const passage = await screen.findByText('Selectable passage');
-  const input = screen.getByLabelText('Note text');
-  fireEvent.change(input, { target: { value: 'Existing thought' } });
   const selection = {
     rangeCount: 1,
     toString: () => 'Selected passage',
@@ -716,8 +714,38 @@ test('offers actions for selected PDF text and preserves a private draft', async
   fireEvent.mouseUp(passage);
   fireEvent.click(screen.getByLabelText('Selection actions'));
   fireEvent.click(screen.getByRole('button', { name: 'Add private note' }));
-  expect(input).toHaveProperty('value', 'Existing thought\n\nSelected passage');
+  await waitFor(() =>
+    expect(mocks.addNote).toHaveBeenCalledWith('book-id', 'Selected passage', 'file-v1', 'page:2'),
+  );
+  expect(screen.queryByRole('dialog', { name: 'Private notes' })).toBeNull();
+  expect(await screen.findByText('Book note has been successfully added')).toBeTruthy();
   mock.mockRestore();
+});
+
+test('shows device-specific reader instructions', async () => {
+  localStorage.removeItem('reader-navigation-help');
+  open();
+  expect(await screen.findByText('Use ← and → or the mouse wheel to turn pages.')).toBeTruthy();
+  expect(screen.queryByText(/Tap the text to show or hide controls/)).toBeNull();
+});
+
+test('shows mobile instructions on a narrow screen', async () => {
+  const width = window.innerWidth;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  try {
+    open();
+    expect(await screen.findByText(/Tap the text to show or hide controls/)).toBeTruthy();
+    expect(screen.queryByText('Use ← and → or the mouse wheel to turn pages.')).toBeNull();
+  } finally {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  }
+});
+
+test('shows a spinner without loading text while the reader loads', () => {
+  mocks.state.mockReturnValue(new Promise(() => {}));
+  open();
+  expect(screen.getByRole('status').querySelector('.ant-spin')).toBeTruthy();
+  expect(screen.queryByText('Loading…')).toBeNull();
 });
 
 test('prefills a public quote with selected text', async () => {

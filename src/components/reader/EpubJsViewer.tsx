@@ -1,5 +1,5 @@
 import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
-import { Button, Checkbox, Select, Slider } from 'antd';
+import { Button, Checkbox, Select, Slider, Spin } from 'antd';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import ePub, { type Book, type Rendition, type Location, type NavItem } from 'epubjs';
@@ -27,6 +27,12 @@ const blocked = () =>
   '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>' +
   translate('Unable to safely display this chapter.') +
   '</body></html>';
+
+const outline = (items: NavItem[], depth = 0): { value: string; label: string }[] =>
+  items.flatMap((item) => [
+    { value: item.href, label: '　'.repeat(depth) + item.label },
+    ...outline(item.subitems ?? [], depth + 1),
+  ]);
 
 export default function EpubJsViewer({
   data,
@@ -66,6 +72,7 @@ export default function EpubJsViewer({
   const [status, setStatus] = useState('Opening EPUB…');
   const [opened, setOpened] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [chapter, setChapter] = useState<string>();
   const [toc, setToc] = useState<NavItem[]>([]);
   const [scroll, setScroll] = useState(() => read('reader-scroll', 'false') === 'true');
   const [font, setFont] = useState(() => {
@@ -226,6 +233,16 @@ export default function EpubJsViewer({
         rendition.themes.fontSize(`${Math.round((fontRef.current / 18) * 100)}%`);
         rendition.on('relocated', (location: Location) => {
           if (!live || !ready.current || !book || !location?.start?.cfi) return;
+          const items = outline(book.navigation?.toc ?? []);
+          const href = location.start.href?.split('#')[0];
+          const section = book.spine.get(location.start.href);
+          const matching = items.filter((item) => {
+            const target = book!.spine.get(item.value);
+
+            return target && section && target.index <= section.index;
+          });
+          const exact = items.find((item) => item.value.split('#')[0] === href);
+          setChapter(matching.at(-1)?.value ?? exact?.value);
           const fraction = location.atEnd
             ? 1
             : book.locations.percentageFromCfi(location.start.cfi);
@@ -300,11 +317,6 @@ export default function EpubJsViewer({
       live = false;
     };
   }, [targetPosition, opened]);
-  const outline = (items: NavItem[], depth = 0): { value: string; label: string }[] =>
-    items.flatMap((item) => [
-      { value: item.href, label: '　'.repeat(depth) + item.label },
-      ...outline(item.subitems ?? [], depth + 1),
-    ]);
 
   return (
     <section className="reader-epub">
@@ -355,7 +367,7 @@ export default function EpubJsViewer({
           <Select
             aria-label={translate('Chapter')}
             placeholder={translate('Contents')}
-            value={undefined}
+            value={chapter}
             options={outline(toc)}
             onChange={(href) => {
               if (bookRef.current?.spine.get(href)) {
@@ -380,7 +392,11 @@ export default function EpubJsViewer({
       </ReaderToolbar>
       <ReaderOverlayContent>
         <div className="reader-status" role="status">
-          {translate(status)}
+          {status === 'Opening EPUB…' ? (
+            <Spin aria-label={translate('Loading…')} />
+          ) : (
+            translate(status)
+          )}
         </div>
       </ReaderOverlayContent>
       <div className={scroll ? 'reader-epub-view reader-epub-scroll' : 'reader-epub-view'}>

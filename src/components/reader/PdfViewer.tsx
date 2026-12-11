@@ -1,5 +1,5 @@
 import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
-import { Button, Checkbox, Input } from 'antd';
+import { Button, Checkbox, Input, Spin } from 'antd';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
@@ -449,7 +449,11 @@ export default function PdfViewer({
     return (
       <ReaderOverlayContent>
         <div className="reader-status" role={error ? 'alert' : 'status'}>
-          {translate(error ? 'Could not open this PDF.' : 'Opening PDF…')}
+          {error ? (
+            translate('Could not open this PDF.')
+          ) : (
+            <Spin aria-label={translate('Loading…')} />
+          )}
         </div>
       </ReaderOverlayContent>
     );

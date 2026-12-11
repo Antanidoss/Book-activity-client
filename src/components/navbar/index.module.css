@@ -109,3 +109,7 @@
   outline: 2px solid white;
   outline-offset: 3px;
 }
+
+.menu :global(.anticon-setting) {
+  font-size: 14px;
+}
