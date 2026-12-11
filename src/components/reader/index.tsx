@@ -619,15 +619,17 @@ function ReaderForBook({
     <main className={panelsVisible ? 'reader-page' : 'reader-page reader-panels-hidden'}>
       <div className="reader-overlay">
         <header className="reader-header">
-          <Link to="/activeBooks">{translate('← Active books')}</Link>
-          <Checkbox
-            className="reader-hide-panels"
-            checked={!panelsVisible}
-            onChange={(event) => setPanelsVisible(!event.target.checked)}
-          >
-            {translate('Hide panels (Ctrl to show)')}
-          </Checkbox>
-          <strong className="reader-filename">{state?.fileName ?? translate('Reader')}</strong>
+          <div className="reader-header-left">
+            <Link to="/activeBooks">{translate('← Active books')}</Link>
+            <Checkbox
+              className="reader-hide-panels"
+              checked={!panelsVisible}
+              onChange={(event) => setPanelsVisible(!event.target.checked)}
+            >
+              {translate('Hide panels (Ctrl to show)')}
+            </Checkbox>
+            <strong className="reader-filename">{state?.fileName ?? translate('Reader')}</strong>
+          </div>
           {(state || noFile) && (
             <Button
               className="reader-open-notes"
@@ -640,7 +642,7 @@ function ReaderForBook({
             </Button>
           )}
         </header>
-        <div ref={setToolbarHost} />
+        <div className="reader-toolbar-host" ref={setToolbarHost} />
         <div className="reader-status">
           <div role="status">
             {!notesOpen &&
