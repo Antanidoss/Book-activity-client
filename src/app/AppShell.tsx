@@ -17,7 +17,7 @@ import {
 import { userApi } from 'api';
 import { appRoutes } from './routes';
 import styles from './AppShell.module.css';
-import { ROUT_PAGE_NAME } from 'common';
+import { ROLE_NAME, ROUT_PAGE_NAME } from 'common';
 import { apolloClient } from 'query/apolloClient';
 import {
   advanceSessionGeneration,
@@ -35,6 +35,7 @@ export const AppShell: React.FC = () => {
   const ru = language === 'ru';
   const initialized = useAppSelector(commonSelectors.initialized);
   const authenticated = useAppSelector(userSelectors.isAuthenticated);
+  const currentUser = useAppSelector(userSelectors.curUser);
   const location = useLocation();
   const dispatch = useAppDispatch();
   const screens = Grid.useBreakpoint();
@@ -120,6 +121,21 @@ export const AppShell: React.FC = () => {
 
   if (!initialized) {
     return <CustomSpin loading />;
+  }
+
+  if (currentUser?.roles?.includes(ROLE_NAME.ADMIN)) {
+    return (
+      <main role="alert" style={{ padding: 32 }}>
+        <p>
+          {ru
+            ? 'Учётная запись администратора может использовать только админку.'
+            : 'An administrator account can only use the administration app.'}
+        </p>
+        <button onClick={() => void userApi.logout().then(() => dispatch(clearCurrentUser()))}>
+          {ru ? 'Выйти' : 'Sign out'}
+        </button>
+      </main>
+    );
   }
 
   const routeContent = (

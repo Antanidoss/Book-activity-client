@@ -18,6 +18,15 @@ Frontend for a social reading app where users can browse books, track active rea
 3. Start the app with `npm run start`
 4. Build production assets with `npm run build`
 
+The separate administrator app uses the same dependencies and API: start it with
+`npm run start:admin` and open `http://localhost:3001/admin/`; build it with
+`npm run build:admin` and publish `dist-admin`. Configure the server's
+`AdminAddress` to this app's exact origin. On Render, set `VITE_SERVER_ADDRESS`
+to `/api` at build time and rewrite `/api/*` to the existing API before the
+SPA fallback. Both apps share the existing database through that API. Only
+administrators can sign in to the admin app; reader accounts use the main app.
+Admin sign-in uses email and password; OAuth remains available to readers.
+
 ## Notes
 
 - The catalogue uses a compact book shelf: two columns on phones, three on tablets and four to five on wide screens. Covers remain fully visible; titles use up to two lines with the full title available on the link. Each book shows one numeric rating, its rating count, and the existing add/sign-in action or an “In your books” status. Cover and title links open the book details.

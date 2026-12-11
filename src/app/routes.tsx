@@ -6,7 +6,6 @@ const AllBooks = lazy(() => import('components/books/allBooks'));
 const Login = lazy(() => import('components/account/login'));
 const Registration = lazy(() => import('components/account/registration'));
 const AllCurUserActiveBooks = lazy(() => import('components/activeBook/allActiveBooks'));
-const AdministrationMain = lazy(() => import('components/administration'));
 const Profile = lazy(() => import('components/account/profile'));
 const AllUsers = lazy(() => import('components/users/allUsers'));
 const Reader = lazy(() => import('components/reader'));
@@ -24,7 +23,6 @@ export const appRoutes = [
   { path: ROUT_PAGE_NAME.USER_LOGIN, element: <Login /> },
   { path: ROUT_PAGE_NAME.USER_REGISTRATION, element: <Registration /> },
   { path: ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS, element: <AllCurUserActiveBooks /> },
-  { path: ROUT_PAGE_NAME.ADMINISTRATION, element: <AdministrationMain /> },
   { path: ROUT_PAGE_NAME.USER_PROFILE, element: <Profile /> },
   { path: ROUT_PAGE_NAME.USER_SETTINGS, element: <Profile /> },
   {

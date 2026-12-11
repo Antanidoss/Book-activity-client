@@ -56,6 +56,21 @@ afterEach(() => {
   mocks.desktop = true;
 });
 const user = { id: 'reader', userName: 'Reader', roles: [], avatarImage: null };
+
+it('blocks an existing administrator session from the reader application', () => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(setCurrentUser({ ...user, roles: ['Admin'] }));
+  store.dispatch(updateAppInitialized(true));
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/activeBooks']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  expect(screen.getByRole('alert').textContent).toContain('administrator');
+  expect(screen.queryByText('Private activity')).toBeNull();
+});
 const query = gql`
   query CachedPrivate {
     privateNote
