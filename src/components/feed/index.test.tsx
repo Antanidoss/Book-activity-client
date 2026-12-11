@@ -482,6 +482,8 @@ it('shows four profile posts and reveals more in batches', async () => {
     userId: 'u1',
     userName: 'Jane',
     content: `Post text ${i}`,
+    title: `Post title ${i}`,
+    imageCount: 2,
     createdAt: '2026-01-01',
     following: true,
   }));
@@ -492,6 +494,8 @@ it('shows four profile posts and reveals more in batches', async () => {
     </MemoryRouter>,
   );
   expect(await screen.findByText('Post text 3')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'All images' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Post title 0' }).getAttribute('href')).toBe('/post/p0');
   expect(screen.getByText('Posts').parentElement?.style.maxWidth).toBe('760px');
   expect(screen.queryByText('Post text 4')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
