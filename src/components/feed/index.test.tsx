@@ -638,3 +638,47 @@ it.each(['quote', 'review'])('shows the book card below a %s', (type) => {
     screen.getByText('Content').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 });
+import * as cropModule from './coverCrop';
+
+it('publishes the selected cover area', async () => {
+  mocks.post.mockImplementation((url: string) =>
+    Promise.resolve(url === '/api/feed/list' ? { data: { items: [] } } : { status: 204 }),
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:cover'), revokeObjectURL: vi.fn() }),
+  );
+  const cropped = new File(['cropped'], 'cover.jpg', { type: 'image/jpeg' });
+  const crop = vi.spyOn(cropModule, 'cropCover').mockResolvedValue(cropped);
+  const { container } = render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
+  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
+  screen.getByRole('textbox', { name: 'Post text' }).textContent = 'Text';
+  const inputs = container.querySelectorAll('input[type=file]');
+  const file = new File(['original'], 'original.jpg', { type: 'image/jpeg' });
+  fireEvent.change(inputs[1], { target: { files: [file] } });
+  const horizontal = await screen.findByLabelText('Horizontal position');
+  fireEvent.change(horizontal, { target: { value: '80' } });
+  fireEvent.change(screen.getByLabelText('Zoom'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  await waitFor(() =>
+    expect(crop).toHaveBeenCalledWith(expect.objectContaining({ name: 'original.jpg' }), 80, 50, 2),
+  );
+  await waitFor(() =>
+    expect(mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')?.[1].get('cover')).toBe(
+      cropped,
+    ),
+  );
+  crop.mockRestore();
+});
