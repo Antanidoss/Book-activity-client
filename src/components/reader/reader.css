@@ -359,3 +359,11 @@
   inset: 0;
   touch-action: pan-y pinch-zoom;
 }
+
+.reader-settings-button .anticon {
+  font-size: 14px;
+}
+
+.reader-viewer-toolbar .ant-select-selection-item {
+  pointer-events: none;
+}
