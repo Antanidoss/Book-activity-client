@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
-test('reader navigation shares the header row on wide screens without overlapping controls', async ({ page }) => {
+test('reader navigation shares the header row on wide screens without overlapping controls', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.setContent(`
     <style>${readFileSync('src/components/reader/reader.css', 'utf8')}</style>
