@@ -7,7 +7,6 @@ const pages = [
   ['/activeBooks', 'My books'],
   ['/users', 'Meet other readers'],
   ['/book?bookId=00000000-0000-0000-0000-000000000001', 'Book not found.'],
-  ['/administration', 'Administration'],
   ['/profile', 'Reader'],
   ['/settings', 'Profile settings'],
 ];
@@ -20,7 +19,7 @@ for (const [path, heading] of pages) {
           success: true,
           result: ['/login', '/registration'].includes(path)
             ? null
-            : { id: '00000000-0000-0000-0000-000000000001', userName: 'Reader', roles: ['Admin'] },
+            : { id: '00000000-0000-0000-0000-000000000001', userName: 'Reader', roles: [] },
         },
       }),
     );
