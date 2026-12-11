@@ -6,7 +6,13 @@ import stylistic from '@stylistic/eslint-plugin';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
 export default defineConfig([
-  globalIgnores(['dist/**', 'coverage/**', 'playwright-report/**', 'test-results/**']),
+  globalIgnores([
+    'dist/**',
+    'dist-admin/**',
+    'coverage/**',
+    'playwright-report/**',
+    'test-results/**',
+  ]),
   {
     files: ['**/*.{js,ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],

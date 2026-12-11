@@ -1,12 +1,11 @@
 import BookCover from 'components/common/BookCover';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
-import { Button, Card, Modal, Rate, Space, Tag, Typography } from 'antd';
+import { Button, Card, Rate, Space, Tag, Typography } from 'antd';
 import { CheckOutlined, CommentOutlined } from '@ant-design/icons';
 import { instanceAxios } from 'api';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ROUT_PAGE_NAME, ROLE_NAME } from 'common';
-import AddBook from '../../administration/addBook';
+import { ROUT_PAGE_NAME } from 'common';
 import { userSelectors } from 'store';
 import { useLazyQuery } from '@apollo/client';
 import { useQuery as useLinkQuery } from '../../../hoc/useQuery';
@@ -28,7 +27,6 @@ const BookInfo: React.FC = () => {
   const location = useLocation();
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const user = useAppSelector(userSelectors.curUser);
-  const [editing, setEditing] = useState(false);
   const dispatch = useAppDispatch();
   const query = useLinkQuery();
 
@@ -100,29 +98,6 @@ const BookInfo: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      {user?.roles?.includes(ROLE_NAME.ADMIN) && (
-        <div>
-          <Button onClick={() => setEditing(true)}>{translate('Edit book')}</Button>
-        </div>
-      )}
-      {editing && (
-        <Modal
-          title={translate('Edit book')}
-          open={editing}
-          onCancel={() => setEditing(false)}
-          footer={null}
-          destroyOnClose
-          width={900}
-        >
-          <AddBook
-            book={bookInfo}
-            onSaved={() => {
-              setEditing(false);
-              setAttempt((value) => value + 1);
-            }}
-          />
-        </Modal>
-      )}
       <Card className="page-card">
         <Title level={2} style={{ marginTop: 0 }}>
           {bookInfo.title}
