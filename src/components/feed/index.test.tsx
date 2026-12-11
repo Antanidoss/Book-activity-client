@@ -7,13 +7,16 @@ import { MemoryRouter } from 'react-router-dom';
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
   get: vi.fn(),
+  delete: vi.fn(),
+  confirm: vi.fn(),
+  language: 'en',
   user: { id: 'me' } as { id: string } | null,
 }));
 vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: () => mocks.user }));
-vi.mock('app/language', () => ({ useLanguage: () => ({ language: 'en' }) }));
+vi.mock('app/language', () => ({ useLanguage: () => ({ language: mocks.language }) }));
 vi.mock('api/instanceAxios', () => ({
   SERVER_ADDRESS: 'https://api.example',
-  instanceAxios: { post: mocks.post, get: mocks.get, delete: vi.fn() },
+  instanceAxios: { post: mocks.post, get: mocks.get, delete: mocks.delete },
 }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
 vi.mock('antd', async (importOriginal) => {
@@ -33,12 +36,15 @@ vi.mock('antd', async (importOriginal) => {
       </section>
     ),
     Avatar: ({ src, icon }: any) => (src ? <img src={src} alt="avatar" /> : <span>{icon}</span>),
-    Modal: ({ open, title, children }: any) =>
-      open ? (
-        <div role="dialog" aria-label={title}>
-          {children}
-        </div>
-      ) : null,
+    Modal: Object.assign(
+      ({ open, title, children }: any) =>
+        open ? (
+          <div role="dialog" aria-label={title}>
+            {children}
+          </div>
+        ) : null,
+      { confirm: mocks.confirm },
+    ),
     Select: ({ onChange }: any) => (
       <button onClick={() => onChange(['b1', 'b2'])}>Choose books</button>
     ),
@@ -64,6 +70,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   mocks.user = { id: 'me' };
+  mocks.language = 'en';
   vi.clearAllMocks();
 });
 
@@ -261,6 +268,96 @@ it('locks the editor while the post is being saved', async () => {
   expect(screen.queryByRole('dialog', { name: 'New post' })).toBeNull();
 });
 
+it.each([4, 5, 6])('shows at most four of %i books in a post preview', (count) => {
+  const item = {
+    type: 'post',
+    id: 'p1',
+    userId: 'u1',
+    userName: 'Jane',
+    content: 'Text',
+    createdAt: '2026-01-01',
+    following: true,
+    books: Array.from({ length: count }, (_, i) => ({ id: `b${i}`, title: `Book ${i}` })),
+  };
+  const view = render(
+    <MemoryRouter>
+      <FeedCard item={item} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('link', { name: 'Book 3' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Book 4' })).toBeNull();
+  if (count > 4) {
+    expect(
+      screen
+        .getByRole('link', { name: `+ ${count - 4} ${count === 5 ? 'book' : 'books'}` })
+        .getAttribute('href'),
+    ).toBe('/post/p1');
+  } else {
+    expect(screen.queryByText(/^\+ /)).toBeNull();
+  }
+
+  view.rerender(
+    <MemoryRouter>
+      <FeedCard item={item} fullPost />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('link', { name: `Book ${count - 1}` })).toBeTruthy();
+  expect(screen.queryByText(/^\+ /)).toBeNull();
+});
+
+it.each([
+  [5, 'книга'],
+  [6, 'книги'],
+  [9, 'книг'],
+  [25, 'книга'],
+])('uses the correct Russian form for %i mentioned books', (count, word) => {
+  mocks.language = 'ru';
+  const item = {
+    type: 'post',
+    id: 'p1',
+    userId: 'u1',
+    userName: 'Jane',
+    content: 'Text',
+    createdAt: '2026-01-01',
+    following: true,
+    books: Array.from({ length: count }, (_, i) => ({ id: `b${i}`, title: `Book ${i}` })),
+  };
+  render(
+    <MemoryRouter>
+      <FeedCard item={item} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('link', { name: `+ ${count - 4} ${word}` })).toBeTruthy();
+});
+
+it('asks for confirmation before deleting a post', async () => {
+  const item = {
+    type: 'post',
+    id: 'p1',
+    userId: 'me',
+    userName: 'Jane',
+    content: 'Text',
+    createdAt: '2026-01-01',
+    following: true,
+  };
+  const onDeleted = vi.fn();
+  mocks.delete.mockResolvedValue({});
+  render(
+    <MemoryRouter>
+      <FeedCard item={item} currentUserId="me" onDeleted={onDeleted} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  expect(mocks.confirm).toHaveBeenCalledOnce();
+  expect(mocks.delete).not.toHaveBeenCalled();
+  const confirmation = mocks.confirm.mock.calls[0][0];
+  expect(confirmation.title).toBe('Delete post?');
+  expect(confirmation.cancelText).toBe('Cancel');
+  await act(async () => confirmation.onOk());
+  expect(mocks.delete).toHaveBeenCalledWith('/api/feed/posts/p1');
+  expect(onDeleted).toHaveBeenCalledOnce();
+});
+
 it('shows author avatar and clickable book covers below a post and styles quotes', () => {
   const post = {
     type: 'post',
@@ -348,6 +445,35 @@ it('does not reload unseen items when more than 100 views are waiting to be sent
   expect(mocks.post.mock.calls.some((call) => call[0] === '/api/feed/list')).toBe(false);
 });
 import { ProfilePosts } from './index';
+
+it('hides an empty posts section in another reader’s profile', async () => {
+  mocks.get.mockResolvedValue({ data: [] });
+  const { container } = render(
+    <MemoryRouter>
+      <ProfilePosts userId="u1" />
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(mocks.get).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByText('Posts')).toBeNull();
+  expect(container.firstChild).toBeNull();
+});
+
+it('keeps post creation available in an empty own profile', async () => {
+  mocks.get.mockResolvedValue({ data: [] });
+  render(
+    <MemoryRouter>
+      <ProfilePosts userId="me" />
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(mocks.get).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByText('Posts')).toBeNull();
+  const createButton = screen.getByRole('button', { name: 'Create post' });
+  expect(createButton).toBeTruthy();
+  expect(createButton.parentElement?.style.maxWidth).toBe('');
+  expect(createButton.parentElement?.style.margin).toBe('');
+});
 
 it('shows four profile posts and reveals more in batches', async () => {
   const items = Array.from({ length: 9 }, (_, i) => ({
@@ -467,7 +593,7 @@ it('shows the selected cover and excerpt in the feed and all images on the post 
   expect(screen.getByText('Full text')).toBeTruthy();
   expect(screen.queryByText('Introduction')).toBeNull();
   expect(screen.queryByRole('link', { name: 'Read more' })).toBeNull();
-  expect(screen.getByRole('link', { name: 'All images (2)' }).getAttribute('href')).toBe('/post/p');
+  expect(screen.getByRole('link', { name: 'All images' }).getAttribute('href')).toBe('/post/p');
   expect(container.querySelector('article img')?.getAttribute('src')).toBe(
     'https://api.example/api/feed/posts/p/cover',
   );

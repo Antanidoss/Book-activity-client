@@ -36,6 +36,9 @@
   color: #fffdf8;
   white-space: nowrap;
 }
+.reader-header-left {
+  display: contents;
+}
 .reader-filename {
   flex: 1;
   overflow: hidden;
@@ -67,6 +70,44 @@
   padding: 8px 12px;
   color: #fffdf8;
   box-shadow: 0 4px 16px rgba(16, 37, 66, 0.08);
+}
+@media (min-width: 1200px) {
+  .reader-overlay {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .reader-header {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+  .reader-header-left {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 20px;
+  }
+  .reader-filename {
+    min-width: 0;
+  }
+  .reader-open-notes {
+    grid-column: 3;
+    justify-self: end;
+  }
+  .reader-toolbar-host {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    min-width: 0;
+  }
+  .reader-viewer-toolbar {
+    background: transparent;
+    box-shadow: none;
+  }
+  .reader-status {
+    grid-column: 1 / -1;
+  }
 }
 .reader-viewer-toolbar p {
   margin: 0;

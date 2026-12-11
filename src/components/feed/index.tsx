@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Avatar, Button, Card, Space, Typography } from 'antd';
+import { Avatar, Button, Card, Modal, Space, Tag, Typography } from 'antd';
 import { UserOutlined, DownOutlined } from '@ant-design/icons';
 import { Link, useParams } from 'react-router-dom';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
@@ -83,9 +83,7 @@ function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
         <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>
       ) : (
         (item.imageCount ?? 0) > 0 && (
-          <Link to={`/post/${item.id}`}>
-            {ru ? 'Все изображения' : 'All images'} ({item.imageCount})
-          </Link>
+          <Link to={`/post/${item.id}`}>{ru ? 'Все изображения' : 'All images'}</Link>
         )
       )}
     </div>
@@ -154,6 +152,17 @@ export function FeedCard({
         : item.bookId && item.bookTitle
           ? [{ id: item.bookId, title: item.bookTitle, imageDataBase64: undefined }]
           : [];
+  const hiddenBooks = item.type === 'post' && !fullPost ? Math.max(0, books.length - 4) : 0;
+  const plural = new Intl.PluralRules(ru ? 'ru' : 'en').select(hiddenBooks);
+  const bookWord = ru
+    ? plural === 'one'
+      ? 'книга'
+      : plural === 'few'
+        ? 'книги'
+        : 'книг'
+    : plural === 'one'
+      ? 'book'
+      : 'books';
 
   return (
     <div ref={ref}>
@@ -217,7 +226,7 @@ export function FeedCard({
         )}
         {books.length > 0 && (
           <Space direction="vertical" style={{ width: '100%' }}>
-            {books.map((book) => (
+            {books.slice(0, hiddenBooks ? 4 : undefined).map((book) => (
               <BookMention key={book.id} book={book}>
                 {item.type === 'review' && item.bookId === book.id && item.grade != null && (
                   <span>
@@ -226,6 +235,13 @@ export function FeedCard({
                 )}
               </BookMention>
             ))}
+            {hiddenBooks > 0 && (
+              <Link to={`/post/${item.id}`}>
+                <Tag>
+                  + {hiddenBooks} {bookWord}
+                </Tag>
+              </Link>
+            )}
           </Space>
         )}
         {item.type === 'review' && !item.bookId && item.grade != null && (
@@ -238,14 +254,22 @@ export function FeedCard({
           <Button
             danger
             style={{ marginTop: 12 }}
-            onClick={async () => {
-              try {
-                await instanceAxios.delete(`/api/feed/posts/${item.id}`);
-                onDeleted?.();
-              } catch {
-                /* API reports the error. */
-              }
-            }}
+            onClick={() =>
+              Modal.confirm({
+                title: ru ? 'Удалить пост?' : 'Delete post?',
+                okText: ru ? 'Удалить' : 'Delete',
+                cancelText: ru ? 'Отмена' : 'Cancel',
+                okButtonProps: { danger: true },
+                onOk: async () => {
+                  try {
+                    await instanceAxios.delete(`/api/feed/posts/${item.id}`);
+                    onDeleted?.();
+                  } catch {
+                    /* API reports the error. */
+                  }
+                },
+              })
+            }
           >
             {ru ? 'Удалить' : 'Delete'}
           </Button>
@@ -327,12 +351,21 @@ export function ProfilePosts({ userId }: { userId: string }) {
     load();
   }, [load]);
 
+  if (!items.length && current?.id !== userId) return null;
+
   return (
     <Space
       direction="vertical"
-      style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
+      style={{
+        width: '100%',
+        maxWidth: items.length ? 760 : undefined,
+        margin: items.length ? '0 auto' : undefined,
+        display: 'flex',
+      }}
     >
-      <Typography.Title level={4}>{language === 'ru' ? 'Посты' : 'Posts'}</Typography.Title>
+      {items.length > 0 && (
+        <Typography.Title level={4}>{language === 'ru' ? 'Посты' : 'Posts'}</Typography.Title>
+      )}
       {current?.id === userId && <Composer onCreated={() => load()} />}
       {items.slice(0, visible).map((item) => (
         <FeedCard key={item.id} item={item} currentUserId={current?.id} onDeleted={() => load()} />
