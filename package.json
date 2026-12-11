@@ -31,6 +31,8 @@
     "test:mobile": "playwright test",
     "start": "vite",
     "build": "tsc --noEmit && vite build",
+    "start:admin": "vite --config vite.admin.config.ts --open /admin/",
+    "build:admin": "tsc --noEmit && vite build --config vite.admin.config.ts && node -e \"require('fs').renameSync('dist-admin/admin/index.html','dist-admin/index.html')\"",
     "preview": "vite preview",
     "prettier:fix": "prettier . -w",
     "lint": "eslint . --max-warnings 0",

@@ -4,8 +4,7 @@ import React from 'react';
 import AddBook from './addBook';
 import AddAuthor from './addAuthor';
 import AddCategory from './addCategory';
-import { Link } from 'react-router-dom';
-import { ROUT_PAGE_NAME } from 'common';
+import EditBook from './EditBook';
 import { useAppSelector, userSelectors } from 'store';
 import { ROLE_NAME } from 'common';
 
@@ -42,17 +41,7 @@ const AdministrationMain: React.FC = () => {
             {
               key: '2',
               label: translate('Edit Book'),
-              children: (
-                <Paragraph>
-                  {translate('Find a book using the')}{' '}
-                  <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('catalogue filters')}</Link>
-                  {translate(', then open it to edit.')}
-                  <br />
-                  <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>
-                    {translate('Find a book in the library')}
-                  </Link>
-                </Paragraph>
-              ),
+              children: <EditBook />,
             },
             { key: '3', label: translate('Add Author'), children: <AddAuthor /> },
             { key: '4', label: translate('Add Category'), children: <AddCategory /> },

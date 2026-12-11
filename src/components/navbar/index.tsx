@@ -12,7 +12,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import { userSelectors, useAppSelector } from 'store';
-import { ROLE_NAME, ROUT_PAGE_NAME } from 'common';
+import { ROUT_PAGE_NAME } from 'common';
 import styles from './index.module.css';
 import { useLanguage } from 'app/language';
 
@@ -94,14 +94,6 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
       ? getItem(
           ru ? 'Настройки' : 'Settings',
           ROUT_PAGE_NAME.USER_SETTINGS,
-          React.createElement(SettingOutlined),
-          onClickMenuItem,
-        )
-      : null,
-    currentUser?.roles?.includes(ROLE_NAME.ADMIN)
-      ? getItem(
-          ru ? 'Администрирование' : 'Administration',
-          ROUT_PAGE_NAME.ADMINISTRATION,
           React.createElement(SettingOutlined),
           onClickMenuItem,
         )
