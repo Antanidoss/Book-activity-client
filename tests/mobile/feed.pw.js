@@ -192,6 +192,10 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     mimeType: 'image/png',
     buffer: Buffer.from(pixel, 'base64'),
   });
+  await page
+    .getByRole('dialog', { name: 'Choose cover area' })
+    .getByRole('button', { name: 'Apply' })
+    .click();
   await expect(page.getByRole('button', { name: 'Remove cover' })).toBeVisible();
   const books = page.getByRole('combobox', { name: 'Mention books' });
   await books.click();
@@ -238,7 +242,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   );
   expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
   expect(form.get('preview')).toBe('Two books worth sharing');
-  expect(form.get('cover').name).toBe('cover.png');
+  expect(form.get('cover').type).toBe('image/png');
   expect(parts.filter((part) => part.imageIndex !== undefined)).toEqual([
     { imageIndex: 0 },
     { imageIndex: 1 },
