@@ -21,6 +21,7 @@ import FollowUsers from './FollowUsers';
 import FavoriteCategories from './FavoriteCategories';
 import ProfileBooks from './ProfileBooks';
 import styles from './index.module.css';
+import ImageCropModal from 'components/common/ImageCropModal';
 
 const { Paragraph, Title } = Typography;
 
@@ -33,6 +34,11 @@ const Profile: React.FC = () => {
   const currentUser = useAppSelector(userSelectors.curUser);
   const dispatch = useAppDispatch();
   const [avatarLoading, setAvatarLoading] = useState(false);
+  const [avatarCandidate, setAvatarCandidate] = useState<{
+    file: File;
+    userId: string;
+    generation: number;
+  }>();
   const [editing, setEditing] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -217,6 +223,26 @@ const Profile: React.FC = () => {
 
   return (
     <div className={styles.page}>
+      <ImageCropModal
+        file={
+          avatarCandidate &&
+          avatarCandidate.userId === profile?.id &&
+          avatarCandidate.generation === getSessionGeneration()
+            ? avatarCandidate.file
+            : undefined
+        }
+        circle
+        onCancel={() => setAvatarCandidate(undefined)}
+        onConfirm={(file) => {
+          if (
+            avatarCandidate?.generation === getSessionGeneration() &&
+            avatarCandidate.userId === currentUser?.id &&
+            avatarCandidate.userId === profile?.id
+          )
+            void changeAvatar(file);
+          setAvatarCandidate(undefined);
+        }}
+      />
       <div className={styles.hero}>
         <Card className={`page-card ${styles.profileCard}`}>
           <div className={styles.avatarRow}>
@@ -242,7 +268,14 @@ const Profile: React.FC = () => {
                 showUploadList={false}
                 disabled={editing || avatarLoading}
                 beforeUpload={(file) => {
-                  void changeAvatar(file);
+                  if (!file.type.startsWith('image/') || !file.size || file.size > 5 * 1024 * 1024)
+                    message.error(translate('Please select an image up to 5 MB'));
+                  else if (currentUser)
+                    setAvatarCandidate({
+                      file,
+                      userId: currentUser.id,
+                      generation: getSessionGeneration(),
+                    });
 
                   return Upload.LIST_IGNORE;
                 }}

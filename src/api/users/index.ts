@@ -1,4 +1,3 @@
-import type { UploadChangeParam, UploadFile } from 'antd/es/upload';
 import { apiErrorKey, instanceAxios, ResponseType } from '../instanceAxios';
 import { apolloClient } from '../../query/apolloClient';
 import { endSession, getSessionGeneration, notifyOtherTabs, recheckSession } from '../../session';
@@ -45,19 +44,14 @@ export const userApi = {
 
     return false;
   },
-  addUser(
-    userName: string,
-    email: string,
-    password: string,
-    avatarImage: UploadChangeParam<UploadFile> | undefined,
-  ) {
+  addUser(userName: string, email: string, password: string, avatarImage: File | undefined) {
     const formData = new FormData();
     formData.append('name', userName);
     formData.append('email', email);
     formData.append('password', password);
 
     if (avatarImage !== undefined) {
-      formData.append('avatarImage', avatarImage.file.originFileObj as Blob);
+      formData.append('avatarImage', avatarImage);
     }
 
     return instanceAxios

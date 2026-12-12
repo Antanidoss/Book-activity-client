@@ -1,3 +1,12 @@
+vi.mock('components/common/ImageCropModal', () => ({
+  default: ({ file, onConfirm, onCancel }: any) =>
+    file ? (
+      <div>
+        <button onClick={() => onConfirm(file)}>Apply crop</button>
+        <button onClick={onCancel}>Cancel crop</button>
+      </div>
+    ) : null,
+}));
 // @vitest-environment jsdom
 vi.mock('components/common/Quotes', () => ({ default: () => null }));
 import React from 'react';
@@ -245,6 +254,7 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   fireEvent.change(view.container.querySelector('input[type="file"]')!, {
     target: { files: [file] },
   });
+  fireEvent.click(screen.getByText('Apply crop'));
   await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledWith('Jane', 'Bio', file));
   await vi.waitFor(() => expect(mocks.dispatch).toHaveBeenCalled());
 });
@@ -287,6 +297,7 @@ it('does not replace another profile avatar when an earlier upload finishes', as
   fireEvent.change(view.container.querySelector('input[type="file"]')!, {
     target: { files: [new File(['picture'], 'avatar.png', { type: 'image/png' })] },
   });
+  fireEvent.click(screen.getByText('Apply crop'));
   await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled());
   fireEvent.click(screen.getByText('Other profile'));
   await screen.findByText('Other');
@@ -322,6 +333,7 @@ it('does not send avatar data after the session changes during file reading', as
   fireEvent.change(view.container.querySelector('input[type="file"]')!, {
     target: { files: [new File(['picture'], 'avatar.png', { type: 'image/png' })] },
   });
+  fireEvent.click(screen.getByText('Apply crop'));
   advanceSessionGeneration();
   Object.defineProperty(pendingReader, 'result', { value: 'data:image/png;base64,cGljdHVyZQ==' });
   await act(async () => {
@@ -358,6 +370,7 @@ it('does not apply an upload response after the session changes', async () => {
   fireEvent.change(view.container.querySelector('input[type="file"]')!, {
     target: { files: [new File(['picture'], 'avatar.png', { type: 'image/png' })] },
   });
+  fireEvent.click(screen.getByText('Apply crop'));
   await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled());
   advanceSessionGeneration();
   await act(async () => finish({ status: 200 }));
