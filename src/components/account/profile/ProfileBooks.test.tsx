@@ -48,7 +48,7 @@ afterEach(() => {
   cleanup();
   mocks.query.mockReset();
 });
-it('shows reading, read and wanted books and moves to unfinished books', () => {
+it('shows the three book shelves without category navigation', () => {
   mocks.query.mockImplementation((query: string) => ({
     data: query === 'shelves' ? shelves : { activeBooks: shelves.reading },
     loading: false,
@@ -61,11 +61,10 @@ it('shows reading, read and wanted books and moves to unfinished books', () => {
   expect(screen.getByText('Currently reading')).toBeTruthy();
   expect(screen.getByText('Read')).toBeTruthy();
   expect(screen.getByText('Want to read')).toBeTruthy();
-  fireEvent.click(screen.getByLabelText('Next book categories'));
-  expect(screen.queryByText('Currently reading')).toBeNull();
-  expect(screen.getByText('Not finished')).toBeTruthy();
-  fireEvent.click(screen.getAllByText('All books')[2]);
-  const dialog = screen.getByRole('dialog', { name: 'Not finished' });
+  expect(screen.queryByLabelText('Next book categories')).toBeNull();
+  expect(screen.queryByText('Not finished')).toBeNull();
+  fireEvent.click(screen.getAllByText('All books')[0]);
+  const dialog = screen.getByRole('dialog', { name: 'Currently reading' });
   expect(within(dialog).getAllByText('In progress').length).toBeGreaterThan(0);
   expect(within(dialog).queryByText('Complete')).toBeNull();
 });

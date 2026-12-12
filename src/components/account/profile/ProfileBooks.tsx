@@ -2,7 +2,6 @@ import BookCover from 'components/common/BookCover';
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Modal, Pagination, Spin } from 'antd';
-import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { translate } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
@@ -81,7 +80,6 @@ function ShelfList({ userId, kind }: { userId: string; kind: number }) {
 }
 
 export default function ProfileBooks({ userId }: { userId: string }) {
-  const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<number>();
   const { data, loading, error, refetch } = useQuery<Shelves>(GET_PROFILE_SHELVES, {
     variables: { userId },
@@ -99,26 +97,16 @@ export default function ProfileBooks({ userId }: { userId: string }) {
       count: data.finished.totalCount,
     },
     { title: 'Want to read', books: data.wanted.items, count: data.wanted.totalCount },
-    { title: 'Not finished', books: unfinished, count: data.reading.totalCount },
   ];
 
   return (
     <section className={styles.shelves} aria-label={translate('Reading status')}>
-      {offset > 0 && (
-        <Button
-          className={styles.previousShelf}
-          shape="circle"
-          icon={<LeftOutlined />}
-          aria-label={translate('Previous book categories')}
-          onClick={() => setOffset(0)}
-        />
-      )}
       <div className={styles.shelfGrid}>
-        {sections.slice(offset, offset + 3).map((section, index) => (
+        {sections.map((section, index) => (
           <div className={styles.shelf} key={section.title}>
             <div className={styles.shelfHeader}>
               <strong>{translate(section.title)}</strong>
-              <Button type="link" onClick={() => setSelected(offset + index)}>
+              <Button type="link" onClick={() => setSelected(index)}>
                 {translate('All books')}
               </Button>
             </div>
@@ -129,15 +117,6 @@ export default function ProfileBooks({ userId }: { userId: string }) {
           </div>
         ))}
       </div>
-      {offset === 0 && (
-        <Button
-          className={styles.nextShelf}
-          shape="circle"
-          icon={<RightOutlined />}
-          aria-label={translate('Next book categories')}
-          onClick={() => setOffset(1)}
-        />
-      )}
       <Modal
         open={selected !== undefined}
         title={selected === undefined ? '' : translate(sections[selected].title)}
