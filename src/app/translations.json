@@ -190,6 +190,8 @@
   "Access denied": "Доступ запрещён",
   "This page requires an administrator account.": "Эта страница доступна только администратору.",
   "Administration": "Администрирование",
+  "Background job administration": "Администрирование фоновых задач",
+  "Open Hangfire Dashboard": "Открыть панель Hangfire",
   "Manage catalog data from a cleaner workspace for books and authors.": "Управление книгами и авторами каталога.",
   "Add Book": "Добавить книгу",
   "Edit Book": "Редактировать книгу",

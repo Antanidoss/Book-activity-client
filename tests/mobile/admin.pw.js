@@ -1,5 +1,31 @@
 import { test, expect } from '@playwright/test';
 
+test('administrator opens recurring jobs on the configured API from the Russian tab', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('language', 'ru'));
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({
+      json: { success: true, result: { id: 'admin', userName: 'Admin', roles: ['Admin'] } },
+    }),
+  );
+  await page.route('**/graphql', (route) => route.fulfill({ json: { data: {} } }));
+  const sessionRequest = page.waitForRequest('**/user/getCurrentUser');
+  await page.goto('/admin/');
+  const dashboard = (await sessionRequest)
+    .url()
+    .replace(/\/user\/getCurrentUser$/, '/hangfire/recurring');
+  await page.route(dashboard, (route) =>
+    route.fulfill({ contentType: 'text/html', body: 'Hangfire' }),
+  );
+
+  await page.getByRole('tab', { name: 'Администрирование фоновых задач' }).click();
+  const link = page.getByRole('link', { name: 'Открыть панель Hangfire' });
+  await expect(link).toHaveAttribute('href', dashboard);
+  await link.click();
+  await expect(page).toHaveURL(dashboard);
+});
+
 test('administrator adds a category and selects it for a new book', async ({ page }) => {
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({
