@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Button, Drawer, Grid, Layout, Select } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
@@ -41,7 +41,9 @@ export const AppShell: React.FC = () => {
   const screens = Grid.useBreakpoint();
   const [menuOpen, setMenuOpen] = useState(false);
   const [sessionVersion, setSessionVersion] = useState(0);
+  const adminLogoutStarted = useRef(false);
   const isDesktop = Boolean(screens.lg);
+  const isAdmin = currentUser?.roles?.includes(ROLE_NAME.ADMIN) ?? false;
 
   useEffect(() => {
     try {
@@ -119,23 +121,23 @@ export const AppShell: React.FC = () => {
     }
   }, [isDesktop]);
 
-  if (!initialized) {
-    return <CustomSpin loading />;
-  }
+  useEffect(() => {
+    if (!isAdmin) {
+      adminLogoutStarted.current = false;
 
-  if (currentUser?.roles?.includes(ROLE_NAME.ADMIN)) {
-    return (
-      <main role="alert" style={{ padding: 32 }}>
-        <p>
-          {ru
-            ? 'Учётная запись администратора может использовать только админку.'
-            : 'An administrator account can only use the administration app.'}
-        </p>
-        <button onClick={() => void userApi.logout().then(() => dispatch(clearCurrentUser()))}>
-          {ru ? 'Выйти' : 'Sign out'}
-        </button>
-      </main>
-    );
+      return;
+    }
+
+    if (initialized && !adminLogoutStarted.current) {
+      adminLogoutStarted.current = true;
+      void userApi.logout().catch(() => {
+        /* The API interceptor reports failures; keep the session blocked. */
+      });
+    }
+  }, [initialized, isAdmin]);
+
+  if (!initialized || isAdmin) {
+    return <CustomSpin loading />;
   }
 
   const routeContent = (

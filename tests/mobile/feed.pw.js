@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const pixel =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
 
 test('feed opens the post editor and displays book covers and quotes', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('language', 'en'));
@@ -192,6 +192,9 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     mimeType: 'image/png',
     buffer: Buffer.from(pixel, 'base64'),
   });
+  const cropDialog = page.getByRole('dialog', { name: 'Choose cover area' });
+  await cropDialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(cropDialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'Remove cover' })).toBeVisible();
   const books = page.getByRole('combobox', { name: 'Mention books' });
   await books.click();
@@ -238,7 +241,19 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   );
   expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
   expect(form.get('preview')).toBe('Two books worth sharing');
-  expect(form.get('cover').name).toBe('cover.png');
+  const uploadedCover = form.get('cover');
+  expect(uploadedCover.type).toBe('image/png');
+  const coverSize = await page.evaluate(
+    async (bytes) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+      const size = [bitmap.width, bitmap.height];
+      bitmap.close();
+
+      return size;
+    },
+    Array.from(new Uint8Array(await uploadedCover.arrayBuffer())),
+  );
+  expect(coverSize).toEqual([1200, 675]);
   expect(parts.filter((part) => part.imageIndex !== undefined)).toEqual([
     { imageIndex: 0 },
     { imageIndex: 1 },
