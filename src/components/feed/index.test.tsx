@@ -1,8 +1,17 @@
 vi.mock('components/common/ImageCropModal', () => ({
-  default: ({ file, onConfirm, onCancel }: any) =>
+  default: ({ file, free, onConfirm, onCancel }: any) =>
     file ? (
       <div>
-        <button onClick={() => onConfirm(file)}>Apply crop</button>
+        <span>{file.name}</span>
+        <button
+          onClick={() =>
+            onConfirm(
+              free ? new File(['crop'], 'cropped-' + file.name, { type: 'image/png' }) : file,
+            )
+          }
+        >
+          Apply crop
+        </button>
         <button onClick={onCancel}>Cancel crop</button>
       </div>
     ) : null,
@@ -680,5 +689,98 @@ it('publishes the confirmed cover crop', async () => {
     expect(
       mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')?.[1].get('cover'),
     ).toEqual(expect.objectContaining({ name: 'original.jpg' })),
+  );
+});
+
+it('crops selected illustrations in order and skips a cancelled image', async () => {
+  mocks.post.mockImplementation((url: string) =>
+    Promise.resolve(url === '/api/feed/list' ? { data: { items: [] } } : { status: 204 }),
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
+  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
+  const editor = screen.getByRole('textbox', { name: 'Post text' });
+  editor.textContent = 'Text';
+  document.execCommand = vi.fn((command, _ui, value) => {
+    if (command === 'insertHTML') editor.insertAdjacentHTML('beforeend', String(value));
+
+    return true;
+  });
+  const files = [
+    new File(['a'], 'first.png', { type: 'image/png' }),
+    new File(['b'], 'second.png', { type: 'image/png' }),
+  ];
+  const input = document.querySelectorAll('input[type=file]')[0];
+  fireEvent.change(input, { target: { files } });
+  expect(await screen.findByText('first.png')).toBeTruthy();
+  fireEvent.click(screen.getByText('Apply crop'));
+  expect(await screen.findByText('second.png')).toBeTruthy();
+  fireEvent.click(screen.getByText('Cancel crop'));
+  await waitFor(() => expect(editor.querySelectorAll('[data-post-image]')).toHaveLength(1));
+  fireEvent.click(screen.getByText('Publish'));
+  await waitFor(() =>
+    expect(
+      mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')?.[1].getAll('images'),
+    ).toEqual([expect.objectContaining({ name: 'cropped-first.png' })]),
+  );
+});
+
+it('keeps the order of multiple cropped illustrations in the published post', async () => {
+  mocks.post.mockImplementation((url: string) =>
+    Promise.resolve(url === '/api/feed/list' ? { data: { items: [] } } : { status: 204 }),
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
+  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
+  const editor = screen.getByRole('textbox', { name: 'Post text' });
+  editor.textContent = 'Text';
+  document.execCommand = vi.fn((command, _ui, value) => {
+    if (command === 'insertHTML') editor.insertAdjacentHTML('beforeend', String(value));
+
+    return true;
+  });
+  fireEvent.change(document.querySelectorAll('input[type=file]')[0], {
+    target: {
+      files: [
+        new File(['a'], 'one.png', { type: 'image/png' }),
+        new File(['b'], 'two.png', { type: 'image/png' }),
+      ],
+    },
+  });
+  expect(await screen.findByText('one.png')).toBeTruthy();
+  fireEvent.click(screen.getByText('Apply crop'));
+  expect(await screen.findByText('two.png')).toBeTruthy();
+  fireEvent.click(screen.getByText('Apply crop'));
+  await waitFor(() => expect(editor.querySelectorAll('[data-post-image]')).toHaveLength(2));
+  fireEvent.click(screen.getByText('Publish'));
+  await waitFor(() =>
+    expect(
+      mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')?.[1].getAll('images'),
+    ).toEqual([
+      expect.objectContaining({ name: 'cropped-one.png' }),
+      expect.objectContaining({ name: 'cropped-two.png' }),
+    ]),
   );
 });

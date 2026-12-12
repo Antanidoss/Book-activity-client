@@ -88,7 +88,8 @@ it('saves ordered selections of up to four earned badges and retains the draft f
   click('Choose featured badges');
   expect(select(e).disabled).toBe(true);
   expect(dialog().queryByText(locked.title.en)).toBeNull();
-  click(`Remove from profile · ${c.title.en}`);
+  const unpin = dialog().getByRole('button', { name: `Remove from profile · ${c.title.en}` });
+  fireEvent.click(within(unpin).getByText('×'));
   fireEvent.click(select(b));
   fireEvent.click(select(e));
   click('Save');

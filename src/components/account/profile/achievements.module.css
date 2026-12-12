@@ -89,6 +89,33 @@
   margin: 0 0 8px;
 }
 
+.preview .badge {
+  position: relative;
+  display: block;
+  padding: 6px 4px 2px;
+}
+
+.removeMark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid #a2acba;
+  border-radius: 50%;
+  background: white;
+  color: #314868;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.preview .badge:is(:hover, :focus-visible) .removeMark {
+  border-color: currentColor;
+  color: #a12825;
+}
+
 .overflow,
 .filters button {
   border: 1px solid rgba(16, 37, 66, 0.16);

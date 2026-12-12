@@ -14,6 +14,8 @@ export async function cropImage(
   crop: PercentCrop,
   width: number,
   height: number,
+  type: 'image/png' | 'image/jpeg' = 'image/png',
+  fit = false,
 ): Promise<File> {
   if (!crop.width || !crop.height) throw new Error('Empty crop');
   const area = cropPixels(image.naturalWidth, image.naturalHeight, crop);
@@ -22,9 +24,24 @@ export async function cropImage(
   canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas unavailable');
-  context.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, width, height);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob || blob.size > 5 * 1024 * 1024) throw new Error('Image could not be encoded');
-
-  return new File([blob], 'image.png', { type: 'image/png' });
+  while (true) {
+    context.drawImage(
+      image,
+      area.x,
+      area.y,
+      area.width,
+      area.height,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    );
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
+    if (!blob) throw new Error('Image could not be encoded');
+    if (blob.size <= 5 * 1024 * 1024)
+      return new File([blob], type === 'image/png' ? 'image.png' : 'image.jpg', { type });
+    if (!fit || (canvas.width <= 1 && canvas.height <= 1)) throw new Error('Image is too large');
+    canvas.width = Math.max(1, Math.floor(canvas.width * 0.8));
+    canvas.height = Math.max(1, Math.floor(canvas.height * 0.8));
+  }
 }
