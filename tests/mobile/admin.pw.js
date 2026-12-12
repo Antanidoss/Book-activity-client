@@ -105,3 +105,19 @@ test('administrator finds and edits a book in the separate app', async ({ page }
   await expect.poll(() => update?.title).toBe('Updated title');
   expect(update.bookId).toBe('book-id');
 });
+
+test('administrator sign-in card is centered and fits the viewport', async ({ page }) => {
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: false, result: null } }),
+  );
+  await page.goto('/admin/');
+  const card = page
+    .locator('.ant-card')
+    .filter({ has: page.getByRole('heading', { name: 'Administrator sign in' }) });
+  await expect(card).toBeVisible();
+  const box = await card.boundingBox();
+  const width = page.viewportSize().width;
+  expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(width);
+});
