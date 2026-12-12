@@ -99,6 +99,26 @@ it('keeps administrator content blocked when automatic logout fails', async () =
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByText('Private activity')).toBeNull();
 });
+
+it('signs out an administrator returned during session initialization', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  mocks.current.mockResolvedValue({ success: true, result: { ...user, roles: ['Admin'] } });
+  mocks.logout.mockImplementation(async () => {
+    endSession();
+
+    return true;
+  });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/activeBooks']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await vi.waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(store.getState().users.isAuthenticated).toBe(false));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
 const query = gql`
   query CachedPrivate {
     privateNote
