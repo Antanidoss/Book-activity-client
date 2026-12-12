@@ -9,11 +9,13 @@ import './imageCrop.css';
 export default function ImageCropModal({
   file,
   circle,
+  free,
   onCancel,
   onConfirm,
 }: {
   file?: File;
   circle?: boolean;
+  free?: boolean;
   onCancel: () => void;
   onConfirm: (file: File) => void;
 }) {
@@ -38,19 +40,23 @@ export default function ImageCropModal({
 
     return () => URL.revokeObjectURL(next);
   }, [file]);
-  const aspect = circle ? 1 : 16 / 9;
+  const aspect = free ? undefined : circle ? 1 : 16 / 9;
 
   return (
     <Modal
       open={!!file}
       title={
-        circle
+        free
           ? ru
-            ? 'Область аватара'
-            : 'Choose avatar area'
-          : ru
-            ? 'Область обложки'
-            : 'Choose cover area'
+            ? 'Область изображения'
+            : 'Choose image area'
+          : circle
+            ? ru
+              ? 'Область аватара'
+              : 'Choose avatar area'
+            : ru
+              ? 'Область обложки'
+              : 'Choose cover area'
       }
       okText={ru ? 'Применить' : 'Apply'}
       cancelText={ru ? 'Отмена' : 'Cancel'}
@@ -67,7 +73,27 @@ export default function ImageCropModal({
         if (!image.current || !crop || busy) return;
         setBusy(true);
         try {
-          onConfirm(await cropImage(image.current, crop, circle ? 512 : 1200, circle ? 512 : 675));
+          if (free && crop.x === 0 && crop.y === 0 && crop.width === 100 && crop.height === 100) {
+            onConfirm(file!);
+          } else if (free) {
+            const width = (image.current.naturalWidth * crop.width) / 100;
+            const height = (image.current.naturalHeight * crop.height) / 100;
+            const scale = Math.min(1, 4096 / Math.max(width, height));
+            onConfirm(
+              await cropImage(
+                image.current,
+                crop,
+                Math.max(1, Math.round(width * scale)),
+                Math.max(1, Math.round(height * scale)),
+                file?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png',
+                true,
+              ),
+            );
+          } else {
+            onConfirm(
+              await cropImage(image.current, crop, circle ? 512 : 1200, circle ? 512 : 675),
+            );
+          }
         } catch {
           setError(true);
         } finally {
@@ -76,9 +102,13 @@ export default function ImageCropModal({
       }}
     >
       <p>
-        {ru
-          ? 'Переместите рамку и измените её размер, чтобы выбрать область изображения.'
-          : 'Move and resize the frame to choose the image area.'}
+        {free
+          ? ru
+            ? 'Выберите область рамкой или оставьте изображение целиком. Отмена пропустит это изображение.'
+            : 'Select an area or keep the entire image. Cancel skips this image.'
+          : ru
+            ? 'Переместите рамку и измените её размер, чтобы выбрать область изображения.'
+            : 'Move and resize the frame to choose the image area.'}
       </p>
       {url && (
         <ReactCrop
@@ -112,11 +142,18 @@ export default function ImageCropModal({
             onLoad={(event) => {
               const { naturalWidth, naturalHeight } = event.currentTarget;
               setCrop(
-                centerCrop(
-                  makeAspectCrop({ unit: '%', width: 90 }, aspect, naturalWidth, naturalHeight),
-                  naturalWidth,
-                  naturalHeight,
-                ),
+                free
+                  ? { unit: '%', x: 0, y: 0, width: 100, height: 100 }
+                  : centerCrop(
+                      makeAspectCrop(
+                        { unit: '%', width: 90 },
+                        aspect!,
+                        naturalWidth,
+                        naturalHeight,
+                      ),
+                      naturalWidth,
+                      naturalHeight,
+                    ),
               );
             }}
           />
