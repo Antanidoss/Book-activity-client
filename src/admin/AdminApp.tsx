@@ -173,7 +173,7 @@ export default function AdminApp() {
       )}
       {session === 'admin' && (
         <>
-          <Button loading={busy} onClick={() => void logout()}>
+          <Button style={{ marginBottom: 24 }} loading={busy} onClick={() => void logout()}>
             {ru ? 'Выйти' : 'Sign out'}
           </Button>
           <Administration />
