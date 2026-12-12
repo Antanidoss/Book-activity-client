@@ -172,6 +172,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     await imageDialog.getByRole('button', { name: 'Apply', exact: true }).click();
     await currentDialog.waitForElementState('hidden');
   }
+
   await expect(page.getByRole('alert')).toContainText('wrong.jpg — Unsupported format');
   await expect(editor.getByAltText('wrong.jpg')).toHaveCount(0);
   await expect(editor.getByAltText('first.png')).toBeVisible();
