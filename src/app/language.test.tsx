@@ -2,7 +2,20 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { LanguageProvider, useLanguage } from './language';
+import { formatFollowCount, LanguageProvider, useLanguage } from './language';
+
+it.each([
+  [1, '1 подписчик', '1 подписка'],
+  [12, '12 подписчиков', '12 подписок'],
+  [42, '42 подписчика', '42 подписки'],
+  [128, '128 подписчиков', '128 подписок'],
+] as const)(
+  'uses Russian plural forms for %i profile connections',
+  (count, followers, following) => {
+    expect(formatFollowCount(count, 'followers', 'ru')).toBe(followers);
+    expect(formatFollowCount(count, 'following', 'ru')).toBe(following);
+  },
+);
 
 const Choice = () => {
   const { language, setLanguage } = useLanguage();
