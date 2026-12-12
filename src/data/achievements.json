@@ -248,8 +248,8 @@
       "en": "Getting My Bearings"
     },
     "description": {
-      "ru": "Подписаться на 5 читателей.",
-      "en": "Follow 5 readers."
+      "ru": "Подписаться на 5 читателей. Учитываются текущие подписки.",
+      "en": "Follow 5 readers. Only current follows count."
     }
   },
   {
@@ -259,8 +259,8 @@
       "en": "Birds of a Feather"
     },
     "description": {
-      "ru": "Подписаться на 10 читателей.",
-      "en": "Follow 10 readers."
+      "ru": "Подписаться на 10 читателей. Учитываются текущие подписки.",
+      "en": "Follow 10 readers. Only current follows count."
     }
   },
   {
@@ -743,8 +743,8 @@
       "en": "A Daisy for the Author"
     },
     "description": {
-      "ru": "Поставить лайк 5 разным постам.",
-      "en": "Like 5 different posts."
+      "ru": "Поставить лайк 5 разным постам. Учитываются действующие лайки.",
+      "en": "Like 5 different posts. Only active likes count."
     }
   },
   {
@@ -754,8 +754,8 @@
       "en": "Round of Applause"
     },
     "description": {
-      "ru": "Поставить лайк 10 разным постам.",
-      "en": "Like 10 different posts."
+      "ru": "Поставить лайк 10 разным постам. Учитываются действующие лайки.",
+      "en": "Like 10 different posts. Only active likes count."
     }
   },
   {
@@ -765,8 +765,8 @@
       "en": "A Reader’s Bouquet"
     },
     "description": {
-      "ru": "Поставить лайк 25 разным постам.",
-      "en": "Like 25 different posts."
+      "ru": "Поставить лайк 25 разным постам. Учитываются действующие лайки.",
+      "en": "Like 25 different posts. Only active likes count."
     }
   },
   {
@@ -776,8 +776,8 @@
       "en": "Fanfare"
     },
     "description": {
-      "ru": "Поставить лайк 50 разным постам.",
-      "en": "Like 50 different posts."
+      "ru": "Поставить лайк 50 разным постам. Учитываются действующие лайки.",
+      "en": "Like 50 different posts. Only active likes count."
     }
   },
   {
@@ -787,8 +787,8 @@
       "en": "Fireworks"
     },
     "description": {
-      "ru": "Поставить лайк 100 разным постам.",
-      "en": "Like 100 different posts."
+      "ru": "Поставить лайк 100 разным постам. Учитываются действующие лайки.",
+      "en": "Like 100 different posts. Only active likes count."
     }
   },
   {
@@ -809,8 +809,8 @@
       "en": "Critic’s Star"
     },
     "description": {
-      "ru": "Поставить лайк 5 разным отзывам.",
-      "en": "Like 5 different book reviews."
+      "ru": "Поставить лайк 5 разным отзывам. Учитываются действующие лайки.",
+      "en": "Like 5 different book reviews. Only active likes count."
     }
   },
   {
@@ -820,8 +820,8 @@
       "en": "Ribbon of Recognition"
     },
     "description": {
-      "ru": "Поставить лайк 10 разным отзывам.",
-      "en": "Like 10 different book reviews."
+      "ru": "Поставить лайк 10 разным отзывам. Учитываются действующие лайки.",
+      "en": "Like 10 different book reviews. Only active likes count."
     }
   },
   {
@@ -831,8 +831,8 @@
       "en": "The Reviewer’s Cup"
     },
     "description": {
-      "ru": "Поставить лайк 25 разным отзывам.",
-      "en": "Like 25 different book reviews."
+      "ru": "Поставить лайк 25 разным отзывам. Учитываются действующие лайки.",
+      "en": "Like 25 different book reviews. Only active likes count."
     }
   },
   {
@@ -853,8 +853,8 @@
       "en": "Cherry on Top"
     },
     "description": {
-      "ru": "Поставить лайк 5 разным цитатам.",
-      "en": "Like 5 different quotations."
+      "ru": "Поставить лайк 5 разным цитатам. Учитываются действующие лайки.",
+      "en": "Like 5 different quotations. Only active likes count."
     }
   },
   {
@@ -864,8 +864,8 @@
       "en": "Precious Lines"
     },
     "description": {
-      "ru": "Поставить лайк 10 разным цитатам.",
-      "en": "Like 10 different quotations."
+      "ru": "Поставить лайк 10 разным цитатам. Учитываются действующие лайки.",
+      "en": "Like 10 different quotations. Only active likes count."
     }
   },
   {
@@ -886,8 +886,8 @@
       "en": "A Treat for a Friend"
     },
     "description": {
-      "ru": "Поставить лайк 5 разным комментариям.",
-      "en": "Like 5 different comments."
+      "ru": "Поставить лайк 5 разным комментариям. Учитываются действующие лайки.",
+      "en": "Like 5 different comments. Only active likes count."
     }
   },
   {
@@ -897,8 +897,8 @@
       "en": "Lucky Clover"
     },
     "description": {
-      "ru": "Поставить лайк 10 разным комментариям.",
-      "en": "Like 10 different comments."
+      "ru": "Поставить лайк 10 разным комментариям. Учитываются действующие лайки.",
+      "en": "Like 10 different comments. Only active likes count."
     }
   },
   {
