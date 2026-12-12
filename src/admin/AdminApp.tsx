@@ -143,7 +143,7 @@ export default function AdminApp() {
         </Card>
       )}
       {session === 'signedOut' && (
-        <Card style={{ maxWidth: 480 }}>
+        <Card style={{ maxWidth: 480, margin: '0 auto' }}>
           <Typography.Title level={2}>
             {ru ? 'Вход для администратора' : 'Administrator sign in'}
           </Typography.Title>
