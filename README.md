@@ -2,6 +2,8 @@
 
 Frontend for a social reading app where users can browse books, track active reading, write notes, and follow other readers.
 
+Readers can feature up to four achievement badges below their profile's follower counts. In the badge picker, clicking the × on a selected badge removes it from the preview. Save applies the selection and keeps the badge in the reader's collection.
+
 ## Stack
 
 - React 18
