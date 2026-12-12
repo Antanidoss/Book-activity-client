@@ -1,8 +1,26 @@
 import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import achievements from './achievements.json';
 
 describe('achievement catalog', () => {
+  it('ships a distinct WebP illustration for every award', () => {
+    const directory = join(process.cwd(), 'public', 'achievements');
+    const files = readdirSync(directory).sort();
+    const hashes = new Set<string>();
+
+    expect(files).toEqual(achievements.map(({ id }) => `${id}.webp`).sort());
+    for (const file of files) {
+      const image = readFileSync(join(directory, file));
+
+      expect(image.toString('ascii', 8, 12)).toBe('WEBP');
+      hashes.add(createHash('sha256').update(image).digest('hex'));
+    }
+
+    expect(hashes.size).toBe(achievements.length);
+  });
+
   it('matches the server contract for the 100 persistent achievement IDs', () => {
     const ids = achievements.map((entry) => entry.id).sort();
 
