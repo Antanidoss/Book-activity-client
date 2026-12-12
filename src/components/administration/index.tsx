@@ -7,6 +7,7 @@ import AddCategory from './addCategory';
 import EditBook from './EditBook';
 import { useAppSelector, userSelectors } from 'store';
 import { ROLE_NAME } from 'common';
+import { instanceAxios } from 'api/instanceAxios';
 
 const { Paragraph, Title } = Typography;
 
@@ -45,6 +46,15 @@ const AdministrationMain: React.FC = () => {
             },
             { key: '3', label: translate('Add Author'), children: <AddAuthor /> },
             { key: '4', label: translate('Add Category'), children: <AddCategory /> },
+            {
+              key: 'background-jobs',
+              label: translate('Background job administration'),
+              children: (
+                <Typography.Link href={instanceAxios.getUri({ url: '/hangfire/recurring' })}>
+                  {translate('Open Hangfire Dashboard')}
+                </Typography.Link>
+              ),
+            },
           ]}
         />
       </Card>
