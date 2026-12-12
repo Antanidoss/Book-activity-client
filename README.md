@@ -46,6 +46,8 @@ Admin sign-in uses email and password; OAuth remains available to readers.
 - The project was migrated away from Create React App / CRACO to Vite.
 - Path aliases are resolved through `tsconfig.json` and `vite-tsconfig-paths`.
 
+In the administration book form, search for existing categories or select “Create category” for a new title. New categories are created when the book is saved; an existing title is reused regardless of letter case. A category may remain available if saving the book subsequently fails.
+
 ## Production container
 
 The image installs locked dependencies, builds Vite assets, and serves `dist` with nginx on port 3000. Direct links such as `/books` and `/profile` fall back to the SPA entry point.

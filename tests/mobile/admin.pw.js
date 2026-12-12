@@ -38,6 +38,7 @@ test('administrator adds a category and selects it for a new book', async ({ pag
         data: {
           notifications: { items: [], totalCount: 0 },
           authors: { items: [{ id: 'author-id', firstName: 'Jane', surname: 'Austen' }] },
+          categories: { items: [] },
         },
       },
     }),
@@ -49,18 +50,10 @@ test('administrator adds a category and selects it for a new book', async ({ pag
     return route.fulfill({ json: { id: 'category-id', title: 'Fantasy' } });
   });
   await page.goto('/admin/');
-  await page.getByText('Add category', { exact: true }).first().click();
-  const category = page.getByLabel('New category');
-  await expect(category).toBeVisible();
-  await category.fill('   ');
-  await page.getByRole('button', { name: 'Add category' }).click();
-  await expect(page.getByText('Enter a category of up to 100 characters')).toBeVisible();
+  await page.locator('#add-book_categories').click();
+  await page.locator('#add-book_categories').fill('Fantasy');
+  await page.getByText('Create category: Fantasy', { exact: true }).click();
   expect(sent).toBeUndefined();
-  await category.fill('  Fantasy  ');
-  await page.getByRole('button', { name: 'Add category' }).click();
-  await expect.poll(() => sent).toEqual({ title: 'Fantasy' });
-  await expect(page.locator('.ant-select-selection-item').getByText('Fantasy')).toBeVisible();
-  await expect(category).toHaveValue('');
   await page.getByLabel('Title', { exact: true }).fill('A new book');
   await page.getByLabel('Description', { exact: true }).fill('A description');
   await page.getByRole('tab', { name: 'Edit Book' }).click();
@@ -81,6 +74,7 @@ test('administrator adds a category and selects it for a new book', async ({ pag
     return route.fulfill({ status: 200, json: {} });
   });
   await page.getByRole('button', { name: 'Add book', exact: true }).click();
+  await expect.poll(() => sent).toEqual({ title: 'Fantasy' });
   await expect.poll(() => body).toContain('A new book');
   expect(body).toContain('author-id');
   expect(body).toContain('category-id');

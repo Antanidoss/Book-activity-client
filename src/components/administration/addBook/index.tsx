@@ -7,7 +7,6 @@ import { DebounceSelect, PropsType as SelectProps } from 'commonComponents/Debou
 import type { DefaultOptionType } from 'antd/es/select';
 import { UploadImage } from 'commonComponents';
 import { bookApi } from 'api';
-import AddCategory from '../addCategory';
 import { GetBookInfoItem } from 'query';
 import { useLazyQuery } from '@apollo/client';
 import {
@@ -20,6 +19,7 @@ import {
 } from 'query';
 
 const { Paragraph, Title } = Typography;
+const newCategoryPrefix = 'new-category:';
 
 const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ book, onSaved }) => {
   useLanguage();
@@ -49,13 +49,26 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
     return getCategoriesByTitle({
       variables: {
         take: 4,
-        title: categoryTitle,
+        title: categoryTitle.trim(),
       },
     }).then((res) => {
       if (res.error || !res.data?.categories?.items)
         throw res.error ?? new Error('Could not load categories');
 
-      return res.data.categories.items;
+      const items = res.data.categories.items;
+      const title = categoryTitle.trim();
+      if (
+        title &&
+        title.length <= 100 &&
+        !title.includes('\0') &&
+        !items.some((item) => item.title.trim().toLowerCase() === title.toLowerCase())
+      ) {
+        return [
+          ...items,
+          { id: newCategoryPrefix + title, title: `${translate('Create category')}: ${title}` },
+        ];
+      }
+      return items;
     });
   };
 
@@ -74,7 +87,16 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
     setLoading(true);
     try {
       const authorIds = model.authors.map((o) => o.value as string);
-      const categoryIds = model.categories.map((o) => o.value as string);
+      const categories = [...model.categories];
+      for (let i = 0; i < categories.length; i++) {
+        const value = categories[i].value as string;
+        if (value.startsWith(newCategoryPrefix)) {
+          const category = await bookApi.addCategory(value.slice(newCategoryPrefix.length));
+          categories[i] = { value: category.id, label: category.title };
+          form.setFieldValue('categories', categories);
+        }
+      }
+      const categoryIds = [...new Set(categories.map((category) => category.value as string))];
       if (book) {
         const file = model.image?.file?.originFileObj;
         let image: string | undefined;
@@ -241,20 +263,6 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
           </Col>
         </Row>
       </Form>
-      <details>
-        <summary>{translate('Add category')}</summary>
-        <p>{translate('Create a category if you cannot find a suitable one.')}</p>
-        <AddCategory
-          onAdded={(category) => {
-            const selected = form.getFieldValue('categories') ?? [];
-            if (!selected.some((item: DefaultOptionType) => item.value === category.id))
-              form.setFieldValue('categories', [
-                ...selected,
-                { value: category.id, label: category.title },
-              ]);
-          }}
-        />
-      </details>
     </Space>
   );
 };
