@@ -12,8 +12,8 @@ import { apolloClient } from '../query/apolloClient';
 import { endSession, notifyOtherTabs, recheckSession } from '../session';
 import { LanguageProvider } from './language';
 
-const mocks = vi.hoisted(() => ({ current: vi.fn(), desktop: true }));
-vi.mock('api', () => ({ userApi: { getCurrentUser: mocks.current } }));
+const mocks = vi.hoisted(() => ({ current: vi.fn(), logout: vi.fn(), desktop: true }));
+vi.mock('api', () => ({ userApi: { getCurrentUser: mocks.current, logout: mocks.logout } }));
 vi.mock('components/navbar', () => ({ default: () => null }));
 vi.mock('components/notifications', () => ({ default: () => null }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
@@ -53,14 +53,41 @@ import { AppShell } from './AppShell';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  mocks.logout.mockReset();
   mocks.desktop = true;
 });
 const user = { id: 'reader', userName: 'Reader', roles: [], avatarImage: null };
 
-it('blocks an existing administrator session from the reader application', () => {
+it('automatically signs an administrator out and shows the guest view', async () => {
   const store = configureStore({ reducer: { users, common } });
   store.dispatch(setCurrentUser({ ...user, roles: ['Admin'] }));
   store.dispatch(updateAppInitialized(true));
+  mocks.logout.mockImplementation(async () => {
+    endSession();
+
+    return true;
+  });
+  render(
+    <React.StrictMode>
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/activeBooks']}>
+          <AppShell />
+        </MemoryRouter>
+      </Provider>
+    </React.StrictMode>,
+  );
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText('Private activity')).toBeNull();
+  await vi.waitFor(() => expect(store.getState().users.isAuthenticated).toBe(false));
+  expect(mocks.logout).toHaveBeenCalledOnce();
+  expect(screen.getByText('Sign in to see your reading activity')).toBeTruthy();
+});
+
+it('keeps administrator content blocked when automatic logout fails', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(setCurrentUser({ ...user, roles: ['Admin'] }));
+  store.dispatch(updateAppInitialized(true));
+  mocks.logout.mockRejectedValue(new Error('offline'));
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={['/activeBooks']}>
@@ -68,7 +95,8 @@ it('blocks an existing administrator session from the reader application', () =>
       </MemoryRouter>
     </Provider>,
   );
-  expect(screen.getByRole('alert').textContent).toContain('administrator');
+  await vi.waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce());
+  expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByText('Private activity')).toBeNull();
 });
 const query = gql`
