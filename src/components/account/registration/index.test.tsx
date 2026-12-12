@@ -4,6 +4,17 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ add: vi.fn(), navigate: vi.fn() }));
+vi.mock('components/common/ImageCropModal', () => ({
+  default: ({ file, onConfirm }: any) =>
+    file ? (
+      <button
+        type="button"
+        onClick={() => onConfirm(new File(['cropped'], 'cropped.png', { type: 'image/png' }))}
+      >
+        Apply crop
+      </button>
+    ) : null,
+}));
 vi.mock('api', () => ({ userApi: { addUser: mocks.add } }));
 vi.mock('common', () => ({ ROUT_PAGE_NAME: { USER_LOGIN: '/login', ALL_BOOKS: '/books' } }));
 vi.mock('commonComponents', () => ({
@@ -39,7 +50,25 @@ vi.mock('antd', () => {
     <button disabled={loading}>{children}</button>
   );
 
-  return { Form, Input, Button, Card: Box, Typography: { Paragraph: Box, Title: Box } };
+  const Upload = Object.assign(
+    ({ children, beforeUpload }: any) => (
+      <div>
+        {children}
+        <input type="file" onChange={(event) => beforeUpload(event.target.files![0])} />
+      </div>
+    ),
+    { LIST_IGNORE: 'ignore' },
+  );
+
+  return {
+    Form,
+    Input,
+    Button,
+    Upload,
+    message: { error: vi.fn() },
+    Card: Box,
+    Typography: { Paragraph: Box, Title: Box },
+  };
 });
 import Registration from './index';
 
@@ -73,4 +102,24 @@ it('keeps the form available when registration fails', async () => {
   expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
   expect((screen.getByText('Register') as HTMLButtonElement).disabled).toBe(false);
   expect(mocks.navigate).not.toHaveBeenCalled();
+});
+
+it('registers with the confirmed avatar crop', async () => {
+  mocks.add.mockResolvedValue({ success: true });
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:avatar'), revokeObjectURL: vi.fn() }),
+  );
+  const { container } = render(<Registration />);
+  fireEvent.change(container.querySelector('input[type=file]')!, {
+    target: { files: [new File(['photo'], 'photo.png', { type: 'image/png' })] },
+  });
+  fireEvent.click(screen.getByText('Apply crop'));
+  fireEvent.submit(screen.getByText('Register').closest('form')!);
+  expect(mocks.add).toHaveBeenCalledWith(
+    'Reader',
+    'reader@example.com',
+    'StrongPassword123!',
+    expect.objectContaining({ name: 'cropped.png' }),
+  );
 });

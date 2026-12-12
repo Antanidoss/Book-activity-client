@@ -1,9 +1,8 @@
 import { translate, useLanguage } from 'app/language';
-import { Button, Card, Form, Input, Typography } from 'antd';
-import type { UploadChangeParam, UploadFile } from 'antd/es/upload';
-import React, { useState } from 'react';
+import { Button, Card, Form, Input, Typography, Upload, message } from 'antd';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { UploadImage } from 'commonComponents';
+import ImageCropModal from 'components/common/ImageCropModal';
 import { userApi } from 'api';
 import { ROUT_PAGE_NAME } from 'common';
 
@@ -21,19 +20,28 @@ const Registration: React.FC = () => {
       : ROUT_PAGE_NAME.ALL_BOOKS;
 
   const [loading, setLoading] = useState(false);
+  const [avatar, setAvatar] = useState<File>();
+  const [candidate, setCandidate] = useState<File>();
+  const [avatarUrl, setAvatarUrl] = useState('');
+  useEffect(() => {
+    if (!avatar) return;
+    const url = URL.createObjectURL(avatar);
+    setAvatarUrl(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [avatar]);
 
   type RegisterDataType = {
     userName: string;
     email: string;
     password: string;
-    avatarImage: UploadChangeParam<UploadFile>;
   };
 
   const onFinish = (values: RegisterDataType) => {
     setLoading(true);
 
     userApi
-      .addUser(values.userName, values.email, values.password, values.avatarImage)
+      .addUser(values.userName, values.email, values.password, avatar)
       .then((response) => {
         if (response.success) {
           navigate(ROUT_PAGE_NAME.USER_LOGIN, {
@@ -102,11 +110,42 @@ const Registration: React.FC = () => {
             </div>
 
             <div>
-              <UploadImage
-                fieldName="avatarImage"
-                fieldLabel={translate('Avatar')}
-                uploadButtonTitle={translate('Upload avatar')}
-                uploadListType="picture-card"
+              <div>{translate('Avatar')}</div>
+              <Upload
+                accept="image/*"
+                showUploadList={false}
+                beforeUpload={(file) => {
+                  if (!file.type.startsWith('image/') || !file.size || file.size > 5 * 1024 * 1024)
+                    message.error(translate('Please select an image up to 5 MB'));
+                  else setCandidate(file);
+
+                  return Upload.LIST_IGNORE;
+                }}
+              >
+                <Button>{translate('Upload avatar')}</Button>
+              </Upload>
+              {avatarUrl && (
+                <img
+                  src={avatarUrl}
+                  alt={translate('Uploaded preview')}
+                  style={{
+                    display: 'block',
+                    width: 100,
+                    height: 100,
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    marginTop: 8,
+                  }}
+                />
+              )}
+              <ImageCropModal
+                circle
+                file={candidate}
+                onCancel={() => setCandidate(undefined)}
+                onConfirm={(file) => {
+                  setAvatar(file);
+                  setCandidate(undefined);
+                }}
               />
             </div>
           </div>

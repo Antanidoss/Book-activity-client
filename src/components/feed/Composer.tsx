@@ -24,7 +24,7 @@ import { readPostDraft } from './readPostDraft';
 import PostText from './PostText';
 import BookMention from 'components/common/BookMention';
 import { quoteStyle } from 'components/common/quoteStyle';
-import { coverCrop, cropCover } from './coverCrop';
+import ImageCropModal from 'components/common/ImageCropModal';
 import { useLazyQuery } from '@apollo/client';
 import { GET_BOOKS } from 'query/books';
 import { apiErrorMessage, instanceAxios } from 'api/instanceAxios';
@@ -38,42 +38,16 @@ type MentionedBook = {
   openLibraryCoverId?: number;
 };
 
-function Thumbnail({ file, x, y, zoom }: { file: File; x: number; y: number; zoom: number }) {
+function CoverPreview({ file }: { file: File }) {
   const [url, setUrl] = useState('');
-  const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
-    const preview = URL.createObjectURL(file);
-    setUrl(preview);
-    setSize({ width: 0, height: 0 });
+    const next = URL.createObjectURL(file);
+    setUrl(next);
 
-    return () => URL.revokeObjectURL(preview);
+    return () => URL.revokeObjectURL(next);
   }, [file]);
-  const crop = size.width && size.height ? coverCrop(size.width, size.height, x, y, zoom) : null;
 
-  return url ? (
-    <div className="post-cover-crop">
-      <img
-        src={url}
-        alt=""
-        onLoad={(event) =>
-          setSize({
-            width: event.currentTarget.naturalWidth,
-            height: event.currentTarget.naturalHeight,
-          })
-        }
-        style={
-          crop
-            ? {
-                width: `${(size.width / crop.width) * 100}%`,
-                height: `${(size.height / crop.height) * 100}%`,
-                left: `${(-crop.x / crop.width) * 100}%`,
-                top: `${(-crop.y / crop.height) * 100}%`,
-              }
-            : undefined
-        }
-      />
-    </div>
-  ) : null;
+  return url ? <img src={url} alt="" className="post-cover" /> : null;
 }
 
 export default function Composer({ onCreated }: { onCreated: () => void }) {
@@ -89,9 +63,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const [showPreview, setShowPreview] = useState(false);
   const [preview, setPreview] = useState('');
   const [cover, setCover] = useState<File>();
-  const [cropX, setCropX] = useState(50);
-  const [cropY, setCropY] = useState(50);
-  const [cropZoom, setCropZoom] = useState(1);
+  const [coverCandidate, setCoverCandidate] = useState<File>();
   const [error, setError] = useState('');
   const [books, setBooks] = useState<MentionedBook[]>([]);
   const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
@@ -141,10 +113,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
 
         if (!reason) {
           if (forCover) {
-            setCover(file);
-            setCropX(50);
-            setCropY(50);
-            setCropZoom(1);
+            setCoverCandidate(file);
           } else {
             try {
               accepted.push(await readIllustration(file));
@@ -300,20 +269,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
     setError('');
     setSaving(true);
     try {
-      if (cover) {
-        try {
-          form.append('cover', await cropCover(cover, cropX, cropY, cropZoom));
-        } catch {
-          setError(
-            ru
-              ? 'Не удалось обработать обложку. Выберите изображение ещё раз.'
-              : 'Could not process the cover. Select the image again.',
-          );
-
-          return;
-        }
-      }
-
+      if (cover) form.append('cover', cover);
       const result = await instanceAxios.post('/api/feed/posts', form, {
         validateStatus: (status) => status === 204 || status === 400 || status === 413,
       });
@@ -348,6 +304,14 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
       <Button type="primary" onClick={() => setOpen(true)}>
         {ru ? 'Создать пост' : 'Create post'}
       </Button>
+      <ImageCropModal
+        file={coverCandidate}
+        onCancel={() => setCoverCandidate(undefined)}
+        onConfirm={(file) => {
+          setCover(file);
+          setCoverCandidate(undefined);
+        }}
+      />
       <Modal
         title={ru ? 'Новый пост' : 'New post'}
         width={920}
@@ -606,41 +570,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               </Upload>
               {cover && (
                 <div className="post-cover-preview">
-                  <Thumbnail file={cover} x={cropX} y={cropY} zoom={cropZoom} />
-                  <label>
-                    {ru ? 'По горизонтали' : 'Horizontal position'}
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      value={cropX}
-                      disabled={saving || checkingImages}
-                      onChange={(event) => setCropX(Number(event.target.value))}
-                    />
-                  </label>
-                  <label>
-                    {ru ? 'По вертикали' : 'Vertical position'}
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      value={cropY}
-                      disabled={saving || checkingImages}
-                      onChange={(event) => setCropY(Number(event.target.value))}
-                    />
-                  </label>
-                  <label>
-                    {ru ? 'Масштаб' : 'Zoom'}
-                    <input
-                      type="range"
-                      min="1"
-                      max="3"
-                      step="0.05"
-                      value={cropZoom}
-                      disabled={saving || checkingImages}
-                      onChange={(event) => setCropZoom(Number(event.target.value))}
-                    />
-                  </label>
+                  <CoverPreview file={cover} />
                   <Button
                     size="small"
                     disabled={saving || checkingImages}
