@@ -132,6 +132,7 @@ test('profile pins fit alongside the overflow and the owner can edit them by key
   const unpin = dialog.getByRole('button', {
     name: `Remove from profile · ${catalogue[1].title.en}`,
   });
+  await expect(unpin.getByText('×', { exact: true })).toBeVisible();
   await unpin.focus();
   await page.keyboard.press('Space');
   const expected = [catalogue[0].id, catalogue[2].id, catalogue[3].id];

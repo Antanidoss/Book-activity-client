@@ -51,11 +51,14 @@ function Collection({
                     type="button"
                     className={styles.badge}
                     aria-label={`${translate('Remove from profile')} · ${badge.title[language]}`}
-                    title={badge.title[language]}
+                    title={`${translate('Remove from profile')} · ${badge.title[language]}`}
                     disabled={saving}
                     onClick={() => setDraft(draft.filter((selected) => selected !== id))}
                   >
                     <BadgeImage badge={badge} size={44} />
+                    <span aria-hidden="true" className={styles.removeMark}>
+                      ×
+                    </span>
                   </button>
                 </li>
               );

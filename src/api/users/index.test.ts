@@ -140,7 +140,7 @@ describe('sign-in errors', () => {
     expect(screen.getByText('Invalid email or password.')).toBeTruthy();
   });
 
-  it('shows a localized credentials error for the server code', async () => {
+  it.each([1002, 4003])('shows a localized credentials error for server code %s', async (code) => {
     document.documentElement.lang = 'ru';
     showError.mockClear();
     instanceAxios.defaults.adapter = async (config) => ({
@@ -148,7 +148,7 @@ describe('sign-in errors', () => {
       status: 200,
       statusText: 'OK',
       headers: {},
-      data: { success: false, errorCode: 4003, errorMessage: 'untrusted' },
+      data: { success: false, errorCode: code, errorMessage: 'untrusted' },
     });
     const result = await userApi.auth('reader@example.com', 'invalid', false);
     expect(result.success).toBe(false);

@@ -64,6 +64,12 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const [preview, setPreview] = useState('');
   const [cover, setCover] = useState<File>();
   const [coverCandidate, setCoverCandidate] = useState<File>();
+  const [pendingImages, setPendingImages] = useState<{
+    files: File[];
+    index: number;
+    accepted: DraftIllustration[];
+    insertionPoint: Range | null;
+  }>();
   const [error, setError] = useState('');
   const [books, setBooks] = useState<MentionedBook[]>([]);
   const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
@@ -72,7 +78,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const [saving, setSaving] = useState(false);
   const [search, { data }] = useLazyQuery(GET_BOOKS);
   const checkImages = async (files: File[], forCover: boolean) => {
-    if (checking.current || saving) return;
+    if (checking.current || saving || pendingImages) return;
     checking.current = true;
     setCheckingImages(true);
     setImageErrors([]);
@@ -82,7 +88,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         ? current.getRangeAt(0).cloneRange()
         : selection.current?.cloneRange();
     const attached = editor.current?.querySelectorAll('[data-post-image]').length ?? 0;
-    const accepted: DraftIllustration[] = [];
+    const accepted: File[] = [];
     const errors: string[] = [];
     try {
       for (const file of files) {
@@ -115,29 +121,62 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
           if (forCover) {
             setCoverCandidate(file);
           } else {
-            try {
-              accepted.push(await readIllustration(file));
-            } catch {
-              reason = ru
-                ? 'Не удалось прочитать файл. Выберите его ещё раз.'
-                : 'Could not read the file. Select it again.';
-            }
+            accepted.push(file);
           }
         }
 
         if (reason) errors.push(file.name + ' — ' + reason);
       }
 
-      if (accepted.length && editor.current) {
-        selection.current = insertIllustrations(
-          editor.current,
-          insertionPoint ?? null,
-          accepted,
-          ru ? 'Убрать ' : 'Remove ',
-        );
-      }
+      if (accepted.length)
+        setPendingImages({
+          files: accepted,
+          index: 0,
+          accepted: [],
+          insertionPoint: insertionPoint ?? null,
+        });
 
       setImageErrors(errors);
+    } finally {
+      checking.current = false;
+      setCheckingImages(false);
+    }
+  };
+
+  const finishImage = async (file?: File) => {
+    if (!pendingImages || checking.current) return;
+    checking.current = true;
+    setCheckingImages(true);
+    const accepted = [...pendingImages.accepted];
+    try {
+      if (file) {
+        try {
+          accepted.push(await readIllustration(file));
+        } catch {
+          setImageErrors((errors) => [
+            ...errors,
+            file.name +
+              ' — ' +
+              (ru
+                ? 'Не удалось прочитать файл. Выберите его ещё раз.'
+                : 'Could not read the file. Select it again.'),
+          ]);
+        }
+      }
+
+      const next = pendingImages.index + 1;
+      if (next < pendingImages.files.length)
+        setPendingImages({ ...pendingImages, index: next, accepted });
+      else {
+        if (accepted.length && editor.current)
+          selection.current = insertIllustrations(
+            editor.current,
+            pendingImages.insertionPoint,
+            accepted,
+            ru ? 'Убрать ' : 'Remove ',
+          );
+        setPendingImages(undefined);
+      }
     } finally {
       checking.current = false;
       setCheckingImages(false);
@@ -312,6 +351,13 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
           setCoverCandidate(undefined);
         }}
       />
+      <ImageCropModal
+        key={pendingImages?.index}
+        free
+        file={pendingImages?.files[pendingImages.index]}
+        onCancel={() => void finishImage()}
+        onConfirm={(file) => void finishImage(file)}
+      />
       <Modal
         title={ru ? 'Новый пост' : 'New post'}
         width={920}
@@ -322,16 +368,16 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
           setDraftPreview(null);
           setOpen(false);
         }}
-        closable={!saving && !checkingImages}
-        maskClosable={!saving && !checkingImages}
-        keyboard={!saving && !checkingImages}
+        closable={!saving && !checkingImages && !pendingImages}
+        maskClosable={!saving && !checkingImages && !pendingImages}
+        keyboard={!saving && !checkingImages && !pendingImages}
         footer={null}
       >
         <Segmented
           className="post-mode"
           aria-label={ru ? 'Режим редактора' : 'Editor mode'}
           value={draftPreview ? 'preview' : 'edit'}
-          disabled={saving || checkingImages}
+          disabled={saving || checkingImages || !!pendingImages}
           options={[
             { value: 'edit', label: ru ? 'Редактор' : 'Editor' },
             { value: 'preview', label: ru ? 'Предпросмотр' : 'Preview' },
@@ -491,14 +537,17 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               <Upload
                 multiple
                 showUploadList={false}
-                disabled={saving || checkingImages}
+                disabled={saving || checkingImages || !!pendingImages}
                 beforeUpload={(file, batch) => {
                   if (file === batch[0]) void checkImages(batch, false);
 
                   return Upload.LIST_IGNORE;
                 }}
               >
-                <Button icon={<PictureOutlined />} disabled={saving || checkingImages}>
+                <Button
+                  icon={<PictureOutlined />}
+                  disabled={saving || checkingImages || !!pendingImages}
+                >
                   {ru ? 'Вставить изображения' : 'Insert images'}
                 </Button>
               </Upload>
@@ -551,14 +600,17 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
             <div className="post-image-picker">
               <Upload
                 showUploadList={false}
-                disabled={saving || checkingImages}
+                disabled={saving || checkingImages || !!pendingImages}
                 beforeUpload={(file) => {
                   void checkImages([file], true);
 
                   return Upload.LIST_IGNORE;
                 }}
               >
-                <Button icon={<PictureOutlined />} disabled={saving || checkingImages}>
+                <Button
+                  icon={<PictureOutlined />}
+                  disabled={saving || checkingImages || !!pendingImages}
+                >
                   {cover
                     ? ru
                       ? 'Заменить обложку анонса'
@@ -573,7 +625,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                   <CoverPreview file={cover} />
                   <Button
                     size="small"
-                    disabled={saving || checkingImages}
+                    disabled={saving || checkingImages || !!pendingImages}
                     onClick={() => setCover(undefined)}
                   >
                     {ru ? 'Убрать обложку' : 'Remove cover'}
@@ -635,7 +687,12 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               }))}
             />
           )}
-          <Button type="primary" loading={saving} disabled={checkingImages} onClick={submit}>
+          <Button
+            type="primary"
+            loading={saving}
+            disabled={checkingImages || !!pendingImages}
+            onClick={submit}
+          >
             {ru ? 'Опубликовать' : 'Publish'}
           </Button>
         </Space>
