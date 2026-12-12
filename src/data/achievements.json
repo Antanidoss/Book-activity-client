@@ -1,0 +1,1102 @@
+[
+  {
+    "id": "finished-1",
+    "title": {
+      "ru": "Последняя страница",
+      "en": "The Last Page"
+    },
+    "description": {
+      "ru": "Прочитать 1 книгу.",
+      "en": "Finish 1 book."
+    }
+  },
+  {
+    "id": "finished-3",
+    "title": {
+      "ru": "Росток читателя",
+      "en": "A Reader Takes Root"
+    },
+    "description": {
+      "ru": "Прочитать 3 книги.",
+      "en": "Finish 3 books."
+    }
+  },
+  {
+    "id": "finished-5",
+    "title": {
+      "ru": "В своём темпе",
+      "en": "At My Own Pace"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг.",
+      "en": "Finish 5 books."
+    }
+  },
+  {
+    "id": "finished-10",
+    "title": {
+      "ru": "Десять дорог",
+      "en": "Ten Roads Travelled"
+    },
+    "description": {
+      "ru": "Прочитать 10 книг.",
+      "en": "Finish 10 books."
+    }
+  },
+  {
+    "id": "finished-20",
+    "title": {
+      "ru": "Книжный маяк",
+      "en": "Reading Light"
+    },
+    "description": {
+      "ru": "Прочитать 20 книг.",
+      "en": "Finish 20 books."
+    }
+  },
+  {
+    "id": "finished-50",
+    "title": {
+      "ru": "Караван историй",
+      "en": "Caravan of Stories"
+    },
+    "description": {
+      "ru": "Прочитать 50 книг.",
+      "en": "Finish 50 books."
+    }
+  },
+  {
+    "id": "finished-100",
+    "title": {
+      "ru": "Целая библиотека",
+      "en": "A Library of My Own"
+    },
+    "description": {
+      "ru": "Прочитать 100 книг.",
+      "en": "Finish 100 books."
+    }
+  },
+  {
+    "id": "finished-200",
+    "title": {
+      "ru": "Книжный кит",
+      "en": "Whale of a Reader"
+    },
+    "description": {
+      "ru": "Прочитать 200 книг.",
+      "en": "Finish 200 books."
+    }
+  },
+  {
+    "id": "authors-3",
+    "title": {
+      "ru": "Три почерка",
+      "en": "Three Signatures"
+    },
+    "description": {
+      "ru": "Прочитать книги 3 разных авторов.",
+      "en": "Finish books by 3 different authors."
+    }
+  },
+  {
+    "id": "authors-5",
+    "title": {
+      "ru": "Голос внутри голоса",
+      "en": "A Voice Within a Voice"
+    },
+    "description": {
+      "ru": "Прочитать книги 5 разных авторов.",
+      "en": "Finish books by 5 different authors."
+    }
+  },
+  {
+    "id": "authors-10",
+    "title": {
+      "ru": "Парад перьев",
+      "en": "Parade of Plumes"
+    },
+    "description": {
+      "ru": "Прочитать книги 10 разных авторов.",
+      "en": "Finish books by 10 different authors."
+    }
+  },
+  {
+    "id": "authors-20",
+    "title": {
+      "ru": "Созвездие авторов",
+      "en": "Constellation of Authors"
+    },
+    "description": {
+      "ru": "Прочитать книги 20 разных авторов.",
+      "en": "Finish books by 20 different authors."
+    }
+  },
+  {
+    "id": "categories-3",
+    "title": {
+      "ru": "Палитра читателя",
+      "en": "A Reader’s Palette"
+    },
+    "description": {
+      "ru": "Прочитать книги из 3 разных категорий.",
+      "en": "Finish books from 3 different categories."
+    }
+  },
+  {
+    "id": "categories-5",
+    "title": {
+      "ru": "Сквозь призму",
+      "en": "Through the Prism"
+    },
+    "description": {
+      "ru": "Прочитать книги из 5 разных категорий.",
+      "en": "Finish books from 5 different categories."
+    }
+  },
+  {
+    "id": "categories-10",
+    "title": {
+      "ru": "Калейдоскоп жанров",
+      "en": "Genre Kaleidoscope"
+    },
+    "description": {
+      "ru": "Прочитать книги из 10 разных категорий.",
+      "en": "Finish books from 10 different categories."
+    }
+  },
+  {
+    "id": "categories-15",
+    "title": {
+      "ru": "Лоскутное одеяло",
+      "en": "Patchwork of Stories"
+    },
+    "description": {
+      "ru": "Прочитать книги из 15 разных категорий.",
+      "en": "Finish books from 15 different categories."
+    }
+  },
+  {
+    "id": "wanted-1",
+    "title": {
+      "ru": "На потом",
+      "en": "For Another Day"
+    },
+    "description": {
+      "ru": "Собрать 1 книгу в списке «Хочу прочитать».",
+      "en": "Have 1 book on your want-to-read list."
+    }
+  },
+  {
+    "id": "wanted-5",
+    "title": {
+      "ru": "Корзинка историй",
+      "en": "Basket of Stories"
+    },
+    "description": {
+      "ru": "Собрать 5 книг в списке «Хочу прочитать».",
+      "en": "Have 5 books on your want-to-read list."
+    }
+  },
+  {
+    "id": "wanted-10",
+    "title": {
+      "ru": "Карта сокровищ",
+      "en": "Treasure Map"
+    },
+    "description": {
+      "ru": "Собрать 10 книг в списке «Хочу прочитать».",
+      "en": "Have 10 books on your want-to-read list."
+    }
+  },
+  {
+    "id": "wanted-20",
+    "title": {
+      "ru": "Литературный пикник",
+      "en": "Literary Picnic"
+    },
+    "description": {
+      "ru": "Собрать 20 книг в списке «Хочу прочитать».",
+      "en": "Have 20 books on your want-to-read list."
+    }
+  },
+  {
+    "id": "wanted-50",
+    "title": {
+      "ru": "Сундук с книгами",
+      "en": "Book Chest"
+    },
+    "description": {
+      "ru": "Собрать 50 книг в списке «Хочу прочитать».",
+      "en": "Have 50 books on your want-to-read list."
+    }
+  },
+  {
+    "id": "following-1",
+    "title": {
+      "ru": "В поле зрения",
+      "en": "In My Sights"
+    },
+    "description": {
+      "ru": "Подписаться на 1 читателя.",
+      "en": "Follow 1 reader."
+    }
+  },
+  {
+    "id": "following-5",
+    "title": {
+      "ru": "Свой ориентир",
+      "en": "Getting My Bearings"
+    },
+    "description": {
+      "ru": "Подписаться на 5 читателей.",
+      "en": "Follow 5 readers."
+    }
+  },
+  {
+    "id": "following-10",
+    "title": {
+      "ru": "В одной стае",
+      "en": "Birds of a Feather"
+    },
+    "description": {
+      "ru": "Подписаться на 10 читателей.",
+      "en": "Follow 10 readers."
+    }
+  },
+  {
+    "id": "reviews-1",
+    "title": {
+      "ru": "Заметка на полях",
+      "en": "In the Margins"
+    },
+    "description": {
+      "ru": "Написать 1 отзыв о книге.",
+      "en": "Write 1 book review."
+    }
+  },
+  {
+    "id": "reviews-3",
+    "title": {
+      "ru": "Своя мерка",
+      "en": "My Own Yardstick"
+    },
+    "description": {
+      "ru": "Написать 3 отзыва о книгах.",
+      "en": "Write 3 book reviews."
+    }
+  },
+  {
+    "id": "reviews-5",
+    "title": {
+      "ru": "Взвешенное слово",
+      "en": "Weighing My Words"
+    },
+    "description": {
+      "ru": "Написать 5 отзывов о книгах.",
+      "en": "Write 5 book reviews."
+    }
+  },
+  {
+    "id": "reviews-10",
+    "title": {
+      "ru": "Глаз знатока",
+      "en": "A Discerning Eye"
+    },
+    "description": {
+      "ru": "Написать 10 отзывов о книгах.",
+      "en": "Write 10 book reviews."
+    }
+  },
+  {
+    "id": "reviews-20",
+    "title": {
+      "ru": "Голос критика",
+      "en": "The Critic’s Voice"
+    },
+    "description": {
+      "ru": "Написать 20 отзывов о книгах.",
+      "en": "Write 20 book reviews."
+    }
+  },
+  {
+    "id": "reviews-50",
+    "title": {
+      "ru": "Вердикт читателя",
+      "en": "Reader’s Verdict"
+    },
+    "description": {
+      "ru": "Написать 50 отзывов о книгах.",
+      "en": "Write 50 book reviews."
+    }
+  },
+  {
+    "id": "reviews-100",
+    "title": {
+      "ru": "Лавры критика",
+      "en": "Critic’s Laurels"
+    },
+    "description": {
+      "ru": "Написать 100 отзывов о книгах.",
+      "en": "Write 100 book reviews."
+    }
+  },
+  {
+    "id": "reviews-200",
+    "title": {
+      "ru": "За редакторским столом",
+      "en": "At the Editor’s Desk"
+    },
+    "description": {
+      "ru": "Написать 200 отзывов о книгах.",
+      "en": "Write 200 book reviews."
+    }
+  },
+  {
+    "id": "posts-1",
+    "title": {
+      "ru": "Капля чернил",
+      "en": "A Drop of Ink"
+    },
+    "description": {
+      "ru": "Опубликовать 1 пост.",
+      "en": "Publish 1 post."
+    }
+  },
+  {
+    "id": "posts-3",
+    "title": {
+      "ru": "Бумажная почта",
+      "en": "Paper Air Mail"
+    },
+    "description": {
+      "ru": "Опубликовать 3 поста.",
+      "en": "Publish 3 posts."
+    }
+  },
+  {
+    "id": "posts-5",
+    "title": {
+      "ru": "Полная чернильница",
+      "en": "The Inkwell"
+    },
+    "description": {
+      "ru": "Опубликовать 5 постов.",
+      "en": "Publish 5 posts."
+    }
+  },
+  {
+    "id": "posts-10",
+    "title": {
+      "ru": "Проба пера",
+      "en": "A Flourish of the Pen"
+    },
+    "description": {
+      "ru": "Опубликовать 10 постов.",
+      "en": "Publish 10 posts."
+    }
+  },
+  {
+    "id": "posts-20",
+    "title": {
+      "ru": "Исписанный блокнот",
+      "en": "A Notebook Full"
+    },
+    "description": {
+      "ru": "Опубликовать 20 постов.",
+      "en": "Publish 20 posts."
+    }
+  },
+  {
+    "id": "posts-50",
+    "title": {
+      "ru": "Печатный станок",
+      "en": "Hot Off the Press"
+    },
+    "description": {
+      "ru": "Опубликовать 50 постов.",
+      "en": "Publish 50 posts."
+    }
+  },
+  {
+    "id": "posts-100",
+    "title": {
+      "ru": "Своя колонка",
+      "en": "My Own Column"
+    },
+    "description": {
+      "ru": "Опубликовать 100 постов.",
+      "en": "Publish 100 posts."
+    }
+  },
+  {
+    "id": "posts-200",
+    "title": {
+      "ru": "Газетный киоск",
+      "en": "The Newsstand"
+    },
+    "description": {
+      "ru": "Опубликовать 200 постов.",
+      "en": "Publish 200 posts."
+    }
+  },
+  {
+    "id": "quotes-1",
+    "title": {
+      "ru": "В кавычках",
+      "en": "In Quotation Marks"
+    },
+    "description": {
+      "ru": "Опубликовать 1 цитату из книги.",
+      "en": "Publish 1 book quotation."
+    }
+  },
+  {
+    "id": "quotes-3",
+    "title": {
+      "ru": "Ловец фраз",
+      "en": "Phrase Catcher"
+    },
+    "description": {
+      "ru": "Опубликовать 3 цитаты из книг.",
+      "en": "Publish 3 book quotations."
+    }
+  },
+  {
+    "id": "quotes-5",
+    "title": {
+      "ru": "Словесный нектар",
+      "en": "Nectar of Words"
+    },
+    "description": {
+      "ru": "Опубликовать 5 цитат из книг.",
+      "en": "Publish 5 book quotations."
+    }
+  },
+  {
+    "id": "quotes-10",
+    "title": {
+      "ru": "Жемчужина текста",
+      "en": "Pearl on the Page"
+    },
+    "description": {
+      "ru": "Опубликовать 10 цитат из книг.",
+      "en": "Publish 10 book quotations."
+    }
+  },
+  {
+    "id": "quotes-20",
+    "title": {
+      "ru": "Слова впрок",
+      "en": "Words in a Jar"
+    },
+    "description": {
+      "ru": "Опубликовать 20 цитат из книг.",
+      "en": "Publish 20 book quotations."
+    }
+  },
+  {
+    "id": "quotes-50",
+    "title": {
+      "ru": "Связка ключей",
+      "en": "Keys to the Text"
+    },
+    "description": {
+      "ru": "Опубликовать 50 цитат из книг.",
+      "en": "Publish 50 book quotations."
+    }
+  },
+  {
+    "id": "quotes-100",
+    "title": {
+      "ru": "Кабинет редкостей",
+      "en": "Cabinet of Curiosities"
+    },
+    "description": {
+      "ru": "Опубликовать 100 цитат из книг.",
+      "en": "Publish 100 book quotations."
+    }
+  },
+  {
+    "id": "quotes-200",
+    "title": {
+      "ru": "Мозаика голосов",
+      "en": "Mosaic of Voices"
+    },
+    "description": {
+      "ru": "Опубликовать 200 цитат из книг.",
+      "en": "Publish 200 book quotations."
+    }
+  },
+  {
+    "id": "mentioned-books-1",
+    "title": {
+      "ru": "Связующее звено",
+      "en": "The Missing Link"
+    },
+    "description": {
+      "ru": "Упомянуть 1 книгу в посте.",
+      "en": "Mention 1 book in a post."
+    }
+  },
+  {
+    "id": "mentioned-books-5",
+    "title": {
+      "ru": "Мост между книгами",
+      "en": "A Bridge Between Books"
+    },
+    "description": {
+      "ru": "Упомянуть 5 разных книг в своих постах.",
+      "en": "Mention 5 different books in your posts."
+    }
+  },
+  {
+    "id": "comments-1",
+    "title": {
+      "ru": "Есть слово",
+      "en": "A Word to Say"
+    },
+    "description": {
+      "ru": "Оставить 1 комментарий под постами. Ответы тоже учитываются.",
+      "en": "Write 1 comment on posts. Replies count too."
+    }
+  },
+  {
+    "id": "comments-3",
+    "title": {
+      "ru": "Звонкий голос",
+      "en": "Clear as a Bell"
+    },
+    "description": {
+      "ru": "Оставить 3 комментария под постами. Ответы тоже учитываются.",
+      "en": "Write 3 comments on posts. Replies count too."
+    }
+  },
+  {
+    "id": "comments-5",
+    "title": {
+      "ru": "Беседа за чаем",
+      "en": "Conversation over Tea"
+    },
+    "description": {
+      "ru": "Оставить 5 комментариев под постами. Ответы тоже учитываются.",
+      "en": "Write 5 comments on posts. Replies count too."
+    }
+  },
+  {
+    "id": "comments-10",
+    "title": {
+      "ru": "Слышно всем",
+      "en": "Loud and Clear"
+    },
+    "description": {
+      "ru": "Оставить 10 комментариев под постами. Ответы тоже учитываются.",
+      "en": "Write 10 comments on posts. Replies count too."
+    }
+  },
+  {
+    "id": "comments-20",
+    "title": {
+      "ru": "Птица-говорун",
+      "en": "Chatterbird"
+    },
+    "description": {
+      "ru": "Оставить 20 комментариев под постами. Ответы тоже учитываются.",
+      "en": "Write 20 comments on posts. Replies count too."
+    }
+  },
+  {
+    "id": "comments-50",
+    "title": {
+      "ru": "Беседа у костра",
+      "en": "Fireside Chat"
+    },
+    "description": {
+      "ru": "Оставить 50 комментариев под постами. Ответы тоже учитываются.",
+      "en": "Write 50 comments on posts. Replies count too."
+    }
+  },
+  {
+    "id": "comments-100",
+    "title": {
+      "ru": "Рыночная площадь",
+      "en": "Market Square"
+    },
+    "description": {
+      "ru": "Оставить 100 комментариев под постами. Ответы тоже учитываются.",
+      "en": "Write 100 comments on posts. Replies count too."
+    }
+  },
+  {
+    "id": "comments-200",
+    "title": {
+      "ru": "Полный амфитеатр",
+      "en": "A Full Amphitheatre"
+    },
+    "description": {
+      "ru": "Оставить 200 комментариев под постами. Ответы тоже учитываются.",
+      "en": "Write 200 comments on posts. Replies count too."
+    }
+  },
+  {
+    "id": "replies-1",
+    "title": {
+      "ru": "Слово вернулось",
+      "en": "Word Comes Back"
+    },
+    "description": {
+      "ru": "Оставить 1 ответ на комментарии под постами.",
+      "en": "Write 1 reply to comments on posts."
+    }
+  },
+  {
+    "id": "replies-5",
+    "title": {
+      "ru": "Подача принята",
+      "en": "Rally On"
+    },
+    "description": {
+      "ru": "Оставить 5 ответов на комментарии под постами.",
+      "en": "Write 5 replies to comments on posts."
+    }
+  },
+  {
+    "id": "replies-10",
+    "title": {
+      "ru": "На связи",
+      "en": "On the Line"
+    },
+    "description": {
+      "ru": "Оставить 10 ответов на комментарии под постами.",
+      "en": "Write 10 replies to comments on posts."
+    }
+  },
+  {
+    "id": "replies-25",
+    "title": {
+      "ru": "Нить разговора",
+      "en": "The Thread of Conversation"
+    },
+    "description": {
+      "ru": "Оставить 25 ответов на комментарии под постами.",
+      "en": "Write 25 replies to comments on posts."
+    }
+  },
+  {
+    "id": "discussions-3",
+    "title": {
+      "ru": "Стук в дверь",
+      "en": "A Knock at the Door"
+    },
+    "description": {
+      "ru": "Прокомментировать 3 разных поста.",
+      "en": "Comment on 3 different posts."
+    }
+  },
+  {
+    "id": "discussions-10",
+    "title": {
+      "ru": "На перекрёстке",
+      "en": "At the Crossroads"
+    },
+    "description": {
+      "ru": "Прокомментировать 10 разных постов.",
+      "en": "Comment on 10 different posts."
+    }
+  },
+  {
+    "id": "discussions-25",
+    "title": {
+      "ru": "Гудящий улей",
+      "en": "A Buzzing Hive"
+    },
+    "description": {
+      "ru": "Прокомментировать 25 разных постов.",
+      "en": "Comment on 25 different posts."
+    }
+  },
+  {
+    "id": "discussions-50",
+    "title": {
+      "ru": "Круглый стол",
+      "en": "The Round Table"
+    },
+    "description": {
+      "ru": "Прокомментировать 50 разных постов.",
+      "en": "Comment on 50 different posts."
+    }
+  },
+  {
+    "id": "liked-posts-1",
+    "title": {
+      "ru": "От сердца",
+      "en": "From the Heart"
+    },
+    "description": {
+      "ru": "Поставить лайк 1 посту.",
+      "en": "Like 1 post."
+    }
+  },
+  {
+    "id": "liked-posts-5",
+    "title": {
+      "ru": "Ромашка для автора",
+      "en": "A Daisy for the Author"
+    },
+    "description": {
+      "ru": "Поставить лайк 5 разным постам.",
+      "en": "Like 5 different posts."
+    }
+  },
+  {
+    "id": "liked-posts-10",
+    "title": {
+      "ru": "Аплодисменты",
+      "en": "Round of Applause"
+    },
+    "description": {
+      "ru": "Поставить лайк 10 разным постам.",
+      "en": "Like 10 different posts."
+    }
+  },
+  {
+    "id": "liked-posts-25",
+    "title": {
+      "ru": "Читательский букет",
+      "en": "A Reader’s Bouquet"
+    },
+    "description": {
+      "ru": "Поставить лайк 25 разным постам.",
+      "en": "Like 25 different posts."
+    }
+  },
+  {
+    "id": "liked-posts-50",
+    "title": {
+      "ru": "Фанфары",
+      "en": "Fanfare"
+    },
+    "description": {
+      "ru": "Поставить лайк 50 разным постам.",
+      "en": "Like 50 different posts."
+    }
+  },
+  {
+    "id": "liked-posts-100",
+    "title": {
+      "ru": "Праздничный салют",
+      "en": "Fireworks"
+    },
+    "description": {
+      "ru": "Поставить лайк 100 разным постам.",
+      "en": "Like 100 different posts."
+    }
+  },
+  {
+    "id": "liked-reviews-1",
+    "title": {
+      "ru": "Знак одобрения",
+      "en": "Stamp of Approval"
+    },
+    "description": {
+      "ru": "Поставить лайк 1 отзыву.",
+      "en": "Like 1 book review."
+    }
+  },
+  {
+    "id": "liked-reviews-5",
+    "title": {
+      "ru": "Звезда критика",
+      "en": "Critic’s Star"
+    },
+    "description": {
+      "ru": "Поставить лайк 5 разным отзывам.",
+      "en": "Like 5 different book reviews."
+    }
+  },
+  {
+    "id": "liked-reviews-10",
+    "title": {
+      "ru": "Лента признания",
+      "en": "Ribbon of Recognition"
+    },
+    "description": {
+      "ru": "Поставить лайк 10 разным отзывам.",
+      "en": "Like 10 different book reviews."
+    }
+  },
+  {
+    "id": "liked-reviews-25",
+    "title": {
+      "ru": "Кубок рецензента",
+      "en": "The Reviewer’s Cup"
+    },
+    "description": {
+      "ru": "Поставить лайк 25 разным отзывам.",
+      "en": "Like 25 different book reviews."
+    }
+  },
+  {
+    "id": "liked-quotes-1",
+    "title": {
+      "ru": "Капля мёда",
+      "en": "A Drop of Honey"
+    },
+    "description": {
+      "ru": "Поставить лайк 1 цитате.",
+      "en": "Like 1 quotation."
+    }
+  },
+  {
+    "id": "liked-quotes-5",
+    "title": {
+      "ru": "Вишенка на торте",
+      "en": "Cherry on Top"
+    },
+    "description": {
+      "ru": "Поставить лайк 5 разным цитатам.",
+      "en": "Like 5 different quotations."
+    }
+  },
+  {
+    "id": "liked-quotes-10",
+    "title": {
+      "ru": "Драгоценные строки",
+      "en": "Precious Lines"
+    },
+    "description": {
+      "ru": "Поставить лайк 10 разным цитатам.",
+      "en": "Like 10 different quotations."
+    }
+  },
+  {
+    "id": "liked-comments-1",
+    "title": {
+      "ru": "Палец вверх",
+      "en": "Thumbs Up"
+    },
+    "description": {
+      "ru": "Поставить лайк 1 комментарию.",
+      "en": "Like 1 comment."
+    }
+  },
+  {
+    "id": "liked-comments-5",
+    "title": {
+      "ru": "Конфета собеседнику",
+      "en": "A Treat for a Friend"
+    },
+    "description": {
+      "ru": "Поставить лайк 5 разным комментариям.",
+      "en": "Like 5 different comments."
+    }
+  },
+  {
+    "id": "liked-comments-10",
+    "title": {
+      "ru": "Счастливый клевер",
+      "en": "Lucky Clover"
+    },
+    "description": {
+      "ru": "Поставить лайк 10 разным комментариям.",
+      "en": "Like 10 different comments."
+    }
+  },
+  {
+    "id": "detective-5",
+    "title": {
+      "ru": "По следу",
+      "en": "On the Trail"
+    },
+    "description": {
+      "ru": "Прочитать 5 детективов.",
+      "en": "Finish 5 mystery novels."
+    }
+  },
+  {
+    "id": "fantasy-5",
+    "title": {
+      "ru": "Хранитель драконов",
+      "en": "Keeper of Dragons"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг в жанре фэнтези.",
+      "en": "Finish 5 fantasy books."
+    }
+  },
+  {
+    "id": "science-fiction-5",
+    "title": {
+      "ru": "За кольцами Сатурна",
+      "en": "Beyond Saturn’s Rings"
+    },
+    "description": {
+      "ru": "Прочитать 5 научно-фантастических книг.",
+      "en": "Finish 5 science fiction books."
+    }
+  },
+  {
+    "id": "adventure-5",
+    "title": {
+      "ru": "Под парусом",
+      "en": "Under Sail"
+    },
+    "description": {
+      "ru": "Прочитать 5 приключенческих книг.",
+      "en": "Finish 5 adventure books."
+    }
+  },
+  {
+    "id": "dystopia-5",
+    "title": {
+      "ru": "Под надзором",
+      "en": "Under Watch"
+    },
+    "description": {
+      "ru": "Прочитать 5 антиутопий.",
+      "en": "Finish 5 dystopian books."
+    }
+  },
+  {
+    "id": "horror-5",
+    "title": {
+      "ru": "Дом с привидениями",
+      "en": "The Haunted House"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг ужасов.",
+      "en": "Finish 5 horror books."
+    }
+  },
+  {
+    "id": "thriller-5",
+    "title": {
+      "ru": "Время на исходе",
+      "en": "Time Is Running Out"
+    },
+    "description": {
+      "ru": "Прочитать 5 триллеров.",
+      "en": "Finish 5 thrillers."
+    }
+  },
+  {
+    "id": "romance-5",
+    "title": {
+      "ru": "Письмо с признанием",
+      "en": "Sealed with Love"
+    },
+    "description": {
+      "ru": "Прочитать 5 любовных романов.",
+      "en": "Finish 5 romance novels."
+    }
+  },
+  {
+    "id": "historical-5",
+    "title": {
+      "ru": "Свидетель эпохи",
+      "en": "Witness to History"
+    },
+    "description": {
+      "ru": "Прочитать 5 исторических романов.",
+      "en": "Finish 5 historical novels."
+    }
+  },
+  {
+    "id": "classics-5",
+    "title": {
+      "ru": "Мраморный зал",
+      "en": "The Marble Hall"
+    },
+    "description": {
+      "ru": "Прочитать 5 произведений классики.",
+      "en": "Finish 5 classics."
+    }
+  },
+  {
+    "id": "fairy-tales-5",
+    "title": {
+      "ru": "Хрустальная туфелька",
+      "en": "Glass Slipper"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг сказок.",
+      "en": "Finish 5 fairy tale books."
+    }
+  },
+  {
+    "id": "poetry-5",
+    "title": {
+      "ru": "Струны лиры",
+      "en": "Strings of the Lyre"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг поэзии.",
+      "en": "Finish 5 books of poetry."
+    }
+  },
+  {
+    "id": "plays-5",
+    "title": {
+      "ru": "За кулисами",
+      "en": "Behind the Curtain"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг в категории «Пьесы».",
+      "en": "Finish 5 books in the plays category."
+    }
+  },
+  {
+    "id": "memoirs-5",
+    "title": {
+      "ru": "Жизнь в портрете",
+      "en": "A Life in Portrait"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг в категории «Биографии и мемуары».",
+      "en": "Finish 5 books in the biography and memoir category."
+    }
+  },
+  {
+    "id": "philosophy-5",
+    "title": {
+      "ru": "Лампа мыслителя",
+      "en": "The Thinker’s Lamp"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг по философии.",
+      "en": "Finish 5 philosophy books."
+    }
+  },
+  {
+    "id": "psychology-5",
+    "title": {
+      "ru": "Лабиринты мысли",
+      "en": "Mazes of the Mind"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг по психологии.",
+      "en": "Finish 5 psychology books."
+    }
+  },
+  {
+    "id": "business-5",
+    "title": {
+      "ru": "Деловой портфель",
+      "en": "The Briefcase"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг о бизнесе.",
+      "en": "Finish 5 business books."
+    }
+  },
+  {
+    "id": "technology-5",
+    "title": {
+      "ru": "Внутри микросхемы",
+      "en": "Inside the Chip"
+    },
+    "description": {
+      "ru": "Прочитать 5 книг об информационных технологиях.",
+      "en": "Finish 5 information technology books."
+    }
+  }
+]
