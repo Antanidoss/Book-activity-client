@@ -46,6 +46,24 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 export const useLanguage = () => useContext(LanguageContext);
 
+const russianPlural = new Intl.PluralRules('ru');
+
+export const formatFollowCount = (
+  count: number,
+  kind: 'followers' | 'following',
+  language: Language,
+) => {
+  if (language === 'en')
+    return `${count} ${kind === 'followers' && count === 1 ? 'follower' : kind}`;
+  const forms =
+    kind === 'followers'
+      ? ['подписчик', 'подписчика', 'подписчиков']
+      : ['подписка', 'подписки', 'подписок'];
+  const plural = russianPlural.select(count);
+
+  return `${count} ${forms[plural === 'one' ? 0 : plural === 'few' ? 1 : 2]}`;
+};
+
 export const translate = (text: string, key = text): string =>
   typeof document !== 'undefined' && document.documentElement.lang === 'ru'
     ? ((translations as Record<string, string>)[key] ?? text)

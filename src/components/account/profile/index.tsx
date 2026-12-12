@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { formatFollowCount, translate, useLanguage } from 'app/language';
 import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -20,12 +20,13 @@ import EditProfile from './editProfile/EditProfile';
 import FollowUsers from './FollowUsers';
 import FavoriteCategories from './FavoriteCategories';
 import ProfileBooks from './ProfileBooks';
+import ProfileAchievements from './ProfileAchievements';
 import styles from './index.module.css';
 
 const { Paragraph, Title } = Typography;
 
 const Profile: React.FC = () => {
-  useLanguage();
+  const { language } = useLanguage();
   const query = useQuery();
   const location = useLocation();
   const navigate = useNavigate();
@@ -274,12 +275,20 @@ const Profile: React.FC = () => {
 
           <div className={styles.stats}>
             <button className={styles.statChip} onClick={() => setFollowList('followers')}>
-              {profile?.subscribersCount} {translate('followers')}
+              {formatFollowCount(profile?.subscribersCount ?? 0, 'followers', language)}
             </button>
             <button className={styles.statChip} onClick={() => setFollowList('following')}>
-              {profile?.subscriptionsCount} {translate('following')}
+              {formatFollowCount(profile?.subscriptionsCount ?? 0, 'following', language)}
             </button>
           </div>
+
+          {profile && (
+            <ProfileAchievements
+              key={`${profile.id}:${profile.id === currentUser?.id}`}
+              userId={profile.id}
+              isOwner={profile.id === currentUser?.id}
+            />
+          )}
 
           <div style={{ marginTop: 20 }}>
             {profile && currentUser?.id === profile.id && (

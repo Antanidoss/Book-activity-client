@@ -474,5 +474,20 @@
   "Select a book": "Выберите книгу",
   "Refine the search to see more results.": "Уточните запрос, чтобы увидеть другие результаты.",
   "Could not load books. Try again.": "Не удалось загрузить книги. Попробуйте снова.",
-  "Loading...": "Загрузка..."
+  "Loading...": "Загрузка...",
+  "Achievements": "Достижения",
+  "View achievements": "Открыть коллекцию достижений",
+  "More achievements": "Другие достижения",
+  "Loading achievements…": "Загрузка достижений…",
+  "Could not load achievements.": "Не удалось загрузить достижения.",
+  "No badges earned yet.": "Пока нет полученных значков.",
+  "Earned": "Получено",
+  "Featured badges": "Значки в профиле",
+  "Remove from profile": "Убрать из профиля",
+  "Reading goals": "Цели чтения",
+  "All badges earned.": "Все значки получены.",
+  "Choose featured badges": "Выбрать значки для профиля",
+  "Select up to four badges in the order you want them to appear.": "Выберите до четырёх значков в том порядке, в котором они появятся в профиле.",
+  "Choose up to four different badges you have earned.": "Выберите до четырёх разных значков из полученных.",
+  "Could not save your badges. Try again.": "Не удалось сохранить значки. Попробуйте ещё раз."
 }

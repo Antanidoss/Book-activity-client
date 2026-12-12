@@ -49,6 +49,11 @@ vi.mock('./editProfile/EditProfile', () => ({
   },
 }));
 vi.mock('./ProfileBooks', () => ({ default: () => null }));
+vi.mock('./ProfileAchievements', () => ({
+  default: ({ userId, isOwner }: { userId: string; isOwner: boolean }) => (
+    <section aria-label={`Achievements for ${userId}`}>{isOwner && 'Manage badges'}</section>
+  ),
+}));
 vi.mock('./FavoriteCategories', () => ({
   default: ({ categories }: any) => (
     <div>
@@ -166,6 +171,7 @@ it('does not apply a late profile save to a different profile', async () => {
   });
   expect(screen.getByText('Other')).toBeTruthy();
   expect(screen.getByText('Other bio')).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Achievements for other' }).textContent).toBe('');
   expect(screen.getByText('Other category')).toBeTruthy();
   expect(screen.queryByText('Owner category')).toBeNull();
 });
@@ -234,10 +240,11 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   expect(screen.getByText('Jane').parentElement?.nextElementSibling).toBe(screen.getByText('Bio'));
   expect(screen.queryByText('About')).toBeNull();
   expect(screen.getByText('Edit profile')).toBeTruthy();
+  const achievements = screen.getByRole('region', { name: 'Achievements for me' });
+  expect(achievements.textContent).toBe('Manage badges');
   expect(
-    screen
-      .getByRole('button', { name: '0 following' })
-      .compareDocumentPosition(screen.getByText('Edit profile')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    screen.getByRole('button', { name: '0 following' }).compareDocumentPosition(achievements) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   fireEvent.click(screen.getByText('Edit profile'));
   fireEvent.click(screen.getByText('Close editor'));
