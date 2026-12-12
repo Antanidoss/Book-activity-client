@@ -119,12 +119,13 @@ for (const [path, heading] of pages) {
       expect
         .soft(Math.abs(avatarBox.x + avatarBox.width / 2 - nameBox.x - nameBox.width / 2))
         .toBeLessThan(1);
-      await page.getByRole('button', { name: 'Next book categories' }).click();
-      const previous = page.getByRole('button', { name: 'Previous book categories' });
-      await expect(previous).toBeVisible();
-      const box = await previous.boundingBox();
-      expect(box.x).toBeGreaterThanOrEqual(-1);
-      expect(box.x + box.width).toBeLessThanOrEqual(viewport + 1);
+      const shelves = page.getByRole('region', { name: 'Reading status' });
+      await expect(shelves.getByText('Currently reading')).toBeVisible();
+      await expect(shelves.getByText('Read', { exact: true })).toBeVisible();
+      await expect(shelves.getByText('Want to read')).toBeVisible();
+      await shelves.getByRole('button', { name: 'All books' }).first().click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
       await page.evaluate(() => localStorage.setItem('language', 'ru'));
       await page.reload();
       await page.getByText('Подробная статистика', { exact: true }).click();
