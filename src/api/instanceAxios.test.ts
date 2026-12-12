@@ -18,6 +18,9 @@ describe('REST errors', () => {
     );
     expect(apiErrorKey({ errorCode: 4008 })).toBe('Choose a non-empty file of up to 5 MB.');
     expect(apiErrorKey({ errorCode: 4009 })).toBe('Unsupported format. Choose a PNG or JPG image.');
+    expect(apiErrorKey({ errorCode: 4010 })).toBe(
+      'Choose up to four different badges you have earned.',
+    );
     expect(apiErrorKey({ errorCode: 4011 })).toBe(
       'The image cannot be read. Export it again as PNG or JPG.',
     );
