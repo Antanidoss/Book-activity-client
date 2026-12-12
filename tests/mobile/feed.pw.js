@@ -166,6 +166,12 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
       buffer: Buffer.from(pixel, 'base64'),
     })),
   );
+  for (let i = 0; i < 3; i++) {
+    const imageDialog = page.getByRole('dialog', { name: 'Choose image area' });
+    const currentDialog = await imageDialog.elementHandle();
+    await imageDialog.getByRole('button', { name: 'Apply', exact: true }).click();
+    await currentDialog.waitForElementState('hidden');
+  }
   await expect(page.getByRole('alert')).toContainText('wrong.jpg — Unsupported format');
   await expect(editor.getByAltText('wrong.jpg')).toHaveCount(0);
   await expect(editor.getByAltText('first.png')).toBeVisible();
@@ -184,6 +190,10 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     mimeType: 'image/png',
     buffer: Buffer.from(pixel, 'base64'),
   });
+  await page
+    .getByRole('dialog', { name: 'Choose image area' })
+    .getByRole('button', { name: 'Apply', exact: true })
+    .click();
   await expect(editor.getByAltText('last.png')).toBeVisible();
   await page.keyboard.type('Last line');
   await expect(editor).toContainText('Last line');
