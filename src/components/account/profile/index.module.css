@@ -119,18 +119,6 @@
   object-fit: cover;
   border-radius: 5px;
 }
-.previousShelf,
-.nextShelf {
-  position: absolute;
-  top: 45%;
-  z-index: 1;
-}
-.previousShelf {
-  left: -18px;
-}
-.nextShelf {
-  right: -18px;
-}
 .allShelfBooks > div {
   display: flex;
   align-items: center;
@@ -149,11 +137,5 @@
   }
   .shelfGrid {
     grid-template-columns: 1fr;
-  }
-  .previousShelf {
-    left: 0;
-  }
-  .nextShelf {
-    right: 0;
   }
 }
