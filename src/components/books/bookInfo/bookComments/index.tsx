@@ -15,6 +15,7 @@ import { userSelectors, useAppSelector } from 'store';
 import { bookOpinionApi, isBadStatusCode } from 'api';
 import { CustomSpin } from 'commonComponents';
 import { ROUT_PAGE_NAME } from 'common';
+import styles from './index.module.css';
 
 const { Title } = Typography;
 
@@ -184,17 +185,16 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
     <div>
       <Title level={4}>{translate('Comments')}</Title>
       <List
-        bordered
+        className={styles.reviews}
         itemLayout="vertical"
         dataSource={data}
         renderItem={(opinion) => (
           <List.Item key={opinion.key}>
-            <List.Item.Meta avatar={opinion.avatar} title={opinion.title} />
+            <List.Item.Meta avatar={opinion.avatar} title={opinion.title} description={opinion.grade} />
             <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
               {opinion.description}
             </p>
             <Space style={{ marginTop: 12 }} wrap>
-              {opinion.grade}
               {opinion.likes}
               {opinion.dislikes}
             </Space>
