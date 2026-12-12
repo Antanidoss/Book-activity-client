@@ -106,6 +106,10 @@ function BookDetails({
     };
   }, [book.activeBookId, isOwner]);
   const opinion = review.data?.bookOpinions.items[0];
+  const hasQuotes = (data?.quotes.totalCount ?? 0) > 0;
+  useEffect(() => {
+    if (!loading && !error && data && !hasQuotes) setShowQuotes(false);
+  }, [data, error, hasQuotes, loading]);
   const daily = (book.dailyProgress ?? []).map((item) => ({
     ...item,
     progress: Math.round(item.progress * 10) / 10,
@@ -135,9 +139,11 @@ function BookDetails({
           ) : (
             <p>
               {translate('Quotes:')} {data?.quotes.totalCount ?? 0}{' '}
-              <Button type="link" onClick={() => setShowQuotes(!showQuotes)}>
-                {translate(showQuotes ? 'Hide quotes' : 'View quotes')}
-              </Button>
+              {hasQuotes && (
+                <Button type="link" onClick={() => setShowQuotes(!showQuotes)}>
+                  {translate(showQuotes ? 'Hide quotes' : 'View quotes')}
+                </Button>
+              )}
             </p>
           )}
         </div>
@@ -170,7 +176,7 @@ function BookDetails({
           )}
         </div>
       </div>
-      {showQuotes && (
+      {showQuotes && hasQuotes && (
         <Quotes bookId={book.bookId} userId={userId} onDeleted={() => void refetch()} />
       )}
       {showReview && opinion && (
