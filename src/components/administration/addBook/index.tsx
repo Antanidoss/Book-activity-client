@@ -68,6 +68,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
           { id: newCategoryPrefix + title, title: `${translate('Create category')}: ${title}` },
         ];
       }
+
       return items;
     });
   };
@@ -96,6 +97,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
           form.setFieldValue('categories', categories);
         }
       }
+
       const categoryIds = [...new Set(categories.map((category) => category.value as string))];
       if (book) {
         const file = model.image?.file?.originFileObj;
