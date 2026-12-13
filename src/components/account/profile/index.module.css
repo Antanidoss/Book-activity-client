@@ -74,10 +74,11 @@
 
 .nameRow {
   display: flex;
+  flex-direction: column;
   justify-content: center;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 
 .shelves {
