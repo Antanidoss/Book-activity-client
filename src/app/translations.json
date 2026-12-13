@@ -1,8 +1,9 @@
 {
-  "Nickname": "Ник",
-  "Search readers by name or nickname": "Поиск читателей по имени или нику",
-  "This nickname is already taken.": "Этот ник уже занят.",
-  "Use 3 to 40 Latin letters, numbers or underscores for your nickname.": "Ник должен содержать от 3 до 40 латинских букв, цифр или знаков подчёркивания.",
+  "Nickname": "Псевдоним",
+  "A unique name that others can use to find you.": "Уникальное имя, по которому вас смогут найти.",
+  "Search readers by name or nickname": "Поиск читателей по имени или псевдониму",
+  "This nickname is already taken.": "Этот псевдоним уже занят.",
+  "Use 3 to 40 Latin letters, numbers or underscores for your nickname.": "Псевдоним должен содержать от 3 до 40 латинских букв, цифр или знаков подчёркивания.",
   "Sign in with": "Войти с помощью",
   "Link an account": "Привязать аккаунт",
   "Reload sign-in options": "Загрузить способы входа ещё раз",

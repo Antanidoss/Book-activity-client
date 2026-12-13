@@ -58,6 +58,23 @@ it('translates known notifications while preserving names and unknown content', 
   expect(translate('Search')).toBe('Search');
 });
 
+it('uses pseudonym consistently in Russian profile messages', async () => {
+  const { translate } = await import('./language');
+  document.documentElement.lang = 'ru';
+  expect(translate('Nickname')).toBe('Псевдоним');
+  expect(translate('A unique name that others can use to find you.')).toBe(
+    'Уникальное имя, по которому вас смогут найти.',
+  );
+  expect(translate('Search readers by name or nickname')).toBe(
+    'Поиск читателей по имени или псевдониму',
+  );
+  expect(translate('This nickname is already taken.')).toBe('Этот псевдоним уже занят.');
+  expect(
+    translate('Use 3 to 40 Latin letters, numbers or underscores for your nickname.'),
+  ).toContain('Псевдоним');
+  document.documentElement.lang = 'en';
+});
+
 it('formats social notifications and links to a specific comment', async () => {
   document.documentElement.lang = 'ru';
   const { translateNotification, notificationLink } = await import('./language');

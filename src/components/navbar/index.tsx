@@ -116,8 +116,8 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         <Avatar size={52} icon={<UserOutlined />} className={styles.avatar} />
       )}
 
-      <div>
-        <p className={styles.profileName}>
+      <div className={styles.profileText}>
+        <p className={styles.profileName} title={currentUser?.userName}>
           {currentUser?.userName ?? (ru ? 'Гость' : 'Guest Reader')}
         </p>
         <p className={styles.profileMeta}>
@@ -139,7 +139,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         <Link
           to={ROUT_PAGE_NAME.USER_PROFILE}
           className={`${styles.profileCard} ${styles.profileLink}`}
-          aria-label={ru ? 'Открыть профиль' : 'Open profile'}
+          aria-label={`${ru ? 'Открыть профиль' : 'Open profile'}: ${currentUser.userName}`}
           aria-current={
             location.pathname === ROUT_PAGE_NAME.USER_PROFILE &&
             (!new URLSearchParams(location.search).get('userId') ||
