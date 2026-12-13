@@ -102,6 +102,16 @@ async function openReader(page, format, scroll, options = {}) {
   await page.goto('/reader/book');
 }
 
+test('EPUB chapter text follows the site theme independently of the device', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('book-activity-theme', 'dark'));
+  await openReader(page, 'epub', false);
+  const chapter = page.frameLocator('.reader-epub-pages iframe').first().locator('p').first();
+  await expect(chapter).toBeVisible();
+  await expect(chapter).toHaveCSS('color', 'rgb(237, 243, 248)');
+  await expect(page.locator('.reader-page')).toHaveCSS('background-color', 'rgb(23, 33, 43)');
+});
+
 for (const scroll of [true, false])
   test(`keeps chapter controls and settings visible after choosing a chapter (scroll: ${scroll})`, async ({
     page,

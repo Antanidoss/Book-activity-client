@@ -1,5 +1,14 @@
 import { test, expect } from '@playwright/test';
 
+test('a saved dark theme paints before the application starts', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('book-activity-theme', 'dark'));
+  await page.route('**/assets/*.js', (route) => route.abort());
+  await page.goto('/login');
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(23, 33, 43)');
+  await expect(page.locator('#root')).toBeEmpty();
+});
+
 test('production build opens the login page without startup errors', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));

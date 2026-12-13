@@ -9,7 +9,7 @@
   display: block;
   aspect-ratio: 2 / 3;
   border-radius: 8px;
-  background: #fffdf8;
+  background: var(--surface);
   overflow: hidden;
 }
 
@@ -21,7 +21,7 @@
 }
 
 .titleLink {
-  color: #102542;
+  color: var(--text);
   border-radius: 4px;
 }
 
@@ -31,7 +31,7 @@
 
 .coverLink:focus-visible,
 .titleLink:focus-visible {
-  outline: 2px solid #1f6feb;
+  outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
 
@@ -43,7 +43,7 @@
 }
 
 .star {
-  color: #ad7311;
+  color: var(--gold);
 }
 
 .ratingCount {

@@ -58,7 +58,7 @@
 }
 
 .authors {
-  color: #5b6b81;
+  color: var(--muted);
   font-size: 1rem;
 }
 

@@ -1,7 +1,7 @@
 .reader-page {
   min-height: 100vh;
-  background: linear-gradient(180deg, #f7f1e8, #efe7da);
-  color: #102542;
+  background: var(--canvas);
+  color: var(--text);
 }
 .reader-overlay {
   position: fixed;
@@ -19,7 +19,7 @@
 }
 .reader-header,
 .reader-viewer-toolbar {
-  background: rgba(16, 37, 66, 0.84);
+  background: var(--nav);
   backdrop-filter: blur(6px);
 }
 .reader-header {
@@ -46,7 +46,7 @@
   text-overflow: ellipsis;
 }
 .reader-status {
-  background: #fffdf8;
+  background: var(--surface);
   padding: 0 12px;
 }
 .reader-status p {
@@ -125,9 +125,9 @@
   width: 5em;
 }
 .reader-viewer-toolbar select {
-  color: #102542;
-  background: #fff;
-  border: 1px solid #cbd5e1;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   padding: 5px 10px;
 }
@@ -143,7 +143,7 @@
   opacity: 0.5;
 }
 .reader-viewer-toolbar :focus-visible {
-  outline: 2px solid #1f6feb;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .reader-pdf-pages {
@@ -161,8 +161,8 @@
   height: calc(100dvh - 32px);
   margin: 16px auto;
   padding: 0;
-  color: #102542;
-  background: #fffdf8;
+  color: var(--text);
+  background: var(--surface);
   box-shadow: 0 8px 24px rgba(16, 37, 66, 0.16);
 }
 .reader-epub-view {
@@ -181,7 +181,7 @@
   margin: 16px 8px;
 }
 .reader-epub-progress:focus-visible {
-  outline: 2px solid #1f6feb;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .reader-epub-scroll .epub-container {
@@ -210,7 +210,7 @@
   flex-direction: column;
   align-items: stretch;
   padding: 6px;
-  background: #fffdf8;
+  background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 4px 16px #0003;
 }
@@ -243,11 +243,11 @@
   padding: 32px;
   text-align: center;
   border-radius: 24px;
-  background: #fffdf8;
+  background: var(--surface);
   box-shadow: 0 20px 70px #0005;
 }
 .reader-help-card h2 {
-  color: #102542;
+  color: var(--text);
   margin: 8px 0 16px;
 }
 .reader-help-card p {
@@ -255,7 +255,7 @@
 }
 .reader-help-icon {
   display: block;
-  color: #b17d3b;
+  color: var(--gold);
   font-size: 40px;
 }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
@@ -268,22 +268,22 @@
   width: 38px;
   height: 38px;
   color: #fffdf8;
-  background: #102542;
-  border: 1px solid #102542;
+  background: var(--button-fill);
+  border: 1px solid var(--button-fill);
   box-shadow: 0 4px 12px #10254240;
 }
 .reader-selection > .ant-btn:hover,
 .reader-selection > .ant-btn:focus-visible {
   color: #fff;
-  background: #1f6feb;
-  border-color: #1f6feb;
+  background: var(--button-hover);
+  border-color: var(--accent);
 }
 .reader-selection-menu {
   gap: 8px;
   min-width: 190px;
   margin-top: 8px;
   padding: 12px;
-  border: 1px solid #10254220;
+  border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: 0 12px 32px #10254230;
   transform-origin: top left;
@@ -292,24 +292,24 @@
 .reader-selection-menu .ant-btn,
 .reader-notes .ant-btn {
   border-radius: 8px;
-  border-color: #10254233;
-  color: #102542;
+  border-color: var(--control-border);
+  color: var(--text);
 }
 .reader-selection-menu .ant-btn:hover,
 .reader-notes .ant-btn:hover {
-  color: #1f6feb;
-  border-color: #1f6feb;
+  color: var(--accent);
+  border-color: var(--accent);
 }
 .reader-selection-menu > button:first-child,
 .reader-notes section > .ant-space .ant-btn:first-child {
-  background: #102542;
-  border-color: #102542;
+  background: var(--button-fill);
+  border-color: var(--text);
   color: #fffdf8;
 }
 .reader-selection-menu > button:first-child:hover,
 .reader-notes section > .ant-space .ant-btn:first-child:not(:disabled):hover {
-  background: #1f6feb;
-  border-color: #1f6feb;
+  background: var(--button-hover);
+  border-color: var(--accent);
   color: #fff;
 }
 .reader-notes .ant-input {
@@ -332,7 +332,8 @@
 }
 
 .reader-notes section > .ant-space .ant-btn:first-child:disabled {
-  color: #10254280;
+  color: var(--muted);
+  opacity: 0.5;
   background: #10254212;
   border-color: #10254220;
 }

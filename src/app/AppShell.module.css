@@ -1,8 +1,6 @@
 .shell {
   min-height: 100vh;
-  background: radial-gradient(circle at top left, rgba(31, 111, 235, 0.14), transparent 34%),
-    radial-gradient(circle at top right, rgba(217, 119, 6, 0.14), transparent 28%),
-    linear-gradient(180deg, #f7f1e8 0%, #f4efe6 55%, #efe7da 100%);
+  background: var(--shell);
 }
 
 .sidebar {
@@ -10,13 +8,13 @@
   top: 0;
   height: 100vh;
   padding: 20px 14px;
-  background: #102542;
+  background: var(--nav);
   border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .mobileDrawer :global(.ant-drawer-body) {
   padding: 0;
-  background: #102542;
+  background: var(--nav);
 }
 
 .contentLayout {
@@ -34,8 +32,8 @@
   height: auto;
   margin: 12px 18px;
   padding: 8px 16px;
-  background: rgba(255, 253, 248, 0.84);
-  border: 1px solid rgba(16, 37, 66, 0.08);
+  background: var(--header);
+  border: 1px solid var(--border);
   border-radius: 24px;
   box-shadow: 0 16px 40px rgba(16, 37, 66, 0.08);
   backdrop-filter: blur(18px);
@@ -65,12 +63,12 @@
   font-size: 1.5rem;
   font-weight: 800;
   line-height: 1.1;
-  color: #102542;
+  color: var(--text);
 }
 
 .brandText {
   margin: 2px 0 0;
-  color: #5b6b81;
+  color: var(--muted);
   font-size: 0.95rem;
 }
 
@@ -138,8 +136,8 @@
   right: 0;
   display: flex;
   padding: 4px 8px env(safe-area-inset-bottom);
-  background: #fffdf8;
-  border-top: 1px solid rgba(16, 37, 66, 0.12);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 
 .mobileNavigation a {
@@ -149,17 +147,29 @@
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  color: #52627a;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .mobileNavigation a[aria-current='page'] {
-  color: #174ea6;
+  color: var(--accent-strong);
   font-weight: 700;
 }
 
 @media (max-width: 991px) {
   .pageContent {
     padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 440px) {
+  .brandMark {
+    display: none;
+  }
+  .header {
+    gap: 4px;
+  }
+  .headerActions {
+    gap: 2px;
   }
 }

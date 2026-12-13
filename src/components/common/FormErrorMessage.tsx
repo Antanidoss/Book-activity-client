@@ -7,7 +7,7 @@ export const FormErrorMessage: React.FC<PropsType> = (props) => {
     ...props.style,
     whiteSpace: 'pre-wrap',
     textAlign: 'center',
-    color: 'red',
+    color: 'var(--danger)',
   } as React.CSSProperties;
 
   return (

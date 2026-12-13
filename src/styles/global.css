@@ -1,11 +1,71 @@
 :root {
-  color: #102542;
-  background: radial-gradient(circle at top, rgba(31, 111, 235, 0.08), transparent 30%),
-    linear-gradient(180deg, #f8f3eb 0%, #f4efe6 100%);
+  color-scheme: light;
+  --text: #102542;
+  --muted: #5b6b81;
+  --accent: #1f6feb;
+  --accent-strong: #174ea6;
+  --surface: #fffdf8;
+  --inset: #f4f1eb;
+  --hover: #ece6da;
+  --border: rgba(16, 37, 66, 0.12);
+  --control-border: #a2acba;
+  --tint: #eaf3fc;
+  --quote-bg: #f6f3ed;
+  --quote-text: #383631;
+  --quote-rule: #b8a78e;
+  --gold: #ad7311;
+  --danger: #a12825;
+  --nav: #102542;
+  --selected-nav: linear-gradient(135deg, rgba(31, 111, 235, 0.92), rgba(217, 119, 6, 0.9));
+  --header: rgba(255, 253, 248, 0.84);
+  --canvas: linear-gradient(180deg, #f7f1e8, #efe7da);
+  --shell: radial-gradient(circle at top left, rgba(31, 111, 235, 0.14), transparent 34%),
+    radial-gradient(circle at top right, rgba(217, 119, 6, 0.14), transparent 28%),
+    linear-gradient(180deg, #f7f1e8 0%, #f4efe6 55%, #efe7da 100%);
+  --button-fill: #102542;
+  --button-hover: #1f6feb;
+  --level-0: #ebedf0;
+  --level-1: #c6e0ff;
+  --level-2: #80b8ff;
+  --level-3: #4096ff;
+  --level-4: #0958d9;
+  color: var(--text);
+  background: var(--canvas);
   font-family: 'Segoe UI', 'Trebuchet MS', sans-serif;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --text: #edf3f8;
+  --muted: #adbdcc;
+  --accent: #72bdf2;
+  --accent-strong: #8cccf7;
+  --surface: #202d3a;
+  --inset: #273747;
+  --hover: #32485a;
+  --border: #354657;
+  --control-border: #637b90;
+  --tint: #28435a;
+  --quote-bg: #253644;
+  --quote-text: #e0e9ef;
+  --quote-rule: #7999ae;
+  --gold: #eabc70;
+  --danger: #ffa39e;
+  --nav: #101923;
+  --selected-nav: #29485e;
+  --header: #243140;
+  --canvas: #17212b;
+  --shell: #17212b;
+  --button-fill: #34536b;
+  --button-hover: #286085;
+  --level-0: #2c3c4b;
+  --level-1: #28506b;
+  --level-2: #35759a;
+  --level-3: #509ccb;
+  --level-4: #8ed4ff;
 }
 
 * {
@@ -33,8 +93,8 @@ img {
 }
 
 .page-card {
-  background: rgba(255, 253, 248, 0.92);
-  border: 1px solid rgba(16, 37, 66, 0.08);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 28px;
   box-shadow: 0 22px 44px rgba(16, 37, 66, 0.08);
 }
