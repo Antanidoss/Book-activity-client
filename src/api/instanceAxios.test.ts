@@ -42,6 +42,9 @@ describe('REST errors', () => {
     expect(apiErrorKey({ errorCode: 4017 })).toBe(
       'The server could not process this image. Try again or export another copy.',
     );
+    expect(apiErrorKey({ errorCode: 4018 })).toBe(
+      'This post has changed. Reload the page before editing it again.',
+    );
     expect(apiErrorKey({ errorCode: 4005 })).toBe('Enter a valid note or position.');
     expect(apiErrorKey({ errorCode: 4006 })).toBe(
       'Enter a valid category of up to 100 characters.',

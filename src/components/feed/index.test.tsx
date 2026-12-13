@@ -24,6 +24,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
+  put: vi.fn(),
   get: vi.fn(),
   delete: vi.fn(),
   confirm: vi.fn(),
@@ -34,7 +35,7 @@ vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: ()
 vi.mock('app/language', () => ({ useLanguage: () => ({ language: mocks.language }) }));
 vi.mock('api/instanceAxios', () => ({
   SERVER_ADDRESS: 'https://api.example',
-  instanceAxios: { post: mocks.post, get: mocks.get, delete: mocks.delete },
+  instanceAxios: { put: mocks.put, post: mocks.post, get: mocks.get, delete: mocks.delete },
 }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
 vi.mock('antd', async (importOriginal) => {
@@ -71,6 +72,42 @@ vi.mock('antd', async (importOriginal) => {
   };
 });
 import Feed, { FeedCard } from './index';
+import Composer from './Composer';
+
+it('saves selected book mentions on the existing post and retains its illustration', async () => {
+  const onEdited = vi.fn();
+  mocks.put.mockResolvedValue({ status: 204 });
+  const post = {
+    id: 'p1',
+    version: '42',
+    title: 'A reading list',
+    hasCover: true,
+    content: '[{"text":"Books for today"},{"imageIndex":0}]',
+    books: [{ id: 'b1', title: 'First book' }],
+  };
+  render(
+    <MemoryRouter>
+      <Composer post={post} onCreated={onEdited} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Edit post' }));
+  expect(screen.getByDisplayValue(post.title)).toBeTruthy();
+  expect(screen.getByRole('textbox', { name: 'Post text' }).textContent).toContain(
+    'Books for today',
+  );
+  expect(screen.getByRole('button', { name: 'Remove illustration 1' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose books' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(onEdited).toHaveBeenCalledOnce());
+  const [url, form] = mocks.put.mock.calls[0];
+  expect(url).toBe('/api/feed/posts/p1');
+  expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
+  expect(form.getAll('images')).toEqual([]);
+  expect(form.getAll('imageOrder')).toEqual(['0']);
+  expect(form.get('removeCover')).toBe('false');
+  expect(form.get('version')).toBe('42');
+  expect(form.get('content')).toBe(post.content);
+});
 
 it.each([true, false])(
   'inserts separate ads after every three posts for guest=%s',

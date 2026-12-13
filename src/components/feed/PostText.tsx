@@ -1,13 +1,20 @@
+import { postAssetVersion } from './postAssetVersion';
 import React from 'react';
 import { SERVER_ADDRESS } from 'api/instanceAxios';
 import { quoteStyle } from 'components/common/quoteStyle';
 import type { Part, InlinePart, ListPart } from './postContent';
 
-type Props = { content: string; postId?: string; imageUrls?: string[]; ru: boolean };
+type Props = {
+  content: string;
+  postId?: string;
+  version?: string;
+  imageUrls?: string[];
+  ru: boolean;
+};
 
 const bodyStyle = { whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 } as const;
 
-export default function PostText({ content, postId, imageUrls, ru }: Props) {
+export default function PostText({ content, postId, version, imageUrls, ru }: Props) {
   const renderParts = (parts: Part[]): React.ReactNode => {
     const groups: (InlinePart[] | ListPart)[] = [];
     for (const part of parts) {
@@ -45,7 +52,8 @@ export default function PostText({ content, postId, imageUrls, ru }: Props) {
       if (first.imageIndex != null) {
         const src =
           imageUrls?.[first.imageIndex] ??
-          (postId && `${SERVER_ADDRESS ?? ''}/api/feed/posts/${postId}/images/${first.imageIndex}`);
+          (postId &&
+            `${SERVER_ADDRESS ?? ''}/api/feed/posts/${postId}/images/${first.imageIndex}${postAssetVersion(version)}`);
 
         return src ? (
           <img

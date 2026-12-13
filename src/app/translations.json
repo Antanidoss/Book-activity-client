@@ -17,6 +17,7 @@
   "Choose a non-empty file of up to 5 MB.": "Выберите непустой файл размером до 5 МБ.",
   "Unsupported format. Choose a PNG or JPG image.": "Неподдерживаемый формат. Выберите изображение PNG или JPG.",
   "The image cannot be read. Export it again as PNG or JPG.": "Не удалось прочитать изображение. Сохраните его заново в PNG или JPG.",
+  "This post has changed. Reload the page before editing it again.": "Пост уже изменился. Обновите страницу и откройте редактор ещё раз.",
   "The server could not process this image. Try again or export another copy.": "Серверу не удалось обработать изображение. Попробуйте ещё раз или сохраните другую копию файла.",
   "Insert up to 20 images in the post text.": "В текст поста можно вставить до 20 изображений.",
   "Enter a one-line post title of up to 200 characters.": "Введите заголовок поста в одну строку длиной до 200 символов.",

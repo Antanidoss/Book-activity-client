@@ -1,7 +1,8 @@
+import { postAssetVersion } from './postAssetVersion';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Avatar, Button, Card, Modal, Space, Tag, Typography } from 'antd';
 import { UserOutlined, DownOutlined } from '@ant-design/icons';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
 import { useLanguage } from 'app/language';
 import { userSelectors, useAppSelector } from 'store';
@@ -15,6 +16,7 @@ import PostText from './PostText';
 import './posts.css';
 
 type Item = {
+  version?: string;
   type: string;
   id: string;
   userId: string;
@@ -87,7 +89,7 @@ function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
         <img
           className="post-cover"
           loading="lazy"
-          src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/cover`}
+          src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/cover${postAssetVersion(item.version)}`}
           alt=""
         />
       )}
@@ -110,13 +112,17 @@ export function FeedCard({
   onSeen,
   currentUserId,
   onDeleted,
+  onEdited,
   fullPost = false,
+  startEditing = false,
 }: {
   item: Item;
   fullPost?: boolean;
+  startEditing?: boolean;
   onSeen?: (key: Key) => void;
   currentUserId?: string;
   onDeleted?: () => void;
+  onEdited?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { language } = useLanguage();
@@ -224,13 +230,13 @@ export function FeedCard({
             <article className="post-article">
               <h2>{fullPost ? item.title : <Link to={`/post/${item.id}`}>{item.title}</Link>}</h2>
               {fullPost ? (
-                <PostText content={item.content} postId={item.id} ru={ru} />
+                <PostText content={item.content} postId={item.id} version={item.version} ru={ru} />
               ) : (
                 <PostInFeed item={item} ru={ru} />
               )}
             </article>
           ) : fullPost ? (
-            <PostText content={item.content} postId={item.id} ru={ru} />
+            <PostText content={item.content} postId={item.id} version={item.version} ru={ru} />
           ) : (
             <PostInFeed item={item} ru={ru} />
           )
@@ -265,6 +271,15 @@ export function FeedCard({
           </p>
         )}
         <FeedActions item={item} userId={currentUserId} ru={ru} />
+        {item.type === 'post' &&
+          currentUserId === item.userId &&
+          (fullPost && onEdited ? (
+            <Composer post={item} startEditing={startEditing} onCreated={onEdited} />
+          ) : (
+            <Link to={'/post/' + item.id} state={{ editPost: true }}>
+              {ru ? 'Редактировать пост' : 'Edit post'}
+            </Link>
+          ))}
         {item.type === 'post' && item.userId === currentUserId && (
           <Button
             danger
@@ -296,6 +311,8 @@ export function FeedCard({
 
 export function PostPage() {
   const { id } = useParams();
+  const location = useLocation();
+  const [revision, setRevision] = useState(0);
   const [item, setItem] = useState<Item>();
   const [error, setError] = useState(false);
   const current = useAppSelector(userSelectors.curUser);
@@ -315,7 +332,7 @@ export function PostPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, revision]);
   if (error) return <Card>{language === 'ru' ? 'Пост недоступен' : 'Post unavailable'}</Card>;
   if (!item || item.id.toLowerCase() !== id?.toLowerCase())
     return <Card>{language === 'ru' ? 'Загрузка…' : 'Loading…'}</Card>;
@@ -324,6 +341,8 @@ export function PostPage() {
     <FeedCard
       item={item}
       fullPost
+      startEditing={location.state?.editPost === true}
+      onEdited={() => setRevision((value) => value + 1)}
       currentUserId={current?.id}
       onDeleted={() => {
         setItem(undefined);
