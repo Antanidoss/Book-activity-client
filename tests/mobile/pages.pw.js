@@ -69,6 +69,12 @@ for (const [path, heading] of pages) {
     );
     await page.goto(path);
     await expect(page.locator('main').getByText(heading).first()).toBeVisible({ timeout: 15000 });
+    if (path === '/registration' || path === '/settings') {
+      const nickname = page.getByLabel('Nickname');
+      await expect(nickname).toHaveAccessibleDescription(
+        'A unique name that others can use to find you.',
+      );
+    }
     const viewport = page.viewportSize().width;
     for (const element of await page
       .locator('main button, main input, main a, main h1, main h2')

@@ -92,6 +92,7 @@ const Registration: React.FC = () => {
             <div>
               <Form.Item
                 label={translate('Nickname')}
+                extra={translate('A unique name that others can use to find you.')}
                 name="userName"
                 rules={[
                   {
