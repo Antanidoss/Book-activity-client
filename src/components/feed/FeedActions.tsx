@@ -95,6 +95,34 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
     }
   };
 
+  useEffect(() => {
+    const target = new URLSearchParams(location.search).get('comment');
+    if (item.type !== 'post' || location.pathname !== '/post/' + item.id || !target) return;
+    let active = true;
+    setOpen(true);
+    void instanceAxios
+      .get<Comment[]>(commentsUrl)
+      .then((response) => {
+        if (!active) return;
+        setComments(response.data);
+        setCommentCount(response.data.length);
+        setExpanded(response.data.map((comment) => comment.id));
+        setError(false);
+      })
+      .catch(() => {
+        if (active) setError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [commentsUrl, item.id, item.type, location.pathname, location.search]);
+
+  useEffect(() => {
+    const target = new URLSearchParams(location.search).get('comment');
+    if (open && target && comments.some((comment) => comment.id === target))
+      document.getElementById('comment-' + target)?.scrollIntoView?.({ block: 'center' });
+  }, [comments, expanded, open, location.search]);
+
   const toggleLike = async () => {
     if (!userId) {
       signIn();

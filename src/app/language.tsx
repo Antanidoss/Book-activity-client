@@ -69,7 +69,50 @@ export const translate = (text: string, key = text): string =>
     ? ((translations as Record<string, string>)[key] ?? text)
     : text;
 
+type SocialNotification = {
+  kind: string;
+  name: string;
+  text?: string;
+  postId?: string;
+  commentId?: string;
+};
+
+export const parseSocialNotification = (text: string): SocialNotification | undefined => {
+  if (!text.startsWith('social:')) return undefined;
+  try {
+    const value = JSON.parse(text.slice(7));
+    if (typeof value.name === 'string' && typeof value.kind === 'string') return value;
+  } catch {
+    // Older or malformed notifications remain readable as stored.
+  }
+  return undefined;
+};
+
+export const notificationLink = (text: string): string | undefined => {
+  const value = parseSocialNotification(text);
+  if (!value?.postId || !/^[a-f0-9-]{36}$/i.test(value.postId)) return undefined;
+  const comment =
+    value.commentId && /^[a-f0-9-]{36}$/i.test(value.commentId)
+      ? '?comment=' + value.commentId
+      : '';
+  return '/post/' + value.postId + comment;
+};
+
 export const translateNotification = (text: string): string => {
+  const social = parseSocialNotification(text);
+  if (social) {
+    const ru = typeof document !== 'undefined' && document.documentElement.lang === 'ru';
+    const messages: Record<string, [string, string]> = {
+      reply: ['replied to your comment', 'ответил(а) на ваш комментарий'],
+      postComment: ['commented on your post', 'прокомментировал(а) ваш пост'],
+      postLike: ['liked your post', 'оценил(а) ваш пост'],
+      commentLike: ['liked your comment', 'оценил(а) ваш комментарий'],
+      quoteLike: ['liked your quote', 'оценил(а) вашу цитату'],
+    };
+    const message = messages[social.kind];
+    if (message)
+      return social.name + ': ' + message[ru ? 1 : 0] + (social.text ? '\n' + social.text : '');
+  }
   if (typeof document === 'undefined' || document.documentElement.lang !== 'ru') return text;
   const subscribed = text.match(/^(.*) has subscribed to you$/s);
   if (subscribed) return `${subscribed[1]}: новая подписка на вас`;

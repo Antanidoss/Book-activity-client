@@ -1,4 +1,4 @@
-import { translate, translateNotification, useLanguage } from 'app/language';
+import { notificationLink, translate, translateNotification, useLanguage } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import {
   Avatar,
@@ -50,7 +50,23 @@ const Notifications: React.FC = () => {
       setAttempt((value) => value + 1);
       notification.open({
         message: translate('New activity'),
-        description: translateNotification(data.MessageNotification),
+        icon: (
+          <Avatar
+            src={
+              data.FromUserAvatarDataBase64
+                ? 'data:image/png;base64,' + data.FromUserAvatarDataBase64
+                : undefined
+            }
+            icon={<UserOutlined />}
+          />
+        ),
+        description: notificationLink(data.MessageNotification) ? (
+          <a href={notificationLink(data.MessageNotification)!} style={{ whiteSpace: 'pre-wrap' }}>
+            {translateNotification(data.MessageNotification)}
+          </a>
+        ) : (
+          translateNotification(data.MessageNotification)
+        ),
       });
     });
 
@@ -161,7 +177,17 @@ const Notifications: React.FC = () => {
                 )
               }
               title={<Typography.Text strong>{translate('Reader update')}</Typography.Text>}
-              description={translateNotification(item.description)}
+              description={
+                notificationLink(item.description) ? (
+                  <Link to={notificationLink(item.description)!} style={{ whiteSpace: 'pre-wrap' }}>
+                    {translateNotification(item.description)}
+                  </Link>
+                ) : (
+                  <span style={{ whiteSpace: 'pre-wrap' }}>
+                    {translateNotification(item.description)}
+                  </span>
+                )
+              }
             />
           </List.Item>
         )}
