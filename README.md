@@ -28,6 +28,7 @@ to `/api` at build time and rewrite `/api/*` to the existing API before the
 SPA fallback. Both apps share the existing database through that API. Only
 administrators can sign in to the admin app; reader accounts use the main app.
 Admin sign-in uses email and password; OAuth remains available to readers.
+The administrator app displays the same book icon in the browser tab as the reader app.
 
 ## Notes
 
