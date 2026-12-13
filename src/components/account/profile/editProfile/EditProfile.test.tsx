@@ -61,14 +61,16 @@ it('saves all fields and closes the editor', async () => {
   mocks.update.mockResolvedValue({ status: 200 });
   mocks.categories.mockResolvedValue({ status: 200 });
   const { onEditProfile, onEditCategories, onClose } = setup();
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Jo_reader' } });
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Jo' } });
+  fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Smith' } });
   fireEvent.change(screen.getByLabelText('About me'), { target: { value: '' } });
   fireEvent.click(screen.getByText('Choose category'));
   fireEvent.click(screen.getByText('Save'));
   await waitFor(() => expect(onClose).toHaveBeenCalled());
-  expect(mocks.update).toHaveBeenCalledWith('Jo', '');
+  expect(mocks.update).toHaveBeenCalledWith('Jo_reader', '', undefined, 'Jo', 'Smith');
   expect(mocks.categories).toHaveBeenCalledWith(['2']);
-  expect(onEditProfile).toHaveBeenCalledWith('Jo', '');
+  expect(onEditProfile).toHaveBeenCalledWith('Jo_reader', '', 'Jo', 'Smith');
   expect(onEditCategories).toHaveBeenCalledWith([{ id: '2', title: 'Fantasy' }]);
 });
 
@@ -93,16 +95,16 @@ it('keeps edits open if categories fail after profile save', async () => {
   const { onEditProfile, onEditCategories, onClose } = setup();
   fireEvent.click(screen.getByText('Save'));
   await waitFor(() => expect(mocks.categories).toHaveBeenCalled());
-  expect(onEditProfile).toHaveBeenCalledWith('Jane', 'Bio');
+  expect(onEditProfile).toHaveBeenCalledWith('Jane', 'Bio', '', '');
   expect(onEditCategories).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Name')).toBeTruthy();
 });
-it('validates the name and allows cancelling without saving', async () => {
+it('validates the nickname and allows cancelling without saving', async () => {
   const { onClose } = setup();
-  fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' ' } });
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: ' ' } });
   fireEvent.click(screen.getByText('Save'));
-  await screen.findByText('Please input your name!');
+  await screen.findByText('Use 3 to 40 Latin letters, numbers or underscores for your nickname.');
   expect(mocks.update).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Cancel'));
   expect(onClose).toHaveBeenCalled();

@@ -230,6 +230,8 @@ it('shows owner controls and uploads a new avatar without changing text', async 
       userById: {
         id: 'me',
         userName: 'Jane',
+        firstName: 'Jane',
+        lastName: 'Smith',
         description: 'Bio',
         subscribersCount: 0,
         subscriptionsCount: 0,
@@ -244,9 +246,11 @@ it('shows owner controls and uploads a new avatar without changing text', async 
       <Profile />
     </MemoryRouter>,
   );
-  await screen.findByText('Jane');
+  await screen.findByText('Jane Smith');
   expect(screen.getAllByText('Bio')).toHaveLength(1);
-  expect(screen.getByText('Jane').parentElement?.nextElementSibling).toBe(screen.getByText('Bio'));
+  expect(screen.getByText('Jane Smith').parentElement?.nextElementSibling).toBe(
+    screen.getByText('Bio'),
+  );
   expect(screen.queryByText('About')).toBeNull();
   expect(screen.getByText('Edit profile')).toBeTruthy();
   const achievements = screen.getByRole('region', { name: 'Achievements for me' });
@@ -262,7 +266,9 @@ it('shows owner controls and uploads a new avatar without changing text', async 
     target: { files: [file] },
   });
   fireEvent.click(screen.getByText('Apply crop'));
-  await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledWith('Jane', 'Bio', file));
+  await vi.waitFor(() =>
+    expect(mocks.update).toHaveBeenCalledWith('Jane', 'Bio', file, 'Jane', 'Smith'),
+  );
   await vi.waitFor(() => expect(mocks.dispatch).toHaveBeenCalled());
 });
 

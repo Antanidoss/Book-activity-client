@@ -44,9 +44,18 @@ export const userApi = {
 
     return false;
   },
-  addUser(userName: string, email: string, password: string, avatarImage: File | undefined) {
+  addUser(
+    userName: string,
+    email: string,
+    password: string,
+    avatarImage: File | undefined,
+    firstName = '',
+    lastName = '',
+  ) {
     const formData = new FormData();
-    formData.append('name', userName);
+    formData.append('nickname', userName);
+    formData.append('name', firstName);
+    formData.append('lastName', lastName);
     formData.append('email', email);
     formData.append('password', password);
 
@@ -68,9 +77,17 @@ export const userApi = {
   updateFavoriteCategories(ids: string[]) {
     return instanceAxios.put('/user/favorite-categories', ids);
   },
-  updateUser(userName: string, description?: string, avatarImage?: File) {
+  updateUser(
+    userName: string,
+    description?: string,
+    avatarImage?: File,
+    firstName = '',
+    lastName = '',
+  ) {
     const formData = new FormData();
-    formData.append('name', userName);
+    formData.append('nickname', userName);
+    formData.append('name', firstName);
+    formData.append('lastName', lastName);
     formData.append('description', description ?? '');
     if (avatarImage) formData.append('avatarImage', avatarImage);
 

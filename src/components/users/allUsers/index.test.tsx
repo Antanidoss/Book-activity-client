@@ -59,7 +59,7 @@ it('applies both searches on the first page', async () => {
   await screen.findByText('Reader');
   fireEvent.click(screen.getByText('Next page'));
   await screen.findByText('Reader');
-  const name = screen.getByLabelText('Search readers by name');
+  const name = screen.getByLabelText('Search readers by name or nickname');
   fireEvent.change(name, { target: { value: 'Ann' } });
   fireEvent.keyDown(name, { key: 'Enter' });
   const book = screen.getByLabelText('Search by completed book');
@@ -156,7 +156,7 @@ it('ignores a stale page response after changing the search', async () => {
   await screen.findByText('Initial');
   fireEvent.click(screen.getByText('Next page'));
   await vi.waitFor(() => expect(finishOld).toBeTypeOf('function'));
-  const name = screen.getByLabelText('Search readers by name');
+  const name = screen.getByLabelText('Search readers by name or nickname');
   fireEvent.change(name, { target: { value: 'Ann' } });
   fireEvent.keyDown(name, { key: 'Enter' });
   await screen.findByText('Ann');

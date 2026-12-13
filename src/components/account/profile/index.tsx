@@ -127,10 +127,18 @@ const Profile: React.FC = () => {
     return true;
   };
 
-  const onEditProfile = (userName: string, description: string) => {
+  const onEditProfile = (
+    userName: string,
+    description: string,
+    firstName: string,
+    lastName: string,
+  ) => {
     setUserProfile((previous) =>
       previous && previous.userById.id === currentUser?.id
-        ? { ...previous, userById: { ...previous.userById, userName, description } }
+        ? {
+            ...previous,
+            userById: { ...previous.userById, userName, description, firstName, lastName },
+          }
         : previous,
     );
   };
@@ -157,6 +165,8 @@ const Profile: React.FC = () => {
         userProfile.userById.userName,
         userProfile.userById.description,
         file,
+        userProfile.userById.firstName ?? '',
+        userProfile.userById.lastName ?? '',
       );
       if (generation !== getSessionGeneration()) return;
       if (isBadStatusCode(res.status)) throw new Error();
@@ -190,6 +200,8 @@ const Profile: React.FC = () => {
     return (
       <EditProfile
         userName={profile.userName}
+        firstName={profile.firstName}
+        lastName={profile.lastName}
         description={profile.description}
         categories={profile.favoriteCategories ?? []}
         onEditProfile={onEditProfile}
@@ -294,8 +306,10 @@ const Profile: React.FC = () => {
 
           <div className={styles.nameRow}>
             <Title level={2} style={{ marginBottom: 8 }}>
-              {profile?.userName}
+              {[profile?.firstName, profile?.lastName].filter(Boolean).join(' ') ||
+                profile?.userName}
             </Title>
+            {profile?.userName && <div>@{profile.userName}</div>}
           </div>
 
           {profile?.description && (

@@ -17,6 +17,8 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 1003) return 'Could not complete external sign-in. Please try again.';
   if (code === 1004)
     return 'Sign in with your existing account, then link this provider in Settings.';
+  if (code === 1005) return 'This nickname is already taken.';
+  if (code === 1006) return 'Use 3 to 40 Latin letters, numbers or underscores for your nickname.';
   if (code === 4001) return 'Select a non-empty image.';
   if (code === 4002) return 'Enter note text from 1 to 3000 characters.';
   if (code === 4003) return 'Invalid email or password.';
