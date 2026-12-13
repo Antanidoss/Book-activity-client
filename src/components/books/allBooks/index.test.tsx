@@ -31,7 +31,7 @@ vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./filter', () => ({ default: () => <div>Book filter</div> }));
 vi.mock('./pagination', () => ({ default: () => null }));
-vi.mock('./item', () => ({ default: () => null }));
+vi.mock('./item', () => ({ default: ({ id }: { id: string }) => <div>Book {id}</div> }));
 vi.mock('@ant-design/icons', () => ({ FrownOutlined: () => null }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
@@ -62,6 +62,17 @@ it('places the Yandex ad in the populated catalogue', async () => {
   });
   const { container } = render(<AllBooks />);
   await waitFor(() => expect(container.querySelector('#yandex_rtb_R-A-20647493-1')).toBeTruthy());
+});
+
+it('keeps the catalogue ad in the same grid as the books', async () => {
+  mocks.getBooks.mockResolvedValue({
+    data: { books: { items: [{ id: '1' }, { id: '2' }, { id: '3' }], totalCount: 3 } },
+  });
+  const { container } = render(<AllBooks />);
+  await screen.findByText('Book 3');
+  const ad = container.querySelector('#yandex_rtb_R-A-20647493-1')!;
+  expect(ad.parentElement?.parentElement).toBe(screen.getByText('Book 2').parentElement);
+  expect(ad.parentElement?.parentElement).toBe(screen.getByText('Book 3').parentElement);
 });
 
 afterEach(() => {

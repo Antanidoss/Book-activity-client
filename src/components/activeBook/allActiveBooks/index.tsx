@@ -20,6 +20,7 @@ import {
 import { isActiveBookDefaultFilter, ROUT_PAGE_NAME, SortBy } from 'common';
 import { Link } from 'react-router-dom';
 import { clearActiveBookFilter } from 'store';
+import styles from './index.module.css';
 
 const { Paragraph, Title } = Typography;
 
@@ -136,7 +137,7 @@ const AllCurUserActiveBooks: React.FC = () => {
 
       {status === 'Want to read' ? (
         <WantedBooks />
-      ) : loading ? (
+      ) : loading && !activeBooks?.length ? (
         <CustomSpin loading={loading} />
       ) : error ? (
         <Empty description={translate('Could not load your books.')}>
@@ -144,7 +145,7 @@ const AllCurUserActiveBooks: React.FC = () => {
         </Empty>
       ) : activeBooks?.length ? (
         <>
-          <Row gutter={[24, 24]}>
+          <Row gutter={[24, 24]} className={styles.shelf}>
             {activeBooks.map((a) => (
               <ActiveBookForList
                 key={a.id}
@@ -152,8 +153,12 @@ const AllCurUserActiveBooks: React.FC = () => {
                 onRemoveActiveBook={onRemoveActiveBook}
               />
             ))}
+            <div className={styles.ad}>
+              <YandexAd blockId="R-A-20647493-2" />
+            </div>
           </Row>
           <ActiveBookPagination />
+          {loading && <CustomSpin loading />}
         </>
       ) : (
         <Empty
@@ -182,9 +187,6 @@ const AllCurUserActiveBooks: React.FC = () => {
             </Button>
           )}
         </Empty>
-      )}
-      {status !== 'Want to read' && !error && !!activeBooks?.length && (
-        <YandexAd blockId="R-A-20647493-2" />
       )}
     </Space>
   );
