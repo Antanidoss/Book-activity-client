@@ -75,6 +75,7 @@ for (const [path, heading] of pages) {
         'A unique name that others can use to find you.',
       );
     }
+
     const viewport = page.viewportSize().width;
     for (const element of await page
       .locator('main button, main input, main a, main h1, main h2')
