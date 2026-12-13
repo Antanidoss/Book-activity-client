@@ -19,6 +19,8 @@ export const GET_USERS = gql`
       items {
         id
         userName
+        firstName
+        lastName
         avatarDataBase64
         isSubscribed
         completedBookCount
@@ -34,6 +36,8 @@ export const GET_USER_PROFILE = gql`
     userById(userId: $userId) {
       id
       userName
+      firstName
+      lastName
       avatarDataBase64
       subscriptionsCount
       subscribersCount
