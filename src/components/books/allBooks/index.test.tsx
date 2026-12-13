@@ -56,6 +56,14 @@ vi.mock('antd', () => {
 });
 import AllBooks from './index';
 
+it('places the Yandex ad in the populated catalogue', async () => {
+  mocks.getBooks.mockResolvedValue({
+    data: { books: { items: [{ id: 'book-1' }], totalCount: 1 } },
+  });
+  const { container } = render(<AllBooks />);
+  await waitFor(() => expect(container.querySelector('#yandex_rtb_R-A-20647493-1')).toBeTruthy());
+});
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
