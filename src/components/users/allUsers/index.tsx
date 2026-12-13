@@ -108,8 +108,8 @@ const AllUser: React.FC = () => {
 
       <div className={styles.filters}>
         <Input.Search
-          aria-label={translate('Search readers by name')}
-          placeholder={translate('Search readers by name')}
+          aria-label={translate('Search readers by name or nickname')}
+          placeholder={translate('Search readers by name or nickname')}
           allowClear
           enterButton={translate('Search')}
           onSearch={(value) => {
@@ -159,8 +159,9 @@ const AllUser: React.FC = () => {
                 <div>
                   <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${user.id}`}>
                     <Title level={4} style={{ margin: 0 }}>
-                      {user.userName}
+                      {[user.firstName, user.lastName].filter(Boolean).join(' ') || user.userName}
                     </Title>
+                    <span>@{user.userName}</span>
                   </Link>
                   <div className={styles.chips}>
                     <span className={styles.chip}>

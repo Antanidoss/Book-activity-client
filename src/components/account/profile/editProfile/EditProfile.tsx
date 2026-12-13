@@ -7,19 +7,35 @@ import { isBadStatusCode, userApi } from 'api';
 import { updateCurrentUserName, userSelectors, useAppDispatch, useAppSelector } from 'store';
 import { getSessionGeneration } from '../../../../session';
 import { Category, CategorySelect } from '../FavoriteCategories';
+import axios from 'axios';
 
-type Values = { userName: string; description: string; categories: Category[] };
+type Values = {
+  userName: string;
+  firstName: string;
+  lastName: string;
+  description: string;
+  categories: Category[];
+};
 const EditProfile: React.FC<{
   userName: string;
+  firstName?: string | null;
+  lastName?: string | null;
   description?: string;
   categories: Category[];
-  onEditProfile: (userName: string, description: string) => void;
+  onEditProfile: (
+    userName: string,
+    description: string,
+    firstName: string,
+    lastName: string,
+  ) => void;
   onEditCategories: (categories: Category[]) => void;
   onClose: () => void;
   onSignOut?: () => void;
   signingOut?: boolean;
 }> = ({
   userName,
+  firstName,
+  lastName,
   description,
   categories,
   onEditProfile,
@@ -38,10 +54,16 @@ const EditProfile: React.FC<{
     let profileSaved = false;
     try {
       const bio = values.description ?? '';
-      const res = await userApi.updateUser(values.userName, bio);
+      const res = await userApi.updateUser(
+        values.userName,
+        bio,
+        undefined,
+        values.firstName ?? '',
+        values.lastName ?? '',
+      );
       if (generation !== getSessionGeneration()) return;
       if (isBadStatusCode(res.status)) throw new Error();
-      onEditProfile(values.userName, bio);
+      onEditProfile(values.userName, bio, values.firstName ?? '', values.lastName ?? '');
       profileSaved = true;
       if (currentUser)
         dispatch(updateCurrentUserName({ id: currentUser.id, userName: values.userName }));
@@ -54,7 +76,8 @@ const EditProfile: React.FC<{
       onEditCategories(selected);
       onClose();
       message.success(translate('Profile changes have been saved successfully'), 6);
-    } catch {
+    } catch (error) {
+      if (!profileSaved && axios.isAxiosError(error)) return;
       if (generation === getSessionGeneration())
         message.error(
           translate(
@@ -80,16 +103,34 @@ const EditProfile: React.FC<{
         disabled={loading || signingOut}
         onFinish={save}
         layout="vertical"
-        initialValues={{ userName, description: description ?? '', categories }}
+        initialValues={{
+          userName,
+          firstName: firstName ?? '',
+          lastName: lastName ?? '',
+          description: description ?? '',
+          categories,
+        }}
       >
         <Form.Item
-          label={translate('Name')}
+          label={translate('Nickname')}
           name="userName"
           rules={[
-            { required: true, whitespace: true, message: translate('Please input your name!') },
+            {
+              required: true,
+              pattern: /^[A-Za-z0-9_]{3,40}$/,
+              message: translate(
+                'Use 3 to 40 Latin letters, numbers or underscores for your nickname.',
+              ),
+            },
           ]}
         >
           <Input />
+        </Form.Item>
+        <Form.Item label={translate('Name')} name="firstName">
+          <Input maxLength={100} />
+        </Form.Item>
+        <Form.Item label={translate('Surname')} name="lastName">
+          <Input maxLength={100} />
         </Form.Item>
         <Form.Item label={translate('Favorite categories')} name="categories">
           <CategorySelect />

@@ -33,6 +33,8 @@ const Registration: React.FC = () => {
 
   type RegisterDataType = {
     userName: string;
+    firstName?: string;
+    lastName?: string;
     email: string;
     password: string;
   };
@@ -41,7 +43,14 @@ const Registration: React.FC = () => {
     setLoading(true);
 
     userApi
-      .addUser(values.userName, values.email, values.password, avatar)
+      .addUser(
+        values.userName,
+        values.email,
+        values.password,
+        avatar,
+        values.firstName,
+        values.lastName,
+      )
       .then((response) => {
         if (response.success) {
           navigate(ROUT_PAGE_NAME.USER_LOGIN, {
@@ -82,11 +91,26 @@ const Registration: React.FC = () => {
           >
             <div>
               <Form.Item
-                label={translate('Name')}
+                label={translate('Nickname')}
                 name="userName"
-                rules={[{ required: true, message: translate('Please input your name!') }]}
+                rules={[
+                  {
+                    required: true,
+                    pattern: /^[A-Za-z0-9_]{3,40}$/,
+                    message: translate(
+                      'Use 3 to 40 Latin letters, numbers or underscores for your nickname.',
+                    ),
+                  },
+                ]}
               >
                 <Input size="large" />
+              </Form.Item>
+
+              <Form.Item label={translate('Name')} name="firstName">
+                <Input size="large" maxLength={100} />
+              </Form.Item>
+              <Form.Item label={translate('Surname')} name="lastName">
+                <Input size="large" maxLength={100} />
               </Form.Item>
 
               <Form.Item

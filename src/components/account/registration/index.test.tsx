@@ -121,5 +121,7 @@ it('registers with the confirmed avatar crop', async () => {
     'reader@example.com',
     'StrongPassword123!',
     expect.objectContaining({ name: 'cropped.png' }),
+    undefined,
+    undefined,
   );
 });

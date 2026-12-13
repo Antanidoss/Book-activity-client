@@ -11,6 +11,13 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it('maps nickname errors to local messages', async () => {
+    const { apiErrorKey } = await import('./instanceAxios');
+    expect(apiErrorKey({ errorCode: 1005 })).toBe('This nickname is already taken.');
+    expect(apiErrorKey({ errorCode: 1006 })).toBe(
+      'Use 3 to 40 Latin letters, numbers or underscores for your nickname.',
+    );
+  });
   it('maps invalid private notes and categories to safe messages', async () => {
     const { apiErrorKey } = await import('./instanceAxios');
     expect(apiErrorKey({ errorCode: 4007 })).toBe(

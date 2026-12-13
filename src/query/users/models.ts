@@ -10,6 +10,8 @@ export type GetUserProfile = {
   userById: {
     id: string;
     userName: string;
+    firstName?: string | null;
+    lastName?: string | null;
     description: string;
     favoriteCategories: { id: string; title: string }[];
     avatarDataBase64: string | null;
@@ -29,6 +31,8 @@ export type GetUsers = {
 export type GetUsersItem = {
   id: string;
   userName: string;
+  firstName?: string | null;
+  lastName?: string | null;
   avatarDataBase64: string | null;
   isSubscribed: boolean;
   completedBookCount: number;
