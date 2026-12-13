@@ -85,6 +85,7 @@ export const parseSocialNotification = (text: string): SocialNotification | unde
   } catch {
     // Older or malformed notifications remain readable as stored.
   }
+
   return undefined;
 };
 
@@ -95,6 +96,7 @@ export const notificationLink = (text: string): string | undefined => {
     value.commentId && /^[a-f0-9-]{36}$/i.test(value.commentId)
       ? '?comment=' + value.commentId
       : '';
+
   return '/post/' + value.postId + comment;
 };
 
@@ -113,6 +115,7 @@ export const translateNotification = (text: string): string => {
     if (message)
       return social.name + ': ' + message[ru ? 1 : 0] + (social.text ? '\n' + social.text : '');
   }
+
   if (typeof document === 'undefined' || document.documentElement.lang !== 'ru') return text;
   const subscribed = text.match(/^(.*) has subscribed to you$/s);
   if (subscribed) return `${subscribed[1]}: новая подписка на вас`;

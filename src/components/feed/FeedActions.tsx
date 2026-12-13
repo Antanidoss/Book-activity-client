@@ -112,6 +112,7 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
       .catch(() => {
         if (active) setError(true);
       });
+
     return () => {
       active = false;
     };
