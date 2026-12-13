@@ -8,6 +8,7 @@ import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { FeedActions } from './FeedActions';
 import BookMention from 'components/common/BookMention';
+import YandexAd from 'components/common/YandexAd';
 
 import Composer from './Composer';
 import PostText from './PostText';
@@ -39,6 +40,26 @@ type Item = {
   grade?: number;
 };
 type Key = { type: string; id: string };
+
+function feedItemsWithAds(items: Item[], renderItem: (item: Item) => React.ReactNode) {
+  let postCount = 0;
+
+  return items.map((item) => {
+    if (item.type === 'post') postCount++;
+    const showAd = item.type === 'post' && postCount % 3 === 0;
+
+    return (
+      <React.Fragment key={`${item.type}:${item.id}`}>
+        {renderItem(item)}
+        {showAd && (
+          <div className="feed-ad">
+            <YandexAd blockId="R-A-20647493-4" placement={item.id} />
+          </div>
+        )}
+      </React.Fragment>
+    );
+  });
+}
 
 function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
   const body = useRef<HTMLDivElement>(null);
@@ -439,8 +460,8 @@ function GuestFeed() {
             : 'Sign in to follow readers and publish posts'}
         </Link>
       </Card>
-      {items.map((item) => (
-        <FeedCard key={`${item.type}:${item.id}`} item={item} />
+      {feedItemsWithAds(items, (item) => (
+        <FeedCard item={item} />
       ))}
       {failed ? (
         <div>
@@ -620,9 +641,8 @@ export default function Feed() {
     >
       <Typography.Title level={2}>{ru ? 'Лента' : 'Feed'}</Typography.Title>
       <Composer onCreated={() => void load(true)} />
-      {items.map((item) => (
+      {feedItemsWithAds(items, (item) => (
         <FeedCard
-          key={`${item.type}:${item.id}`}
           item={item}
           onSeen={seenMode ? undefined : mark}
           currentUserId={current.id}

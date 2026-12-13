@@ -174,3 +174,6 @@
 :is(.post-body-input, .post-text) ul {
   list-style-type: disc;
 }
+.feed-ad {
+  margin-top: 16px;
+}

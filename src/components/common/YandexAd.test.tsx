@@ -11,6 +11,28 @@ afterEach(() => {
   delete window.Ya;
 });
 
+it('renders repeated instances of a block into distinct containers', () => {
+  const renderAd = vi.fn();
+  window.Ya = { Context: { AdvManager: { render: renderAd } } };
+  render(
+    <>
+      <YandexAd blockId="R-A-20647493-4" placement="a" />
+      <YandexAd blockId="R-A-20647493-4" placement="b" />
+    </>,
+  );
+  window.yaContextCb?.forEach((callback) => callback());
+  expect(renderAd).toHaveBeenCalledWith({
+    blockId: 'R-A-20647493-4',
+    renderTo: 'yandex_rtb_R-A-20647493-4-a',
+    disableGrab: true,
+  });
+  expect(renderAd).toHaveBeenCalledWith({
+    blockId: 'R-A-20647493-4',
+    renderTo: 'yandex_rtb_R-A-20647493-4-b',
+    disableGrab: true,
+  });
+});
+
 it('loads the ad once in Strict Mode and renders again after returning to the catalogue', () => {
   const renderAd = vi.fn();
   window.Ya = { Context: { AdvManager: { render: renderAd } } };
