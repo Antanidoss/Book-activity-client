@@ -63,6 +63,21 @@ it('refreshes the reading filter after a book is finished', async () => {
 });
 import AllActiveBooks from './index';
 
+it('places an ad below the active books', async () => {
+  mocks.get.mockResolvedValue({
+    data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } },
+  });
+  const { container } = render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <AllActiveBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await screen.findByText('Remove book');
+  expect(container.querySelector('#yandex_rtb_R-A-20647493-2')).toBeTruthy();
+});
+
 it('opens wanted books even while the active books request is pending', async () => {
   mocks.get.mockReturnValue(new Promise(() => {}));
   render(

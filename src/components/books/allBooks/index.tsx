@@ -3,6 +3,7 @@ import { Button, Empty, Input, Select, Space, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
+import YandexAd from '../../common/YandexAd';
 import { FrownOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { GetBooks, GetBooksItem, GET_BOOKS } from 'query';
@@ -225,6 +226,7 @@ const AllBooks: React.FC = () => {
           )}
         </Empty>
       )}
+      {!error && !!books?.length && <YandexAd blockId="R-A-20647493-1" />}
     </Space>
   );
 };

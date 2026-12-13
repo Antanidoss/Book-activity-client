@@ -8,6 +8,7 @@ import ActiveBookPagination from './pagination';
 import ActiveBookFilter from './filter';
 import ActiveBookForList from './item';
 import WantedBooks from './WantedBooks';
+import YandexAd from '../../common/YandexAd';
 import { CustomSpin } from 'commonComponents';
 import {
   activeBookSelectors,
@@ -181,6 +182,9 @@ const AllCurUserActiveBooks: React.FC = () => {
             </Button>
           )}
         </Empty>
+      )}
+      {status !== 'Want to read' && !error && !!activeBooks?.length && (
+        <YandexAd blockId="R-A-20647493-2" />
       )}
     </Space>
   );
