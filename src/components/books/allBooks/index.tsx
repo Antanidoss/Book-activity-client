@@ -198,7 +198,7 @@ const AllBooks: React.FC = () => {
         )}
       </div>
 
-      {loading ? (
+      {loading && !books?.length ? (
         <CustomSpin loading />
       ) : error ? (
         <Empty description={translate('Could not load books.')}>
@@ -206,9 +206,17 @@ const AllBooks: React.FC = () => {
         </Empty>
       ) : books?.length ? (
         <>
-          <div className={styles.shelf}>{books?.map((b) => <BookOfList key={b.id} {...b} />)}</div>
+          <div className={styles.shelf}>
+            {books.map((b) => (
+              <BookOfList key={b.id} {...b} />
+            ))}
+            <div className={styles.ad}>
+              <YandexAd blockId="R-A-20647493-1" />
+            </div>
+          </div>
 
           <BookPagination />
+          {loading && <CustomSpin loading />}
         </>
       ) : (
         <Empty
@@ -226,7 +234,6 @@ const AllBooks: React.FC = () => {
           )}
         </Empty>
       )}
-      {!error && !!books?.length && <YandexAd blockId="R-A-20647493-1" />}
     </Space>
   );
 };

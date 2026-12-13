@@ -78,6 +78,42 @@ it('places an ad below the active books', async () => {
   expect(container.querySelector('#yandex_rtb_R-A-20647493-2')).toBeTruthy();
 });
 
+it('keeps the ad in the same list as active books', async () => {
+  mocks.get.mockResolvedValue({
+    data: { activeBooks: { items: [{ id: '1' }, { id: '2' }, { id: '3' }], totalCount: 3 } },
+  });
+  const { container } = render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <AllActiveBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await screen.findByText('Remove 3');
+  const ad = container.querySelector('#yandex_rtb_R-A-20647493-2')!;
+  expect(ad.parentElement?.parentElement).toBe(screen.getByText('Remove 2').parentElement);
+  expect(ad.parentElement?.parentElement).toBe(screen.getByText('Remove 3').parentElement);
+});
+
+it('keeps the same ad when the active books refresh', async () => {
+  mocks.get.mockResolvedValue({
+    data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } },
+  });
+  const { container } = render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <AllActiveBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await screen.findByText('Remove book');
+  const ad = container.querySelector('#yandex_rtb_R-A-20647493-2');
+  fireEvent.focus(window);
+  expect(container.querySelector('#yandex_rtb_R-A-20647493-2')).toBe(ad);
+  await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
+  expect(container.querySelector('#yandex_rtb_R-A-20647493-2')).toBe(ad);
+});
+
 it('opens wanted books even while the active books request is pending', async () => {
   mocks.get.mockReturnValue(new Promise(() => {}));
   render(

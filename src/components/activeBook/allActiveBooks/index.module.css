@@ -1,0 +1,49 @@
+.shelf {
+  position: relative;
+}
+
+.ad {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding: 0 12px;
+  order: 1;
+}
+
+.shelf > :not(.ad) {
+  order: 2;
+}
+
+.shelf > :nth-child(-n + 2):not(.ad) {
+  order: 0;
+}
+
+@media (min-width: 992px) {
+  .shelf:has(.ad > div:not(:empty)) {
+    padding-right: 244px;
+    min-height: 70vh;
+  }
+
+  .ad {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 244px;
+    max-height: 70vh;
+  }
+
+  .ad > div {
+    max-height: 70vh;
+  }
+
+  .shelf:has(.ad > div:not(:empty)) > :global(.ant-col-xl-8) {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+}
+
+@media (min-width: 1600px) {
+  .shelf:has(.ad > div:not(:empty)) > :global(.ant-col-xl-8) {
+    flex-basis: 33.333333%;
+    max-width: 33.333333%;
+  }
+}

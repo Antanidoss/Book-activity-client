@@ -1,7 +1,42 @@
 .shelf {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px 16px;
+}
+
+.ad {
+  grid-column: 1 / -1;
+  min-width: 0;
+  order: 1;
+}
+
+.shelf > :not(.ad) {
+  order: 2;
+}
+
+.shelf > :nth-child(-n + 2):not(.ad) {
+  order: 0;
+}
+
+@media (min-width: 992px) {
+  .shelf:has(.ad > div:not(:empty)) {
+    padding-right: 244px;
+    min-height: 70vh;
+  }
+
+  .ad {
+    position: absolute;
+    grid-column: auto;
+    top: 0;
+    right: 0;
+    width: 220px;
+    max-height: 70vh;
+  }
+
+  .ad > div {
+    max-height: 70vh;
+  }
 }
 
 @media (min-width: 768px) {
@@ -15,11 +50,25 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     column-gap: 24px;
   }
+
+  .shelf:has(.ad > div:not(:empty)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .shelf:has(.ad > div:not(:empty)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 1400px) {
   .shelf {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .shelf:has(.ad > div:not(:empty)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 .toolbar,
