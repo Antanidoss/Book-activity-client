@@ -8,6 +8,7 @@ test('creates a new category from the book form when saving', async ({ page }) =
   );
   await page.route('**/graphql', (route) => {
     const query = route.request().postDataJSON().query;
+
     return route.fulfill({
       json: {
         data: query.includes('categories')
@@ -22,11 +23,13 @@ test('creates a new category from the book form when saving', async ({ page }) =
     created = route.request().postDataJSON();
     attempts += 1;
     if (attempts === 1) return route.fulfill({ status: 500, json: {} });
+
     return route.fulfill({ json: { id: 'category-id', title: 'Fantasy' } });
   });
   let book;
   await page.route('**/book/add', (route) => {
     book = route.request().postDataBuffer().toString('latin1');
+
     return route.fulfill({ status: 200, json: {} });
   });
   await page.goto('/admin/');
