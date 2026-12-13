@@ -253,3 +253,26 @@ it('keeps a comment reaction unchanged when the request fails', async () => {
   expect(like.textContent).toContain('2');
   expect(like.getAttribute('aria-pressed')).toBe('false');
 });
+
+it('opens the discussion and reveals a deeply nested comment from a notification link', async () => {
+  api.get.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: url.endsWith('/like')
+        ? { count: 0, liked: false }
+        : [
+            { id: 'c1', userId: 'u', userName: 'A', text: 'Root' },
+            { id: 'c2', parentId: 'c1', userId: 'u', userName: 'A', text: 'Child' },
+            { id: 'c3', parentId: 'c2', userId: 'u', userName: 'A', text: 'Target reply' },
+          ],
+    }),
+  );
+  render(
+    <MemoryRouter initialEntries={['/post/p1?comment=c3']}>
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u' }} userId="me" ru={false} />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText('Target reply')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Comments' }).getAttribute('aria-expanded')).toBe(
+    'true',
+  );
+});

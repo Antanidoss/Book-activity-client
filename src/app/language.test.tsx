@@ -57,3 +57,18 @@ it('translates known notifications while preserving names and unknown content', 
   document.documentElement.lang = 'en';
   expect(translate('Search')).toBe('Search');
 });
+
+it('formats social notifications and links to a specific comment', async () => {
+  document.documentElement.lang = 'ru';
+  const { translateNotification, notificationLink } = await import('./language');
+  const postId = '11111111-1111-1111-1111-111111111111';
+  const commentId = '22222222-2222-2222-2222-222222222222';
+  const notice =
+    'social:' + JSON.stringify({ kind: 'reply', name: 'Анна', text: 'Привет!', postId, commentId });
+  expect(translateNotification(notice)).toBe('Анна: ответил(а) на ваш комментарий\nПривет!');
+  expect(notificationLink(notice)).toBe('/post/' + postId + '?comment=' + commentId);
+  expect(notificationLink('social:{bad')).toBeUndefined();
+  expect(
+    notificationLink('social:' + JSON.stringify({ kind: 'postLike', name: 'A', postId: '../bad' })),
+  ).toBeUndefined();
+});
