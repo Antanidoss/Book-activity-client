@@ -98,3 +98,13 @@ Notifications show the sender's avatar, or a default icon when the avatar or sen
 GitHub Actions runs `npm run test:coverage` and `npm run test:mobile` on every push and on pull requests targeting `dev` or `prod`.
 
 При переходе по имени автора на странице книги каталог открывается с выбранным автором; фильтр можно очистить.
+
+## Search discovery
+
+The public catalog is listed in `public/sitemap.xml` and advertised in `public/robots.txt`. The initial HTML contains a Russian title and description for search engines. The interface language can still be changed in the app. The sitemap uses the production origin `https://book-activity-client.onrender.com`; update both files when the public origin changes, and keep them accessible with HTTP 200 without SPA rewrites. The sitemap deliberately lists only the public catalog; individual book pages are loaded by JavaScript and are not generated in the sitemap.
+
+After deployment, verify the site and submit `/sitemap.xml` in Yandex Webmaster and Google Search Console. Check page rendering there: the catalog and book content are client-rendered and depend on the API. Sitemap submission does not guarantee indexing or ranking. Separate admin deployments should prevent indexing at their hosting layer.
+
+### Поисковая доступность
+
+Публичный каталог указан в карте сайта; начальная HTML-страница содержит русскоязычные название и описание приложения. Страницы каталога и книг формируются в браузере и зависят от доступности API. Настройка карты сайта и проверка индексирования описаны в README клиента.
