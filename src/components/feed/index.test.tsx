@@ -72,6 +72,84 @@ vi.mock('antd', async (importOriginal) => {
 });
 import Feed, { FeedCard } from './index';
 
+it.each([true, false])(
+  'inserts separate ads after every three posts for guest=%s',
+  async (guest) => {
+    mocks.user = guest ? null : { id: 'me' };
+    const items = Array.from({ length: 7 }, (_, i) => ({
+      type: i === 1 ? 'quote' : 'post',
+      id: `item-${i}`,
+      userId: 'u',
+      userName: 'Reader',
+      content: '[{"text":"Text"}]',
+      title: `Item ${i}`,
+      createdAt: '2026-01-01T00:00:00Z',
+      following: true,
+    }));
+    mocks.get.mockResolvedValue({ data: items });
+    mocks.post.mockResolvedValue({ data: { items, before: '2026-01-01T00:00:00Z' } });
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <MemoryRouter>
+        <Feed />
+      </MemoryRouter>,
+    );
+    await screen.findByText('Item 6');
+    const first = document.getElementById('yandex_rtb_R-A-20647493-4-item-3');
+    const second = document.getElementById('yandex_rtb_R-A-20647493-4-item-6');
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(
+      screen.getByText('Item 3').compareDocumentPosition(first!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      first!.compareDocumentPosition(screen.getByText('Item 4')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  },
+);
+
+it('continues counting posts across guest feed pages without replacing earlier ads', async () => {
+  mocks.user = null;
+  const items = Array.from({ length: 21 }, (_, i) => ({
+    type: 'post',
+    id: `page-${i}`,
+    userId: 'u',
+    userName: 'Reader',
+    content: '[{"text":"Text"}]',
+    title: `Paged ${i}`,
+    createdAt: '2026-01-01T00:00:00Z',
+    following: true,
+  }));
+  mocks.get
+    .mockResolvedValueOnce({ data: items.slice(0, 20) })
+    .mockResolvedValueOnce({ data: items.slice(20) });
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
+  await screen.findByText('Paged 19');
+  const first = document.getElementById('yandex_rtb_R-A-20647493-4-page-2');
+  expect(first).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  await screen.findByText('Paged 20');
+  expect(document.getElementById('yandex_rtb_R-A-20647493-4-page-20')).toBeTruthy();
+  expect(document.getElementById('yandex_rtb_R-A-20647493-4-page-2')).toBe(first);
+});
+
 Object.defineProperty(window, 'matchMedia', {
   configurable: true,
   value: (query: string) => ({

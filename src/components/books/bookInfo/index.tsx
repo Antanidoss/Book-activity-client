@@ -16,6 +16,7 @@ import BookOpinionView from '../../bookOpinion/bookOpinionView';
 import AddBookOpinion from '../../bookOpinion/addBookOpinion';
 import BookComments from './bookComments';
 import Quotes from 'components/common/Quotes';
+import YandexAd from 'components/common/YandexAd';
 import { CustomSpin } from 'commonComponents';
 import styles from './index.module.css';
 
@@ -275,6 +276,9 @@ const BookInfo: React.FC = () => {
           </div>
         </div>
       </Card>
+      <div className={styles.ad}>
+        <YandexAd blockId="R-A-20647493-3" />
+      </div>
       <nav className={styles.sectionLinks} aria-label={translate('Book sections')}>
         <a href="#description">{translate('Description')}</a>
         <a href="#reviews">{translate('Comments')}</a>

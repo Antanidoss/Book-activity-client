@@ -124,6 +124,12 @@ const setup = () => {
   );
 };
 
+it('shows the book advertising block', async () => {
+  setup();
+  await screen.findByText('First');
+  expect(document.getElementById('yandex_rtb_R-A-20647493-3')).toBeTruthy();
+});
+
 it('refreshes review flags and ratings after a successful write', async () => {
   setup();
   expect(await screen.findByText('0 community ratings')).toBeTruthy();

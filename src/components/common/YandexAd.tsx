@@ -13,8 +13,8 @@ declare global {
   }
 }
 
-export default function YandexAd({ blockId }: { blockId: string }) {
-  const containerId = `yandex_rtb_${blockId}`;
+export default function YandexAd({ blockId, placement }: { blockId: string; placement?: string }) {
+  const containerId = `yandex_rtb_${blockId}${placement ? `-${placement}` : ''}`;
   useEffect(() => {
     let active = true;
     window.yaContextCb = window.yaContextCb || [];
