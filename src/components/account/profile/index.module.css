@@ -28,7 +28,7 @@
   right: 0;
   bottom: 0;
   border-radius: 50%;
-  background: #fffdf8;
+  background: var(--surface);
 }
 
 .avatar {
@@ -50,8 +50,8 @@
   cursor: pointer;
   font: inherit;
   border-radius: 999px;
-  background: rgba(31, 111, 235, 0.08);
-  color: #1f6feb;
+  background: var(--tint);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -94,7 +94,7 @@
   min-height: 210px;
   padding: 18px;
   border-radius: 22px;
-  background: #eaf3fc;
+  background: var(--tint);
 }
 .shelfHeader {
   display: flex;

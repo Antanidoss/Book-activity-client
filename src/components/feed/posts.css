@@ -16,7 +16,7 @@
 
 .post-editor-frame:focus-within {
   box-shadow: 0 0 0 2px #1f6feb40;
-  border-color: #1f6feb;
+  border-color: var(--accent);
 }
 
 .post-quote-hint {

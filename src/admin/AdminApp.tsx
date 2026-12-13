@@ -1,3 +1,4 @@
+import { ThemeButton } from 'app/appearance';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Card, Checkbox, Form, Input, Select, Spin, Typography } from 'antd';
 import { userApi } from 'api';
@@ -109,20 +110,29 @@ export default function AdminApp() {
   return (
     <main style={{ maxWidth: 1100, margin: '0 auto', padding: 24 }}>
       <header
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 16,
+        }}
       >
         <Typography.Title level={1}>
           Book Activity — {ru ? 'Администрирование' : 'Administration'}
         </Typography.Title>
-        <Select
-          aria-label={ru ? 'Язык' : 'Language'}
-          value={language}
-          onChange={setLanguage}
-          options={[
-            { value: 'ru', label: 'Русский' },
-            { value: 'en', label: 'English' },
-          ]}
-        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <ThemeButton />
+          <Select
+            aria-label={ru ? 'Язык' : 'Language'}
+            value={language}
+            onChange={setLanguage}
+            options={[
+              { value: 'ru', label: 'Русский' },
+              { value: 'en', label: 'English' },
+            ]}
+          />
+        </div>
       </header>
       {session === 'loading' && <Spin />}
       {session === 'error' && (

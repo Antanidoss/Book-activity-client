@@ -1,6 +1,6 @@
 .section {
   margin-top: 16px;
-  color: #52627a;
+  color: var(--muted);
 }
 
 .heading,
@@ -26,7 +26,7 @@
   padding: 2px 8px;
   border: 0;
   background: transparent;
-  color: #102542;
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -55,8 +55,8 @@
 
 .badges .overflow {
   flex-shrink: 0;
-  background: rgba(31, 111, 235, 0.08);
-  color: #175dbb;
+  background: var(--tint);
+  color: var(--accent-strong);
   border-color: transparent;
   font-weight: 600;
 }
@@ -76,7 +76,7 @@
 
 .badge:hover,
 .badge:focus-visible {
-  background: #f1eee7;
+  background: var(--hover);
 }
 
 .preview {
@@ -103,25 +103,25 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  border: 1px solid #a2acba;
+  border: 1px solid var(--control-border);
   border-radius: 50%;
-  background: white;
-  color: #314868;
+  background: var(--surface);
+  color: var(--text);
   font-size: 16px;
   line-height: 1;
 }
 
 .preview .badge:is(:hover, :focus-visible) .removeMark {
   border-color: currentColor;
-  color: #a12825;
+  color: var(--danger);
 }
 
 .overflow,
 .filters button {
-  border: 1px solid rgba(16, 37, 66, 0.16);
+  border: 1px solid var(--control-border);
   border-radius: 999px;
   background: transparent;
-  color: #314868;
+  color: var(--text);
   padding: 4px 10px;
 }
 
@@ -141,9 +141,9 @@
 }
 
 .filters [aria-pressed='true'] {
-  background: #eaf3fc;
-  color: #174ea6;
-  border-color: #a3c1e6;
+  background: var(--tint);
+  color: var(--accent-strong);
+  border-color: var(--control-border);
 }
 
 .list {
@@ -156,7 +156,7 @@
 }
 
 .list li + li {
-  border-top: 1px solid #e9e6df;
+  border-top: 1px solid var(--border);
 }
 
 .entry,
@@ -180,11 +180,11 @@
   display: grid;
   gap: 2px;
   overflow-wrap: anywhere;
-  color: #52627a;
+  color: var(--muted);
 }
 
 .copy strong {
-  color: #102542;
+  color: var(--text);
 }
 
 .choice {
@@ -195,7 +195,7 @@
 }
 
 .choice[aria-pressed='true'] {
-  background: #edf4fb;
+  background: var(--tint);
 }
 .choice:disabled {
   cursor: default;
@@ -210,13 +210,13 @@
   flex: 0 0 26px;
   height: 26px;
   margin-right: 6px;
-  border: 1px solid #7890ac;
+  border: 1px solid var(--control-border);
   border-radius: 50%;
-  color: #174ea6;
+  color: var(--accent-strong);
 }
 
 .choice[aria-pressed='true'] .position {
-  border-color: #174ea6;
-  background: #174ea6;
+  border-color: var(--accent-strong);
+  background: var(--button-hover);
   color: white;
 }

@@ -34,7 +34,7 @@ const BookNotes: React.FC<{ getLastBookNotes: GetLastBookNotesType }> = (props) 
               style={{
                 height: '100%',
                 borderRadius: 22,
-                borderColor: 'rgba(16, 37, 66, 0.08)',
+                borderColor: 'var(--border)',
                 backgroundColor: quoteStyle.backgroundColor,
                 borderLeft: quoteStyle.borderLeft,
               }}

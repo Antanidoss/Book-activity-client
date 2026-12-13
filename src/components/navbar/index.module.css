@@ -89,7 +89,7 @@
 }
 
 .menu :global(.ant-menu-item-selected) {
-  background: linear-gradient(135deg, rgba(31, 111, 235, 0.92), rgba(217, 119, 6, 0.9)) !important;
+  background: var(--selected-nav) !important;
   color: #fffdf8 !important;
 }
 
@@ -110,7 +110,7 @@
 }
 
 .profileLink[aria-current='page'] {
-  background: linear-gradient(135deg, rgba(31, 111, 235, 0.92), rgba(217, 119, 6, 0.9));
+  background: var(--selected-nav);
 }
 
 .profileLink:focus-visible {

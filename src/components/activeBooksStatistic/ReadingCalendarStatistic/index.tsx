@@ -7,7 +7,13 @@ import { ActiveBooksStatistic } from 'api';
 import StatisticsPerDay from './StatisticsPerDay';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const colors = ['#ebedf0', '#c6e0ff', '#80b8ff', '#4096ff', '#0958d9'];
+const colors = [
+  'var(--level-0)',
+  'var(--level-1)',
+  'var(--level-2)',
+  'var(--level-3)',
+  'var(--level-4)',
+];
 
 const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({
   statistic,

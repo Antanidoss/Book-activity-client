@@ -1,6 +1,6 @@
 .loading {
   aspect-ratio: 2 / 3;
-  background: linear-gradient(110deg, #f0eee9 30%, #faf9f6 50%, #f0eee9 70%);
+  background: linear-gradient(110deg, var(--inset) 30%, var(--surface) 50%, var(--inset) 70%);
   background-size: 200% 100%;
   animation: loading 1.5s ease-in-out infinite;
 }

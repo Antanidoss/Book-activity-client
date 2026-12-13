@@ -1,3 +1,4 @@
+import { ThemeButton } from 'app/appearance';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Button, Drawer, Grid, Layout, Select } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
@@ -226,6 +227,7 @@ export const AppShell: React.FC = () => {
             </div>
           </div>
           <div className={styles.headerActions}>
+            <ThemeButton />
             <Select
               aria-label={ru ? 'Язык' : 'Language'}
               value={language}

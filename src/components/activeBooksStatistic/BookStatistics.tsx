@@ -191,10 +191,28 @@ function BookDetails({
             <div className={styles.chart} aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={daily}>
-                  <CartesianGrid vertical={false} stroke="#e8eef7" />
-                  <XAxis dataKey="date" tickLine={false} axisLine={false} fontSize={11} />
-                  <YAxis tickLine={false} axisLine={false} fontSize={11} width={35} />
-                  <Tooltip />
+                  <CartesianGrid vertical={false} stroke="var(--border)" />
+                  <XAxis
+                    stroke="var(--muted)"
+                    dataKey="date"
+                    tickLine={false}
+                    axisLine={false}
+                    fontSize={11}
+                  />
+                  <YAxis
+                    stroke="var(--muted)"
+                    tickLine={false}
+                    axisLine={false}
+                    fontSize={11}
+                    width={35}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--border)',
+                    }}
+                    cursor={{ fill: 'var(--tint)' }}
+                  />
                   <Bar
                     dataKey="progress"
                     fill="#5a8ef5"

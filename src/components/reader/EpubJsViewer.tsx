@@ -1,5 +1,6 @@
 import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
 import { Button, Checkbox, Select, Slider, Spin } from 'antd';
+import { useAppearance } from 'app/appearance';
 import { translate, useLanguage } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import ePub, { type Book, type Rendition, type Location, type NavItem } from 'epubjs';
@@ -56,9 +57,16 @@ export default function EpubJsViewer({
   onLocation: (position: string, fraction: number) => void;
 }) {
   useLanguage();
+  const { mode } = useAppearance();
+  const chapterTheme = mode === 'dark' ? 'book-night' : 'default';
+  const chapterThemeRef = useRef(chapterTheme);
+  chapterThemeRef.current = chapterTheme;
   const host = useRef<HTMLDivElement>(null);
   const bookRef = useRef<Book>();
   const renditionRef = useRef<Rendition>();
+  useEffect(() => {
+    renditionRef.current?.themes.select(chapterTheme);
+  }, [chapterTheme]);
   const ready = useRef(false);
   const seekTimer = useRef<ReturnType<typeof setTimeout>>();
   const callback = useRef(onLocation);
@@ -229,6 +237,19 @@ export default function EpubJsViewer({
             contents.document.addEventListener('touchend', select);
           },
         );
+        rendition.themes.register('book-night', {
+          'body.book-night, html:has(body.book-night)': {
+            color: '#edf3f8 !important',
+            background: '#202d3a !important',
+          },
+          '.book-night :where(p, span, div, section, article, blockquote, li, table, th, td, h1, h2, h3, h4, h5, h6, pre, code, em, strong)':
+            {
+              color: 'inherit !important',
+              'background-color': 'transparent !important',
+            },
+          '.book-night a': { color: '#72bdf2 !important' },
+        });
+        rendition.themes.select(chapterThemeRef.current);
         renditionRef.current = rendition;
         rendition.themes.fontSize(`${Math.round((fontRef.current / 18) * 100)}%`);
         rendition.on('relocated', (location: Location) => {
@@ -262,8 +283,8 @@ export default function EpubJsViewer({
         if (quoteLocation?.startsWith('epubcfi(') && restored)
           rendition.annotations.highlight(quoteLocation, {}, undefined, 'quote-highlight', {
             fill: '#ffdb4d',
-            'fill-opacity': '0.45',
-            'mix-blend-mode': 'multiply',
+            'fill-opacity': '0.32',
+            'mix-blend-mode': 'normal',
           });
         if (!live) return;
         ready.current = !startPosition || restored;

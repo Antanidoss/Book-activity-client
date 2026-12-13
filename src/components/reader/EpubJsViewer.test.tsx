@@ -47,7 +47,7 @@ vi.mock('epubjs', () => ({
       on: mocks.on,
       flow: mocks.flow,
       next: mocks.next,
-      themes: { fontSize: mocks.font },
+      themes: { fontSize: mocks.font, select: vi.fn(), register: vi.fn() },
       reportLocation: mocks.report,
       annotations: { highlight: mocks.highlight },
     }),

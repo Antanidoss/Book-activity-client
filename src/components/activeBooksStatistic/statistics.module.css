@@ -9,12 +9,12 @@
 }
 .sectionTitle {
   margin: 0 0 4px;
-  color: #172b4d;
+  color: var(--text);
   font-size: 16px;
 }
 .description {
   margin: 0 0 12px;
-  color: #687994;
+  color: var(--muted);
   line-height: 1.5;
 }
 .chart {
@@ -28,30 +28,30 @@
 }
 .metric {
   padding: 16px;
-  background: #f4f7fc;
-  border: 1px solid #e4ebf5;
+  background: var(--inset);
+  border: 1px solid var(--border);
   border-radius: 12px;
 }
 .metricLabel {
-  color: #62738c;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.4;
 }
 .metricValue {
   margin-top: 6px;
-  color: #1f6feb;
+  color: var(--accent);
   font-size: 24px;
   font-weight: 700;
   line-height: 1.15;
 }
 .metricUnit {
-  color: #62738c;
+  color: var(--muted);
   font-size: 12px;
 }
 .bookSection {
   padding: 20px;
-  background: #f7f9fd;
-  border: 1px solid #e4ebf5;
+  background: var(--inset);
+  border: 1px solid var(--border);
   border-radius: 14px;
 }
 .bookSelect {
@@ -73,9 +73,9 @@
 .bookMetric {
   min-width: 0;
   padding: 14px;
-  border: 1px solid #e4ebf5;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: white;
+  background: var(--surface);
 }
 .bookMetric p {
   margin: 0;
@@ -90,9 +90,9 @@
 }
 .chartPanel {
   padding: 16px;
-  border: 1px solid #e4ebf5;
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: white;
+  background: var(--surface);
   min-width: 0;
 }
 .dataTable {
@@ -103,7 +103,7 @@
 .dataTable th,
 .dataTable td {
   padding: 6px 10px;
-  border-bottom: 1px solid #e9eef6;
+  border-bottom: 1px solid var(--border);
 }
 @media (max-width: 600px) {
   .metrics {
