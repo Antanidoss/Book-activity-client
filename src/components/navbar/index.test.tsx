@@ -7,7 +7,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 const mocks = vi.hoisted(() => ({ user: null as any, logout: vi.fn() }));
 vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: () => mocks.user }));
 vi.mock('api', () => ({ userApi: { logout: mocks.logout } }));
-vi.mock('app/language', () => ({ useLanguage: () => ({ language: 'en' }) }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
 
@@ -39,7 +38,7 @@ it('shows settings for the signed-in user', () => {
       <Navbar />
     </MemoryRouter>,
   );
-  expect(screen.getByText('Settings')).toBeTruthy();
+  expect(screen.getByText('Настройки')).toBeTruthy();
   expect(screen.queryByText('Account menu')).toBeNull();
 });
 
@@ -54,7 +53,7 @@ it('opens the owner profile from the account card and closes mobile navigation',
       </Routes>
     </MemoryRouter>,
   );
-  const link = screen.getByRole('link', { name: /profile/i });
+  const link = screen.getByRole('link', { name: /профиль/i });
   expect(link.getAttribute('href')).toBe('/profile');
   expect(screen.queryByText('Profile')).toBeNull();
   fireEvent.click(link);
@@ -68,6 +67,6 @@ it('keeps the sign-in menu item for guests without linking to a profile', () => 
       <Navbar />
     </MemoryRouter>,
   );
-  expect(screen.queryByRole('link', { name: /profile/i })).toBeNull();
-  expect(screen.getByText('Login')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /профиль/i })).toBeNull();
+  expect(screen.getByText('Войти')).toBeTruthy();
 });

@@ -3,11 +3,11 @@ import { SERVER_ADDRESS } from 'api/instanceAxios';
 import { quoteStyle } from 'components/common/quoteStyle';
 import type { Part, InlinePart, ListPart } from './postContent';
 
-type Props = { content: string; postId?: string; imageUrls?: string[]; ru: boolean };
+type Props = { content: string; postId?: string; imageUrls?: string[] };
 
 const bodyStyle = { whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 } as const;
 
-export default function PostText({ content, postId, imageUrls, ru }: Props) {
+export default function PostText({ content, postId, imageUrls }: Props) {
   const renderParts = (parts: Part[]): React.ReactNode => {
     const groups: (InlinePart[] | ListPart)[] = [];
     for (const part of parts) {
@@ -53,7 +53,7 @@ export default function PostText({ content, postId, imageUrls, ru }: Props) {
             className="post-illustration"
             loading="lazy"
             src={src}
-            alt={`${ru ? 'Иллюстрация' : 'Illustration'} ${first.imageIndex + 1}`}
+            alt={`${'Иллюстрация'} ${first.imageIndex + 1}`}
           />
         ) : (
           <React.Fragment key={index}> </React.Fragment>

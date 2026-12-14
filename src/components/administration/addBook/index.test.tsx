@@ -26,8 +26,8 @@ vi.mock('antd', () => {
         onSubmit={(e) => {
           e.preventDefault();
           onFinish({
-            title: 'Title',
-            description: 'Description',
+            title: 'Заголовок',
+            description: 'Описание',
             authors: [{ value: 'a' }],
             categories: initialValues?.categories ?? [{ value: 'c' }],
             image: { file: { originFileObj: undefined } },
@@ -77,12 +77,16 @@ it.each(['authors', 'categories'] as const)(
     const search = screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1];
     fireEvent.change(search, { target: { value: 'first' } });
     expect(
-      await screen.findByText('Could not load options. Search again.', {}, { timeout: 2000 }),
+      await screen.findByText(
+        'Не удалось загрузить варианты. Повторите поиск.',
+        {},
+        { timeout: 2000 },
+      ),
     ).toBeTruthy();
     fireEvent.change(search, { target: { value: 'retry' } });
     await waitFor(() => expect(query).toHaveBeenCalledTimes(2), { timeout: 2000 });
     await waitFor(() =>
-      expect(screen.queryByText('Could not load options. Search again.')).toBeNull(),
+      expect(screen.queryByText('Не удалось загрузить варианты. Повторите поиск.')).toBeNull(),
     );
   },
 );
@@ -96,7 +100,11 @@ it.each(['authors', 'categories'] as const)(
       target: { value: 'missing' },
     });
     expect(
-      await screen.findByText('Could not load options. Search again.', {}, { timeout: 2000 }),
+      await screen.findByText(
+        'Не удалось загрузить варианты. Повторите поиск.',
+        {},
+        { timeout: 2000 },
+      ),
     ).toBeTruthy();
   },
 );
@@ -113,7 +121,11 @@ it.each(['authors', 'categories'] as const)(
       target: { value: 'partial' },
     });
     expect(
-      await screen.findByText('Could not load options. Search again.', {}, { timeout: 2000 }),
+      await screen.findByText(
+        'Не удалось загрузить варианты. Повторите поиск.',
+        {},
+        { timeout: 2000 },
+      ),
     ).toBeTruthy();
   },
 );
@@ -157,7 +169,7 @@ it.each(['add', 'update'])(
       expect(
         (
           screen.getByRole('button', {
-            name: mode === 'update' ? 'Save changes' : 'Add book',
+            name: mode === 'update' ? 'Сохранить изменения' : 'Добавить книгу',
           }) as HTMLButtonElement
         ).disabled,
       ).toBe(false),

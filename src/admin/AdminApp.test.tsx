@@ -32,7 +32,7 @@ it('closes the administration screen when the session ends', async () => {
   render(<AdminApp />);
   expect(await screen.findByText('Catalog administration')).toBeTruthy();
   fireEvent(window, new Event(SESSION_ENDED));
-  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Войти' })).toBeTruthy();
   expect(screen.queryByText('Catalog administration')).toBeNull();
 });
 
@@ -42,7 +42,7 @@ it('rejects a reader session and offers a sign out', async () => {
   render(<AdminApp />);
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(screen.queryByText('Catalog administration')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
+  fireEvent.click(screen.getByRole('button', { name: /выйти/i }));
   await waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce());
 });
 
@@ -53,11 +53,20 @@ it('opens the catalog after an administrator signs in', async () => {
     result: { userId: 'admin', userName: 'Admin', avatarImage: null, roles: ['Admin'] },
   });
   render(<AdminApp />);
-  fireEvent.change(await screen.findByLabelText('Email'), {
+  fireEvent.change(await screen.findByLabelText('Электронная почта'), {
     target: { value: 'admin@example.com' },
   });
-  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
   expect(await screen.findByText('Catalog administration')).toBeTruthy();
   expect(mocks.auth).toHaveBeenCalledWith('admin@example.com', 'password', true);
+});
+
+it('keeps the admin interface Russian without a language selector', async () => {
+  localStorage.setItem('language', 'en');
+  mocks.current.mockRejectedValue({ response: { status: 401 } });
+  render(<AdminApp />);
+  expect(await screen.findByLabelText('Электронная почта')).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: /язык|language/i })).toBeNull();
+  localStorage.removeItem('language');
 });

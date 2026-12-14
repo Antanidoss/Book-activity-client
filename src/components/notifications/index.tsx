@@ -1,4 +1,4 @@
-import { notificationLink, translate, translateNotification, useLanguage } from 'app/language';
+import { notificationLink, translate, translateNotification } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import {
   Avatar,
@@ -21,7 +21,6 @@ import { commonSelectors, userSelectors, useAppSelector } from 'store';
 import { SignalRNotification, signalRUtil } from 'common';
 
 const Notifications: React.FC = () => {
-  useLanguage();
   const [notifications, setNotifications] = useState<GetNotificationsItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);

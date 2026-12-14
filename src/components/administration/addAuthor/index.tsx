@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Form, Input, Space, Typography, message } from 'antd';
 import React from 'react';
 import { authorApi } from 'api';
@@ -6,7 +6,6 @@ import { authorApi } from 'api';
 const { Paragraph, Title } = Typography;
 
 const AddAuthor: React.FC = () => {
-  useLanguage();
   const saving = React.useRef(false);
   const [loading, setLoading] = React.useState(false);
   type AddAuthorType = {

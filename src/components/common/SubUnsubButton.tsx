@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, message } from 'antd';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -6,7 +6,6 @@ import { userSelectors, useAppSelector } from 'store';
 import { ROUT_PAGE_NAME } from 'common';
 
 export const SubUnsubButton: React.FC<PropsType> = (props) => {
-  useLanguage();
   const navigate = useNavigate();
   const [subUnsubButtonLoadin, setSubUnsubButtonLoading] = useState(false);
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);

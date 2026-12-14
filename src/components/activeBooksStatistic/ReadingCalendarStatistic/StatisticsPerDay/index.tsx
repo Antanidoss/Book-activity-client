@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Col, Divider } from 'antd';
 import { Link } from 'react-router-dom';
@@ -11,7 +11,6 @@ const StatisticsPerDay: React.FC<{
   show: boolean;
   onClose: () => void;
 }> = (props) => {
-  useLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [activeBookStatisticsByDay, setActiveBookStatisticByDay] =
@@ -70,10 +69,12 @@ const StatisticsPerDay: React.FC<{
       ) : (
         <Col style={{ fontSize: '15px' }}>
           <Divider>
-            {new Date(year, month - 1, day).toLocaleDateString(
-              document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US',
-              { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' },
-            )}
+            {new Date(year, month - 1, day).toLocaleDateString('ru-RU', {
+              weekday: 'short',
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            })}
           </Divider>
           {statistics}
         </Col>

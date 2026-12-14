@@ -31,9 +31,9 @@ afterEach(() => {
 
 it('shows an error when the review cannot be loaded', async () => {
   mocks.query.mockResolvedValue({ error: new Error('unavailable') });
-  render(<BookOpinionView bookId="book" trigger={<button>View review</button>} />);
-  fireEvent.click(screen.getByRole('button', { name: 'View review' }));
-  expect(await screen.findByText('Could not load review.')).toBeTruthy();
+  render(<BookOpinionView bookId="book" trigger={<button>Посмотреть отзыв</button>} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Посмотреть отзыв' }));
+  expect(await screen.findByText('Не удалось загрузить отзыв.')).toBeTruthy();
   expect(screen.queryByText('Loading review')).toBeNull();
 });
 
@@ -45,11 +45,11 @@ it('retries after closing and reopening the review', async () => {
       },
     },
   });
-  render(<BookOpinionView bookId="book" trigger={<button>View review</button>} />);
-  fireEvent.click(screen.getByRole('button', { name: 'View review' }));
-  expect(await screen.findByText('Could not load review.')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  fireEvent.click(screen.getByRole('button', { name: 'View review' }));
+  render(<BookOpinionView bookId="book" trigger={<button>Посмотреть отзыв</button>} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Посмотреть отзыв' }));
+  expect(await screen.findByText('Не удалось загрузить отзыв.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Посмотреть отзыв' }));
   expect(await screen.findByDisplayValue('A thoughtful book')).toBeTruthy();
 });
 
@@ -68,10 +68,10 @@ it('ignores a late response from a previous opening', async () => {
         },
       },
     });
-  render(<BookOpinionView bookId="book" trigger={<button>View review</button>} />);
-  fireEvent.click(screen.getByRole('button', { name: 'View review' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  fireEvent.click(screen.getByRole('button', { name: 'View review' }));
+  render(<BookOpinionView bookId="book" trigger={<button>Посмотреть отзыв</button>} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Посмотреть отзыв' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Посмотреть отзыв' }));
   expect(await screen.findByDisplayValue('New review')).toBeTruthy();
   await act(async () =>
     resolveOld({
@@ -101,11 +101,13 @@ it('loads the new user and book and ignores the old response', async () => {
         },
       },
     });
-  const view = render(<BookOpinionView bookId="first" trigger={<button>View review</button>} />);
-  fireEvent.click(screen.getByRole('button', { name: 'View review' }));
+  const view = render(
+    <BookOpinionView bookId="first" trigger={<button>Посмотреть отзыв</button>} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Посмотреть отзыв' }));
   expect(mocks.query).toHaveBeenCalledTimes(1);
   mocks.userId = 'other';
-  view.rerender(<BookOpinionView bookId="second" trigger={<button>View review</button>} />);
+  view.rerender(<BookOpinionView bookId="second" trigger={<button>Посмотреть отзыв</button>} />);
   expect(await screen.findByDisplayValue('New review')).toBeTruthy();
   expect(mocks.query).toHaveBeenCalledTimes(2);
   expect(mocks.query).toHaveBeenLastCalledWith({
@@ -131,11 +133,13 @@ it('does not expose the previous review or query it after sign-out', async () =>
       },
     },
   });
-  const view = render(<BookOpinionView bookId="book" trigger={<button>View review</button>} />);
-  fireEvent.click(screen.getByRole('button', { name: 'View review' }));
+  const view = render(
+    <BookOpinionView bookId="book" trigger={<button>Посмотреть отзыв</button>} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Посмотреть отзыв' }));
   expect(await screen.findByDisplayValue('Private context')).toBeTruthy();
   mocks.userId = undefined;
-  view.rerender(<BookOpinionView bookId="book" trigger={<button>View review</button>} />);
+  view.rerender(<BookOpinionView bookId="book" trigger={<button>Посмотреть отзыв</button>} />);
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(mocks.query).toHaveBeenCalledTimes(1);
 });

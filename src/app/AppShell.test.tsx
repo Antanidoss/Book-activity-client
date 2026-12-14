@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
@@ -80,7 +80,7 @@ it('automatically signs an administrator out and shows the guest view', async ()
   expect(screen.queryByText('Private activity')).toBeNull();
   await vi.waitFor(() => expect(store.getState().users.isAuthenticated).toBe(false));
   expect(mocks.logout).toHaveBeenCalledOnce();
-  expect(screen.getByText('Sign in to see your reading activity')).toBeTruthy();
+  expect(screen.getByText('Войдите, чтобы посмотреть свою читательскую активность')).toBeTruthy();
 });
 
 it('keeps administrator content blocked when automatic logout fails', async () => {
@@ -136,7 +136,7 @@ it('offers main navigation links on mobile screens', () => {
       </MemoryRouter>
     </Provider>,
   );
-  const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+  const navigation = screen.getByRole('navigation', { name: 'Основная навигация' });
   expect(navigation.querySelector('a[href="/books"]')).toBeTruthy();
   expect(navigation.querySelector('a[href="/activeBooks"]')).toBeTruthy();
   expect(navigation.querySelector('a[href="/feed"]')).toBeTruthy();
@@ -293,9 +293,9 @@ it('requires sign in for the reader and preserves the return path', () => {
       </MemoryRouter>
     </Provider>,
   );
-  expect(screen.getByText('Sign in to see your reading activity')).toBeTruthy();
+  expect(screen.getByText('Войдите, чтобы посмотреть свою читательскую активность')).toBeTruthy();
   expect(screen.queryByText('Private reader')).toBeNull();
-  expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login');
+  expect(screen.getByRole('link', { name: 'Войти' }).getAttribute('href')).toBe('/login');
 });
 
 it('renders the reader without the application navigation and header', () => {
@@ -328,11 +328,11 @@ it('offers the guest sign-in link in Russian', () => {
   );
   expect(screen.getByRole('link', { name: 'Войти' }).getAttribute('href')).toBe('/login');
   localStorage.removeItem('language');
-  document.documentElement.lang = 'en';
+  document.documentElement.lang = 'ru';
 });
 
-it('switches the interface language from the header', () => {
-  localStorage.removeItem('language');
+it('does not offer a language selector with a saved English preference', () => {
+  localStorage.setItem('language', 'en');
   const store = configureStore({ reducer: { users, common } });
   store.dispatch(updateAppInitialized(true));
   render(
@@ -344,10 +344,6 @@ it('switches the interface language from the header', () => {
       </Provider>
     </LanguageProvider>,
   );
-  fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'ru' } });
-  expect((screen.getByRole('combobox', { name: 'Язык' }) as HTMLSelectElement).value).toBe('ru');
+  expect(screen.queryByRole('combobox', { name: /language|язык/i })).toBeNull();
   expect(screen.getByRole('link', { name: 'Войти' })).toBeTruthy();
-  expect(localStorage.getItem('language')).toBe('ru');
-  localStorage.removeItem('language');
-  document.documentElement.lang = 'en';
 });

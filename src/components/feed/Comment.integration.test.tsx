@@ -30,13 +30,13 @@ it('renders nested comments using Ant Design Comment', async () => {
   });
   render(
     <MemoryRouter>
-      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1', commentCount: 2 }} ru={false} />
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1', commentCount: 2 }} />
     </MemoryRouter>,
   );
-  expect(screen.getByRole('button', { name: 'Comments' }).textContent).toContain('2');
+  expect(screen.getByRole('button', { name: 'Комментарии' }).textContent).toContain('2');
   expect(screen.queryByText('First')).toBeNull();
   expect(api.get).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
   const nested = await screen.findByText('Nested');
   expect(nested.closest('.ant-comment-nested')).toBeTruthy();
   expect(document.querySelector('.ant-comment-avatar img')?.getAttribute('src')).toBe(
@@ -64,17 +64,17 @@ it('shows one reply level by default and expands deeper branches with dates', as
   });
   render(
     <MemoryRouter>
-      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} ru={false} />
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
   expect(await screen.findByText('First reply')).toBeTruthy();
   expect(screen.queryByText('Deep reply')).toBeNull();
   expect(document.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-07T10:30:00Z');
-  const expand = screen.getByRole('button', { name: 'Show replies (1)' });
+  const expand = screen.getByRole('button', { name: 'Показать ответы (1)' });
   expect(expand.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(expand);
   expect(screen.getByText('Deep reply').closest('.ant-comment-nested')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Hide replies' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Свернуть ответы' }));
   expect(screen.queryByText('Deep reply')).toBeNull();
 });

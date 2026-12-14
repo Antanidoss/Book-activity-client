@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Button, Divider } from 'antd';
 import ReadingCalendarStatistic from './ReadingCalendarStatistic';
@@ -6,7 +6,6 @@ import { activeBooksStatisticApi, ActiveBooksStatistic as ActiveBooksStatisticMo
 import { CustomSpin } from 'commonComponents';
 
 const ActiveBooksStatistic: React.FC = () => {
-  useLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);

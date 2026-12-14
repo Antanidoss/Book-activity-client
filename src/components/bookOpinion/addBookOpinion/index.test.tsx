@@ -71,7 +71,7 @@ it('accepts only one submission while validation and request are pending', async
   const onAddBookOpinion = vi.fn();
   render(<AddBookOpinion bookId="book" trigger="Open" onAddBookOpinion={onAddBookOpinion} />);
   fireEvent.click(screen.getByText('Open'));
-  const submit = screen.getByText('Submit');
+  const submit = screen.getByText('Сохранить');
   fireEvent.click(submit);
   fireEvent.click(submit);
   expect(mocks.validate).toHaveBeenCalledTimes(1);
@@ -89,14 +89,14 @@ it('allows retry after a failed request and keeps the form open', async () => {
     .mockResolvedValueOnce({ status: 200, data: { success: true } });
   render(<AddBookOpinion bookId="book" trigger="Open" />);
   fireEvent.click(screen.getByText('Open'));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.error).toHaveBeenCalled());
   expect(screen.getByRole('dialog')).toBeTruthy();
   expect(mocks.reset).not.toHaveBeenCalled();
   await waitFor(() =>
-    expect((screen.getByText('Submit') as HTMLButtonElement).disabled).toBe(false),
+    expect((screen.getByText('Сохранить') as HTMLButtonElement).disabled).toBe(false),
   );
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
 });
 
@@ -107,12 +107,12 @@ it('allows retry after form validation fails', async () => {
   mocks.update.mockResolvedValue({ status: 200, data: { success: true } });
   render(<AddBookOpinion bookId="book" trigger="Open" />);
   fireEvent.click(screen.getByText('Open'));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() =>
-    expect((screen.getByText('Submit') as HTMLButtonElement).disabled).toBe(false),
+    expect((screen.getByText('Сохранить') as HTMLButtonElement).disabled).toBe(false),
   );
   expect(mocks.update).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
 });
 
@@ -126,9 +126,9 @@ it('keeps a reopened review form when an earlier request succeeds', async () => 
   );
   render(<AddBookOpinion bookId="book" trigger="Open" />);
   fireEvent.click(screen.getByText('Open'));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
-  fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.click(screen.getByText('Отмена'));
   fireEvent.click(screen.getByText('Open'));
   await act(async () => complete({ status: 200, data: { success: true } }));
   expect(screen.getByRole('dialog')).toBeTruthy();
@@ -145,7 +145,7 @@ it('preserves edits made while a review request is pending', async () => {
   );
   render(<AddBookOpinion bookId="book" trigger="Open" />);
   fireEvent.click(screen.getByText('Open'));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'New draft' } });
   await act(async () => complete({ status: 200, data: { success: true } }));

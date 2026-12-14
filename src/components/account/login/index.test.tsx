@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), navigate: vi.fn(), dispatch: vi.fn() }));
 vi.mock('api', () => ({
   userApi: { auth: mocks.auth },
-  apiErrorKey: () => 'Something went wrong. Please try again.',
+  apiErrorKey: () => 'Что-то пошло не так. Попробуйте ещё раз.',
 }));
 vi.mock('../ExternalLoginButtons', () => ({ default: () => null }));
 vi.mock('store', () => ({
@@ -63,7 +63,7 @@ it('returns to the requested page after login', async () => {
     result: { userName: 'Reader', userId: 'id', roles: [] },
   });
   render(<Login />);
-  fireEvent.submit(screen.getByText('Login').closest('form')!);
+  fireEvent.submit(screen.getByText('Войти').closest('form')!);
   await vi.waitFor(() =>
     expect(mocks.navigate).toHaveBeenCalledWith('/activity', { replace: true }),
   );
@@ -77,9 +77,9 @@ afterEach(() => {
 it('lets the user retry after a network error', async () => {
   mocks.auth.mockRejectedValueOnce(new Error('offline'));
   render(<Login />);
-  fireEvent.submit(screen.getByText('Login').closest('form')!);
+  fireEvent.submit(screen.getByText('Войти').closest('form')!);
   await vi.waitFor(() =>
-    expect((screen.getByText('Login') as HTMLButtonElement).disabled).toBe(false),
+    expect((screen.getByText('Войти') as HTMLButtonElement).disabled).toBe(false),
   );
-  expect((screen.getByText('Login') as HTMLButtonElement).disabled).toBe(false);
+  expect((screen.getByText('Войти') as HTMLButtonElement).disabled).toBe(false);
 });

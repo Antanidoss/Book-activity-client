@@ -5,10 +5,9 @@ import { BrowserRouter } from 'react-router-dom';
 import { ApolloProvider } from '@apollo/client';
 import { store } from 'store/redux-store';
 import { apolloClient } from 'query';
-import { LanguageProvider, useLanguage } from '../language';
+import { LanguageProvider } from '../language';
 import { AppearanceProvider, useAppearance } from '../appearance';
 import ruRU from 'antd/locale/ru_RU';
-import enUS from 'antd/locale/en_US';
 
 const sharedTokens = { borderRadius: 18, fontFamily: "'Segoe UI', 'Trebuchet MS', sans-serif" };
 const themes: Record<'light' | 'dark', ThemeConfig> = {
@@ -54,8 +53,8 @@ type Props = {
 };
 
 const LocalizedApp: React.FC<Props> = ({ children }) => {
-  const { language } = useLanguage();
   const { mode } = useAppearance();
+
   useLayoutEffect(() => {
     ConfigProvider.config({ theme: themes[mode] });
   }, [mode]);
@@ -64,7 +63,12 @@ const LocalizedApp: React.FC<Props> = ({ children }) => {
     <BrowserRouter>
       <Provider store={store}>
         <ApolloProvider client={apolloClient}>
-          <ConfigProvider locale={language === 'ru' ? ruRU : enUS} theme={themes[mode]}>
+          <ConfigProvider
+            locale={ruRU}
+            modal={{ closable: { 'aria-label': 'Закрыть' } }}
+            drawer={{ closable: { 'aria-label': 'Закрыть' } }}
+            theme={themes[mode]}
+          >
             <AntdApp>{children}</AntdApp>
           </ConfigProvider>
         </ApolloProvider>

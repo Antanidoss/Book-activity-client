@@ -16,7 +16,7 @@ vi.mock('commonComponents', () => ({
   CustomSpin: () => <div>Loading</div>,
   SubUnsubButton: ({ userId, isSubscription, subscribeToUser, unsubscribeUser }: any) => (
     <button onClick={() => (isSubscription ? unsubscribeUser(userId) : subscribeToUser(userId))}>
-      {isSubscription ? 'Unsubscribe' : 'Subscribe'} {userId}
+      {isSubscription ? 'Отписаться' : 'Подписаться'} {userId}
     </button>
   ),
 }));
@@ -59,10 +59,10 @@ it('applies both searches on the first page', async () => {
   await screen.findByText('Reader');
   fireEvent.click(screen.getByText('Next page'));
   await screen.findByText('Reader');
-  const name = screen.getByLabelText('Search readers by name or nickname');
+  const name = screen.getByLabelText('Поиск читателей по имени или псевдониму');
   fireEvent.change(name, { target: { value: 'Ann' } });
   fireEvent.keyDown(name, { key: 'Enter' });
-  const book = screen.getByLabelText('Search by completed book');
+  const book = screen.getByLabelText('Поиск по прочитанной книге');
   fireEvent.change(book, { target: { value: 'Dune' } });
   fireEvent.keyDown(book, { key: 'Enter' });
   await vi.waitFor(() =>
@@ -84,9 +84,9 @@ it('offers retry when the user list fails to load', async () => {
     .mockResolvedValueOnce({ error: new Error('offline') })
     .mockResolvedValueOnce({ data: { users: { items: [] } } });
   render(<AllUsers />);
-  await screen.findByText('Could not load readers.');
-  fireEvent.click(screen.getByText('Try again'));
-  expect(await screen.findByText('Meet other readers')).toBeTruthy();
+  await screen.findByText('Не удалось загрузить читателей.');
+  fireEvent.click(screen.getByText('Повторить'));
+  expect(await screen.findByText('Знакомьтесь с читателями')).toBeTruthy();
 });
 it('loads readers beyond the first page', async () => {
   mocks.get.mockImplementation((options) =>
@@ -122,7 +122,9 @@ it.each([20, 0])('returns to an existing page when results shrink to %s', async 
         users: {
           totalCount: shrunk ? remaining : 21,
           items:
-            variables.skip === 0 && (!shrunk || remaining) ? [{ id: '1', userName: 'Reader' }] : [],
+            variables.skip === 0 && (!shrunk || remaining)
+              ? [{ id: '1', userName: 'Reader' }]
+              : [],
         },
       },
     });
@@ -156,7 +158,7 @@ it('ignores a stale page response after changing the search', async () => {
   await screen.findByText('Initial');
   fireEvent.click(screen.getByText('Next page'));
   await vi.waitFor(() => expect(finishOld).toBeTypeOf('function'));
-  const name = screen.getByLabelText('Search readers by name or nickname');
+  const name = screen.getByLabelText('Поиск читателей по имени или псевдониму');
   fireEvent.change(name, { target: { value: 'Ann' } });
   fireEvent.keyDown(name, { key: 'Enter' });
   await screen.findByText('Ann');
@@ -202,7 +204,7 @@ it('shows the number of completed books', async () => {
     },
   });
   render(<AllUsers />);
-  expect(await screen.findByText('2 books read')).toBeTruthy();
+  expect(await screen.findByText('2 книг прочитано')).toBeTruthy();
   expect(screen.queryByText('3 active books')).toBeNull();
 });
 
@@ -212,7 +214,7 @@ it('shows and updates the current reader’s subscriptions independently of foll
       users: {
         totalCount: 2,
         items: [
-          { id: '1', userName: 'Following', isSubscribed: true, isSubscription: false },
+          { id: '1', userName: 'Подписки', isSubscribed: true, isSubscription: false },
           { id: '2', userName: 'Follower', isSubscribed: false, isSubscription: true },
         ],
       },
@@ -221,10 +223,10 @@ it('shows and updates the current reader’s subscriptions independently of foll
   mocks.unsubscribe.mockResolvedValue({ status: 200 });
   mocks.subscribe.mockResolvedValue({ status: 200 });
   render(<AllUsers />);
-  fireEvent.click(await screen.findByText('Unsubscribe 1'));
-  await screen.findByText('Subscribe 1');
-  fireEvent.click(screen.getByText('Subscribe 2'));
-  await screen.findByText('Unsubscribe 2');
+  fireEvent.click(await screen.findByText('Отписаться 1'));
+  await screen.findByText('Подписаться 1');
+  fireEvent.click(screen.getByText('Подписаться 2'));
+  await screen.findByText('Отписаться 2');
   expect(mocks.unsubscribe).toHaveBeenCalledWith('1');
   expect(mocks.subscribe).toHaveBeenCalledWith('2');
 });

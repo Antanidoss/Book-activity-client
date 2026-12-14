@@ -240,7 +240,7 @@ for (const format of ['epub', 'pdf'])
           ? dialog.getByRole('button', { name: 'Увеличить' })
           : dialog.getByRole('slider'),
       ).toBeVisible();
-      await dialog.getByRole('button', { name: 'Close' }).tap();
+      await dialog.getByRole('button', { name: 'Закрыть' }).tap();
       await expect(dialog).toBeHidden();
       await expect(header).toBeHidden();
       const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
@@ -362,7 +362,7 @@ for (const format of ['epub', 'pdf'])
         await expect(notes).toBeVisible();
         await fits(notes, width);
         await fits(notes.locator('textarea'), width);
-        await notes.getByRole('button', { name: 'Close' }).click();
+        await notes.getByRole('button', { name: 'Закрыть' }).click();
         await expect(notes).toBeHidden();
       }
     });
@@ -404,13 +404,13 @@ test('publishes a PDF selection and reopens its highlighted location', async ({ 
     selection.addRange(range);
     span.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   });
-  await page.getByRole('button', { name: 'Selection actions' }).click();
-  await page.getByRole('button', { name: 'Publish a quote' }).click();
-  await expect(page.getByRole('textbox', { name: 'Quote :' })).toHaveAttribute('readonly', '');
+  await page.getByRole('button', { name: 'Действия с выделением' }).click();
+  await page.getByRole('button', { name: 'Опубликовать цитату' }).click();
+  await expect(page.getByRole('textbox', { name: 'Цитата :' })).toHaveAttribute('readonly', '');
   const request = page.waitForRequest(
     (req) => req.url().includes('/bookNote/add') && req.method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByRole('button', { name: 'Опубликовать', exact: true }).click();
   const payload = (await request).postDataJSON();
   expect(payload.quoteLocation).toBe('pdf:1:2:18');
   await page.goto(
@@ -460,12 +460,12 @@ test('reopens a PDF quote spanning two pages', async ({ page }) => {
     selection.addRange(range);
     first.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   });
-  await page.getByRole('button', { name: 'Selection actions' }).click();
-  await page.getByRole('button', { name: 'Publish a quote' }).click();
+  await page.getByRole('button', { name: 'Действия с выделением' }).click();
+  await page.getByRole('button', { name: 'Опубликовать цитату' }).click();
   const request = page.waitForRequest(
     (req) => req.url().includes('/bookNote/add') && req.method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByRole('button', { name: 'Опубликовать', exact: true }).click();
   const payload = (await request).postDataJSON();
   expect(payload.quoteLocation).toBe('pdf:1:2:2:18');
   await page.goto(
@@ -509,7 +509,7 @@ test('publishes an EPUB selection and reopens its highlighted location', async (
   await page.route('**/bookNote/add', (route) => route.fulfill({ json: { success: true } }));
   await page.goto('/reader/book');
   const frame = page.frameLocator('.reader-epub-pages iframe').first();
-  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Вперёд', exact: true })).toBeEnabled();
   await expect(frame.locator('p')).toBeVisible();
   await frame.locator('p').evaluate((p) => {
     const range = p.ownerDocument.createRange();
@@ -521,12 +521,12 @@ test('publishes an EPUB selection and reopens its highlighted location', async (
     selection.addRange(range);
     p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   });
-  await page.getByRole('button', { name: 'Selection actions' }).click();
-  await page.getByRole('button', { name: 'Publish a quote' }).click();
+  await page.getByRole('button', { name: 'Действия с выделением' }).click();
+  await page.getByRole('button', { name: 'Опубликовать цитату' }).click();
   const request = page.waitForRequest(
     (req) => req.url().includes('/bookNote/add') && req.method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByRole('button', { name: 'Опубликовать', exact: true }).click();
   const payload = (await request).postDataJSON();
   expect(payload.quoteFileVersion).toBe('v1');
   expect(payload.quoteLocation).toMatch(/^epubcfi\(/);

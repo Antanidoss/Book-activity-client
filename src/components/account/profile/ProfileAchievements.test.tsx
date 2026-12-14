@@ -20,7 +20,7 @@ vi.mock('antd', () => ({
         {children}
         {footer}
         <button onClick={onCancel} disabled={!closable}>
-          Close
+          Закрыть
         </button>
       </div>
     ),
@@ -33,15 +33,15 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const dialog = () => within(screen.getByRole('dialog'));
 const select = (badge: typeof a) =>
   dialog().getByRole('button', {
-    name: badge.title.en,
-    description: badge.description.en,
+    name: badge.title,
+    description: badge.description,
   }) as HTMLButtonElement;
 
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   localStorage.clear();
-  document.documentElement.lang = 'en';
+  document.documentElement.lang = 'ru';
 });
 
 it('shows the four featured pins in server order, its overflow, and localized badge details to visitors', async () => {
@@ -52,30 +52,30 @@ it('shows the four featured pins in server order, its overflow, and localized ba
       <ProfileAchievements userId="other" isOwner={false} />
     </LanguageProvider>,
   );
-  await screen.findByRole('button', { name: d.title.ru });
+  await screen.findByRole('button', { name: d.title });
   expect(api.get).toHaveBeenCalledWith('/api/achievements/other');
   const buttons = screen.getAllByRole('button');
   expect(buttons.slice(0, 4).map((button) => button.getAttribute('aria-label'))).toEqual(
-    [d, c, b, a].map((badge) => badge.title.ru),
+    [d, c, b, a].map((badge) => badge.title),
   );
-  click(d.title.ru);
-  expect(screen.getByRole('dialog', { name: d.title.ru })).toBeTruthy();
-  expect(dialog().getByText(d.description.ru)).toBeTruthy();
-  click('Close');
+  click(d.title);
+  expect(screen.getByRole('dialog', { name: d.title })).toBeTruthy();
+  expect(dialog().getByText(d.description)).toBeTruthy();
+  click('Закрыть');
   click('Другие достижения (+1)');
-  expect(dialog().getByText(e.description.ru)).toBeTruthy();
-  expect(dialog().queryByText(locked.title.ru)).toBeNull();
+  expect(dialog().getByText(e.description)).toBeTruthy();
+  expect(dialog().queryByText(locked.title)).toBeNull();
   expect(dialog().queryByText('Выбрать значки для профиля')).toBeNull();
 });
 
 it('lets a new owner discover locked goals without editing an empty collection', async () => {
   api.get.mockResolvedValue({ data: { earnedIds: [], featuredIds: [] } });
   render(<ProfileAchievements userId="me" isOwner />);
-  fireEvent.click(await screen.findByRole('button', { name: 'View achievements' }));
-  expect(dialog().getByText(a.description.en)).toBeTruthy();
-  expect(dialog().queryByText('Choose featured badges')).toBeNull();
-  click('Earned · 0');
-  expect(dialog().getByText('No badges earned yet.')).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Открыть коллекцию достижений' }));
+  expect(dialog().getByText(a.description)).toBeTruthy();
+  expect(dialog().queryByText('Выбрать значки для профиля')).toBeNull();
+  click('Получено · 0');
+  expect(dialog().getByText('Пока нет полученных значков.')).toBeTruthy();
 });
 
 it('saves ordered selections of up to four earned badges and retains the draft for a retry', async () => {
@@ -84,40 +84,40 @@ it('saves ordered selections of up to four earned badges and retains the draft f
     .mockRejectedValueOnce(new Error('private server diagnostics'))
     .mockImplementation(async (_url, body) => ({ data: { earnedIds, featuredIds: body.ids } }));
   render(<ProfileAchievements userId="owner" isOwner />);
-  fireEvent.click(await screen.findByRole('button', { name: 'More achievements (+1)' }));
-  click('Choose featured badges');
+  fireEvent.click(await screen.findByRole('button', { name: 'Другие достижения (+1)' }));
+  click('Выбрать значки для профиля');
   expect(select(e).disabled).toBe(true);
-  expect(dialog().queryByText(locked.title.en)).toBeNull();
-  const unpin = dialog().getByRole('button', { name: `Remove from profile · ${c.title.en}` });
+  expect(dialog().queryByText(locked.title)).toBeNull();
+  const unpin = dialog().getByRole('button', { name: `Убрать из профиля · ${c.title}` });
   fireEvent.click(within(unpin).getByText('×'));
   fireEvent.click(select(b));
   fireEvent.click(select(e));
-  click('Save');
+  click('Сохранить');
   expect(await screen.findByRole('alert')).toHaveProperty(
     'textContent',
-    'Could not save your badges. Try again.',
+    'Не удалось сохранить значки. Попробуйте ещё раз.',
   );
   expect(api.put).toHaveBeenCalledWith('/api/achievements/featured', { ids: [d.id, a.id, e.id] });
   expect(screen.queryByText('private server diagnostics')).toBeNull();
-  click('Save');
-  await screen.findByRole('button', { name: 'More achievements (+2)' });
+  click('Сохранить');
+  await screen.findByRole('button', { name: 'Другие достижения (+2)' });
   expect(screen.queryByRole('dialog')).toBeNull();
-  click('More achievements (+2)');
-  click('Choose featured badges');
+  click('Другие достижения (+2)');
+  click('Выбрать значки для профиля');
   for (const badge of [d, a, e]) fireEvent.click(select(badge));
-  click('Save');
-  await screen.findByRole('button', { name: 'More achievements (+5)' });
+  click('Сохранить');
+  await screen.findByRole('button', { name: 'Другие достижения (+5)' });
   expect(api.put).toHaveBeenLastCalledWith('/api/achievements/featured', { ids: [] });
 });
 
 it('keeps unsaved changes out of the profile when the owner cancels', async () => {
   api.get.mockResolvedValue({ data: collection });
   render(<ProfileAchievements userId="owner" isOwner />);
-  fireEvent.click(await screen.findByRole('button', { name: 'More achievements (+1)' }));
-  click('Choose featured badges');
+  fireEvent.click(await screen.findByRole('button', { name: 'Другие достижения (+1)' }));
+  click('Выбрать значки для профиля');
   fireEvent.click(select(d));
-  click('Cancel');
-  click('Choose featured badges');
+  click('Отмена');
+  click('Выбрать значки для профиля');
   expect(select(d).getAttribute('aria-pressed')).toBe('true');
   expect(api.put).not.toHaveBeenCalled();
 });
@@ -133,14 +133,14 @@ it('recovers from a failed load and ignores stale results after navigating to a 
     )
     .mockResolvedValueOnce({ data: { earnedIds: [e.id], featuredIds: [e.id] } });
   const view = render(<ProfileAchievements key="old" userId="old" isOwner={false} />);
-  expect(screen.getByRole('status').textContent).toContain('Loading achievements');
+  expect(screen.getByRole('status').textContent).toContain('Загрузка достижений');
   await screen.findByRole('alert');
-  click('Retry');
+  click('Повторить');
   view.rerender(<ProfileAchievements key="new" userId="new" isOwner={false} />);
-  await screen.findByRole('button', { name: e.title.en });
+  await screen.findByRole('button', { name: e.title });
   await act(async () => complete({ data: collection }));
-  expect(screen.queryByRole('button', { name: d.title.en })).toBeNull();
-  expect(screen.getByRole('button', { name: e.title.en })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: d.title })).toBeNull();
+  expect(screen.getByRole('button', { name: e.title })).toBeTruthy();
 });
 
 it('blocks a second save in flight and ignores a response from an earlier session', async () => {
@@ -152,15 +152,15 @@ it('blocks a second save in flight and ignores a response from an earlier sessio
     }),
   );
   render(<ProfileAchievements userId="owner" isOwner />);
-  fireEvent.click(await screen.findByRole('button', { name: 'More achievements (+1)' }));
-  click('Choose featured badges');
+  fireEvent.click(await screen.findByRole('button', { name: 'Другие достижения (+1)' }));
+  click('Выбрать значки для профиля');
   fireEvent.click(select(d));
-  click('Save');
-  click('Save');
+  click('Сохранить');
+  click('Сохранить');
   expect(api.put).toHaveBeenCalledTimes(1);
   expect(select(a).disabled).toBe(true);
   advanceSessionGeneration();
   await act(async () => complete({ data: { earnedIds, featuredIds: [] } }));
-  click('Close');
-  expect(screen.getByRole('button', { name: d.title.en })).toBeTruthy();
+  click('Закрыть');
+  expect(screen.getByRole('button', { name: d.title })).toBeTruthy();
 });

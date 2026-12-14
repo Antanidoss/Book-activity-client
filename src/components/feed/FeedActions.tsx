@@ -34,7 +34,7 @@ type Comment = {
   hasLike?: boolean;
 };
 
-export function FeedActions({ item, userId, ru }: { item: Item; userId?: string; ru: boolean }) {
+export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   const navigate = useNavigate();
   const location = useLocation();
   const signIn = () =>
@@ -199,9 +199,7 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
             author={<Link to={'/profile?userId=' + c.userId}>{c.userName}</Link>}
             datetime={
               c.createdAt && (
-                <time dateTime={c.createdAt}>
-                  {new Date(c.createdAt).toLocaleString(ru ? 'ru-RU' : 'en-US')}
-                </time>
+                <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString('ru-RU')}</time>
               )
             }
             avatar={
@@ -217,15 +215,7 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
               <Button
                 key="like"
                 size="small"
-                aria-label={
-                  ru
-                    ? c.hasLike
-                      ? 'Убрать лайк с комментария'
-                      : 'Лайк комментарию'
-                    : c.hasLike
-                      ? 'Unlike comment'
-                      : 'Like comment'
-                }
+                aria-label={c.hasLike ? 'Убрать лайк с комментария' : 'Лайк комментарию'}
                 aria-pressed={!!c.hasLike}
                 disabled={pendingLikes.includes(c.id)}
                 onClick={() => void toggleCommentLike(c)}
@@ -239,7 +229,7 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
                 style={{ padding: 0 }}
                 onClick={() => (userId ? setReply(c.id) : signIn())}
               >
-                {ru ? 'Ответить' : 'Reply'}
+                {'Ответить'}
               </Button>,
               ...(depth > 0 && children.length
                 ? [
@@ -255,13 +245,7 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
                         )
                       }
                     >
-                      {isExpanded
-                        ? ru
-                          ? 'Свернуть ответы'
-                          : 'Hide replies'
-                        : ru
-                          ? 'Показать ответы (' + children.length + ')'
-                          : 'Show replies (' + children.length + ')'}
+                      {isExpanded ? 'Свернуть ответы' : 'Показать ответы (' + children.length + ')'}
                     </Button>,
                   ]
                 : []),
@@ -275,9 +259,7 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
   return (
     <div className="feed-actions">
       <Button
-        aria-label={
-          ru ? (likes.liked ? 'Убрать лайк' : 'Нравится') : likes.liked ? 'Remove like' : 'Like'
-        }
+        aria-label={likes.liked ? 'Убрать лайк' : 'Нравится'}
         disabled={busy || (!!userId && !likeLoaded)}
         aria-pressed={likes.liked}
         onClick={toggleLike}
@@ -286,12 +268,12 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
       </Button>
       {likeError && (
         <Button type="link" onClick={() => setLikeAttempt((n) => n + 1)}>
-          {ru ? 'Повторить загрузку лайков' : 'Retry loading likes'}
+          {'Повторить загрузку лайков'}
         </Button>
       )}
       {item.type === 'post' && (
         <Button
-          aria-label={ru ? 'Комментарии' : 'Comments'}
+          aria-label={'Комментарии'}
           aria-expanded={open}
           icon={<CommentOutlined />}
           onClick={() => {
@@ -304,16 +286,12 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
       )}
       {item.viewCount != null && (
         <span className="feed-view-count">
-          <EyeOutlined aria-label={ru ? 'Просмотры' : 'Views'} /> {item.viewCount}
+          <EyeOutlined aria-label={'Просмотры'} /> {item.viewCount}
         </span>
       )}
       {item.type === 'post' && open && (
         <div className="feed-comments">
-          {error && (
-            <div role="alert">
-              {ru ? 'Не удалось загрузить комментарии' : 'Could not load comments'}
-            </div>
-          )}
+          {error && <div role="alert">{'Не удалось загрузить комментарии'}</div>}
           {renderComments()}
           <form
             onSubmit={async (e) => {
@@ -337,14 +315,14 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
           >
             {reply && (
               <div>
-                {ru ? 'Ответ на комментарий' : 'Replying to comment'}{' '}
+                {'Ответ на комментарий'}{' '}
                 <Button type="link" size="small" onClick={() => setReply(undefined)}>
-                  {ru ? 'Отменить' : 'Cancel'}
+                  {'Отменить'}
                 </Button>
               </div>
             )}
             <Input.TextArea
-              aria-label={ru ? 'Комментарий' : 'Comment'}
+              aria-label={'Комментарий'}
               value={text}
               maxLength={2000}
               onFocus={() => {
@@ -360,7 +338,7 @@ export function FeedActions({ item, userId, ru }: { item: Item; userId?: string;
                 if (!userId) signIn();
               }}
             >
-              {ru ? 'Отправить' : 'Send'}
+              {'Отправить'}
             </Button>
           </form>
         </div>

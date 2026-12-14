@@ -44,19 +44,19 @@ it('sorts from page one and applies a keyboard-selected rating range to the same
     );
 
   await expectQuery({ skip: 10, sort: 'NEWEST' });
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sort by' }));
-  fireEvent.click(await screen.findByText('Most readers'));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Сортировка' }));
+  fireEvent.click(await screen.findByText('По популярности'));
   await expectQuery({ skip: 0, sort: 'POPULAR', averageRatingFrom: 1, averageRatingTo: 5 });
 
-  fireEvent.click(screen.getByRole('button', { name: /Filter books/ }));
-  const min = await screen.findByRole('slider', { name: 'Minimum rating' });
-  const max = screen.getByRole('slider', { name: 'Maximum rating' });
+  fireEvent.click(screen.getByRole('button', { name: /Фильтры книг/ }));
+  const min = await screen.findByRole('slider', { name: 'Минимальный рейтинг' });
+  const max = screen.getByRole('slider', { name: 'Максимальный рейтинг' });
   expect(min.getAttribute('aria-valuenow')).toBe('1');
   fireEvent.keyDown(min, { key: 'ArrowRight', keyCode: 39 });
   fireEvent.keyDown(max, { key: 'ArrowLeft', keyCode: 37 });
-  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
   await expectQuery({ sort: 'POPULAR', averageRatingFrom: 2, averageRatingTo: 4 });
   expect(store.getState().books.allBooksPage.bookFilter.bookTitle).toBe('Dune');
-  fireEvent.click(await screen.findByRole('button', { name: 'Rating: 2–4 ×' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Рейтинг: 2–4 ×' }));
   await expectQuery({ sort: 'POPULAR', averageRatingFrom: 0, averageRatingTo: 5 });
 });

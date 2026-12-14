@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React from 'react';
 import { Card, Col, Empty, Row, Typography } from 'antd';
 import { Link } from 'react-router-dom';
@@ -8,7 +8,6 @@ import { quoteStyle } from 'components/common/quoteStyle';
 const { Paragraph, Title } = Typography;
 
 const BookNotes: React.FC<{ getLastBookNotes: GetLastBookNotesType }> = (props) => {
-  useLanguage();
   const bookNotes = props.getLastBookNotes?.bookNotes?.items;
 
   if (bookNotes === undefined || bookNotes.length === 0) {

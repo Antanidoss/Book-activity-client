@@ -5,7 +5,7 @@ import { UserOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
 import { GET_FOLLOW_USERS } from 'query';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { SubUnsubButton } from 'commonComponents';
 
 export default function FollowUsers({
@@ -21,7 +21,6 @@ export default function FollowUsers({
   currentUserId?: string;
   changeSubscription: (userId: string, isSubscribed: boolean) => Promise<boolean>;
 }) {
-  useLanguage();
   const [page, setPage] = useState(1);
   const pageList = useRef({ userId, list });
   const { data, loading, error, refetch, updateQuery } = useQuery<{

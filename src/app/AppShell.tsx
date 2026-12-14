@@ -1,6 +1,6 @@
 import { ThemeButton } from 'app/appearance';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { Button, Drawer, Grid, Layout, Select } from 'antd';
+import { Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import Navbar from 'components/navbar';
@@ -27,13 +27,10 @@ import {
   SESSION_ENDED,
   SESSION_RECHECK,
 } from '../session';
-import { useLanguage } from './language';
 
 const { Sider, Header, Content } = Layout;
 
 export const AppShell: React.FC = () => {
-  const { language, setLanguage } = useLanguage();
-  const ru = language === 'ru';
   const initialized = useAppSelector(commonSelectors.initialized);
   const authenticated = useAppSelector(userSelectors.isAuthenticated);
   const currentUser = useAppSelector(userSelectors.curUser);
@@ -157,21 +154,13 @@ export const AppShell: React.FC = () => {
                 ROUT_PAGE_NAME.USER_SETTINGS,
               ].includes(route.path) ? (
                 <div className="page-card" style={{ padding: 28 }}>
-                  <h2>
-                    {ru
-                      ? 'Войдите, чтобы посмотреть свою читательскую активность'
-                      : 'Sign in to see your reading activity'}
-                  </h2>
-                  <p>
-                    {ru
-                      ? 'Следите за своими книгами и статистикой чтения.'
-                      : 'Keep track of your books and reading statistics.'}
-                  </p>
+                  <h2>{'Войдите, чтобы посмотреть свою читательскую активность'}</h2>
+                  <p>{'Следите за своими книгами и статистикой чтения.'}</p>
                   <Link
                     to={ROUT_PAGE_NAME.USER_LOGIN}
                     state={{ returnTo: location.pathname + location.search }}
                   >
-                    {ru ? 'Войти' : 'Sign in'}
+                    {'Войти'}
                   </Link>
                 </div>
               ) : (
@@ -212,7 +201,7 @@ export const AppShell: React.FC = () => {
             {!isDesktop ? (
               <Button
                 type="text"
-                aria-label={ru ? 'Открыть меню навигации' : 'Open navigation menu'}
+                aria-label={'Открыть меню навигации'}
                 size="large"
                 className={styles.mobileMenuButton}
                 icon={<MenuOutlined />}
@@ -228,15 +217,6 @@ export const AppShell: React.FC = () => {
           </div>
           <div className={styles.headerActions}>
             <ThemeButton />
-            <Select
-              aria-label={ru ? 'Язык' : 'Language'}
-              value={language}
-              onChange={setLanguage}
-              options={[
-                { value: 'en', label: 'English' },
-                { value: 'ru', label: 'Русский' },
-              ]}
-            />
             <Notifications />
           </div>
         </Header>
@@ -251,20 +231,17 @@ export const AppShell: React.FC = () => {
           </div>
         </Content>
         {!isDesktop && (
-          <nav
-            className={styles.mobileNavigation}
-            aria-label={ru ? 'Основная навигация' : 'Main navigation'}
-          >
+          <nav className={styles.mobileNavigation} aria-label={'Основная навигация'}>
             {[
-              { path: ROUT_PAGE_NAME.FEED, label: ru ? 'Лента' : 'Feed', icon: <HomeOutlined /> },
+              { path: ROUT_PAGE_NAME.FEED, label: 'Лента', icon: <HomeOutlined /> },
               {
                 path: ROUT_PAGE_NAME.ALL_BOOKS,
-                label: ru ? 'Библиотека' : 'Library',
+                label: 'Библиотека',
                 icon: <ReadOutlined />,
               },
               {
                 path: ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
-                label: ru ? 'Мои книги' : 'My books',
+                label: 'Мои книги',
                 icon: <BookOutlined />,
               },
             ].map(({ path, label, icon }) => (

@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Empty, Row, Segmented, Space, Typography } from 'antd';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FrownOutlined } from '@ant-design/icons';
@@ -25,7 +25,6 @@ import styles from './index.module.css';
 const { Paragraph, Title } = Typography;
 
 const AllCurUserActiveBooks: React.FC = () => {
-  useLanguage();
   const activeBookFilter = useAppSelector(activeBookSelectors.filter);
   const pageSize = useAppSelector(activeBookSelectors.pageSize);
   const paginationSkip = useAppSelector(activeBookSelectors.paginationSkip);

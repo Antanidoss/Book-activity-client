@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Card, Form, Input, Typography, Upload, message } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -9,7 +9,6 @@ import { ROUT_PAGE_NAME } from 'common';
 const { Paragraph, Title } = Typography;
 
 const Registration: React.FC = () => {
-  useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo =

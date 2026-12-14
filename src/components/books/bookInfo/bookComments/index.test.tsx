@@ -183,7 +183,7 @@ it('returns to page one when all reviews disappear', async () => {
   render(<BookComments bookId="book" />);
   await screen.findByText('Review First');
   fireEvent.click(screen.getByText('Next page'));
-  expect(await screen.findByText('No reviews yet.')).toBeTruthy();
+  expect(await screen.findByText('Отзывов пока нет.')).toBeTruthy();
   expect(mocks.get.mock.lastCall?.[0].variables.skip).toBe(0);
 });
 
@@ -196,8 +196,8 @@ it('retries the requested page after a loading error', async () => {
   render(<BookComments bookId="book" />);
   await screen.findByText('Review First');
   fireEvent.click(screen.getByText('Next page'));
-  fireEvent.click(await screen.findByText('Try again'));
-  await screen.findByText('Try again');
+  fireEvent.click(await screen.findByText('Повторить'));
+  await screen.findByText('Повторить');
   expect(mocks.get.mock.lastCall?.[0].variables.skip).toBe(8);
 });
 it('switches and removes reactions without losing other readers counts', async () => {
@@ -241,7 +241,7 @@ it('shows an image when present and a default avatar when absent', async () => {
 it('shows an empty reviews message when the book has no reviews', async () => {
   mocks.get.mockResolvedValue({ data: { bookOpinions: { items: [], totalCount: 0 } } });
   render(<BookComments bookId="book" />);
-  expect(await screen.findByText('No reviews yet.')).toBeTruthy();
+  expect(await screen.findByText('Отзывов пока нет.')).toBeTruthy();
 });
 
 it('shows the rating above the review and reactions below it', async () => {

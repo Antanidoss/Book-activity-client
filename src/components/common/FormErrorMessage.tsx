@@ -1,8 +1,7 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React from 'react';
 
 export const FormErrorMessage: React.FC<PropsType> = (props) => {
-  useLanguage();
   const style = {
     ...props.style,
     whiteSpace: 'pre-wrap',

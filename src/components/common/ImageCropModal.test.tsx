@@ -3,16 +3,15 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-vi.mock('app/language', () => ({ useLanguage: () => ({ language: 'en' }) }));
 vi.mock('antd', () => ({
   Modal: ({ open, children, onOk, onCancel, okButtonProps }: any) =>
     open ? (
       <div role="dialog">
         {children}
         <button disabled={okButtonProps.disabled} onClick={onOk}>
-          Apply
+          Применить
         </button>
-        <button onClick={onCancel}>Cancel</button>
+        <button onClick={onCancel}>Отмена</button>
       </div>
     ) : null,
   Alert: ({ message }: any) => <div role="alert">{message}</div>,
@@ -43,11 +42,11 @@ it('shows a circular selection and saves the selected avatar area', async () => 
       onConfirm={confirm}
     />,
   );
-  const image = await screen.findByAltText('Image to crop');
+  const image = await screen.findByAltText('Изображение для обрезки');
   Object.defineProperties(image, { naturalWidth: { value: 1000 }, naturalHeight: { value: 500 } });
   fireEvent.load(image);
   expect(container.querySelector('.ReactCrop--circular-crop')).not.toBeNull();
-  fireEvent.click(screen.getByText('Apply'));
+  fireEvent.click(screen.getByText('Применить'));
   await waitFor(() =>
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ type: 'image/png' })),
   );
@@ -62,7 +61,7 @@ it('allows cancelling without saving', () => {
   render(
     <ImageCropModal file={new File(['x'], 'cover.png')} onCancel={cancel} onConfirm={confirm} />,
   );
-  fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.click(screen.getByText('Отмена'));
   expect(cancel).toHaveBeenCalledOnce();
   expect(confirm).not.toHaveBeenCalled();
 });
@@ -82,10 +81,10 @@ it('reports an encoding failure without saving', async () => {
       onConfirm={confirm}
     />,
   );
-  const image = await screen.findByAltText('Image to crop');
+  const image = await screen.findByAltText('Изображение для обрезки');
   Object.defineProperties(image, { naturalWidth: { value: 1600 }, naturalHeight: { value: 900 } });
   fireEvent.load(image);
-  fireEvent.click(screen.getByText('Apply'));
+  fireEvent.click(screen.getByText('Применить'));
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(confirm).not.toHaveBeenCalled();
 });
@@ -96,10 +95,10 @@ it('keeps an entire post illustration unchanged when the initial frame is applie
   const confirm = vi.fn();
   const file = new File(['image'], 'illustration.jpg', { type: 'image/jpeg' });
   render(<ImageCropModal file={file} free onCancel={vi.fn()} onConfirm={confirm} />);
-  const image = await screen.findByAltText('Image to crop');
+  const image = await screen.findByAltText('Изображение для обрезки');
   Object.defineProperties(image, { naturalWidth: { value: 800 }, naturalHeight: { value: 1200 } });
   fireEvent.load(image);
-  fireEvent.click(screen.getByText('Apply'));
+  fireEvent.click(screen.getByText('Применить'));
   await waitFor(() => expect(confirm).toHaveBeenCalledWith(file));
 });
 

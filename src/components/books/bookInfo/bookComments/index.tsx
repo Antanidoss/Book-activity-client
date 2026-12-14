@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Avatar, Button, List, Pagination, Rate, Space, Typography } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
@@ -20,7 +20,6 @@ import styles from './index.module.css';
 const { Title } = Typography;
 
 const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
-  useLanguage();
   const navigate = useNavigate();
 
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);

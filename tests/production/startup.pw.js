@@ -17,7 +17,7 @@ test('production build opens the login page without startup errors', async ({ pa
   );
 
   await page.goto('/login');
-  await expect(page.locator('main').getByText('Welcome back').first()).toBeVisible();
+  await expect(page.locator('main').getByText('С возвращением').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -28,10 +28,10 @@ test('provider icons stay square and show the action on keyboard focus', async (
   );
   await page.route('**/user/external', (route) => route.fulfill({ json: ['Google', 'Yandex'] }));
   await page.goto('/login');
-  await page.getByRole('button', { name: 'Sign in with Google' }).focus();
+  await page.getByRole('button', { name: 'Войти через Google' }).focus();
 
   for (const provider of ['Google', 'Yandex']) {
-    const name = `Sign in with ${provider}`;
+    const name = `Войти через ${provider === 'Yandex' ? 'Яндекс ID' : provider}`;
     const button = page.getByRole('button', { name });
     await expect(button).toBeFocused();
     await expect(page.getByRole('tooltip', { name })).toBeVisible();
@@ -54,12 +54,16 @@ for (const provider of ['Google', 'Yandex']) {
     );
 
     await page.goto('/login?returnTo=%2FactiveBooks');
-    await page.getByRole('checkbox', { name: 'Remember me' }).uncheck();
+    await page.getByRole('checkbox', { name: 'Запомнить меня' }).uncheck();
     const sent = page.waitForRequest(
       (request) =>
         request.url().endsWith(`/user/external/${provider}/login`) && request.method() === 'POST',
     );
-    await page.getByRole('button', { name: `Sign in with ${provider}` }).click();
+    await page
+      .getByRole('button', {
+        name: `Войти через ${provider === 'Yandex' ? 'Яндекс ID' : provider}`,
+      })
+      .click();
     expect(Object.fromEntries(new URLSearchParams((await sent).postData()))).toEqual({
       rememberMe: 'false',
       returnTo: '/activeBooks',

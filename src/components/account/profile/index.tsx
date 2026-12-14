@@ -1,4 +1,4 @@
-import { formatFollowCount, translate, useLanguage } from 'app/language';
+import { formatFollowCount, translate } from 'app/language';
 import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -27,7 +27,6 @@ import ImageCropModal from 'components/common/ImageCropModal';
 const { Paragraph, Title } = Typography;
 
 const Profile: React.FC = () => {
-  const { language } = useLanguage();
   const query = useQuery();
   const location = useLocation();
   const navigate = useNavigate();
@@ -322,10 +321,10 @@ const Profile: React.FC = () => {
 
           <div className={styles.stats}>
             <button className={styles.statChip} onClick={() => setFollowList('followers')}>
-              {formatFollowCount(profile?.subscribersCount ?? 0, 'followers', language)}
+              {formatFollowCount(profile?.subscribersCount ?? 0, 'followers')}
             </button>
             <button className={styles.statChip} onClick={() => setFollowList('following')}>
-              {formatFollowCount(profile?.subscriptionsCount ?? 0, 'following', language)}
+              {formatFollowCount(profile?.subscriptionsCount ?? 0, 'following')}
             </button>
           </div>
 

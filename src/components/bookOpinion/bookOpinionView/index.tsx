@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Modal, Rate, Space, Typography } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import React, { ReactNode, useEffect, useState } from 'react';
@@ -15,7 +15,6 @@ import { CustomSpin } from 'commonComponents';
 const { Paragraph } = Typography;
 
 const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ bookId, trigger }) => {
-  useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [bookOpinion, setBookOpinion] = useState<GetBookOpinionByUserIdItem>();
   const [loading, setLoading] = useState(bookOpinion === undefined);

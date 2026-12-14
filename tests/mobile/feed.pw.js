@@ -77,15 +77,20 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await page.goto('/feed');
   await expect(page.getByRole('heading', { name: 'A post' })).toBeVisible();
   await expect(page.getByText('A short introduction')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Read more' })).toHaveAttribute('href', '/post/post');
+  await expect(page.getByRole('link', { name: 'Читать далее' })).toHaveAttribute(
+    'href',
+    '/post/post',
+  );
   const cover = page.locator('article .post-cover');
   await expect(cover).toHaveCSS('object-fit', 'cover');
   const frame = await cover.boundingBox();
   expect(frame.width / frame.height).toBeCloseTo(16 / 9, 2);
   const viewCounts = page.locator('.feed-view-count');
   await expect(viewCounts).toHaveText(['12', '0']);
-  await expect(viewCounts.first().getByRole('img', { name: 'Views' })).toBeVisible();
-  const comments = await page.getByRole('button', { name: 'Comments', exact: true }).boundingBox();
+  await expect(viewCounts.first().getByRole('img', { name: 'Просмотры' })).toBeVisible();
+  const comments = await page
+    .getByRole('button', { name: 'Комментарии', exact: true })
+    .boundingBox();
   const count = await viewCounts.first().boundingBox();
   expect(count.x).toBeGreaterThan(comments.x + comments.width);
   expect(count.y + count.height / 2).toBeCloseTo(comments.y + comments.height / 2, 0);
@@ -96,15 +101,15 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await expect(page.getByRole('img', { name: 'First book' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Second book' })).toBeVisible();
   await expect(page.getByText('A quote')).toHaveCSS('font-family', /Georgia/);
-  await page.getByRole('button', { name: 'Create post' }).click();
-  await expect(page.getByRole('dialog', { name: 'New post' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Post text' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Post title' })).toHaveCSS(
+  await page.getByRole('button', { name: 'Создать пост' }).click();
+  await expect(page.getByRole('dialog', { name: 'Новый пост' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Текст поста' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Заголовок поста' })).toHaveCSS(
     'font-size',
     /^(20|24)px$/,
   );
-  await expect(page.getByRole('textbox', { name: 'Post text' })).toHaveCSS('font-size', '18px');
-  const editor = page.getByRole('textbox', { name: 'Post text' });
+  await expect(page.getByRole('textbox', { name: 'Текст поста' })).toHaveCSS('font-size', '18px');
+  const editor = page.getByRole('textbox', { name: 'Текст поста' });
   await editor.evaluate((el) => {
     el.innerHTML = '<h3>Start<blockquote><blockquote>Passage</blockquote></blockquote>End</h3>';
     el.focus();
@@ -124,7 +129,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     window.getSelection().removeAllRanges();
     window.getSelection().addRange(range);
   });
-  await page.getByRole('button', { name: 'Quote', exact: true }).click();
+  await page.getByRole('button', { name: 'Цитата', exact: true }).click();
   await expect(editor.locator('blockquote')).toHaveText('together');
   await expect(editor.locator('blockquote')).toHaveCSS('font-family', /Georgia/);
   await editor.press('Shift+Enter');
@@ -135,16 +140,16 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await expect(editor.locator('blockquote')).toHaveCount(1);
   await expect(editor.locator('blockquote')).not.toContainText('After the quote');
   await expect(editor).toContainText('After the quote');
-  await page.getByRole('textbox', { name: 'Post title' }).fill('Reading notes');
-  await page.getByRole('checkbox', { name: 'Add a feed excerpt' }).check();
-  await page.getByRole('textbox', { name: 'Feed excerpt' }).fill('Two books worth sharing');
+  await page.getByRole('textbox', { name: 'Заголовок поста' }).fill('Reading notes');
+  await page.getByRole('checkbox', { name: 'Добавить анонс для ленты' }).check();
+  await page.getByRole('textbox', { name: 'Анонс для ленты' }).fill('Two books worth sharing');
   const upload = page.locator('input[type=file][multiple]');
   await upload.setInputFiles({
     name: 'too-large.png',
     mimeType: 'image/png',
     buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
   });
-  await expect(page.getByRole('alert')).toContainText('5 MB');
+  await expect(page.getByRole('alert')).toContainText('5 МБ');
   await editor.evaluate((field) => {
     field.focus();
     const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
@@ -167,23 +172,23 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     })),
   );
   for (let i = 0; i < 3; i++) {
-    const imageDialog = page.getByRole('dialog', { name: 'Choose image area' });
+    const imageDialog = page.getByRole('dialog', { name: 'Область изображения' });
     const currentDialog = await imageDialog.elementHandle();
-    await imageDialog.getByRole('button', { name: 'Apply', exact: true }).click();
+    await imageDialog.getByRole('button', { name: 'Применить', exact: true }).click();
     await currentDialog.waitForElementState('hidden');
   }
 
-  await expect(page.getByRole('alert')).toContainText('wrong.jpg — Unsupported format');
+  await expect(page.getByRole('alert')).toContainText('wrong.jpg — Неподдерживаемый формат');
   await expect(editor.getByAltText('wrong.jpg')).toHaveCount(0);
   await expect(editor.getByAltText('first.png')).toBeVisible();
   await expect(editor.getByAltText('second.png')).toBeVisible();
   await page.keyboard.type(' here');
   await expect(editor).toContainText(' here ending');
-  await editor.getByRole('button', { name: 'Remove remove.png' }).click();
+  await editor.getByRole('button', { name: 'Убрать remove.png' }).click();
   await expect(editor.getByAltText('remove.png')).toHaveCount(0);
   await editor.press('Control+z');
   await expect(editor.getByAltText('remove.png')).toBeVisible();
-  await editor.getByRole('button', { name: 'Remove remove.png' }).click();
+  await editor.getByRole('button', { name: 'Убрать remove.png' }).click();
   await expect(editor.getByAltText('remove.png')).toHaveCount(0);
   await editor.press('Control+End');
   await upload.setInputFiles({
@@ -192,8 +197,8 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     buffer: Buffer.from(pixel, 'base64'),
   });
   await page
-    .getByRole('dialog', { name: 'Choose image area' })
-    .getByRole('button', { name: 'Apply', exact: true })
+    .getByRole('dialog', { name: 'Область изображения' })
+    .getByRole('button', { name: 'Применить', exact: true })
     .click();
   await expect(editor.getByAltText('last.png')).toBeVisible();
   await page.keyboard.type('Last line');
@@ -203,30 +208,30 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     mimeType: 'image/png',
     buffer: Buffer.from(pixel, 'base64'),
   });
-  const cropDialog = page.getByRole('dialog', { name: 'Choose cover area' });
-  await cropDialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  const cropDialog = page.getByRole('dialog', { name: 'Область обложки' });
+  await cropDialog.getByRole('button', { name: 'Применить', exact: true }).click();
   await expect(cropDialog).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Remove cover' })).toBeVisible();
-  const books = page.getByRole('combobox', { name: 'Mention books' });
+  await expect(page.getByRole('button', { name: 'Убрать обложку' })).toBeVisible();
+  const books = page.getByRole('combobox', { name: 'Упомянуть книги' });
   await books.click();
   await page.locator('.ant-select-item-option').getByText('First book', { exact: true }).click();
   await books.click();
   await page.locator('.ant-select-item-option').getByText('Second book', { exact: true }).click();
   await expect(editor).toContainText('Reading together');
-  await page.getByText('Preview', { exact: true }).click();
+  await page.getByText('Предпросмотр', { exact: true }).click();
   const draft = page.getByRole('dialog').getByRole('article');
   await expect(draft.getByRole('heading', { name: 'Reading notes' })).toBeVisible();
   await expect(draft.locator('blockquote')).toContainText('Second line');
-  await expect(draft.getByRole('img', { name: 'Illustration 1' })).toHaveAttribute(
+  await expect(draft.getByRole('img', { name: 'Иллюстрация 1' })).toHaveAttribute(
     'src',
     /^data:image/,
   );
   await expect(draft.getByText('Second book')).toBeVisible();
-  await page.getByText('Editor', { exact: true }).click();
+  await page.getByText('Редактор', { exact: true }).click();
   const request = page.waitForRequest(
     (req) => req.url().endsWith('/api/feed/posts') && req.method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByRole('button', { name: 'Опубликовать', exact: true }).click();
   const sent = await request;
   const form = await new Response(sent.postDataBuffer(), {
     headers: { 'content-type': sent.headers()['content-type'] },
@@ -275,7 +280,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     'second.png',
     'last.png',
   ]);
-  await expect(page.getByRole('dialog', { name: 'New post' })).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Новый пост' })).toBeHidden();
 });
 
 for (const preview of ['A shorter excerpt', null]) {
@@ -306,7 +311,7 @@ for (const preview of ['A shorter excerpt', null]) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/feed');
     await expect(page.getByText(text)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Читать далее' })).toHaveCount(0);
     await page.setViewportSize({ width: 320, height: 700 });
     if (preview) {
       await expect(page.getByText(preview)).toBeVisible();
@@ -318,13 +323,13 @@ for (const preview of ['A shorter excerpt', null]) {
       ).toBe(true);
     }
 
-    await expect(page.getByRole('link', { name: 'Read more' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Читать далее' })).toHaveAttribute(
       'href',
       '/post/fits',
     );
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByText(text)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Read more' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Читать далее' })).toHaveCount(0);
   });
 }
 
@@ -355,21 +360,21 @@ test('authors can preview and publish numbered and bulleted lists', async ({ pag
     await route.fulfill({ status: 204 });
   });
   await page.goto('/feed');
-  await page.getByRole('button', { name: 'Create post' }).click();
-  await page.getByRole('textbox', { name: 'Post title' }).fill('My reading list');
-  const field = page.getByRole('textbox', { name: 'Post text' });
+  await page.getByRole('button', { name: 'Создать пост' }).click();
+  await page.getByRole('textbox', { name: 'Заголовок поста' }).fill('My reading list');
+  const field = page.getByRole('textbox', { name: 'Текст поста' });
   await field.click();
-  await page.getByRole('button', { name: 'Numbered list' }).click();
+  await page.getByRole('button', { name: 'Нумерованный список' }).click();
   await page.keyboard.type('First');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Bold' }).click();
+  await page.getByRole('button', { name: 'Жирный' }).click();
   await page.keyboard.type('Second');
-  await page.getByRole('button', { name: 'Bold' }).click();
+  await page.getByRole('button', { name: 'Жирный' }).click();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Other books');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Bulleted list' }).click();
+  await page.getByRole('button', { name: 'Маркированный список' }).click();
   await page.keyboard.type('Third');
   await field.evaluate((el) => {
     const [first, second] = el.querySelectorAll('ol li');
@@ -379,23 +384,23 @@ test('authors can preview and publish numbered and bulleted lists', async ({ pag
     getSelection().removeAllRanges();
     getSelection().addRange(range);
   });
-  await page.getByRole('button', { name: 'Quote', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('single list item');
+  await page.getByRole('button', { name: 'Цитата', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('одного пункта списка');
   await expect(field.locator('ol > li')).toHaveText(['First', 'Second']);
-  await page.getByText('Preview', { exact: true }).click();
+  await page.getByText('Предпросмотр', { exact: true }).click();
   const preview = page.getByRole('dialog').locator('article');
   await expect(preview.locator('ol > li')).toHaveText(['First', 'Second']);
   await expect(preview.getByText('Second', { exact: true })).toHaveCSS('font-weight', '700');
   await expect(preview.locator('ul > li')).toHaveText(['Third']);
   await expect(preview.getByText('Other books', { exact: true })).toBeVisible();
   expect(published).toBeNull();
-  await page.getByText('Editor', { exact: true }).click();
+  await page.getByText('Редактор', { exact: true }).click();
   await expect(field.locator('ol > li')).toHaveText(['First', 'Second']);
   await field.press('Control+End');
   await page.keyboard.type(' book');
-  await page.getByText('Preview', { exact: true }).click();
+  await page.getByText('Предпросмотр', { exact: true }).click();
   await expect(preview.locator('ul > li')).toHaveText(['Third book']);
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByRole('button', { name: 'Опубликовать', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   const card = page
     .locator('article')

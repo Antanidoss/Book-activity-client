@@ -27,11 +27,9 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   delete: vi.fn(),
   confirm: vi.fn(),
-  language: 'en',
   user: { id: 'me' } as { id: string } | null,
 }));
 vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: () => mocks.user }));
-vi.mock('app/language', () => ({ useLanguage: () => ({ language: mocks.language }) }));
 vi.mock('api/instanceAxios', () => ({
   SERVER_ADDRESS: 'https://api.example',
   instanceAxios: { post: mocks.post, get: mocks.get, delete: mocks.delete },
@@ -144,7 +142,7 @@ it('continues counting posts across guest feed pages without replacing earlier a
   await screen.findByText('Paged 19');
   const first = document.getElementById('yandex_rtb_R-A-20647493-4-page-2');
   expect(first).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Показать ещё' }));
   await screen.findByText('Paged 20');
   expect(document.getElementById('yandex_rtb_R-A-20647493-4-page-20')).toBeTruthy();
   expect(document.getElementById('yandex_rtb_R-A-20647493-4-page-2')).toBe(first);
@@ -166,7 +164,6 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   mocks.user = { id: 'me' };
-  mocks.language = 'en';
   vi.clearAllMocks();
 });
 
@@ -199,7 +196,7 @@ it('shows public activity to guests without saving views', async () => {
   );
   expect(await screen.findByText('A public quote')).toBeTruthy();
   expect(
-    screen.getByRole('link', { name: 'Sign in to follow readers and publish posts' }),
+    screen.getByRole('link', { name: 'Войдите, чтобы подписываться и публиковать посты' }),
   ).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledWith('/api/feed/guest', { params: {} });
   expect(mocks.post).not.toHaveBeenCalled();
@@ -230,13 +227,13 @@ it('loads the next guest page using the last public item as a cursor', async () 
     </MemoryRouter>,
   );
   await waitFor(() => expect(screen.getAllByText('Post').length).toBeGreaterThanOrEqual(20));
-  fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Показать ещё' }));
   await waitFor(() =>
     expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/guest', {
       params: { before: items[19].createdAt, afterId: 'p19', afterType: 'post' },
     }),
   );
-  expect(await screen.findByText('No more posts for now')).toBeTruthy();
+  expect(await screen.findByText('Пока больше публикаций нет')).toBeTruthy();
 });
 
 it('renders suggested posts safely and offers the viewed history when caught up', async () => {
@@ -269,9 +266,9 @@ it('renders suggested posts safely and offers the viewed history when caught up'
     </MemoryRouter>,
   );
   expect(await screen.findByText('Hello')).toBeTruthy();
-  expect(screen.getByText(/Suggested/)).toBeTruthy();
-  expect(screen.getByText('You are all caught up')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'View seen posts' })).toBeTruthy();
+  expect(screen.getByText(/Рекомендация/)).toBeTruthy();
+  expect(screen.getByText('Вы всё посмотрели')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Посмотреть просмотренное' })).toBeTruthy();
   await waitFor(() =>
     expect(mocks.post).toHaveBeenCalledWith(
       '/api/feed/list',
@@ -341,27 +338,27 @@ it('locks the editor while the post is being saved', async () => {
       <Feed />
     </MemoryRouter>,
   );
-  expect(screen.queryByRole('textbox', { name: 'Post text' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
-  expect(screen.getByRole('dialog', { name: 'New post' })).toBeTruthy();
-  const editor = screen.getByRole('textbox', { name: 'Post text' });
+  expect(screen.queryByRole('textbox', { name: 'Текст поста' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Создать пост' }));
+  expect(screen.getByRole('dialog', { name: 'Новый пост' })).toBeTruthy();
+  const editor = screen.getByRole('textbox', { name: 'Текст поста' });
   editor.textContent = 'Draft';
-  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-  expect(await screen.findByText('Enter the post title.')).toBeTruthy();
-  expect(screen.queryByLabelText('Feed excerpt')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Опубликовать' }));
+  expect(await screen.findByText('Введите заголовок поста.')).toBeTruthy();
+  expect(screen.queryByLabelText('Анонс для ленты')).toBeNull();
   expect(mocks.post.mock.calls.some(([url]) => url === '/api/feed/posts')).toBe(false);
-  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Add a feed excerpt' }));
-  fireEvent.change(screen.getByLabelText('Feed excerpt'), { target: { value: 'Preview' } });
+  fireEvent.change(screen.getByLabelText('Заголовок поста'), { target: { value: 'Заголовок' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Добавить анонс для ленты' }));
+  fireEvent.change(screen.getByLabelText('Анонс для ленты'), { target: { value: 'Предпросмотр' } });
   fireEvent.click(screen.getByRole('button', { name: 'Choose books' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Опубликовать' }));
   expect(editor.getAttribute('contenteditable')).toBe('false');
   const form = mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')![1];
   expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
-  expect(form.get('title')).toBe('Title');
-  expect(form.get('preview')).toBe('Preview');
+  expect(form.get('title')).toBe('Заголовок');
+  expect(form.get('preview')).toBe('Предпросмотр');
   await act(async () => resolveSave());
-  expect(screen.queryByRole('dialog', { name: 'New post' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: 'Новый пост' })).toBeNull();
 });
 
 it.each([4, 5, 6])('shows at most four of %i books in a post preview', (count) => {
@@ -385,7 +382,7 @@ it.each([4, 5, 6])('shows at most four of %i books in a post preview', (count) =
   if (count > 4) {
     expect(
       screen
-        .getByRole('link', { name: `+ ${count - 4} ${count === 5 ? 'book' : 'books'}` })
+        .getByRole('link', { name: `+ ${count - 4} ${count === 5 ? 'книга' : 'книги'}` })
         .getAttribute('href'),
     ).toBe('/post/p1');
   } else {
@@ -407,7 +404,6 @@ it.each([
   [9, 'книг'],
   [25, 'книга'],
 ])('uses the correct Russian form for %i mentioned books', (count, word) => {
-  mocks.language = 'ru';
   const item = {
     type: 'post',
     id: 'p1',
@@ -443,12 +439,12 @@ it('asks for confirmation before deleting a post', async () => {
       <FeedCard item={item} currentUserId="me" onDeleted={onDeleted} />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
   expect(mocks.confirm).toHaveBeenCalledOnce();
   expect(mocks.delete).not.toHaveBeenCalled();
   const confirmation = mocks.confirm.mock.calls[0][0];
-  expect(confirmation.title).toBe('Delete post?');
-  expect(confirmation.cancelText).toBe('Cancel');
+  expect(confirmation.title).toBe('Удалить пост?');
+  expect(confirmation.cancelText).toBe('Отмена');
   await act(async () => confirmation.onOk());
   expect(mocks.delete).toHaveBeenCalledWith('/api/feed/posts/p1');
   expect(onDeleted).toHaveBeenCalledOnce();
@@ -487,10 +483,10 @@ it('shows author avatar and clickable book covers below a post and styles quotes
   ).toBeTruthy();
   view.rerender(
     <MemoryRouter>
-      <FeedCard item={{ ...post, type: 'quote', content: 'Quote' }} />
+      <FeedCard item={{ ...post, type: 'quote', content: 'Цитата' }} />
     </MemoryRouter>,
   );
-  expect(screen.getByText('Quote').style.fontFamily).toContain('Georgia');
+  expect(screen.getByText('Цитата').style.fontFamily).toContain('Georgia');
 });
 
 it('does not allow switching the feed mode while its request is pending', async () => {
@@ -514,12 +510,12 @@ it('does not allow switching the feed mode while its request is pending', async 
       <Feed />
     </MemoryRouter>,
   );
-  const button = await screen.findByRole('button', { name: 'View seen posts' });
+  const button = await screen.findByRole('button', { name: 'Посмотреть просмотренное' });
   fireEvent.click(button);
   expect((button as HTMLButtonElement).disabled).toBe(true);
   await waitFor(() => expect(resolveHistory).toBeTypeOf('function'));
   await act(async () => resolveHistory({ data: { items: [], before: '2026-01-02T00:00:00Z' } }));
-  expect(screen.getByRole('button', { name: 'New posts' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Новые публикации' })).toBeTruthy();
 });
 
 it('does not reload unseen items when more than 100 views are waiting to be sent', async () => {
@@ -537,7 +533,7 @@ it('does not reload unseen items when more than 100 views are waiting to be sent
       <Feed />
     </MemoryRouter>,
   );
-  expect(await screen.findByText('Could not load feed.')).toBeTruthy();
+  expect(await screen.findByText('Не удалось загрузить ленту.')).toBeTruthy();
   expect(mocks.post.mock.calls.some((call) => call[0] === '/api/feed/list')).toBe(false);
 });
 import { ProfilePosts } from './index';
@@ -551,7 +547,7 @@ it('hides an empty posts section in another reader’s profile', async () => {
   );
   await waitFor(() => expect(mocks.get).toHaveBeenCalled());
   await act(async () => {});
-  expect(screen.queryByText('Posts')).toBeNull();
+  expect(screen.queryByText('Посты')).toBeNull();
   expect(container.firstChild).toBeNull();
 });
 
@@ -564,8 +560,8 @@ it('keeps post creation available in an empty own profile', async () => {
   );
   await waitFor(() => expect(mocks.get).toHaveBeenCalled());
   await act(async () => {});
-  expect(screen.queryByText('Posts')).toBeNull();
-  const createButton = screen.getByRole('button', { name: 'Create post' });
+  expect(screen.queryByText('Посты')).toBeNull();
+  const createButton = screen.getByRole('button', { name: 'Создать пост' });
   expect(createButton).toBeTruthy();
   expect(createButton.parentElement?.style.maxWidth).toBe('');
   expect(createButton.parentElement?.style.margin).toBe('');
@@ -592,14 +588,14 @@ it('shows four profile posts and reveals more in batches', async () => {
   expect(await screen.findByText('Post text 3')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'All images' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Post title 0' }).getAttribute('href')).toBe('/post/p0');
-  expect(screen.getByText('Posts').parentElement?.style.maxWidth).toBe('760px');
+  expect(screen.getByText('Посты').parentElement?.style.maxWidth).toBe('760px');
   expect(screen.queryByText('Post text 4')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
   expect(screen.getByText('Post text 7')).toBeTruthy();
   expect(screen.queryByText('Post text 8')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
   expect(screen.getByText('Post text 8')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Загрузить ещё' })).toBeNull();
 });
 
 it('publishes and displays a heading with formatted text', async () => {
@@ -618,16 +614,16 @@ it('publishes and displays a heading with formatted text', async () => {
       <Feed />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
-  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Создать пост' }));
+  fireEvent.change(screen.getByLabelText('Заголовок поста'), { target: { value: 'Заголовок' } });
   const command = vi.fn();
   document.execCommand = command;
-  fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Заголовок' }));
   expect(command).toHaveBeenCalledWith('formatBlock', false, 'h3');
-  const editor = screen.getByRole('textbox', { name: 'Post text' });
+  const editor = screen.getByRole('textbox', { name: 'Текст поста' });
   editor.innerHTML =
     '<h3>A <b>title</b></h3><div>Body</div><blockquote><div>First line</div><div><b>Second line</b></div></blockquote>';
-  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Опубликовать' }));
   await waitFor(() =>
     expect(mocks.post).toHaveBeenCalledWith(
       '/api/feed/posts',
@@ -678,7 +674,7 @@ it('shows the selected cover and excerpt in the feed and all images on the post 
     userName: 'Jane',
     createdAt: '2026-01-01',
     following: true,
-    title: 'Title',
+    title: 'Заголовок',
     preview: 'Introduction',
     content: '[{"text":"Full text"},{"imageIndex":0},{"text":"Middle paragraph"},{"imageIndex":1}]',
     imageCount: 2,
@@ -692,9 +688,9 @@ it('shows the selected cover and excerpt in the feed and all images on the post 
   const { container, rerender } = render(card(false));
   expect(screen.getByText('Full text')).toBeTruthy();
   expect(screen.queryByText('Introduction')).toBeNull();
-  expect(screen.queryByRole('link', { name: 'Read more' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Читать далее' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'All images' })).toBeNull();
-  expect(screen.getByRole('link', { name: 'Title' }).getAttribute('href')).toBe('/post/p');
+  expect(screen.getByRole('link', { name: 'Заголовок' }).getAttribute('href')).toBe('/post/p');
   expect(container.querySelector('article img')?.getAttribute('src')).toBe(
     'https://api.example/api/feed/posts/p/cover',
   );
@@ -706,7 +702,7 @@ it('shows the selected cover and excerpt in the feed and all images on the post 
     'https://api.example/api/feed/posts/p/images/1',
   ]);
   expect(images[0].nextElementSibling?.textContent).toBe('Middle paragraph');
-  expect(screen.queryByRole('link', { name: 'Read more' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Читать далее' })).toBeNull();
 });
 
 it.each(['quote', 'review'])('shows the book card below a %s', (type) => {
@@ -754,15 +750,15 @@ it('publishes the confirmed cover crop', async () => {
       <Feed />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
-  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
-  screen.getByRole('textbox', { name: 'Post text' }).textContent = 'Text';
+  fireEvent.click(screen.getByRole('button', { name: 'Создать пост' }));
+  fireEvent.change(screen.getByLabelText('Заголовок поста'), { target: { value: 'Заголовок' } });
+  screen.getByRole('textbox', { name: 'Текст поста' }).textContent = 'Text';
   const file = new File(['original'], 'original.jpg', { type: 'image/jpeg' });
   fireEvent.change(container.querySelectorAll('input[type=file]')[1], {
     target: { files: [file] },
   });
   fireEvent.click(await screen.findByText('Apply crop'));
-  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Опубликовать' }));
   await waitFor(() =>
     expect(
       mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')?.[1].get('cover'),
@@ -786,9 +782,9 @@ it('crops selected illustrations in order and skips a cancelled image', async ()
       <Feed />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
-  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
-  const editor = screen.getByRole('textbox', { name: 'Post text' });
+  fireEvent.click(screen.getByRole('button', { name: 'Создать пост' }));
+  fireEvent.change(screen.getByLabelText('Заголовок поста'), { target: { value: 'Заголовок' } });
+  const editor = screen.getByRole('textbox', { name: 'Текст поста' });
   editor.textContent = 'Text';
   document.execCommand = vi.fn((command, _ui, value) => {
     if (command === 'insertHTML') editor.insertAdjacentHTML('beforeend', String(value));
@@ -806,7 +802,7 @@ it('crops selected illustrations in order and skips a cancelled image', async ()
   expect(await screen.findByText('second.png')).toBeTruthy();
   fireEvent.click(screen.getByText('Cancel crop'));
   await waitFor(() => expect(editor.querySelectorAll('[data-post-image]')).toHaveLength(1));
-  fireEvent.click(screen.getByText('Publish'));
+  fireEvent.click(screen.getByText('Опубликовать'));
   await waitFor(() =>
     expect(
       mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')?.[1].getAll('images'),
@@ -830,9 +826,9 @@ it('keeps the order of multiple cropped illustrations in the published post', as
       <Feed />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Create post' }));
-  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Title' } });
-  const editor = screen.getByRole('textbox', { name: 'Post text' });
+  fireEvent.click(screen.getByRole('button', { name: 'Создать пост' }));
+  fireEvent.change(screen.getByLabelText('Заголовок поста'), { target: { value: 'Заголовок' } });
+  const editor = screen.getByRole('textbox', { name: 'Текст поста' });
   editor.textContent = 'Text';
   document.execCommand = vi.fn((command, _ui, value) => {
     if (command === 'insertHTML') editor.insertAdjacentHTML('beforeend', String(value));
@@ -852,7 +848,7 @@ it('keeps the order of multiple cropped illustrations in the published post', as
   expect(await screen.findByText('two.png')).toBeTruthy();
   fireEvent.click(screen.getByText('Apply crop'));
   await waitFor(() => expect(editor.querySelectorAll('[data-post-image]')).toHaveLength(2));
-  fireEvent.click(screen.getByText('Publish'));
+  fireEvent.click(screen.getByText('Опубликовать'));
   await waitFor(() =>
     expect(
       mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')?.[1].getAll('images'),

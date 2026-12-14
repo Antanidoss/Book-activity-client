@@ -30,8 +30,8 @@ it('allows retry after a subscription request fails', async () => {
       unsubscribeUser={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByText('Subscribe'));
+  fireEvent.click(screen.getByText('Подписаться'));
   await vi.waitFor(() =>
-    expect((screen.getByText('Subscribe') as HTMLButtonElement).disabled).toBe(false),
+    expect((screen.getByText('Подписаться') as HTMLButtonElement).disabled).toBe(false),
   );
 });

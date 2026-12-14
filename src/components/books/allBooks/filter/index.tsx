@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useState } from 'react';
 import { FilterOutlined } from '@ant-design/icons';
 import { Badge, Button, Col, Form, Row, Select, Slider, Space, Typography } from 'antd';
@@ -19,7 +19,6 @@ import { BOOK_FILTER_FIELD_NAMES } from './constants';
 const { Paragraph, Title } = Typography;
 
 const BookFilter: React.FC = () => {
-  useLanguage();
   const dispatch = useAppDispatch();
   const bookFilter = useAppSelector(bookSelectors.filter);
   const [open, setOpen] = useState(false);

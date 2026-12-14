@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ActiveBooksStatistic } from 'api';
 import { Collapse, Select } from 'antd';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import BookStatistics from './BookStatistics';
 import styles from './statistics.module.css';
 
@@ -15,7 +15,6 @@ export default function DetailedStatistics({
   userId?: string;
   isOwner?: boolean;
 }) {
-  const { language } = useLanguage();
   const [bookId, setBookId] = useState('');
   const books = statistic.books ?? [];
   const book = books.find((item) => item.bookId === bookId);
@@ -39,10 +38,10 @@ export default function DetailedStatistics({
       ...item,
       month: new Date(
         Date.UTC(Number(item.key.slice(0, 4)), Number(item.key.slice(5)) - 1, 1),
-      ).toLocaleString(language === 'ru' ? 'ru-RU' : 'en-US', { month: 'long', timeZone: 'UTC' }),
+      ).toLocaleString('ru-RU', { month: 'long', timeZone: 'UTC' }),
       progress: Math.round(item.progress * 10) / 10,
     }));
-  }, [statistic.readingProgressCalendar, language]);
+  }, [statistic.readingProgressCalendar]);
 
   return (
     <Collapse

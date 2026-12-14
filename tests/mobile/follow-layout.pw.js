@@ -70,17 +70,17 @@ test('follow buttons align for short and long reader names', async ({ page }) =>
   await expect(profileCard).toBeVisible();
   const heightBefore = (await profileCard.boundingBox()).height;
   const calendarCard = page
-    .getByRole('heading', { name: 'Reading momentum' })
+    .getByRole('heading', { name: 'Активность чтения' })
     .locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
   const calendarHeightBefore = (await calendarCard.boundingBox()).height;
-  await page.getByRole('button', { name: 'Detailed statistics' }).click();
+  await page.getByRole('button', { name: 'Подробная статистика' }).click();
   await expect
     .poll(async () => (await calendarCard.boundingBox()).height)
     .toBeGreaterThan(calendarHeightBefore + 50);
   expect((await profileCard.boundingBox()).height).toBe(heightBefore);
-  await page.getByRole('button', { name: '2 following' }).click();
+  await page.getByRole('button', { name: '2 подписки' }).click();
   const dialog = page.getByRole('dialog');
-  const buttons = dialog.getByRole('button', { name: 'Unsubscribe' });
+  const buttons = dialog.getByRole('button', { name: 'Отписаться' });
   await expect(buttons).toHaveCount(2);
   await expect(dialog).toHaveCSS('opacity', '1');
   await page.waitForTimeout(500);
@@ -95,9 +95,9 @@ test('follow buttons align for short and long reader names', async ({ page }) =>
 test('profile pins fit alongside the overflow and the owner can edit them by keyboard', async ({
   page,
 }) => {
-  const section = page.getByRole('region', { name: 'Achievements' });
-  const first = section.getByRole('button', { name: catalogue[0].title.en });
-  const overflow = section.getByRole('button', { name: 'More achievements (+1)' });
+  const section = page.getByRole('region', { name: 'Достижения' });
+  const first = section.getByRole('button', { name: catalogue[0].title });
+  const overflow = section.getByRole('button', { name: 'Другие достижения (+1)' });
   await expect(overflow).toBeVisible();
   const artwork = section.locator('img');
   await expect(artwork).toHaveCount(4);
@@ -117,8 +117,8 @@ test('profile pins fit alongside the overflow and the owner can edit them by key
   expect(overflowBox.x + overflowBox.width).toBeLessThanOrEqual(row.x + row.width + 1);
   await first.focus();
   await page.keyboard.press('Enter');
-  const detail = page.getByRole('dialog', { name: catalogue[0].title.en });
-  await expect(detail.getByText(catalogue[0].description.en)).toBeVisible();
+  const detail = page.getByRole('dialog', { name: catalogue[0].title });
+  await expect(detail.getByText(catalogue[0].description)).toBeVisible();
   await expect
     .poll(() => detail.evaluate((element) => element.contains(document.activeElement)))
     .toBe(true);
@@ -127,10 +127,10 @@ test('profile pins fit alongside the overflow and the owner can edit them by key
   await expect(first).toBeFocused();
   await overflow.click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(catalogue[4].description.en)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Choose featured badges' }).click();
+  await expect(dialog.getByText(catalogue[4].description)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Выбрать значки для профиля' }).click();
   const unpin = dialog.getByRole('button', {
-    name: `Remove from profile · ${catalogue[1].title.en}`,
+    name: `Убрать из профиля · ${catalogue[1].title}`,
   });
   await expect(unpin.getByText('×', { exact: true })).toBeVisible();
   await unpin.focus();
@@ -147,7 +147,7 @@ test('profile pins fit alongside the overflow and the owner can edit them by key
   const saved = page.waitForRequest(
     (request) => request.method() === 'PUT' && request.url().endsWith('/api/achievements/featured'),
   );
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
   expect((await saved).postDataJSON()).toEqual({ ids: expected });
-  await expect(section.getByRole('button', { name: 'More achievements (+2)' })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Другие достижения (+2)' })).toBeVisible();
 });

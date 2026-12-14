@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Card, Tabs, Typography } from 'antd';
 import React from 'react';
 import AddBook from './addBook';
@@ -12,7 +12,6 @@ import { instanceAxios } from 'api/instanceAxios';
 const { Paragraph, Title } = Typography;
 
 const AdministrationMain: React.FC = () => {
-  useLanguage();
   const user = useAppSelector(userSelectors.curUser);
   if (!user?.roles?.includes(ROLE_NAME.ADMIN)) {
     return (

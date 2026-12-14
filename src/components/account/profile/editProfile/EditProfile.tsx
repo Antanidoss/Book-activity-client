@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Card, Form, Input, Space, Typography, message } from 'antd';
 import { apiErrorKey } from 'api/instanceAxios';
 import ExternalLoginButtons from '../../ExternalLoginButtons';
@@ -44,7 +44,6 @@ const EditProfile: React.FC<{
   onSignOut,
   signingOut,
 }) => {
-  useLanguage();
   const [loading, setLoading] = useState(false);
   const currentUser = useAppSelector(userSelectors.curUser);
   const dispatch = useAppDispatch();

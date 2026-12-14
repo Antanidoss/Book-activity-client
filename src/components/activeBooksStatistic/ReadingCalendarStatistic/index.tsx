@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useState } from 'react';
 import { Col, Select, Tooltip } from 'antd';
 import date from 'date-and-time';
@@ -19,7 +19,6 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   statistic,
   userId,
 }) => {
-  useLanguage();
   const now = new Date();
   const currentYear = now.getUTCFullYear();
   const [year, setYear] = useState(currentYear);
@@ -104,7 +103,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                     );
                     const key = date.format(localDate, 'DD-MM-YYYY');
                     const amount = progress.get(key);
-                    const label = `${localDate.toLocaleDateString(document.documentElement.lang === 'ru' ? 'ru-RU' : 'en-US')}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
+                    const label = `${localDate.toLocaleDateString('ru-RU')}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
 
                     return (
                       <Tooltip key={week} title={label}>

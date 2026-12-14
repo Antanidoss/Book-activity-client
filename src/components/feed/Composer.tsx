@@ -28,7 +28,6 @@ import ImageCropModal from 'components/common/ImageCropModal';
 import { useLazyQuery } from '@apollo/client';
 import { GET_BOOKS } from 'query/books';
 import { apiErrorMessage, instanceAxios } from 'api/instanceAxios';
-import { useLanguage } from 'app/language';
 
 type DraftPreview = { content: string; imageUrls: string[] };
 type MentionedBook = {
@@ -51,8 +50,6 @@ function CoverPreview({ file }: { file: File }) {
 }
 
 export default function Composer({ onCreated }: { onCreated: () => void }) {
-  const { language } = useLanguage();
-  const ru = language === 'ru';
   const selection = useRef<Range | null>(null);
   const checking = useRef(false);
   const [checkingImages, setCheckingImages] = useState(false);
@@ -111,9 +108,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               );
             }
           } catch {
-            reason = ru
-              ? 'Проверка не завершилась. Попробуйте прикрепить файл ещё раз.'
-              : 'Validation did not finish. Try attaching the file again.';
+            reason = 'Проверка не завершилась. Попробуйте прикрепить файл ещё раз.';
           }
         }
 
@@ -155,11 +150,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         } catch {
           setImageErrors((errors) => [
             ...errors,
-            file.name +
-              ' — ' +
-              (ru
-                ? 'Не удалось прочитать файл. Выберите его ещё раз.'
-                : 'Could not read the file. Select it again.'),
+            file.name + ' — ' + 'Не удалось прочитать файл. Выберите его ещё раз.',
           ]);
         }
       }
@@ -173,7 +164,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
             editor.current,
             pendingImages.insertionPoint,
             accepted,
-            ru ? 'Убрать ' : 'Remove ',
+            'Убрать ',
           );
         setPendingImages(undefined);
       }
@@ -242,11 +233,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
       range.collapsed ||
       !editor.current?.contains(range.commonAncestorContainer)
     ) {
-      setError(
-        ru
-          ? 'Выделите текст, который хотите оформить как цитату.'
-          : 'Select the text you want to quote.',
-      );
+      setError('Выделите текст, который хотите оформить как цитату.');
       editor.current?.focus();
 
       return;
@@ -254,11 +241,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
 
     const contents = range.cloneContents();
     if (contents.querySelector('li,ul,ol')) {
-      setError(
-        ru
-          ? 'Выделите текст внутри одного пункта списка, чтобы оформить цитату.'
-          : 'Select text within a single list item to quote it.',
-      );
+      setError('Выделите текст внутри одного пункта списка, чтобы оформить цитату.');
 
       return;
     }
@@ -283,18 +266,14 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
     const { content, images, partCount, hasText } = readPostDraft(editor.current);
     if (!title.trim() || !hasText) {
       setDraftPreview(null);
-      setError(hasText ? '' : ru ? 'Введите текст поста.' : 'Enter the post text.');
+      setError(hasText ? '' : 'Введите текст поста.');
 
       return;
     }
 
     if (partCount > 200 || content.length > 30000) {
       setDraftPreview(null);
-      setError(
-        ru
-          ? 'Сократите текст или упростите форматирование.'
-          : 'Shorten the text or simplify its formatting.',
-      );
+      setError('Сократите текст или упростите форматирование.');
 
       return;
     }
@@ -341,7 +320,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   return (
     <>
       <Button type="primary" onClick={() => setOpen(true)}>
-        {ru ? 'Создать пост' : 'Create post'}
+        {'Создать пост'}
       </Button>
       <ImageCropModal
         file={coverCandidate}
@@ -359,7 +338,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         onConfirm={(file) => void finishImage(file)}
       />
       <Modal
-        title={ru ? 'Новый пост' : 'New post'}
+        title={'Новый пост'}
         width={920}
         className="post-composer"
         open={open}
@@ -375,12 +354,12 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
       >
         <Segmented
           className="post-mode"
-          aria-label={ru ? 'Режим редактора' : 'Editor mode'}
+          aria-label={'Режим редактора'}
           value={draftPreview ? 'preview' : 'edit'}
           disabled={saving || checkingImages || !!pendingImages}
           options={[
-            { value: 'edit', label: ru ? 'Редактор' : 'Editor' },
-            { value: 'preview', label: ru ? 'Предпросмотр' : 'Preview' },
+            { value: 'edit', label: 'Редактор' },
+            { value: 'preview', label: 'Предпросмотр' },
           ]}
           onChange={(mode) => {
             if (mode === 'edit') setDraftPreview(null);
@@ -393,8 +372,8 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         />
         {draftPreview && (
           <article className="post-article">
-            <h2>{title.trim() || (ru ? 'Заголовок' : 'Title')}</h2>
-            <PostText content={draftPreview.content} imageUrls={draftPreview.imageUrls} ru={ru} />
+            <h2>{title.trim() || 'Заголовок'}</h2>
+            <PostText content={draftPreview.content} imageUrls={draftPreview.imageUrls} />
             {books.length > 0 && (
               <Space direction="vertical" style={{ width: '100%' }}>
                 {books.map((book) => (
@@ -407,13 +386,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         <div hidden={!!draftPreview}>
           <Form.Item
             validateStatus={submitted && !title.trim() ? 'error' : undefined}
-            help={
-              submitted && !title.trim()
-                ? ru
-                  ? 'Введите заголовок поста.'
-                  : 'Enter the post title.'
-                : undefined
-            }
+            help={submitted && !title.trim() ? 'Введите заголовок поста.' : undefined}
           >
             <Input
               className="post-title-input"
@@ -421,8 +394,8 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               disabled={saving}
               maxLength={200}
               required
-              aria-label={ru ? 'Заголовок поста' : 'Post title'}
-              placeholder={ru ? 'Заголовок' : 'Title'}
+              aria-label={'Заголовок поста'}
+              placeholder={'Заголовок'}
               onChange={(event) => setTitle(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -461,13 +434,13 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               onDrop={(event) => event.preventDefault()}
               contentEditable={!saving}
               role="textbox"
-              aria-label={ru ? 'Текст поста' : 'Post text'}
+              aria-label={'Текст поста'}
               aria-multiline="true"
               aria-disabled={saving}
               suppressContentEditableWarning
               className="post-body-input"
               aria-required="true"
-              data-placeholder={ru ? 'Начните писать пост…' : 'Start writing your post…'}
+              data-placeholder={'Начните писать пост…'}
               onPaste={(e) => {
                 e.preventDefault();
                 document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
@@ -478,7 +451,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                 disabled={saving}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => document.execCommand('formatBlock', false, 'h3')}
-                aria-label={ru ? 'Заголовок' : 'Heading'}
+                aria-label={'Заголовок'}
               >
                 H
               </Button>
@@ -486,7 +459,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                 disabled={saving}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => document.execCommand('bold')}
-                aria-label={ru ? 'Жирный' : 'Bold'}
+                aria-label={'Жирный'}
               >
                 <b>B</b>
               </Button>
@@ -494,19 +467,19 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                 disabled={saving}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => document.execCommand('italic')}
-                aria-label={ru ? 'Курсив' : 'Italic'}
+                aria-label={'Курсив'}
               >
                 <i>I</i>
               </Button>
               {[
                 {
                   command: 'insertOrderedList',
-                  label: ru ? 'Нумерованный список' : 'Numbered list',
+                  label: 'Нумерованный список',
                   icon: <OrderedListOutlined />,
                 },
                 {
                   command: 'insertUnorderedList',
-                  label: ru ? 'Маркированный список' : 'Bulleted list',
+                  label: 'Маркированный список',
                   icon: <UnorderedListOutlined />,
                 },
               ].map(({ command, label, icon }) => (
@@ -548,7 +521,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                   icon={<PictureOutlined />}
                   disabled={saving || checkingImages || !!pendingImages}
                 >
-                  {ru ? 'Вставить изображения' : 'Insert images'}
+                  {'Вставить изображения'}
                 </Button>
               </Upload>
               <Button
@@ -557,13 +530,11 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={quoteSelection}
               >
-                {ru ? 'Цитата' : 'Quote'}
+                {'Цитата'}
               </Button>
             </Space>
             <Typography.Text type="secondary" className="post-quote-hint">
-              {ru
-                ? 'Enter в конце цитаты — обычный абзац. Shift+Enter — новая строка внутри цитаты.'
-                : 'Press Enter at the end of a quote to start a normal paragraph. Shift+Enter adds a line inside the quote.'}
+              {'Enter в конце цитаты — обычный абзац. Shift+Enter — новая строка внутри цитаты.'}
             </Typography.Text>
           </Card>
           {error && <Alert role="alert" type="error" showIcon message={error} />}
@@ -573,26 +544,18 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               disabled={saving}
               onChange={(event) => setShowPreview(event.target.checked)}
             >
-              {ru ? 'Добавить анонс для ленты' : 'Add a feed excerpt'}
+              {'Добавить анонс для ленты'}
             </Checkbox>
             {showPreview && (
-              <Form.Item
-                layout="vertical"
-                label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
-                htmlFor="post-preview"
-              >
+              <Form.Item layout="vertical" label={'Анонс для ленты'} htmlFor="post-preview">
                 <Input.TextArea
                   id="post-preview"
-                  aria-label={ru ? 'Анонс для ленты' : 'Feed excerpt'}
+                  aria-label={'Анонс для ленты'}
                   rows={2}
                   maxLength={500}
                   value={preview}
                   disabled={saving}
-                  placeholder={
-                    ru
-                      ? 'Если пост не поместится в ленте, читатели увидят этот анонс'
-                      : 'Readers will see this excerpt if the full post does not fit in the feed'
-                  }
+                  placeholder={'Если пост не поместится в ленте, читатели увидят этот анонс'}
                   onChange={(event) => setPreview(event.target.value)}
                 />
               </Form.Item>
@@ -611,13 +574,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                   icon={<PictureOutlined />}
                   disabled={saving || checkingImages || !!pendingImages}
                 >
-                  {cover
-                    ? ru
-                      ? 'Заменить обложку анонса'
-                      : 'Replace feed cover'
-                    : ru
-                      ? 'Добавить обложку анонса'
-                      : 'Add feed cover'}
+                  {cover ? 'Заменить обложку анонса' : 'Добавить обложку анонса'}
                 </Button>
               </Upload>
               {cover && (
@@ -628,19 +585,17 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                     disabled={saving || checkingImages || !!pendingImages}
                     onClick={() => setCover(undefined)}
                   >
-                    {ru ? 'Убрать обложку' : 'Remove cover'}
+                    {'Убрать обложку'}
                   </Button>
                 </div>
               )}
               {checkingImages && (
-                <Typography.Text role="status">
-                  {ru ? 'Проверяем изображения…' : 'Checking images…'}
-                </Typography.Text>
+                <Typography.Text role="status">{'Проверяем изображения…'}</Typography.Text>
               )}
               <span className="post-field-hint">
-                {ru
-                  ? 'Одна обложка для ленты и до 20 изображений в тексте. PNG или JPG, до 5 МБ каждый.'
-                  : 'One feed cover and up to 20 images in the text. PNG or JPG, up to 5 MB each.'}
+                {
+                  'Одна обложка для ленты и до 20 изображений в тексте. PNG или JPG, до 5 МБ каждый.'
+                }
               </span>
             </div>
             {imageErrors.length > 0 && (
@@ -674,8 +629,8 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                   ids.map((id) => options.find((book) => book.id === id) ?? { id, title: id }),
                 );
               }}
-              placeholder={ru ? 'Упомянуть книги' : 'Mention books'}
-              aria-label={ru ? 'Упомянуть книги' : 'Mention books'}
+              placeholder={'Упомянуть книги'}
+              aria-label={'Упомянуть книги'}
               style={{ minWidth: 230, maxWidth: '100%' }}
               onFocus={() => search({ variables: { skip: 0, take: 10 } })}
               onSearch={(value) =>
@@ -693,7 +648,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
             disabled={checkingImages || !!pendingImages}
             onClick={submit}
           >
-            {ru ? 'Опубликовать' : 'Publish'}
+            {'Опубликовать'}
           </Button>
         </Space>
       </Modal>

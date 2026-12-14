@@ -197,7 +197,7 @@ it('returns to an existing page after deleting the last notification on a page',
   await screen.findByText('First page');
   fireEvent.click(screen.getByText('Next page'));
   await screen.findByText('Last page');
-  fireEvent.click(screen.getByRole('button', { name: 'Remove notification' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить уведомление' }));
   expect(await screen.findByText('First page')).toBeTruthy();
   expect(screen.getByText('Total: 20')).toBeTruthy();
 });
@@ -206,7 +206,7 @@ it('shows an accessible notification button without visible text', async () => {
   mocks.connect.mockReturnValue(mocks.disconnect);
   mocks.get.mockResolvedValue({ data: { notifications: { totalCount: 0, items: [] } } });
   render(<Notifications />);
-  const button = screen.getByRole('button', { name: 'Updates' });
+  const button = screen.getByRole('button', { name: 'Уведомления' });
   expect(button.textContent).toBe('');
   await screen.findByText('Total: 0');
 });

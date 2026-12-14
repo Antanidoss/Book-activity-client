@@ -41,7 +41,7 @@ test('opens the page stored with a PDF quote', async () => {
       onPage={() => {}}
     />,
   );
-  expect(await screen.findByText(/Page.*7.*of.*10/)).toBeTruthy();
+  expect(await screen.findByText(/Страница.*7.*из.*10/)).toBeTruthy();
 });
 
 afterEach(() => {
@@ -80,8 +80,8 @@ test('ignores cancellation of the first load in StrictMode', async () => {
       <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />
     </StrictMode>,
   );
-  expect(await screen.findByText(/Page.*of.*2/)).toBeTruthy();
-  expect(screen.queryByText('Could not open this PDF.')).toBeNull();
+  expect(await screen.findByText(/Страница.*из.*2/)).toBeTruthy();
+  expect(screen.queryByText('Не удалось открыть PDF.')).toBeNull();
 });
 
 test('navigates again when the same saved note is selected twice', async () => {
@@ -101,7 +101,7 @@ test('navigates again when the same saved note is selected twice', async () => {
   const { rerender } = render(
     <PdfViewer data={data} initialPage={1} targetPage={{ page: 2 }} onPage={onPage} />,
   );
-  await screen.findByText(/Page.*of.*3/);
+  await screen.findByText(/Страница.*из.*3/);
   expect(onPage).toHaveBeenCalledTimes(1);
   expect(onPage).toHaveBeenLastCalledWith(2, 3);
   rerender(<PdfViewer data={data} initialPage={1} targetPage={{ page: 2 }} onPage={onPage} />);
@@ -122,13 +122,13 @@ test('jumps to an entered page and rejects out-of-range values', async () => {
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
-  const input = await screen.findByLabelText('Page number');
+  const input = await screen.findByLabelText('Номер страницы');
   fireEvent.change(input, { target: { value: '7' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Go to page' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Перейти к странице' }));
   expect(onPage).toHaveBeenLastCalledWith(7, 10);
   fireEvent.change(input, { target: { value: '11' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Go to page' }));
-  expect(screen.getByRole('alert').textContent).toContain('between 1 and 10');
+  fireEvent.click(screen.getByRole('button', { name: 'Перейти к странице' }));
+  expect(screen.getByRole('alert').textContent).toContain('от 1 до 10');
   expect(onPage).toHaveBeenLastCalledWith(7, 10);
 });
 
@@ -163,8 +163,8 @@ test('zooms the page without changing reading position', async () => {
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={3} targetPage={null} onPage={onPage} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Reader settings' }));
-  const zoom = await screen.findByRole('button', { name: 'Zoom in' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
+  const zoom = await screen.findByRole('button', { name: 'Увеличить масштаб' });
   await waitFor(() => expect(viewport).toHaveBeenCalled());
   fireEvent.click(zoom);
   await waitFor(() =>
@@ -184,7 +184,7 @@ test('opens nested PDF outline destinations without following external links', a
   const document = {
     numPages: 10,
     getOutline: vi.fn().mockResolvedValue([
-      { title: 'Part', dest: null, items: [{ title: 'Chapter', dest: 'chapter', items: [] }] },
+      { title: 'Part', dest: null, items: [{ title: 'Глава', dest: 'chapter', items: [] }] },
       { title: 'External', dest: null, url: 'https://example.invalid', items: [] },
     ]),
     getDestination: vi.fn().mockResolvedValue([{ num: 5, gen: 0 }]),
@@ -196,8 +196,8 @@ test('opens nested PDF outline destinations without following external links', a
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
-  fireEvent.click(await screen.findByText('Contents'));
-  fireEvent.click(screen.getByRole('button', { name: 'Chapter' }));
+  fireEvent.click(await screen.findByText('Содержание'));
+  fireEvent.click(screen.getByRole('button', { name: 'Глава' }));
   await waitFor(() => expect(onPage).toHaveBeenLastCalledWith(7, 10));
   expect((screen.getByRole('button', { name: 'External' }) as HTMLButtonElement).disabled).toBe(
     true,
@@ -225,9 +225,9 @@ test('reports an invalid outline target without changing the page', async () => 
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
-  fireEvent.click(await screen.findByText('Contents'));
+  fireEvent.click(await screen.findByText('Содержание'));
   fireEvent.click(screen.getByRole('button', { name: 'Broken chapter' }));
-  expect((await screen.findByRole('alert')).textContent).toContain('Could not open this section.');
+  expect((await screen.findByRole('alert')).textContent).toContain('Не удалось открыть раздел.');
   expect(onPage).not.toHaveBeenCalled();
 });
 
@@ -254,9 +254,9 @@ test('ignores an old outline lookup after the reader changes page', async () => 
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
-  fireEvent.click(await screen.findByText('Contents'));
+  fireEvent.click(await screen.findByText('Содержание'));
   fireEvent.click(screen.getByRole('button', { name: 'Slow chapter' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Вперёд' }));
   await act(async () => {
     finish([6]);
     await pending;
@@ -377,7 +377,9 @@ test('keeps scanned pages readable when no selectable text exists', async () => 
   const { container } = render(
     <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
   );
-  expect(await screen.findByText('No selectable text on this page.')).toBeTruthy();
+  expect(
+    await screen.findByText('На этой странице нет доступного для выделения текста.'),
+  ).toBeTruthy();
   expect(container.querySelector('canvas')).toBeTruthy();
 });
 
@@ -406,9 +408,9 @@ test('works when localStorage is unavailable', async () => {
   render(
     <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Reader settings' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Zoom in' }));
-  fireEvent.click(screen.getByLabelText('Scroll through pages'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Увеличить масштаб' }));
+  fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
   expect(screen.getByText('145%')).toBeTruthy();
 });
 
@@ -512,8 +514,8 @@ test('cancels the previous text layer when changing zoom', async () => {
     <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
   );
   await waitFor(() => expect(cancellations).toHaveLength(1));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reader settings' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Увеличить масштаб' }));
   await waitFor(() => expect(cancellations).toHaveLength(2));
   expect(cancellations[0]).toHaveBeenCalledOnce();
 });
@@ -553,7 +555,7 @@ test('keeps the measured height after a PDF page leaves the viewport', async () 
   const { container } = render(
     <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
   );
-  await screen.findByText(/Page.*of.*1/);
+  await screen.findByText(/Страница.*из.*1/);
   act(() =>
     callbacks[0](
       [{ isIntersecting: true } as IntersectionObserverEntry],
@@ -602,9 +604,9 @@ test('tracks the upper visible PDF page rather than the last observer callback',
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
-  await screen.findByText(/Page.*of.*2/);
-  const first = screen.getByRole('region', { name: 'Page 1' });
-  const second = screen.getByRole('region', { name: 'Page 2' });
+  await screen.findByText(/Страница.*из.*2/);
+  const first = screen.getByRole('region', { name: 'Страница 1' });
+  const second = screen.getByRole('region', { name: 'Страница 2' });
   vi.spyOn(first, 'getBoundingClientRect').mockReturnValue({ top: -200, bottom: 400 } as DOMRect);
   vi.spyOn(second, 'getBoundingClientRect').mockReturnValue({ top: 400, bottom: 1000 } as DOMRect);
   act(() =>
@@ -631,7 +633,7 @@ test('control wheel zooms the PDF and prevents browser zoom', async () => {
   render(
     <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Reader settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
   await screen.findByText('120%');
   const event = new WheelEvent('wheel', {
     ctrlKey: true,

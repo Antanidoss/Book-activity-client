@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Dropdown, Modal, Progress, Space, message } from 'antd';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -22,7 +22,6 @@ const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
   onRemoveActiveBook: (activeBookId: string) => void;
 }> = ({ activeBook, onRemoveActiveBook }) => {
-  useLanguage();
   const [activeBookState, setActiveBook] = useState(activeBook);
   const [hasFile, setHasFile] = useState<boolean | null>(null);
   const [fileError, setFileError] = useState('');

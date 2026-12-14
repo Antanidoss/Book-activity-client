@@ -1,5 +1,5 @@
 import BookCover from 'components/common/BookCover';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useState } from 'react';
 import { Typography } from 'antd';
 import { Link } from 'react-router-dom';
@@ -13,7 +13,6 @@ import styles from './index.module.css';
 const { Text, Title } = Typography;
 
 const BookOfList: React.FC<GetBooksItem> = (book) => {
-  useLanguage();
   const [bookState, setBook] = useState(book);
   const bookUrl = `${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${bookState.id}`;
   const rating = bookState.averageRating?.toFixed(1) ?? '0.0';

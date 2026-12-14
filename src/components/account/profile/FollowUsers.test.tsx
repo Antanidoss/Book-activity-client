@@ -9,7 +9,7 @@ vi.mock('@apollo/client', () => ({ useQuery: mocks.query }));
 vi.mock('commonComponents', () => ({
   SubUnsubButton: ({ userId, isSubscription, subscribeToUser, unsubscribeUser }: any) => (
     <button onClick={() => (isSubscription ? unsubscribeUser(userId) : subscribeToUser(userId))}>
-      {isSubscription ? 'Unsubscribe' : 'Subscribe'} {userId}
+      {isSubscription ? 'Отписаться' : 'Подписаться'} {userId}
     </button>
   ),
 }));
@@ -75,7 +75,7 @@ it('shows empty and failed requests with a retry', () => {
     </MemoryRouter>,
   );
   expect(mocks.query.mock.calls[0][1].variables.followers).toBe(false);
-  expect(screen.getByText('No readers found')).toBeTruthy();
+  expect(screen.getByText('Читатели не найдены')).toBeTruthy();
   view.rerender(
     <MemoryRouter>
       <FollowUsers
@@ -86,7 +86,7 @@ it('shows empty and failed requests with a retry', () => {
       />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByText('Try again'));
+  fireEvent.click(screen.getByText('Повторить'));
   expect(mocks.refetch).toHaveBeenCalled();
 });
 
@@ -102,7 +102,7 @@ it('keeps pagination available when a page becomes empty', () => {
       />
     </MemoryRouter>,
   );
-  expect(screen.getByText('No readers found')).toBeTruthy();
+  expect(screen.getByText('Читатели не найдены')).toBeTruthy();
   expect(screen.getByText('Next')).toBeTruthy();
 });
 
@@ -131,7 +131,7 @@ it('updates the chosen reader after success and hides the action for the current
     </MemoryRouter>,
   );
   expect(screen.queryByText('Subscribe me')).toBeNull();
-  fireEvent.click(screen.getByText('Subscribe reader'));
+  fireEvent.click(screen.getByText('Подписаться reader'));
   await waitFor(() => expect(updateQuery).toHaveBeenCalled());
   expect(changeSubscription).toHaveBeenCalledWith('reader', true);
   expect(updateQuery.mock.calls[0][0](previous).followUsers.items[1].isSubscribed).toBe(true);
@@ -159,7 +159,7 @@ it('keeps the subscription state when the request fails', async () => {
       />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByText('Unsubscribe reader'));
+  fireEvent.click(screen.getByText('Отписаться reader'));
   await waitFor(() => expect(changeSubscription).toHaveBeenCalledWith('reader', false));
   expect(updateQuery).not.toHaveBeenCalled();
 });
@@ -186,9 +186,9 @@ it('refreshes the current user following list after unsubscribe', async () => {
       />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByText('Unsubscribe reader'));
+  fireEvent.click(screen.getByText('Отписаться reader'));
   await waitFor(() => expect(screen.queryByText('Jane')).toBeNull());
-  expect(screen.getByText('No readers found')).toBeTruthy();
+  expect(screen.getByText('Читатели не найдены')).toBeTruthy();
   expect(screen.queryByText('Next')).toBeNull();
 });
 
@@ -216,7 +216,7 @@ it('returns to the previous page after removing its last following', async () =>
   );
   fireEvent.click(screen.getByText('Next'));
   expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(20);
-  fireEvent.click(screen.getByText('Unsubscribe reader'));
+  fireEvent.click(screen.getByText('Отписаться reader'));
   await waitFor(() => expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(0));
 });
 
@@ -320,6 +320,6 @@ it('keeps retry available when a later page fails', () => {
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByText('Next'));
-  fireEvent.click(screen.getByText('Try again'));
+  fireEvent.click(screen.getByText('Повторить'));
   expect(mocks.refetch).toHaveBeenCalled();
 });

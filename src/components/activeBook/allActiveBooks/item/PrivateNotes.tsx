@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Empty, Modal, Spin, Typography } from 'antd';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { readerApi, type ReaderNote } from 'components/reader/api';
 import { quoteStyle } from 'components/common/quoteStyle';
 
@@ -13,7 +13,6 @@ export default function PrivateNotes({
   open: boolean;
   onClose: () => void;
 }) {
-  useLanguage();
   const [notes, setNotes] = useState<ReaderNote[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);

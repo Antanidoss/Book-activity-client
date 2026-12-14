@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useState } from 'react';
 import { Alert, Button, Checkbox, Modal, Upload } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -10,7 +10,6 @@ const AddActiveBook: React.FC<{
   onAddActiveBookSuccess?: () => void;
   buttonLabel?: string;
 }> = ({ bookId, onAddActiveBookSuccess, buttonLabel }) => {
-  useLanguage();
   const [open, setOpen] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [file, setFile] = useState<File | null>(null);

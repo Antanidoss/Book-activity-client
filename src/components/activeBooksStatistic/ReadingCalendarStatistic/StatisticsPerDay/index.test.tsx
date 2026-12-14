@@ -47,7 +47,7 @@ it('shows the selected date when the browser cannot parse dotted date strings', 
   mocks.get.mockResolvedValueOnce(result('Book'));
   render(view('12.01.2026'));
   await screen.findByText('Book');
-  expect(screen.getByText('Tue, Dec 1, 2026')).toBeTruthy();
+  expect(screen.getByText('вт, 1 дек. 2026 г.')).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledWith('12.01.2026', 'user');
 });
 
@@ -84,7 +84,7 @@ it('clears an error when retrying and reloads for another user', async () => {
     .mockResolvedValueOnce(result('Recovered'))
     .mockResolvedValueOnce(result('Other reader'));
   const { rerender } = render(view('12.01.2026'));
-  await screen.findByText(/Could not load/);
+  await screen.findByText(/Не удалось загрузить/);
   rerender(view('12.01.2026', false));
   rerender(view('12.01.2026'));
   await screen.findByText('Recovered');
@@ -103,6 +103,6 @@ it('shows percentage progress and hides zero progress', async () => {
   });
   render(view('12.01.2026'));
   expect(await screen.findByText('New progress')).toBeTruthy();
-  expect(screen.getByText(/12\.5% of this book/)).toBeTruthy();
+  expect(screen.getByText(/12\.5% этой книги/)).toBeTruthy();
   expect(screen.queryByText('Old pages')).toBeNull();
 });

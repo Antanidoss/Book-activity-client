@@ -7,7 +7,7 @@ import type { GetBooksItem } from 'query';
 
 vi.mock('../../../activeBook/addActiveBook', () => ({
   default: ({ onAddActiveBookSuccess }: { onAddActiveBookSuccess: () => void }) => (
-    <button onClick={onAddActiveBookSuccess}>Add to my books</button>
+    <button onClick={onAddActiveBookSuccess}>Добавить в мои книги</button>
   ),
 }));
 vi.stubGlobal('matchMedia', () => ({
@@ -60,26 +60,26 @@ it('keeps cover and full title linked to the book', () => {
 
 it('shows one accessible numeric rating and the number of ratings', () => {
   showBook();
-  expect(screen.getByLabelText('4.6 out of 5').textContent).toContain('4.6');
-  expect(screen.getByText('128 ratings')).toBeTruthy();
+  expect(screen.getByLabelText('4.6 из 5').textContent).toContain('4.6');
+  expect(screen.getByText('128 оценок')).toBeTruthy();
   expect(screen.queryByText(/Avg\./)).toBeNull();
 });
 
 it('handles books without ratings', () => {
   showBook({ averageRating: 0, bookOpinionsCount: 0 });
-  expect(screen.getByText('No ratings yet')).toBeTruthy();
-  expect(screen.queryByLabelText('0.0 out of 5')).toBeNull();
+  expect(screen.getByText('Пока нет оценок')).toBeTruthy();
+  expect(screen.queryByLabelText('0.0 из 5')).toBeNull();
 });
 
 it('replaces the add action with membership status after successful addition', () => {
   showBook();
-  fireEvent.click(screen.getByRole('button', { name: 'Add to my books' }));
-  expect(screen.getByRole('status').textContent).toContain('In your books');
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить в мои книги' }));
+  expect(screen.getByRole('status').textContent).toContain('В ваших книгах');
   expect(screen.queryByRole('button')).toBeNull();
 });
 
 it('shows existing membership without an add action', () => {
   showBook({ isActiveBook: true });
-  expect(screen.getByRole('status').textContent).toContain('In your books');
+  expect(screen.getByRole('status').textContent).toContain('В ваших книгах');
   expect(screen.queryByRole('button')).toBeNull();
 });

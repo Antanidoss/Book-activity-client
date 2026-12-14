@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { ColProps, Form, message, Upload } from 'antd';
 import type { Rule } from 'antd/es/form';
 import type {
@@ -11,7 +11,6 @@ import React, { useState } from 'react';
 import { LoadingOutlined, PlusOutlined } from '@ant-design/icons';
 
 export const UploadImage: React.FC<PropsType> = (props) => {
-  useLanguage();
   const [loading, setLoading] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
 
