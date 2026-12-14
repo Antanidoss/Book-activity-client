@@ -11,6 +11,11 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it('localizes a stale catalog selection', async () => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode: 4019 })).toBe('Выберите авторов и категории заново.');
+  });
+
   it('localizes a duplicate catalog title', async () => {
     const { apiErrorMessage } = await import('./instanceAxios');
     expect(apiErrorMessage({ errorCode: 4018 })).toBe(
