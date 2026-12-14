@@ -221,7 +221,14 @@ export const AppShell: React.FC = () => {
           </div>
         </Header>
 
-        <Content className={styles.pageContent}>
+        <Content
+          className={styles.pageContent}
+          style={
+            matchPath(ROUT_PAGE_NAME.ALL_BOOKS, location.pathname)
+              ? { container: 'catalog / inline-size' }
+              : undefined
+          }
+        >
           <div
             className={
               matchPath(ROUT_PAGE_NAME.ALL_USERS, location.pathname) ? undefined : styles.pageInner
