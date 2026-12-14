@@ -20,7 +20,16 @@ export const appRoutes = [
   { path: ROUT_PAGE_NAME.FEED, element: <Feed /> },
   { path: '/post/:id', element: <PostPage /> },
   { path: ROUT_PAGE_NAME.READER, element: <Reader /> },
-  { path: ROUT_PAGE_NAME.REQUEST_BOOK, element: <RequestBook /> },
+  {
+    path: ROUT_PAGE_NAME.REQUEST_BOOK,
+    element: (
+      <AllBooks>
+        <React.Suspense fallback={null}>
+          <RequestBook />
+        </React.Suspense>
+      </AllBooks>
+    ),
+  },
   { path: ROUT_PAGE_NAME.ALL_BOOKS, element: <AllBooks /> },
   { path: ROUT_PAGE_NAME.USER_LOGIN, element: <Login /> },
   { path: ROUT_PAGE_NAME.USER_REGISTRATION, element: <Registration /> },

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { selectAdminSection } from './admin-navigation';
 
 test('a reader requests a missing book and an administrator completes the catalog form', async ({
   page,
@@ -52,8 +53,20 @@ test('a reader requests a missing book and an administrator completes the catalo
   });
 
   await page.goto('/books');
-  await page.getByRole('button', { name: 'Нет моей книги' }).click();
-  await page.getByLabel('Название', { exact: true }).fill('Солярис');
+  const trigger = page.getByRole('button', { name: 'Нет моей книги' });
+  const search = page.getByRole('searchbox', { name: 'Поиск книг по названию, автору или ISBN' });
+  await search.fill('Солярис');
+  const dialog = page.getByRole('dialog', { name: 'Заявка на добавление книги' });
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await expect(search).toBeVisible();
+  await expect(dialog.getByLabel('Название', { exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(search).toHaveValue('Солярис');
+  await trigger.click();
+  await dialog.getByLabel('Название', { exact: true }).fill('Солярис');
   await page.getByLabel('Автор', { exact: true }).fill('Станислав Лем');
   await page.getByLabel('ISBN', { exact: true }).fill('9780306406157');
   await page.getByRole('button', { name: 'Отправить заявку' }).click();
@@ -62,11 +75,9 @@ test('a reader requests a missing book and an administrator completes the catalo
 
   admin = true;
   await page.goto('/admin/');
-  const tab = page.getByRole('tab', { name: 'Заявки на добавление книг' });
-  await tab.focus();
-  await tab.press('Enter');
+  await selectAdminSection(page, 'Заявки на добавление книг');
   await page.getByRole('button', { name: 'Создать книгу' }).click();
-  const panel = page.getByRole('tabpanel', { name: 'Заявки на добавление книг' });
+  const panel = page.getByRole('region', { name: 'Заявки на добавление книг' });
   await expect(panel.getByLabel('Название', { exact: true })).toHaveValue('Солярис');
   await panel.getByLabel('Описание').fill('Роман о первом контакте.');
   const authors = panel.getByRole('combobox', { name: /Авторы/ });

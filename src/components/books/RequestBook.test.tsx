@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import RequestBook from './RequestBook';
 
 const mocks = vi.hoisted(() => ({ submit: vi.fn(), authenticated: true }));
@@ -44,6 +44,44 @@ it('sends guests to login with the request form as their return address', () => 
   mocks.authenticated = false;
   openForm();
   expect(screen.getByText('/books/request')).toBeTruthy();
+});
+
+it('leaves the catalog open when a submission finishes after Back', async () => {
+  let complete!: () => void;
+  mocks.submit.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        complete = resolve;
+      }),
+  );
+
+  function Back() {
+    const navigate = useNavigate();
+
+    return <button onClick={() => navigate(-1)}>Назад</button>;
+  }
+
+  render(
+    <MemoryRouter
+      initialEntries={['/', '/books', { pathname: '/books/request', state: { fromLibrary: true } }]}
+    >
+      <Back />
+      <Routes>
+        <Route path="/" element={<span>Начало</span>} />
+        <Route path="/books" element={<span>Каталог</span>} />
+        <Route path="/books/request" element={<RequestBook />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Солярис' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить заявку' }));
+  await waitFor(() => expect(mocks.submit).toHaveBeenCalledOnce());
+  fireEvent.click(screen.getByText('Назад'));
+  expect(await screen.findByText('Каталог')).toBeTruthy();
+  await act(async () => {
+    complete();
+  });
+  expect(screen.getByText('Каталог')).toBeTruthy();
 });
 
 it('requires some information, keeps it after failure and permits an author-only request', async () => {

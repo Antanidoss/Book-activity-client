@@ -145,7 +145,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         theme="dark"
         mode="inline"
         selectedKeys={[
-          location.pathname === ROUT_PAGE_NAME.BOOK_INFO
+          [ROUT_PAGE_NAME.BOOK_INFO, ROUT_PAGE_NAME.REQUEST_BOOK].includes(location.pathname)
             ? ROUT_PAGE_NAME.ALL_BOOKS
             : location.pathname,
         ]}

@@ -25,7 +25,7 @@ import styles from './index.module.css';
 
 const { Title } = Typography;
 
-const AllBooks: React.FC = () => {
+const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const bookFilter = useAppSelector(bookSelectors.filter);
   const sort = useAppSelector(bookSelectors.sort);
   const pageSize = useAppSelector(bookSelectors.pageSize);
@@ -36,6 +36,13 @@ const AllBooks: React.FC = () => {
   const [attempt, setAttempt] = useState(0);
   const [books, setBooks] = useState<GetBooksItem[]>();
   const [total, setTotal] = useState(0);
+
+  const requestButton = React.useRef<HTMLButtonElement>(null);
+  const wasOpen = React.useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !children) requestButton.current?.focus();
+    wasOpen.current = Boolean(children);
+  }, [children]);
 
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -129,7 +136,13 @@ const AllBooks: React.FC = () => {
           enterButton={translate('Search')}
         />
         <BookFilter />
-        <Button onClick={() => navigate(ROUT_PAGE_NAME.REQUEST_BOOK)}>Нет моей книги</Button>
+        <Button
+          ref={requestButton}
+          aria-haspopup="dialog"
+          onClick={() => navigate(ROUT_PAGE_NAME.REQUEST_BOOK, { state: { fromLibrary: true } })}
+        >
+          Нет моей книги
+        </Button>
         <Select
           aria-label={translate('Sort by')}
           value={sort}
@@ -142,6 +155,7 @@ const AllBooks: React.FC = () => {
           ]}
         />
       </div>
+      {children}
       <div className={styles.filters}>
         {bookFilter.author && (
           <Button onClick={() => dispatch(updateBookFilter({ ...bookFilter, author: undefined }))}>

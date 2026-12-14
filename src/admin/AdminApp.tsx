@@ -106,7 +106,7 @@ export default function AdminApp() {
   };
 
   return (
-    <main style={{ maxWidth: 1100, margin: '0 auto', padding: 24 }}>
+    <main style={{ maxWidth: 1280, margin: '0 auto', padding: 24 }}>
       <header className="admin-header">
         <Typography.Title level={1}>Book Activity — Администрирование</Typography.Title>
         <ThemeButton />
