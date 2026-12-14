@@ -7,6 +7,7 @@ import { DebounceSelect, PropsType as SelectProps } from 'commonComponents/Debou
 import type { DefaultOptionType } from 'antd/es/select';
 import { UploadImage } from 'commonComponents';
 import { bookApi } from 'api';
+import axios from 'axios';
 import { GetBookInfoItem } from 'query';
 import { useLazyQuery } from '@apollo/client';
 import {
@@ -131,8 +132,10 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
 
       message.success(translate(book ? 'Book updated' : 'Book added'));
       onSaved?.();
-    } catch {
-      message.error(translate('Could not save book. Try again'));
+    } catch (error) {
+      if (!axios.isAxiosError(error) || error.response?.status !== 400) {
+        message.error(translate('Could not save book. Try again'));
+      }
     } finally {
       saving.current = false;
       setLoading(false);
