@@ -713,6 +713,37 @@ it('shows four profile posts and reveals more in batches', async () => {
   expect(screen.queryByRole('button', { name: 'Загрузить ещё' })).toBeNull();
 });
 
+it('keeps the expanded profile visible after a post in the second group is deleted', async () => {
+  let posts = Array.from({ length: 8 }, (_, i) => ({
+    id: `p${i}`,
+    type: 'post',
+    userId: 'me',
+    userName: 'Jane',
+    title: `Title ${i}`,
+    content: `Body ${i}`,
+    createdAt: '2026-01-01',
+    following: true,
+  }));
+  mocks.get.mockImplementation(async (url: string) => ({
+    data: url === '/api/feed/posts/me' ? posts : { count: 0, liked: false },
+  }));
+  mocks.delete.mockImplementation(async (url: string) => {
+    posts = posts.filter((post) => url !== '/api/feed/posts/' + post.id);
+  });
+  render(
+    <MemoryRouter>
+      <ProfilePosts userId="me" />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Загрузить ещё' }));
+  expect(screen.getByText('Body 7')).toBeTruthy();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Удалить' })[6]);
+  await act(async () => mocks.confirm.mock.calls[0][0].onOk());
+  expect(mocks.delete).toHaveBeenCalledWith('/api/feed/posts/p6');
+  expect(screen.queryByText('Body 6')).toBeNull();
+  expect(screen.queryByText('Body 7')).toBeTruthy();
+});
+
 it('publishes and displays a heading with formatted text', async () => {
   mocks.post.mockImplementation((url: string) =>
     Promise.resolve(url === '/api/feed/list' ? { data: { items: [], before: null } } : {}),
