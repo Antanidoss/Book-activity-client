@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 const pages = [
-  ['/books', 'Explore the library'],
-  ['/login', 'Welcome back'],
-  ['/registration', 'Create your reader profile'],
-  ['/activeBooks', 'My books'],
-  ['/users', 'Meet other readers'],
-  ['/book?bookId=00000000-0000-0000-0000-000000000001', 'Book not found.'],
+  ['/books', 'Перейти в библиотеку'],
+  ['/login', 'С возвращением'],
+  ['/registration', 'Создайте профиль читателя'],
+  ['/activeBooks', 'Мои книги'],
+  ['/users', 'Знакомьтесь с читателями'],
+  ['/book?bookId=00000000-0000-0000-0000-000000000001', 'Книга не найдена.'],
   ['/profile', 'Reader'],
-  ['/settings', 'Profile settings'],
+  ['/settings', 'Настройки профиля'],
 ];
 
 for (const [path, heading] of pages) {
@@ -70,9 +70,9 @@ for (const [path, heading] of pages) {
     await page.goto(path);
     await expect(page.locator('main').getByText(heading).first()).toBeVisible({ timeout: 15000 });
     if (path === '/registration' || path === '/settings') {
-      const nickname = page.getByLabel('Nickname');
+      const nickname = page.getByLabel('Псевдоним');
       await expect(nickname).toHaveAccessibleDescription(
-        'A unique name that others can use to find you.',
+        'Уникальное имя, по которому вас смогут найти.',
       );
     }
 
@@ -91,12 +91,12 @@ for (const [path, heading] of pages) {
     }
 
     if (path === '/books' && viewport < 768) {
-      const input = page.getByRole('searchbox', { name: 'Search books by title or author' });
+      const input = page.getByRole('searchbox', { name: 'Поиск книг по названию или автору' });
       const wrapper = input.locator('..');
       const inputBox = await input.boundingBox();
       const wrapperBox = await wrapper.boundingBox();
       const buttonBox = await page
-        .getByRole('button', { name: 'Search', exact: true })
+        .getByRole('button', { name: 'Поиск', exact: true })
         .boundingBox();
       expect(inputBox.y).toBeGreaterThanOrEqual(wrapperBox.y - 1);
       expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(
@@ -107,7 +107,7 @@ for (const [path, heading] of pages) {
 
     if (path === '/settings') {
       const card = page
-        .getByRole('heading', { name: 'Profile settings' })
+        .getByRole('heading', { name: 'Настройки профиля' })
         .locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
       const cardBox = await card.boundingBox();
       const mainBox = await page.locator('main').boundingBox();
@@ -126,13 +126,13 @@ for (const [path, heading] of pages) {
       expect
         .soft(Math.abs(avatarBox.x + avatarBox.width / 2 - nameBox.x - nameBox.width / 2))
         .toBeLessThan(1);
-      const shelves = page.getByRole('region', { name: 'Reading status' });
-      await expect(shelves.getByText('Currently reading')).toBeVisible();
-      await expect(shelves.getByText('Read', { exact: true })).toBeVisible();
-      await expect(shelves.getByText('Want to read')).toBeVisible();
-      await shelves.getByRole('button', { name: 'All books' }).first().click();
+      const shelves = page.getByRole('region', { name: 'Статус чтения' });
+      await expect(shelves.getByText('Сейчас читает')).toBeVisible();
+      await expect(shelves.getByText('Прочитано', { exact: true })).toBeVisible();
+      await expect(shelves.getByText('Буду читать')).toBeVisible();
+      await shelves.getByRole('button', { name: 'Все' }).first().click();
       await expect(page.getByRole('dialog')).toBeVisible();
-      await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click();
       await page.evaluate(() => localStorage.setItem('language', 'ru'));
       await page.reload();
       await page.getByText('Подробная статистика', { exact: true }).click();

@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Checkbox, Input, Modal, Space, Spin, message } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
@@ -76,7 +76,6 @@ const createDraftStorage = () => {
 };
 
 export default function Reader() {
-  useLanguage();
   const { activeBookId = '' } = useParams();
   const [params] = useSearchParams();
 
@@ -99,7 +98,6 @@ function ReaderForBook({
   quoteFileVersion: string | null;
   quoteLocation: string | null;
 }) {
-  useLanguage();
   const draftStorage = useMemo(createDraftStorage, []);
   const [notesOpen, setNotesOpen] = useState(false);
   const selectionSaving = useRef(false);

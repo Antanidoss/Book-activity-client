@@ -52,13 +52,15 @@ test('administrator adds a category and selects it for a new book', async ({ pag
   await page.goto('/admin/');
   await page.locator('#add-book_categories').click();
   await page.locator('#add-book_categories').fill('Fantasy');
-  await page.getByText('Create category: Fantasy', { exact: true }).click();
+  await page.getByText('Создать категорию: Fantasy', { exact: true }).click();
   expect(sent).toBeUndefined();
-  await page.getByLabel('Title', { exact: true }).fill('A new book');
-  await page.getByLabel('Description', { exact: true }).fill('A description');
-  await page.getByRole('tab', { name: 'Edit Book' }).click();
-  await page.getByRole('tab', { name: 'Add Book' }).click();
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('A new book');
+  await page.getByLabel('Название', { exact: true }).fill('A new book');
+  await page.getByLabel('Описание', { exact: true }).fill('A description');
+  await page.getByRole('tab', { name: 'Редактировать книгу' }).click();
+  await page.getByRole('tab', { name: 'Редактировать книгу' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Название', { exact: true })).toHaveValue('A new book');
   await page.locator('#add-book_authors').click();
   await page.locator('#add-book_authors').fill('Jane', { timeout: 4000 });
   await page.locator('.ant-select-item-option').getByText('Jane Austen').click({ timeout: 4000 });
@@ -73,13 +75,13 @@ test('administrator adds a category and selects it for a new book', async ({ pag
 
     return route.fulfill({ status: 200, json: {} });
   });
-  await page.getByRole('button', { name: 'Add book', exact: true }).click();
+  await page.getByRole('button', { name: 'Добавить книгу', exact: true }).click();
   await expect.poll(() => sent).toEqual({ title: 'Fantasy' });
   await expect.poll(() => body).toContain('A new book');
   expect(body).toContain('author-id');
   expect(body).toContain('category-id');
   expect(body).toContain('cover.png');
-  await expect(page.getByText('Book added', { exact: true })).toBeVisible();
+  await expect(page.getByText('Книга добавлена', { exact: true })).toBeVisible();
 });
 
 test('administrator finds and edits a book in the separate app', async ({ page }) => {
@@ -114,14 +116,14 @@ test('administrator finds and edits a book in the separate app', async ({ page }
     return route.fulfill({ status: 200, json: {} });
   });
   await page.goto('/admin/');
-  await page.getByRole('tab', { name: 'Edit Book' }).click();
-  await page.getByLabel('Book title').fill('Old title');
-  await page.getByRole('button', { name: 'Search' }).click();
-  await page.getByRole('combobox', { name: 'Select a book' }).click();
+  await page.getByRole('tab', { name: 'Редактировать книгу' }).click();
+  await page.getByLabel('Название книги').fill('Old title');
+  await page.getByRole('button', { name: 'Поиск' }).click();
+  await page.getByRole('combobox', { name: 'Выберите книгу' }).click();
   await page.getByTitle('Old title').last().click();
-  const editPanel = page.getByRole('tabpanel', { name: 'Edit Book' });
-  await editPanel.getByLabel('Title', { exact: true }).fill('Updated title');
-  await editPanel.getByRole('button', { name: 'Save changes' }).click();
+  const editPanel = page.getByRole('tabpanel', { name: 'Редактировать книгу' });
+  await editPanel.getByLabel('Название', { exact: true }).fill('Updated title');
+  await editPanel.getByRole('button', { name: 'Сохранить изменения' }).click();
   await expect.poll(() => update?.title).toBe('Updated title');
   expect(update.bookId).toBe('book-id');
 });
@@ -133,7 +135,7 @@ test('administrator sign-in card is centered and fits the viewport', async ({ pa
   await page.goto('/admin/');
   const card = page
     .locator('.ant-card')
-    .filter({ has: page.getByRole('heading', { name: 'Administrator sign in' }) });
+    .filter({ has: page.getByRole('heading', { name: 'Вход для администратора' }) });
   await expect(card).toBeVisible();
   const box = await card.boundingBox();
   const width = page.viewportSize().width;

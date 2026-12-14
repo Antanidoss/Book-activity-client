@@ -1,60 +1,15 @@
 import translations from './translations.json';
-import React, { createContext, useContext, useEffect, useState } from 'react';
-
-type Language = 'en' | 'ru';
-const LanguageContext = createContext<{
-  language: Language;
-  setLanguage: (language: Language) => void;
-}>({ language: 'en', setLanguage: () => {} });
+import React from 'react';
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguage] = useState<Language>(() => {
-    try {
-      const saved = localStorage.getItem('language') === 'ru' ? 'ru' : 'en';
-      document.documentElement.lang = saved;
+  document.documentElement.lang = 'ru';
 
-      return saved;
-    } catch {
-      return 'en';
-    }
-  });
-  useEffect(() => {
-    document.documentElement.lang = language;
-    try {
-      localStorage.setItem('language', language);
-    } catch {
-      /* The language remains available for this session. */
-    }
-  }, [language]);
-  const changeLanguage = (next: Language) => {
-    document.documentElement.lang = next;
-    try {
-      localStorage.setItem('language', next);
-    } catch {
-      /* Storage may be unavailable. */
-    }
-
-    setLanguage(next);
-  };
-
-  return (
-    <LanguageContext.Provider value={{ language, setLanguage: changeLanguage }}>
-      {children}
-    </LanguageContext.Provider>
-  );
+  return <>{children}</>;
 };
-
-export const useLanguage = () => useContext(LanguageContext);
 
 const russianPlural = new Intl.PluralRules('ru');
 
-export const formatFollowCount = (
-  count: number,
-  kind: 'followers' | 'following',
-  language: Language,
-) => {
-  if (language === 'en')
-    return `${count} ${kind === 'followers' && count === 1 ? 'follower' : kind}`;
+export const formatFollowCount = (count: number, kind: 'followers' | 'following') => {
   const forms =
     kind === 'followers'
       ? ['подписчик', 'подписчика', 'подписчиков']
@@ -65,9 +20,7 @@ export const formatFollowCount = (
 };
 
 export const translate = (text: string, key = text): string =>
-  typeof document !== 'undefined' && document.documentElement.lang === 'ru'
-    ? ((translations as Record<string, string>)[key] ?? text)
-    : text;
+  (translations as Record<string, string>)[key] ?? text;
 
 type SocialNotification = {
   kind: string;
@@ -103,20 +56,17 @@ export const notificationLink = (text: string): string | undefined => {
 export const translateNotification = (text: string): string => {
   const social = parseSocialNotification(text);
   if (social) {
-    const ru = typeof document !== 'undefined' && document.documentElement.lang === 'ru';
-    const messages: Record<string, [string, string]> = {
-      reply: ['replied to your comment', 'ответил(а) на ваш комментарий'],
-      postComment: ['commented on your post', 'прокомментировал(а) ваш пост'],
-      postLike: ['liked your post', 'оценил(а) ваш пост'],
-      commentLike: ['liked your comment', 'оценил(а) ваш комментарий'],
-      quoteLike: ['liked your quote', 'оценил(а) вашу цитату'],
+    const messages: Record<string, string> = {
+      reply: 'ответил(а) на ваш комментарий',
+      postComment: 'прокомментировал(а) ваш пост',
+      postLike: 'оценил(а) ваш пост',
+      commentLike: 'оценил(а) ваш комментарий',
+      quoteLike: 'оценил(а) вашу цитату',
     };
     const message = messages[social.kind];
-    if (message)
-      return social.name + ': ' + message[ru ? 1 : 0] + (social.text ? '\n' + social.text : '');
+    if (message) return social.name + ': ' + message + (social.text ? '\n' + social.text : '');
   }
 
-  if (typeof document === 'undefined' || document.documentElement.lang !== 'ru') return text;
   const subscribed = text.match(/^(.*) has subscribed to you$/s);
   if (subscribed) return `${subscribed[1]}: новая подписка на вас`;
   const book = text.match(/^(.*) has made the book id "(.*)" active$/s);

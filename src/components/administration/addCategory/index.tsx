@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Form, Input, message } from 'antd';
 import React from 'react';
 import { bookApi } from 'api';
@@ -6,7 +6,6 @@ import { bookApi } from 'api';
 const AddCategory: React.FC<{ onAdded?: (category: { id: string; title: string }) => void }> = ({
   onAdded,
 }) => {
-  useLanguage();
   const [form] = Form.useForm();
   const formName = React.useId();
   const [loading, setLoading] = React.useState(false);

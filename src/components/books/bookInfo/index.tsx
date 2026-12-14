@@ -1,5 +1,5 @@
 import BookCover from 'components/common/BookCover';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Button, Card, Rate, Space, Tag, Typography } from 'antd';
 import { CheckOutlined, CommentOutlined } from '@ant-design/icons';
@@ -23,7 +23,6 @@ import styles from './index.module.css';
 const { Paragraph, Text, Title } = Typography;
 
 const BookInfo: React.FC = () => {
-  useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [bookmarkBusy, setBookmarkBusy] = useState(false);

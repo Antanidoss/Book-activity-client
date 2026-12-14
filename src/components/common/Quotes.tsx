@@ -2,7 +2,7 @@ import { gql, useQuery } from '@apollo/client';
 import { DownOutlined, LikeOutlined, LikeTwoTone } from '@ant-design/icons';
 import { Button, List, Pagination, Typography, message } from 'antd';
 import { bookNoteApi, isBadStatusCode } from 'api';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
 import DeleteQuote from 'components/common/DeleteQuote';
 import BookMention from 'components/common/BookMention';
@@ -61,7 +61,6 @@ export default function Quotes({
   onDeleted?: () => void;
   loadMore?: boolean;
 }) {
-  useLanguage();
   const navigate = useNavigate();
   const authenticated = useAppSelector(userSelectors.isAuthenticated);
   const currentUserId = useAppSelector(userSelectors.userId);

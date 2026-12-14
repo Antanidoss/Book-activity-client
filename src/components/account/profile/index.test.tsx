@@ -170,7 +170,7 @@ it('does not apply a late profile save to a different profile', async () => {
     </MemoryRouter>,
   );
   await screen.findByText('Jane');
-  fireEvent.click(screen.getByText('Edit profile'));
+  fireEvent.click(screen.getByText('Редактировать профиль'));
   const editor = mocks.editor.mock.calls.at(-1)![0];
   fireEvent.click(screen.getByText('Other profile'));
   await screen.findByText('Other');
@@ -208,19 +208,19 @@ it('updates subscription state and follower count after successful writes only',
       <Profile />
     </MemoryRouter>,
   );
-  fireEvent.click(await screen.findByText('Subscribe'));
-  fireEvent.click(await screen.findByText('Unsubscribe'));
-  expect(screen.getByText(/4 followers/)).toBeTruthy();
+  fireEvent.click(await screen.findByText('Подписаться'));
+  fireEvent.click(await screen.findByText('Отписаться'));
+  expect(screen.getByText(/4 подписчика/)).toBeTruthy();
   await vi.waitFor(() =>
-    expect((screen.getByText('Unsubscribe') as HTMLButtonElement).disabled).toBe(false),
+    expect((screen.getByText('Отписаться') as HTMLButtonElement).disabled).toBe(false),
   );
-  expect(screen.getByText(/4 followers/)).toBeTruthy();
-  fireEvent.click(screen.getByText('Unsubscribe'));
-  await screen.findByText('Subscribe');
-  expect(screen.getByText(/3 followers/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '3 followers' }));
+  expect(screen.getByText(/4 подписчика/)).toBeTruthy();
+  fireEvent.click(screen.getByText('Отписаться'));
+  await screen.findByText('Подписаться');
+  expect(screen.getByText(/3 подписчика/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '3 подписчика' }));
   fireEvent.click(screen.getByText('Opened followers'));
-  fireEvent.click(screen.getByRole('button', { name: '0 following' }));
+  fireEvent.click(screen.getByRole('button', { name: '0 подписок' }));
   expect(screen.getByText('Opened following')).toBeTruthy();
 });
 
@@ -251,15 +251,15 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   expect(screen.getByText('Jane Smith').parentElement?.nextElementSibling).toBe(
     screen.getByText('Bio'),
   );
-  expect(screen.queryByText('About')).toBeNull();
-  expect(screen.getByText('Edit profile')).toBeTruthy();
+  expect(screen.queryByText('О себе')).toBeNull();
+  expect(screen.getByText('Редактировать профиль')).toBeTruthy();
   const achievements = screen.getByRole('region', { name: 'Achievements for me' });
   expect(achievements.textContent).toBe('Manage badges');
   expect(
-    screen.getByRole('button', { name: '0 following' }).compareDocumentPosition(achievements) &
+    screen.getByRole('button', { name: '0 подписок' }).compareDocumentPosition(achievements) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  fireEvent.click(screen.getByText('Edit profile'));
+  fireEvent.click(screen.getByText('Редактировать профиль'));
   fireEvent.click(screen.getByText('Close editor'));
   const file = new File(['picture'], 'avatar.png', { type: 'image/png' });
   fireEvent.change(view.container.querySelector('input[type="file"]')!, {

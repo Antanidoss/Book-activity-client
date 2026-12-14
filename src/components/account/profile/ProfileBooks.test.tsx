@@ -58,13 +58,13 @@ it('shows the three book shelves without category navigation', () => {
       <ProfileBooks userId="user" />
     </MemoryRouter>,
   );
-  expect(screen.getByText('Currently reading')).toBeTruthy();
-  expect(screen.getByText('Read')).toBeTruthy();
-  expect(screen.getByText('Want to read')).toBeTruthy();
-  expect(screen.queryByLabelText('Next book categories')).toBeNull();
-  expect(screen.queryByText('Not finished')).toBeNull();
-  fireEvent.click(screen.getAllByText('All books')[0]);
-  const dialog = screen.getByRole('dialog', { name: 'Currently reading' });
+  expect(screen.getByText('Сейчас читает')).toBeTruthy();
+  expect(screen.getByText('Прочитано')).toBeTruthy();
+  expect(screen.getByText('Буду читать')).toBeTruthy();
+  expect(screen.queryByLabelText('Следующие разделы книг')).toBeNull();
+  expect(screen.queryByText('Не дочитано')).toBeNull();
+  fireEvent.click(screen.getAllByText('Все')[0]);
+  const dialog = screen.getByRole('dialog', { name: 'Сейчас читает' });
   expect(within(dialog).getAllByText('In progress').length).toBeGreaterThan(0);
   expect(within(dialog).queryByText('Complete')).toBeNull();
 });
@@ -91,7 +91,7 @@ it.each(['active', 'wanted'])('returns to the last page when %s books disappear'
       <ProfileBooks userId="user" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getAllByText('All books')[kind === 'wanted' ? 2 : 0]);
+  fireEvent.click(screen.getAllByText('Все')[kind === 'wanted' ? 2 : 0]);
   const dialog = screen.getByRole('dialog');
   fireEvent.click(within(dialog).getByText('Next page'));
   await waitFor(() =>
@@ -118,7 +118,7 @@ it('resets the selected shelf page when the profile changes', async () => {
       <ProfileBooks userId="first" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getAllByText('All books')[0]);
+  fireEvent.click(screen.getAllByText('Все')[0]);
   fireEvent.click(within(screen.getByRole('dialog')).getByText('Next page'));
   view.rerender(
     <MemoryRouter>
@@ -155,7 +155,7 @@ it('resets to the first page when the shelf becomes empty', async () => {
       <ProfileBooks userId="user" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getAllByText('All books')[0]);
+  fireEvent.click(screen.getAllByText('Все')[0]);
   fireEvent.click(within(screen.getByRole('dialog')).getByText('Next page'));
   await waitFor(() => expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(0));
   expect(within(screen.getByRole('dialog')).queryByText('Book')).toBeNull();
@@ -177,8 +177,8 @@ it('opens a different shelf on its first page', () => {
       <ProfileBooks userId="user" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getAllByText('All books')[0]);
+  fireEvent.click(screen.getAllByText('Все')[0]);
   fireEvent.click(within(screen.getByRole('dialog')).getByText('Next page'));
-  fireEvent.click(screen.getAllByText('All books')[2]);
+  fireEvent.click(screen.getAllByText('Все')[2]);
   expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(0);
 });

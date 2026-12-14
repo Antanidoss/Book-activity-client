@@ -4,7 +4,6 @@ import { Avatar, Button, Card, Modal, Space, Tag, Typography } from 'antd';
 import { UserOutlined, DownOutlined } from '@ant-design/icons';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
-import { useLanguage } from 'app/language';
 import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { FeedActions } from './FeedActions';
@@ -63,7 +62,7 @@ function feedItemsWithAds(items: Item[], renderItem: (item: Item) => React.React
   });
 }
 
-function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
+function PostInFeed({ item }: { item: Item }) {
   const body = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState(false);
   useLayoutEffect(() => {
@@ -98,11 +97,11 @@ function PostInFeed({ item, ru }: { item: Item; ru: boolean }) {
         aria-hidden={showExcerpt || undefined}
       >
         <div ref={body} className="post-measured-body">
-          <PostText content={item.content} ru={ru} />
+          <PostText content={item.content} />
         </div>
       </div>
       {showExcerpt && <p className="post-excerpt">{item.preview}</p>}
-      {overflow && <Link to={`/post/${item.id}`}>{ru ? 'Читать далее' : 'Read more'}</Link>}
+      {overflow && <Link to={`/post/${item.id}`}>{'Читать далее'}</Link>}
     </div>
   );
 }
@@ -125,8 +124,6 @@ export function FeedCard({
   onEdited?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { language } = useLanguage();
-  const ru = language === 'ru';
   useEffect(() => {
     const element = ref.current;
     if (!element || !onSeen) return;
@@ -174,16 +171,8 @@ export function FeedCard({
           ? [{ id: item.bookId, title: item.bookTitle, imageDataBase64: undefined }]
           : [];
   const hiddenBooks = item.type === 'post' && !fullPost ? Math.max(0, books.length - 4) : 0;
-  const plural = new Intl.PluralRules(ru ? 'ru' : 'en').select(hiddenBooks);
-  const bookWord = ru
-    ? plural === 'one'
-      ? 'книга'
-      : plural === 'few'
-        ? 'книги'
-        : 'книг'
-    : plural === 'one'
-      ? 'book'
-      : 'books';
+  const plural = new Intl.PluralRules('ru').select(hiddenBooks);
+  const bookWord = plural === 'one' ? 'книга' : plural === 'few' ? 'книги' : 'книг';
 
   return (
     <div ref={ref}>
@@ -202,7 +191,7 @@ export function FeedCard({
         <br />
         <Typography.Text type="secondary">
           <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>
-            {new Date(item.createdAt).toLocaleString(ru ? 'ru-RU' : 'en-US', {
+            {new Date(item.createdAt).toLocaleString('ru-RU', {
               day: 'numeric',
               month: 'short',
               hour: '2-digit',
@@ -211,34 +200,28 @@ export function FeedCard({
           </time>{' '}
           ·{' '}
           {item.type === 'post' ? (
-            <Link to={`/post/${item.id}`}>{ru ? 'Пост' : 'Post'}</Link>
+            <Link to={`/post/${item.id}`}>{'Пост'}</Link>
           ) : item.type === 'quote' ? (
-            ru ? (
-              'Цитата'
-            ) : (
-              'Quote'
-            )
-          ) : ru ? (
-            'Отзыв'
+            'Цитата'
           ) : (
-            'Review'
+            'Отзыв'
           )}
-          {!item.following && onSeen ? (ru ? ' · Рекомендация' : ' · Suggested') : ''}
+          {!item.following && onSeen ? ' · Рекомендация' : ''}
         </Typography.Text>
         {item.type === 'post' ? (
           item.title ? (
             <article className="post-article">
               <h2>{fullPost ? item.title : <Link to={`/post/${item.id}`}>{item.title}</Link>}</h2>
               {fullPost ? (
-                <PostText content={item.content} postId={item.id} version={item.version} ru={ru} />
+                <PostText content={item.content} postId={item.id} version={item.version} />
               ) : (
-                <PostInFeed item={item} ru={ru} />
+                <PostInFeed item={item} />
               )}
             </article>
           ) : fullPost ? (
-            <PostText content={item.content} postId={item.id} version={item.version} ru={ru} />
+            <PostText content={item.content} postId={item.id} version={item.version} />
           ) : (
-            <PostInFeed item={item} ru={ru} />
+            <PostInFeed item={item} />
           )
         ) : (
           <p style={item.type === 'quote' ? quoteStyle : { whiteSpace: 'pre-wrap' }}>
@@ -251,7 +234,7 @@ export function FeedCard({
               <BookMention key={book.id} book={book}>
                 {item.type === 'review' && item.bookId === book.id && item.grade != null && (
                   <span>
-                    {ru ? 'Оценка' : 'Rating'}: {item.grade}/5
+                    {'Оценка'}: {item.grade}/5
                   </span>
                 )}
               </BookMention>
@@ -267,17 +250,17 @@ export function FeedCard({
         )}
         {item.type === 'review' && !item.bookId && item.grade != null && (
           <p>
-            {ru ? 'Оценка' : 'Rating'}: {item.grade}/5
+            {'Оценка'}: {item.grade}/5
           </p>
         )}
-        <FeedActions item={item} userId={currentUserId} ru={ru} />
+        <FeedActions item={item} userId={currentUserId} />
         {item.type === 'post' &&
           currentUserId === item.userId &&
           (fullPost && onEdited ? (
             <Composer post={item} startEditing={startEditing} onCreated={onEdited} />
           ) : (
             <Link to={'/post/' + item.id} state={{ editPost: true }}>
-              {ru ? 'Редактировать пост' : 'Edit post'}
+              {'Редактировать пост'}
             </Link>
           ))}
         {item.type === 'post' && item.userId === currentUserId && (
@@ -286,9 +269,9 @@ export function FeedCard({
             style={{ marginTop: 12 }}
             onClick={() =>
               Modal.confirm({
-                title: ru ? 'Удалить пост?' : 'Delete post?',
-                okText: ru ? 'Удалить' : 'Delete',
-                cancelText: ru ? 'Отмена' : 'Cancel',
+                title: 'Удалить пост?',
+                okText: 'Удалить',
+                cancelText: 'Отмена',
                 okButtonProps: { danger: true },
                 onOk: async () => {
                   try {
@@ -301,7 +284,7 @@ export function FeedCard({
               })
             }
           >
-            {ru ? 'Удалить' : 'Delete'}
+            {'Удалить'}
           </Button>
         )}
       </Card>
@@ -316,7 +299,6 @@ export function PostPage() {
   const [item, setItem] = useState<Item>();
   const [error, setError] = useState(false);
   const current = useAppSelector(userSelectors.curUser);
-  const { language } = useLanguage();
   useEffect(() => {
     let active = true;
     setError(false);
@@ -333,9 +315,8 @@ export function PostPage() {
       active = false;
     };
   }, [id, revision]);
-  if (error) return <Card>{language === 'ru' ? 'Пост недоступен' : 'Post unavailable'}</Card>;
-  if (!item || item.id.toLowerCase() !== id?.toLowerCase())
-    return <Card>{language === 'ru' ? 'Загрузка…' : 'Loading…'}</Card>;
+  if (error) return <Card>{'Пост недоступен'}</Card>;
+  if (!item || item.id.toLowerCase() !== id?.toLowerCase()) return <Card>{'Загрузка…'}</Card>;
 
   return (
     <FeedCard
@@ -358,7 +339,6 @@ export function ProfilePosts({ userId }: { userId: string }) {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const current = useAppSelector(userSelectors.curUser);
-  const { language } = useLanguage();
   const requestVersion = useRef(0);
   const load = useCallback(
     (cursor?: Item) => {
@@ -397,9 +377,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
         display: 'flex',
       }}
     >
-      {items.length > 0 && (
-        <Typography.Title level={4}>{language === 'ru' ? 'Посты' : 'Posts'}</Typography.Title>
-      )}
+      {items.length > 0 && <Typography.Title level={4}>{'Посты'}</Typography.Title>}
       {current?.id === userId && <Composer onCreated={() => load()} />}
       {items.slice(0, visible).map((item) => (
         <FeedCard key={item.id} item={item} currentUserId={current?.id} onDeleted={() => load()} />
@@ -414,7 +392,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
             if (visible >= items.length) load(items[items.length - 1]);
           }}
         >
-          {language === 'ru' ? 'Загрузить ещё' : 'Load more'}
+          {'Загрузить ещё'}
         </Button>
       )}
     </Space>
@@ -422,8 +400,6 @@ export function ProfilePosts({ userId }: { userId: string }) {
 }
 
 function GuestFeed() {
-  const { language } = useLanguage();
-  const ru = language === 'ru';
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -471,12 +447,10 @@ function GuestFeed() {
       size="middle"
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
-      <Typography.Title level={2}>{ru ? 'Лента' : 'Feed'}</Typography.Title>
+      <Typography.Title level={2}>{'Лента'}</Typography.Title>
       <Card>
         <Link to="/login" state={{ returnTo: '/feed' }}>
-          {ru
-            ? 'Войдите, чтобы подписываться и публиковать посты'
-            : 'Sign in to follow readers and publish posts'}
+          {'Войдите, чтобы подписываться и публиковать посты'}
         </Link>
       </Card>
       {feedItemsWithAds(items, (item) => (
@@ -484,19 +458,17 @@ function GuestFeed() {
       ))}
       {failed ? (
         <div>
-          {ru ? 'Не удалось загрузить ленту.' : 'Could not load feed.'}{' '}
+          {'Не удалось загрузить ленту.'}{' '}
           <Button loading={loading} onClick={() => void load(items[items.length - 1])}>
-            {ru ? 'Повторить' : 'Try again'}
+            {'Повторить'}
           </Button>
         </div>
       ) : finished ? (
-        <Typography.Text>
-          {ru ? 'Пока больше публикаций нет' : 'No more posts for now'}
-        </Typography.Text>
+        <Typography.Text>{'Пока больше публикаций нет'}</Typography.Text>
       ) : (
         <div ref={more}>
           <Button loading={loading} onClick={() => void load(items[items.length - 1])}>
-            {ru ? 'Показать ещё' : 'Load more'}
+            {'Показать ещё'}
           </Button>
         </div>
       )}
@@ -506,8 +478,6 @@ function GuestFeed() {
 
 export default function Feed() {
   const current = useAppSelector(userSelectors.curUser);
-  const { language } = useLanguage();
-  const ru = language === 'ru';
   const [items, setItems] = useState<Item[]>([]);
   const [seenMode, setSeenMode] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -658,7 +628,7 @@ export default function Feed() {
       size="middle"
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
-      <Typography.Title level={2}>{ru ? 'Лента' : 'Feed'}</Typography.Title>
+      <Typography.Title level={2}>{'Лента'}</Typography.Title>
       <Composer onCreated={() => void load(true)} />
       {feedItemsWithAds(items, (item) => (
         <FeedCard
@@ -670,31 +640,25 @@ export default function Feed() {
       ))}
       {failed ? (
         <div>
-          {ru ? 'Не удалось загрузить ленту.' : 'Could not load feed.'}{' '}
+          {'Не удалось загрузить ленту.'}{' '}
           <Button
             loading={loading}
             onClick={() => void load(retryRequest.current.reset, retryRequest.current.mode)}
           >
-            {ru ? 'Повторить' : 'Try again'}
+            {'Повторить'}
           </Button>
         </div>
       ) : finished ? (
         <>
-          <Typography.Text>{ru ? 'Вы всё посмотрели' : 'You are all caught up'}</Typography.Text>
+          <Typography.Text>{'Вы всё посмотрели'}</Typography.Text>
           <Button disabled={loading} onClick={() => void load(true, !seenMode)}>
-            {seenMode
-              ? ru
-                ? 'Новые публикации'
-                : 'New posts'
-              : ru
-                ? 'Посмотреть просмотренное'
-                : 'View seen posts'}
+            {seenMode ? 'Новые публикации' : 'Посмотреть просмотренное'}
           </Button>
         </>
       ) : (
         <div ref={more}>
           <Button loading={loading} onClick={() => void load()}>
-            {ru ? 'Показать ещё' : 'Load more'}
+            {'Показать ещё'}
           </Button>
         </div>
       )}

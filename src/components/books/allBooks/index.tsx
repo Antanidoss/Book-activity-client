@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Empty, Input, Select, Space, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
@@ -25,7 +25,6 @@ import styles from './index.module.css';
 const { Title } = Typography;
 
 const AllBooks: React.FC = () => {
-  useLanguage();
   const bookFilter = useAppSelector(bookSelectors.filter);
   const sort = useAppSelector(bookSelectors.sort);
   const pageSize = useAppSelector(bookSelectors.pageSize);

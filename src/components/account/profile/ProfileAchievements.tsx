@@ -1,7 +1,7 @@
 import { RightOutlined } from '@ant-design/icons';
 import { Button, Modal } from 'antd';
 import { achievementsApi, ProfileAchievementsData } from 'api/achievements';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import catalogue from '../../../data/achievements.json';
 import { useEffect, useState } from 'react';
 import { getSessionGeneration } from '../../../session';
@@ -30,7 +30,6 @@ function Collection({
   setDraft: (ids: string[]) => void;
   saving: boolean;
 }) {
-  const { language } = useLanguage();
   const [goals, setGoals] = useState(isOwner && earned.length === 0);
   const earnedIds = new Set(earned.map(({ id }) => id));
   const showGoals = !draft && isOwner && goals;
@@ -50,8 +49,8 @@ function Collection({
                   <button
                     type="button"
                     className={styles.badge}
-                    aria-label={`${translate('Remove from profile')} · ${badge.title[language]}`}
-                    title={`${translate('Remove from profile')} · ${badge.title[language]}`}
+                    aria-label={`${translate('Remove from profile')} · ${badge.title}`}
+                    title={`${translate('Remove from profile')} · ${badge.title}`}
                     disabled={saving}
                     onClick={() => setDraft(draft.filter((selected) => selected !== id))}
                   >
@@ -87,8 +86,8 @@ function Collection({
             <>
               <BadgeImage badge={badge} size={60} />
               <span className={styles.copy}>
-                <strong>{badge.title[language]}</strong>
-                <span id={`condition-${badge.id}`}>{badge.description[language]}</span>
+                <strong>{badge.title}</strong>
+                <span id={`condition-${badge.id}`}>{badge.description}</span>
               </span>
             </>
           );
@@ -99,7 +98,7 @@ function Collection({
                 <button
                   type="button"
                   className={styles.choice}
-                  aria-label={badge.title[language]}
+                  aria-label={badge.title}
                   aria-describedby={`condition-${badge.id}`}
                   aria-pressed={position >= 0}
                   disabled={saving || (position < 0 && draft.length >= featureLimit)}
@@ -132,7 +131,6 @@ export default function ProfileAchievements({
   userId: string;
   isOwner: boolean;
 }) {
-  const { language } = useLanguage();
   const [data, setData] = useState<ProfileAchievementsData>();
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -223,8 +221,8 @@ export default function ProfileAchievements({
                 key={badge.id}
                 className={styles.badge}
                 onClick={() => setView(badge)}
-                title={badge.title[language]}
-                aria-label={badge.title[language]}
+                title={badge.title}
+                aria-label={badge.title}
               >
                 <BadgeImage badge={badge} size={48} />
               </button>
@@ -244,9 +242,7 @@ export default function ProfileAchievements({
           <Modal
             open={view !== undefined}
             title={
-              detail
-                ? detail.title[language]
-                : translate(editing ? 'Choose featured badges' : 'Achievements')
+              detail ? detail.title : translate(editing ? 'Choose featured badges' : 'Achievements')
             }
             width={detail ? 400 : 560}
             onCancel={() => {
@@ -283,7 +279,7 @@ export default function ProfileAchievements({
             {detail ? (
               <div className={styles.detail}>
                 <BadgeImage badge={detail} size={144} />
-                <p>{detail.description[language]}</p>
+                <p>{detail.description}</p>
               </div>
             ) : (
               view && (

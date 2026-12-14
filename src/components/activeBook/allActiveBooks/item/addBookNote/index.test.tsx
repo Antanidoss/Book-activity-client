@@ -55,24 +55,24 @@ it('preserves note text when saving fails', async () => {
   mocks.add.mockResolvedValueOnce(false);
   render(<AddBookNote activeBookId="book" trigger="Add note" />);
   fireEvent.click(screen.getByText('Add note'));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledOnce());
   expect(mocks.reset).not.toHaveBeenCalled();
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('My note');
 });
 it('warns before publishing a quote', () => {
-  render(<AddBookNote activeBookId="book" trigger="Publish quote" publicQuote />);
-  fireEvent.click(screen.getByText('Publish quote'));
-  expect(screen.getByText('This quote will be visible to other users.')).toBeTruthy();
+  render(<AddBookNote activeBookId="book" trigger="Опубликовать цитату" publicQuote />);
+  fireEvent.click(screen.getByText('Опубликовать цитату'));
+  expect(screen.getByText('Эта цитата будет видна другим пользователям.')).toBeTruthy();
 });
 
 it('publishes without color controls without sending colors', async () => {
   mocks.add.mockResolvedValueOnce({ status: 200, data: { success: true } });
-  render(<AddBookNote activeBookId="book" trigger="Publish quote" publicQuote />);
-  fireEvent.click(screen.getByText('Publish quote'));
-  expect(screen.queryByText('Note color')).toBeNull();
-  expect(screen.queryByText('Text color')).toBeNull();
-  fireEvent.click(screen.getByText('Publish'));
+  render(<AddBookNote activeBookId="book" trigger="Опубликовать цитату" publicQuote />);
+  fireEvent.click(screen.getByText('Опубликовать цитату'));
+  expect(screen.queryByText('Цвет заметки')).toBeNull();
+  expect(screen.queryByText('Цвет текста')).toBeNull();
+  fireEvent.click(screen.getByText('Опубликовать'));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('book', 'My note', true, undefined));
 });
 
@@ -80,11 +80,16 @@ it('keeps the selected location after the selection is cleared', async () => {
   mocks.add.mockResolvedValueOnce({ status: 200, data: { success: true } });
   const location = { quoteFileVersion: 'v1', quoteLocation: 'pdf:2:0:7' };
   const view = render(
-    <AddBookNote activeBookId="book" trigger="Publish quote" publicQuote location={location} />,
+    <AddBookNote
+      activeBookId="book"
+      trigger="Опубликовать цитату"
+      publicQuote
+      location={location}
+    />,
   );
-  fireEvent.click(screen.getByText('Publish quote'));
-  view.rerender(<AddBookNote activeBookId="book" trigger="Publish quote" publicQuote />);
-  fireEvent.click(screen.getByText('Publish'));
+  fireEvent.click(screen.getByText('Опубликовать цитату'));
+  view.rerender(<AddBookNote activeBookId="book" trigger="Опубликовать цитату" publicQuote />);
+  fireEvent.click(screen.getByText('Опубликовать'));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('book', 'My note', true, location));
 });
 
@@ -105,15 +110,15 @@ it('submits once while validation and saving are pending, then permits retry', a
     .mockResolvedValueOnce({ status: 200, data: { success: true } });
   render(<AddBookNote activeBookId="book" trigger="Add note" />);
   fireEvent.click(screen.getByText('Add note'));
-  fireEvent.click(screen.getByText('Submit'));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
+  fireEvent.click(screen.getByText('Сохранить'));
   expect(mocks.validate).toHaveBeenCalledTimes(1);
   await act(async () => validate({ note: 'My note' }));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledTimes(1));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   expect(mocks.add).toHaveBeenCalledTimes(1);
   await act(async () => reject(new Error('offline')));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledTimes(2));
 });
 
@@ -124,11 +129,11 @@ it('allows another attempt after validation fails', async () => {
   mocks.add.mockResolvedValueOnce({ status: 200, data: { success: true } });
   render(<AddBookNote activeBookId="book" trigger="Add note" />);
   fireEvent.click(screen.getByText('Add note'));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() =>
-    expect((screen.getByText('Submit') as HTMLButtonElement).disabled).toBe(false),
+    expect((screen.getByText('Сохранить') as HTMLButtonElement).disabled).toBe(false),
   );
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledTimes(1));
 });
 
@@ -145,9 +150,9 @@ it.each(['success', 'error'])(
     );
     render(<AddBookNote activeBookId="book" trigger="Add note" />);
     fireEvent.click(screen.getByText('Add note'));
-    fireEvent.click(screen.getByText('Submit'));
+    fireEvent.click(screen.getByText('Сохранить'));
     await waitFor(() => expect(mocks.add).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByText('Cancel'));
+    fireEvent.click(screen.getByText('Отмена'));
     fireEvent.click(screen.getByText('Add note'));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'New draft' } });
     await act(async () =>
@@ -169,8 +174,8 @@ it('does not submit if the dialog was closed while validation was pending', asyn
   );
   render(<AddBookNote activeBookId="book" trigger="Add note" />);
   fireEvent.click(screen.getByText('Add note'));
-  fireEvent.click(screen.getByText('Submit'));
-  fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.click(screen.getByText('Сохранить'));
+  fireEvent.click(screen.getByText('Отмена'));
   await act(async () => finish({ note: 'Old draft' }));
   expect(mocks.add).not.toHaveBeenCalled();
 });
@@ -184,7 +189,7 @@ it('preserves edits made while the current submission is pending', async () => {
   );
   render(<AddBookNote activeBookId="book" trigger="Add note" />);
   fireEvent.click(screen.getByText('Add note'));
-  fireEvent.click(screen.getByText('Submit'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledOnce());
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Updated draft' } });
   mocks.currentNote.mockReturnValueOnce('Updated draft');

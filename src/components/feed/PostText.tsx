@@ -9,12 +9,11 @@ type Props = {
   postId?: string;
   version?: string;
   imageUrls?: string[];
-  ru: boolean;
 };
 
 const bodyStyle = { whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.6 } as const;
 
-export default function PostText({ content, postId, version, imageUrls, ru }: Props) {
+export default function PostText({ content, postId, version, imageUrls }: Props) {
   const renderParts = (parts: Part[]): React.ReactNode => {
     const groups: (InlinePart[] | ListPart)[] = [];
     for (const part of parts) {
@@ -61,7 +60,7 @@ export default function PostText({ content, postId, version, imageUrls, ru }: Pr
             className="post-illustration"
             loading="lazy"
             src={src}
-            alt={`${ru ? 'Иллюстрация' : 'Illustration'} ${first.imageIndex + 1}`}
+            alt={`${'Иллюстрация'} ${first.imageIndex + 1}`}
           />
         ) : (
           <React.Fragment key={index}> </React.Fragment>

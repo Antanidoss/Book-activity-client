@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { Button } from 'antd';
 import { MoonOutlined, SunOutlined } from '@ant-design/icons';
-import { useLanguage } from './language';
 
 type Mode = 'light' | 'dark';
 const storageKey = 'book-activity-theme';
@@ -63,9 +62,8 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
 }
 
 export function ThemeButton() {
-  const { language } = useLanguage();
   const { mode, toggle } = useAppearance();
-  const label = language === 'ru' ? 'Тёмная тема' : 'Dark theme';
+  const label = 'Тёмная тема';
 
   return (
     <Button

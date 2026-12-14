@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Form, Modal, Rate, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import React, { ReactNode, useRef, useState } from 'react';
@@ -16,7 +16,6 @@ type Props = {
 };
 
 const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) => {
-  useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);

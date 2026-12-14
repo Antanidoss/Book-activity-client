@@ -24,7 +24,6 @@ vi.mock('api', () => ({
   bookNoteApi: { addLike: mocks.add, removeLike: mocks.remove, deleteQuote: mocks.deleteQuote },
   isBadStatusCode: (status: number) => status >= 400,
 }));
-vi.mock('app/language', () => ({ translate: (text: string) => text, useLanguage: () => {} }));
 vi.mock('antd', () => {
   const List = Object.assign(
     ({ dataSource, renderItem }: any) => <div>{dataSource.map(renderItem)}</div>,
@@ -79,7 +78,7 @@ it('likes a quote and loads ten quotes per page', async () => {
     </MemoryRouter>,
   );
   expect(screen.getByText('Passage')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Нравится' }));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('q1'));
   await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
   fireEvent.click(screen.getByText('Next page'));
@@ -117,8 +116,8 @@ it('allows only the owner to delete a quote and reloads the list', async () => {
       <Quotes userId="u1" />
     </MemoryRouter>,
   );
-  expect(screen.getByRole('button', { name: 'Like' }).style.marginInlineEnd).toBe('8px');
-  fireEvent.click(screen.getByRole('button', { name: 'Delete quote' }));
+  expect(screen.getByRole('button', { name: 'Нравится' }).style.marginInlineEnd).toBe('8px');
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить цитату' }));
   await waitFor(() => expect(mocks.deleteQuote).toHaveBeenCalledWith('q1'));
   await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
   mocks.userId = 'other';
@@ -127,7 +126,7 @@ it('allows only the owner to delete a quote and reloads the list', async () => {
       <Quotes userId="u1" />
     </MemoryRouter>,
   );
-  expect(screen.queryByRole('button', { name: 'Delete quote' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Удалить цитату' })).toBeNull();
   mocks.userId = 'u1';
 });
 
@@ -158,7 +157,7 @@ it('keeps the list unchanged when deletion fails', async () => {
       <Quotes userId="u1" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Delete quote' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить цитату' }));
   await waitFor(() => expect(mocks.deleteQuote).toHaveBeenCalled());
   expect(mocks.refetch).not.toHaveBeenCalled();
   expect(screen.getByText('Passage')).toBeTruthy();
@@ -248,8 +247,8 @@ it('retains the selected page and offers retry after an error', async () => {
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByText('Next page'));
-  expect(screen.getByText('Could not load quotes.')).toBeTruthy();
-  fireEvent.click(screen.getByText('Try again'));
+  expect(screen.getByText('Не удалось загрузить цитаты.')).toBeTruthy();
+  fireEvent.click(screen.getByText('Повторить'));
   expect(mocks.refetch).toHaveBeenCalled();
   expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(10);
 });
@@ -280,16 +279,16 @@ it('offers the reader link only to the quote owner when a location exists', () =
       <Quotes userId="u1" />
     </MemoryRouter>,
   );
-  expect(screen.getByRole('link', { name: 'Open quote in reader' }).getAttribute('href')).toContain(
-    '/reader/active?quoteFileVersion=v1&quoteLocation=pdf%3A4%3A2%3A8',
-  );
+  expect(
+    screen.getByRole('link', { name: 'Перейти к цитате в книге' }).getAttribute('href'),
+  ).toContain('/reader/active?quoteFileVersion=v1&quoteLocation=pdf%3A4%3A2%3A8');
   mocks.userId = 'other';
   view.rerender(
     <MemoryRouter>
       <Quotes userId="u1" />
     </MemoryRouter>,
   );
-  expect(screen.queryByRole('link', { name: 'Open quote in reader' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Перейти к цитате в книге' })).toBeNull();
   mocks.userId = 'u1';
 });
 
@@ -316,7 +315,7 @@ it('loads profile quotes four at a time', () => {
   );
   expect(mocks.query.mock.lastCall?.[1].variables).toMatchObject({ skip: 0, take: 4 });
   expect(screen.getByText('Quote 3')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
   expect(fetchMore).toHaveBeenCalledWith(
     expect.objectContaining({ variables: { skip: 4, take: 4 } }),
   );

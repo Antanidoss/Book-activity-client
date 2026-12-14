@@ -32,20 +32,17 @@ describe('achievement catalog', () => {
     );
   });
 
-  it.each(['en', 'ru'] as const)(
-    'names each award and explains its condition in %s',
-    (language) => {
-      const titles = achievements.map((entry) => entry.title[language]);
-      const descriptions = achievements.map((entry) => entry.description[language]);
+  it('names each award and explains its condition in Russian', () => {
+    const titles = achievements.map((entry) => entry.title);
+    const descriptions = achievements.map((entry) => entry.description);
 
-      expect(new Set(titles).size).toBe(achievements.length);
-      expect(new Set(descriptions).size).toBe(achievements.length);
-      for (const entry of achievements) {
-        const threshold = entry.id.slice(entry.id.lastIndexOf('-') + 1);
+    expect(new Set(titles).size).toBe(achievements.length);
+    expect(new Set(descriptions).size).toBe(achievements.length);
+    for (const entry of achievements) {
+      const threshold = entry.id.slice(entry.id.lastIndexOf('-') + 1);
 
-        expect(entry.title[language].trim()).not.toBe('');
-        expect(entry.description[language].match(/\d+/)?.[0]).toBe(threshold);
-      }
-    },
-  );
+      expect(entry.title.trim()).not.toBe('');
+      expect(entry.description.match(/\d+/)?.[0]).toBe(threshold);
+    }
+  });
 });

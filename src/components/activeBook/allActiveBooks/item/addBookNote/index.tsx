@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { ReactNode, useRef, useState } from 'react';
 import { Button, Form, Modal, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
@@ -14,7 +14,6 @@ const AddBookNote: React.FC<{
   initialText?: string;
   location?: { quoteFileVersion: string; quoteLocation: string };
 }> = ({ activeBookId, trigger, publicQuote = false, initialText, location }) => {
-  useLanguage();
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [form] = Form.useForm();
   const [addNoteButtonLoading, setAddNoteButtonLoading] = useState(false);

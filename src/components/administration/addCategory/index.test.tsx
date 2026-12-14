@@ -25,12 +25,12 @@ it('creates a category and selects the returned existing or new category', async
   mocks.add.mockResolvedValue({ id: 'id', title: 'Fantasy' });
   const onAdded = vi.fn();
   render(<AddCategory onAdded={onAdded} />);
-  fireEvent.change(screen.getByLabelText('New category'), { target: { value: '  Fantasy  ' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add category' }));
+  fireEvent.change(screen.getByLabelText('Новая категория'), { target: { value: '  Fantasy  ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить категорию' }));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('Fantasy'));
   await waitFor(() => expect(onAdded).toHaveBeenCalledWith({ id: 'id', title: 'Fantasy' }));
   await waitFor(() =>
-    expect((screen.getByLabelText('New category') as HTMLInputElement).value).toBe(''),
+    expect((screen.getByLabelText('Новая категория') as HTMLInputElement).value).toBe(''),
   );
 });
 
@@ -43,14 +43,14 @@ it('preserves a new category typed while an earlier request is pending', async (
   );
   const onAdded = vi.fn();
   render(<AddCategory onAdded={onAdded} />);
-  const input = screen.getByLabelText('New category') as HTMLInputElement;
+  const input = screen.getByLabelText('Новая категория') as HTMLInputElement;
   fireEvent.change(input, { target: { value: 'First' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add category' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить категорию' }));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('First'));
   fireEvent.change(input, { target: { value: 'Second' } });
   complete({ id: 'first', title: 'First' });
   await waitFor(() => expect(onAdded).toHaveBeenCalledWith({ id: 'first', title: 'First' }));
-  expect((screen.getByLabelText('New category') as HTMLInputElement).value).toBe('Second');
+  expect((screen.getByLabelText('Новая категория') as HTMLInputElement).value).toBe('Second');
 });
 
 it('preserves the value after a failure and allows a retry', async () => {
@@ -58,17 +58,17 @@ it('preserves the value after a failure and allows a retry', async () => {
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({ id: 'id', title: 'Fantasy' });
   render(<AddCategory />);
-  const input = screen.getByLabelText('New category') as HTMLInputElement;
+  const input = screen.getByLabelText('Новая категория') as HTMLInputElement;
   fireEvent.change(input, { target: { value: 'Fantasy' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Add category' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить категорию' }));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledTimes(1));
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Add category' })).not.toHaveProperty(
+    expect(screen.getByRole('button', { name: 'Добавить категорию' })).not.toHaveProperty(
       'disabled',
       true,
     ),
   );
   expect(input.value).toBe('Fantasy');
-  fireEvent.click(screen.getByRole('button', { name: 'Add category' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить категорию' }));
   await waitFor(() => expect(mocks.add).toHaveBeenCalledTimes(2));
 });

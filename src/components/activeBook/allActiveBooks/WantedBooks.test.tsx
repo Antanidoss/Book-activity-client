@@ -92,7 +92,7 @@ it('returns to the last available page when books disappear elsewhere', async ()
   );
   fireEvent.click(screen.getByTitle('2'));
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Remaining book' })).toBeTruthy());
-  expect(screen.queryByText('Your want to read list is empty')).toBeNull();
+  expect(screen.queryByText('Список желаемого пока пуст')).toBeNull();
 });
 
 it('returns to page one and shows an empty list when all books disappear', async () => {
@@ -117,7 +117,7 @@ it('returns to page one and shows an empty list when all books disappear', async
   );
   fireEvent.click(screen.getByTitle('2'));
   await waitFor(() => expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(0));
-  expect(screen.getByText('Your want to read list is empty')).toBeTruthy();
+  expect(screen.getByText('Список желаемого пока пуст')).toBeTruthy();
 });
 
 it('jumps to the last remaining page after several pages disappear', async () => {
@@ -183,12 +183,12 @@ it('moves a wanted book to read using the existing add-book dialog', async () =>
       <WantedBooks />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Started reading' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
-  expect(await screen.findByText('Book added as read.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Начал читать' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  expect(await screen.findByText('Книга добавлена как прочитанная.')).toBeTruthy();
   expect(mocks.completed).toHaveBeenCalledWith('book');
-  fireEvent.click(screen.getByText('Close'));
+  fireEvent.click(screen.getByText('Закрыть'));
   await waitFor(() =>
     expect(save).toHaveBeenCalledWith('/user/wanted-books/book', false, {
       headers: { 'Content-Type': 'application/json' },
@@ -206,11 +206,11 @@ it('keeps the bookmark if adding the book fails or is cancelled', async () => {
       <WantedBooks />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Started reading' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
-  expect(await screen.findByText('Could not add the book. Try again.')).toBeTruthy();
-  fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.click(screen.getByRole('button', { name: 'Начал читать' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  expect(await screen.findByText('Не удалось добавить книгу. Попробуйте ещё раз.')).toBeTruthy();
+  fireEvent.click(screen.getByText('Отмена'));
   expect(save).not.toHaveBeenCalled();
 });
 
@@ -225,12 +225,12 @@ it('retries removing the bookmark when the first removal fails', async () => {
       <WantedBooks />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Started reading' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
-  await screen.findByText('Book added as read.');
-  fireEvent.click(screen.getByText('Close'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry moving book' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Начал читать' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  await screen.findByText('Книга добавлена как прочитанная.');
+  fireEvent.click(screen.getByText('Закрыть'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Повторить перенос книги' }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
   expect(mocks.completed).toHaveBeenCalledTimes(1);
 });
@@ -243,14 +243,14 @@ it('moves a wanted book to reading after uploading its file', async () => {
       <WantedBooks />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Started reading' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Начал читать' }));
   const file = new File(['book'], 'book.epub');
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
   expect(await screen.findByText('book.epub')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
-  await screen.findByText('File uploaded successfully.');
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  await screen.findByText('Файл успешно загружен.');
   expect(mocks.create).toHaveBeenCalledWith('book', file);
-  fireEvent.click(screen.getByText('Close'));
+  fireEvent.click(screen.getByText('Закрыть'));
   await waitFor(() =>
     expect(save).toHaveBeenCalledWith('/user/wanted-books/book', false, {
       headers: { 'Content-Type': 'application/json' },

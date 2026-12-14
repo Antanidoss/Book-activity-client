@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Form, Input, Checkbox, Button, Card, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -14,7 +14,6 @@ import { LOGIN_FIELD_NAMES } from './constants';
 const { Paragraph, Title } = Typography;
 
 const Login: React.FC = () => {
-  useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const params = new URLSearchParams(location.search);

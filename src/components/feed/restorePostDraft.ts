@@ -6,7 +6,7 @@ export function restorePostDraft(
   content: string,
   imageBase: string,
   version?: string,
-  removeLabel = 'Remove illustration ',
+  removeLabel = 'Убрать иллюстрацию ',
 ) {
   let parts: Part[];
   let structured = false;

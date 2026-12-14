@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Button, Empty, Input, Modal, Pagination, Spin, Typography } from 'antd';
 import { gql, useQuery } from '@apollo/client';
@@ -32,7 +32,6 @@ const NOTES = gql`
 type Note = { id: string; note: string; isQuote: boolean };
 
 const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
-  useLanguage();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const { data, loading, error, refetch } = useQuery<{
@@ -129,7 +128,6 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
 };
 
 const BookNotes: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
-  useLanguage();
   const [open, setOpen] = useState(false);
 
   return (

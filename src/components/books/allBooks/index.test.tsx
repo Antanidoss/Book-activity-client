@@ -102,14 +102,14 @@ it('keeps the page on a failed request', async () => {
   mocks.skip = 20;
   mocks.getBooks.mockRejectedValue(new Error('offline'));
   render(<AllBooks />);
-  await screen.findByText('Could not load books.');
+  await screen.findByText('Не удалось загрузить книги.');
   expect(mocks.dispatch).not.toHaveBeenCalled();
 });
 
 it('keeps the filter available when no books match', async () => {
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
   render(<AllBooks />);
-  await screen.findByText('No books match your filters');
+  await screen.findByText('Нет книг по выбранным фильтрам');
   expect(screen.getByText('Book filter')).toBeTruthy();
   expect(screen.getByLabelText('Search books by title')).toBeTruthy();
 });
@@ -125,7 +125,7 @@ it('ignores a response from an older filter', async () => {
   mocks.filter = { ...mocks.filter, bookTitle: 'new' };
   mocks.getBooks.mockResolvedValueOnce({ data: { books: { items: [], totalCount: 0 } } });
   rerender(<AllBooks />);
-  await screen.findByText('No books match your filters');
+  await screen.findByText('Нет книг по выбранным фильтрам');
   resolveOld({ data: { books: { items: [], totalCount: 42 } } });
   await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledTimes(1));
 });
@@ -134,7 +134,7 @@ it('searches both book titles and author names', async () => {
   mocks.filter = { ...mocks.filter, bookTitle: 'missing' };
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
   render(<AllBooks />);
-  await screen.findByText('No books match your filters');
+  await screen.findByText('Нет книг по выбранным фильтрам');
   expect(mocks.getBooks.mock.calls[0][0].variables.filter.and[0].or).toEqual([
     { title: { contains: 'missing' } },
     { bookAuthors: { some: { author: { firstName: { contains: 'missing' } } } } },
@@ -150,7 +150,7 @@ it('filters books by the selected author id', async () => {
   };
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
   render(<AllBooks />);
-  await screen.findByText('No books match your filters');
+  await screen.findByText('Нет книг по выбранным фильтрам');
   expect(mocks.getBooks.mock.calls[0][0].variables.filter.and).toContainEqual({
     bookAuthors: { some: { author: { id: { eq: 'author-2' } } } },
   });

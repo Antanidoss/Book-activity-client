@@ -1,12 +1,11 @@
 import { ThemeButton } from 'app/appearance';
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Card, Checkbox, Form, Input, Select, Spin, Typography } from 'antd';
+import { Button, Card, Checkbox, Form, Input, Spin, Typography } from 'antd';
 import { userApi } from 'api';
 import { ROLE_NAME } from 'common';
 import { store } from 'store/redux-store';
 import { clearCurrentUser, setCurrentUser } from 'store';
 import Administration from 'components/administration';
-import { useLanguage } from 'app/language';
 import { SESSION_CHANGED, SESSION_ENDED, SESSION_RECHECK } from '../session';
 
 type Session = 'loading' | 'signedOut' | 'admin' | 'denied' | 'error';
@@ -16,8 +15,6 @@ export default function AdminApp() {
   const [busy, setBusy] = useState(false);
   const [sessionVersion, setSessionVersion] = useState(0);
   const sessionEpoch = useRef(0);
-  const { language, setLanguage } = useLanguage();
-  const ru = language === 'ru';
 
   useEffect(() => {
     let active = true;
@@ -118,65 +115,38 @@ export default function AdminApp() {
           gap: 16,
         }}
       >
-        <Typography.Title level={1}>
-          Book Activity — {ru ? 'Администрирование' : 'Administration'}
-        </Typography.Title>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <ThemeButton />
-          <Select
-            aria-label={ru ? 'Язык' : 'Language'}
-            value={language}
-            onChange={setLanguage}
-            options={[
-              { value: 'ru', label: 'Русский' },
-              { value: 'en', label: 'English' },
-            ]}
-          />
-        </div>
+        <Typography.Title level={1}>Book Activity — Администрирование</Typography.Title>
+        <ThemeButton />
       </header>
       {session === 'loading' && <Spin />}
-      {session === 'error' && (
-        <p role="alert">
-          {ru
-            ? 'Не удалось проверить вход. Обновите страницу.'
-            : 'Could not check your session. Reload the page.'}
-        </p>
-      )}
+      {session === 'error' && <p role="alert">{'Не удалось проверить вход. Обновите страницу.'}</p>}
       {session === 'denied' && (
         <Card>
-          <p role="alert">
-            {ru ? 'Доступ только для администраторов.' : 'Administrator account required.'}
-          </p>
+          <p role="alert">{'Доступ только для администраторов.'}</p>
           <Button loading={busy} onClick={() => void logout()}>
-            {ru ? 'Выйти' : 'Sign out'}
+            {'Выйти'}
           </Button>
         </Card>
       )}
       {session === 'signedOut' && (
         <Card style={{ maxWidth: 480, margin: '0 auto' }}>
-          <Typography.Title level={2}>
-            {ru ? 'Вход для администратора' : 'Administrator sign in'}
-          </Typography.Title>
+          <Typography.Title level={2}>{'Вход для администратора'}</Typography.Title>
           <Form
             layout="vertical"
             initialValues={{ rememberMe: true }}
             onFinish={(values) => void login(values)}
           >
-            <Form.Item name="email" label="Email" rules={[{ required: true }]}>
+            <Form.Item name="email" label="Электронная почта" rules={[{ required: true }]}>
               <Input type="email" autoComplete="username" />
             </Form.Item>
-            <Form.Item
-              name="password"
-              label={ru ? 'Пароль' : 'Password'}
-              rules={[{ required: true }]}
-            >
+            <Form.Item name="password" label={'Пароль'} rules={[{ required: true }]}>
               <Input.Password autoComplete="current-password" />
             </Form.Item>
             <Form.Item name="rememberMe" valuePropName="checked">
-              <Checkbox>{ru ? 'Запомнить меня' : 'Remember me'}</Checkbox>
+              <Checkbox>{'Запомнить меня'}</Checkbox>
             </Form.Item>
             <Button htmlType="submit" type="primary" loading={busy}>
-              {ru ? 'Войти' : 'Sign in'}
+              {'Войти'}
             </Button>
           </Form>
         </Card>
@@ -184,7 +154,7 @@ export default function AdminApp() {
       {session === 'admin' && (
         <>
           <Button style={{ marginBottom: 24 }} loading={busy} onClick={() => void logout()}>
-            {ru ? 'Выйти' : 'Sign out'}
+            {'Выйти'}
           </Button>
           <Administration />
         </>

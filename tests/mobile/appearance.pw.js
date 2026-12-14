@@ -12,12 +12,12 @@ test.beforeEach(async ({ page }) => {
 test('system theme, manual override, navigation and reload', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/books');
-  const toggle = page.getByRole('button', { name: 'Dark theme' });
+  const toggle = page.getByRole('button', { name: 'Тёмная тема' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('header')).toHaveCSS('background-color', 'rgb(36, 49, 64)');
-  await page.getByRole('button', { name: 'Filter books' }).click();
+  await page.getByRole('button', { name: 'Фильтры книг' }).click();
   await expect(page.locator('.ant-drawer-content:visible')).toHaveCSS(
     'background-color',
     'rgb(41, 57, 72)',
@@ -33,7 +33,7 @@ test('system theme, manual override, navigation and reload', async ({ page }) =>
   await page.emulateMedia({ colorScheme: 'light' });
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('Email')).toHaveCSS('color', 'rgb(237, 243, 248)');
+  await expect(page.getByLabel('Электронная почта')).toHaveCSS('color', 'rgb(237, 243, 248)');
   for (const button of await page.locator('header').getByRole('button').all())
     await expect(button).toBeInViewport({ ratio: 1 });
 });
@@ -46,8 +46,8 @@ test('switch works with unavailable browser storage', async ({ page }) => {
   });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/login');
-  const toggle = page.getByRole('button', { name: 'Dark theme' });
+  const toggle = page.getByRole('button', { name: 'Тёмная тема' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('Email')).toHaveCSS('color', 'rgb(237, 243, 248)');
+  await expect(page.getByLabel('Электронная почта')).toHaveCSS('color', 'rgb(237, 243, 248)');
 });

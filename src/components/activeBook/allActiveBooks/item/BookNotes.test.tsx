@@ -10,7 +10,7 @@ vi.mock('components/common/DeleteQuote', () => ({
 }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useQuery: mocks.query }));
 vi.mock('antd', () => {
-  const Search = ({ onSearch }: any) => <button onClick={() => onSearch('quote')}>Search</button>;
+  const Search = ({ onSearch }: any) => <button onClick={() => onSearch('quote')}>Поиск</button>;
 
   return {
     Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>,
@@ -36,21 +36,21 @@ it('searches notes belonging to the selected active book', () => {
     loading: false,
   });
   render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('View public posts'));
-  fireEvent.click(screen.getByText('Search'));
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
+  fireEvent.click(screen.getByText('Поиск'));
   expect(mocks.query.mock.lastCall?.[1].variables).toEqual({
     skip: 0,
     take: 20,
     activeBookId: 'book-id',
     filter: { activeBookId: { eq: 'book-id' }, note: { contains: 'quote' } },
   });
-  expect(screen.getByText('No public posts match your search')).toBeTruthy();
+  expect(screen.getByText('Публикации не найдены')).toBeTruthy();
 });
 
 it('links a quote with a saved location to the reader', () => {
   mocks.query.mockReturnValue({
     data: {
-      bookNotes: { items: [{ id: 'q1', note: 'Quote', isQuote: true }], totalCount: 1 },
+      bookNotes: { items: [{ id: 'q1', note: 'Цитата', isQuote: true }], totalCount: 1 },
       quoteLocations: [{ id: 'q1', quoteFileVersion: 'v1', quoteLocation: 'pdf:2:1:4' }],
     },
     loading: false,
@@ -60,10 +60,10 @@ it('links a quote with a saved location to the reader', () => {
       <BookNotes activeBookId="book-id" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByText('View public posts'));
-  expect(screen.getByRole('link', { name: 'Open quote in reader' }).getAttribute('href')).toContain(
-    '/reader/book-id?quoteFileVersion=v1&quoteLocation=pdf%3A2%3A1%3A4',
-  );
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
+  expect(
+    screen.getByRole('link', { name: 'Перейти к цитате в книге' }).getAttribute('href'),
+  ).toContain('/reader/book-id?quoteFileVersion=v1&quoteLocation=pdf%3A2%3A1%3A4');
 });
 
 it('uses the same neutral style for previously colored quotes', () => {
@@ -80,7 +80,7 @@ it('uses the same neutral style for previously colored quotes', () => {
     loading: false,
   });
   render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
   const first = screen.getByText('First quote');
   const second = screen.getByText('Second quote');
   expect(first.style.backgroundColor).toBe(second.style.backgroundColor);
@@ -93,8 +93,8 @@ it('offers deletion only for published quotes in the active book', () => {
     data: {
       bookNotes: {
         items: [
-          { id: 'q1', note: 'Quote', isQuote: true },
-          { id: 'n1', note: 'Note', isQuote: false },
+          { id: 'q1', note: 'Цитата', isQuote: true },
+          { id: 'n1', note: 'Заметка', isQuote: false },
         ],
         totalCount: 2,
       },
@@ -102,7 +102,7 @@ it('offers deletion only for published quotes in the active book', () => {
     loading: false,
   });
   render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
   expect(screen.getByText('Delete q1')).toBeTruthy();
   expect(screen.queryByText('Delete n1')).toBeNull();
 });
@@ -124,7 +124,7 @@ it('returns to the last page if posts disappear in another session', async () =>
     };
   });
   render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
   fireEvent.click(screen.getByText('Next page'));
   await waitFor(() => expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0));
   expect(screen.getByText('Remaining quote')).toBeTruthy();
@@ -139,26 +139,26 @@ it('returns to page one when the list becomes empty', async () => {
       data: {
         bookNotes: {
           totalCount: deleted ? 0 : 21,
-          items: deleted ? [] : [{ id: 'q', note: 'Quote', isQuote: false }],
+          items: deleted ? [] : [{ id: 'q', note: 'Цитата', isQuote: false }],
         },
       },
       loading: false,
     };
   });
   render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
   fireEvent.click(screen.getByText('Next page'));
   await waitFor(() => expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0));
-  expect(screen.getByText('No public posts yet')).toBeTruthy();
+  expect(screen.getByText('Пока нет публикаций')).toBeTruthy();
 });
 
 it('starts on page one when the selected book changes', () => {
   mocks.query.mockReturnValue({
-    data: { bookNotes: { totalCount: 21, items: [{ id: 'q', note: 'Quote', isQuote: false }] } },
+    data: { bookNotes: { totalCount: 21, items: [{ id: 'q', note: 'Цитата', isQuote: false }] } },
     loading: false,
   });
   const { rerender } = render(<BookNotes activeBookId="first" />);
-  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
   fireEvent.click(screen.getByText('Next page'));
   expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(20);
   rerender(<BookNotes activeBookId="second" />);
@@ -173,16 +173,16 @@ it('keeps the page and offers retry when loading fails', () => {
       ? { error: new Error('offline'), loading: false, refetch }
       : {
           data: {
-            bookNotes: { totalCount: 21, items: [{ id: 'q', note: 'Quote', isQuote: false }] },
+            bookNotes: { totalCount: 21, items: [{ id: 'q', note: 'Цитата', isQuote: false }] },
           },
           loading: false,
           refetch,
         },
   );
   render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('View public posts'));
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
   fireEvent.click(screen.getByText('Next page'));
-  fireEvent.click(screen.getByText('Try again'));
+  fireEvent.click(screen.getByText('Повторить'));
   expect(refetch).toHaveBeenCalledOnce();
   expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(20);
 });

@@ -43,7 +43,7 @@ it('ends the session when a private query reports unauthenticated', async () => 
     vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          errors: [{ message: 'Sign in', extensions: { code: 'UNAUTHENTICATED' } }],
+          errors: [{ message: 'Войти', extensions: { code: 'UNAUTHENTICATED' } }],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
@@ -115,7 +115,7 @@ it('ignores an old unauthenticated response after session change', async () => {
   notifyOtherTabs();
   finish(
     new Response(
-      JSON.stringify({ errors: [{ message: 'Sign in', extensions: { code: 'UNAUTHENTICATED' } }] }),
+      JSON.stringify({ errors: [{ message: 'Войти', extensions: { code: 'UNAUTHENTICATED' } }] }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     ),
   );

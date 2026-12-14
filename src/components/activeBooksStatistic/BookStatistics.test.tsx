@@ -53,12 +53,12 @@ it('shows completion, note counts, quotes, review and daily progress', async () 
     />,
   );
   expect(screen.getByText(/100.0%/)).toBeTruthy();
-  await waitFor(() => expect(screen.getByText(/Notes:.*5/)).toBeTruthy());
-  fireEvent.click(screen.getByText('View quotes'));
+  await waitFor(() => expect(screen.getByText(/Заметок:.*5/)).toBeTruthy());
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
   expect(screen.getByText('Quote list')).toBeTruthy();
-  fireEvent.click(screen.getByText('View review'));
+  fireEvent.click(screen.getByText('Посмотреть отзыв'));
   expect(screen.getByText(/Great book/)).toBeTruthy();
-  fireEvent.click(screen.getByText('Show chart data'));
+  fireEvent.click(screen.getByText('Показать данные графика'));
   expect(screen.getByText('01-01-2026')).toBeTruthy();
 });
 
@@ -72,10 +72,10 @@ it('hides quote and review links when neither exists', () => {
       isOwner
     />,
   );
-  expect(screen.getByText(/Quotes:.*0/)).toBeTruthy();
-  expect(screen.getByText(/Review:.*Not written/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'View quotes' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'View review' })).toBeNull();
+  expect(screen.getByText(/Цитат:.*0/)).toBeTruthy();
+  expect(screen.getByText(/Отзыв:.*Не оставлен/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Посмотреть цитаты' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Посмотреть отзыв' })).toBeNull();
 });
 
 it('closes the quote list when the last quote disappears', () => {
@@ -85,14 +85,14 @@ it('closes the quote list when the last quote disappears', () => {
     isOwner: true,
   };
   const { rerender } = render(<BookStatistics {...props} />);
-  fireEvent.click(screen.getByText('View quotes'));
+  fireEvent.click(screen.getByText('Посмотреть цитаты'));
   queryData.quoteCount = 0;
   rerender(<BookStatistics {...props} />);
   expect(screen.queryByText('Quote list')).toBeNull();
   expect(screen.queryByRole('button', { name: /quotes/ })).toBeNull();
   queryData.quoteCount = 1;
   rerender(<BookStatistics {...props} />);
-  expect(screen.getByRole('button', { name: 'View quotes' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Посмотреть цитаты' })).toBeTruthy();
   expect(screen.queryByText('Quote list')).toBeNull();
 });
 
@@ -105,14 +105,14 @@ it('does not load or show private notes for another reader', () => {
       isOwner={false}
     />,
   );
-  expect(screen.queryByText(/Notes:/)).toBeNull();
+  expect(screen.queryByText(/Заметок:/)).toBeNull();
   expect(readerApi.notes).not.toHaveBeenCalled();
 });
 it('handles an older statistics response without book detail fields', () => {
   vi.mocked(readerApi.notes).mockClear();
   render(<BookStatistics book={{ bookId: 'book' }} userId="user" isOwner />);
   expect(
-    screen.getByText('Book details are unavailable. Update and restart the server.'),
+    screen.getByText('Статистика книги недоступна. Обновите и перезапустите сервер.'),
   ).toBeTruthy();
   expect(readerApi.notes).not.toHaveBeenCalled();
 });

@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Button, Col, Form, Input, Row, Space, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import React from 'react';
@@ -22,7 +22,6 @@ const { Paragraph, Title } = Typography;
 const newCategoryPrefix = 'new-category:';
 
 const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ book, onSaved }) => {
-  useLanguage();
   const saving = React.useRef(false);
   const [loading, setLoading] = React.useState(false);
   const [form] = Form.useForm();

@@ -1,7 +1,7 @@
 import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
 import { Button, Checkbox, Select, Slider, Spin } from 'antd';
 import { useAppearance } from 'app/appearance';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import ePub, { type Book, type Rendition, type Location, type NavItem } from 'epubjs';
 import type Section from 'epubjs/types/section';
@@ -56,7 +56,6 @@ export default function EpubJsViewer({
   targetPosition: { position: string } | null;
   onLocation: (position: string, fraction: number) => void;
 }) {
-  useLanguage();
   const { mode } = useAppearance();
   const chapterTheme = mode === 'dark' ? 'book-night' : 'default';
   const chapterThemeRef = useRef(chapterTheme);

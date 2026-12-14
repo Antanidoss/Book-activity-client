@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ update: vi.fn(), categories: vi.fn(), dispatch: vi.fn() }));
-vi.mock('app/language', () => ({ translate: (value: string) => value, useLanguage: () => {} }));
 vi.mock('api', () => ({
   userApi: { updateUser: mocks.update, updateFavoriteCategories: mocks.categories },
   isBadStatusCode: (status: number) => status >= 400,
@@ -61,12 +60,12 @@ it('saves all fields and closes the editor', async () => {
   mocks.update.mockResolvedValue({ status: 200 });
   mocks.categories.mockResolvedValue({ status: 200 });
   const { onEditProfile, onEditCategories, onClose } = setup();
-  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Jo_reader' } });
-  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Jo' } });
-  fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Smith' } });
-  fireEvent.change(screen.getByLabelText('About me'), { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText('Псевдоним'), { target: { value: 'Jo_reader' } });
+  fireEvent.change(screen.getByLabelText('Имя'), { target: { value: 'Jo' } });
+  fireEvent.change(screen.getByLabelText('Фамилия'), { target: { value: 'Smith' } });
+  fireEvent.change(screen.getByLabelText('О себе'), { target: { value: '' } });
   fireEvent.click(screen.getByText('Choose category'));
-  fireEvent.click(screen.getByText('Save'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(mocks.update).toHaveBeenCalledWith('Jo_reader', '', undefined, 'Jo', 'Smith');
   expect(mocks.categories).toHaveBeenCalledWith(['2']);
@@ -86,27 +85,29 @@ it('offers sign out in profile settings', () => {
       onSignOut={onSignOut}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Sign out on all devices' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Выйти на всех устройствах' }));
   expect(onSignOut).toHaveBeenCalledOnce();
 });
 it('keeps edits open if categories fail after profile save', async () => {
   mocks.update.mockResolvedValue({ status: 200 });
   mocks.categories.mockRejectedValue(new Error('offline'));
   const { onEditProfile, onEditCategories, onClose } = setup();
-  fireEvent.click(screen.getByText('Save'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(mocks.categories).toHaveBeenCalled());
   expect(onEditProfile).toHaveBeenCalledWith('Jane', 'Bio', '', '');
   expect(onEditCategories).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
-  expect(screen.getByLabelText('Name')).toBeTruthy();
+  expect(screen.getByLabelText('Имя')).toBeTruthy();
 });
 it('validates the nickname and allows cancelling without saving', async () => {
   const { onClose } = setup();
-  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: ' ' } });
-  fireEvent.click(screen.getByText('Save'));
-  await screen.findByText('Use 3 to 40 Latin letters, numbers or underscores for your nickname.');
+  fireEvent.change(screen.getByLabelText('Псевдоним'), { target: { value: ' ' } });
+  fireEvent.click(screen.getByText('Сохранить'));
+  await screen.findByText(
+    'Псевдоним должен содержать от 3 до 40 латинских букв, цифр или знаков подчёркивания.',
+  );
   expect(mocks.update).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.click(screen.getByText('Отмена'));
   expect(onClose).toHaveBeenCalled();
 });
 
@@ -119,11 +120,11 @@ it('prevents editing while saving', async () => {
   );
   mocks.categories.mockResolvedValue({ status: 200 });
   setup();
-  fireEvent.click(screen.getByText('Save'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() =>
-    expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(true),
+    expect((screen.getByLabelText('Имя') as HTMLInputElement).disabled).toBe(true),
   );
-  expect((screen.getByLabelText('About me') as HTMLTextAreaElement).disabled).toBe(true);
+  expect((screen.getByLabelText('О себе') as HTMLTextAreaElement).disabled).toBe(true);
   finish({ status: 200 });
   await waitFor(() => expect(mocks.categories).toHaveBeenCalled());
 });
@@ -136,12 +137,12 @@ it('ignores a profile response after the session changes and does not save categ
     }),
   );
   const { onEditProfile, onClose } = setup();
-  fireEvent.click(screen.getByText('Save'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(finish).toBeDefined());
   advanceSessionGeneration();
   finish({ status: 200 });
   await waitFor(() =>
-    expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(false),
+    expect((screen.getByLabelText('Имя') as HTMLInputElement).disabled).toBe(false),
   );
   expect(mocks.dispatch).not.toHaveBeenCalled();
   expect(mocks.categories).not.toHaveBeenCalled();
@@ -158,12 +159,12 @@ it('ignores the categories response after the session changes', async () => {
     }),
   );
   const { onEditCategories, onClose } = setup();
-  fireEvent.click(screen.getByText('Save'));
+  fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(finish).toBeDefined());
   advanceSessionGeneration();
   finish({ status: 200 });
   await waitFor(() =>
-    expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(false),
+    expect((screen.getByLabelText('Имя') as HTMLInputElement).disabled).toBe(false),
   );
   expect(onEditCategories).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();

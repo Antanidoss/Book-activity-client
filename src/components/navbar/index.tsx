@@ -14,15 +14,12 @@ import {
 import { userSelectors, useAppSelector } from 'store';
 import { ROUT_PAGE_NAME } from 'common';
 import styles from './index.module.css';
-import { useLanguage } from 'app/language';
 
 type Props = {
   onNavigate?: () => void;
 };
 
 const Navbar: React.FC<Props> = ({ onNavigate }) => {
-  const { language } = useLanguage();
-  const ru = language === 'ru';
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -58,41 +55,36 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   };
 
   const items: MenuProps['items'] = [
-    getItem(
-      ru ? 'Лента' : 'Feed',
-      ROUT_PAGE_NAME.FEED,
-      React.createElement(HomeOutlined),
-      onClickMenuItem,
-    ),
+    getItem('Лента', ROUT_PAGE_NAME.FEED, React.createElement(HomeOutlined), onClickMenuItem),
     !currentUser
       ? getItem(
-          ru ? 'Войти' : 'Login',
+          'Войти',
           ROUT_PAGE_NAME.USER_LOGIN,
           React.createElement(LoginOutlined),
           onClickMenuItem,
         )
       : null,
     getItem(
-      ru ? 'Библиотека' : 'Library',
+      'Библиотека',
       ROUT_PAGE_NAME.ALL_BOOKS,
       React.createElement(ReadOutlined),
       onClickMenuItem,
     ),
     getItem(
-      ru ? 'Мои книги' : 'Active Books',
+      'Мои книги',
       ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
       React.createElement(BookOutlined),
       onClickMenuItem,
     ),
     getItem(
-      ru ? 'Читатели' : 'Readers',
+      'Читатели',
       ROUT_PAGE_NAME.ALL_USERS,
       React.createElement(TeamOutlined),
       onClickMenuItem,
     ),
     currentUser
       ? getItem(
-          ru ? 'Настройки' : 'Settings',
+          'Настройки',
           ROUT_PAGE_NAME.USER_SETTINGS,
           React.createElement(SettingOutlined),
           onClickMenuItem,
@@ -118,16 +110,10 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
 
       <div className={styles.profileText}>
         <p className={styles.profileName} title={currentUser?.userName}>
-          {currentUser?.userName ?? (ru ? 'Гость' : 'Guest Reader')}
+          {currentUser?.userName ?? 'Гость'}
         </p>
         <p className={styles.profileMeta}>
-          {currentUser
-            ? ru
-              ? 'Ваши книги, заметки и статистика'
-              : 'Personal shelves, notes, and stats'
-            : ru
-              ? 'Войдите, чтобы сохранить прогресс'
-              : 'Sign in to save progress'}
+          {currentUser ? 'Ваши книги, заметки и статистика' : 'Войдите, чтобы сохранить прогресс'}
         </p>
       </div>
     </>
@@ -139,7 +125,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         <Link
           to={ROUT_PAGE_NAME.USER_PROFILE}
           className={`${styles.profileCard} ${styles.profileLink}`}
-          aria-label={`${ru ? 'Открыть профиль' : 'Open profile'}: ${currentUser.userName}`}
+          aria-label={`${'Открыть профиль'}: ${currentUser.userName}`}
           aria-current={
             location.pathname === ROUT_PAGE_NAME.USER_PROFILE &&
             (!new URLSearchParams(location.search).get('userId') ||

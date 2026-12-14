@@ -96,7 +96,7 @@ test('shows and navigates the position across the whole EPUB in scroll mode', as
       onLocation={onLocation}
     />,
   );
-  const progress = await screen.findByLabelText('Book position');
+  const progress = await screen.findByLabelText('Позиция в книге');
   await waitFor(() => expect(progress.getAttribute('aria-disabled')).toBe('false'));
   const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
   act(() => relocated({ start: { cfi: 'epubcfi(/6/4!/4/2)' } }));
@@ -155,8 +155,8 @@ test('converts a saved old paragraph to CFI and preserves settings', async () =>
     />,
   );
   await waitFor(() => expect(mocks.display).toHaveBeenCalledWith('epubcfi(/6/2!/4/2)'));
-  fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }));
-  fireEvent.click(screen.getByLabelText('Scroll through chapters'));
+  fireEvent.click(screen.getByRole('button', { name: 'Настройки чтения' }));
+  fireEvent.click(screen.getByLabelText('Прокрутка глав'));
   expect(mocks.flow).toHaveBeenCalledWith('scrolled-continuous');
 });
 test('does not overwrite a saved position when its old anchor cannot be found', async () => {
@@ -174,11 +174,11 @@ test('does not overwrite a saved position when its old anchor cannot be found', 
       onLocation={onLocation}
     />,
   );
-  await screen.findByText(/Could not restore this position/);
+  await screen.findByText(/Не удалось восстановить позицию/);
   const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
   act(() => relocated({ start: { cfi: 'epubcfi(/6/2!/4/2)' } }));
   expect(onLocation).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Next'));
+  fireEvent.click(screen.getByText('Вперёд'));
   act(() => relocated({ start: { cfi: 'epubcfi(/6/2!/4/2)' } }));
   expect(onLocation).toHaveBeenCalled();
 });
@@ -205,8 +205,8 @@ test('control wheel adjusts EPUB text size and prevents browser zoom', async () 
   });
   act(() => window.dispatchEvent(event));
   expect(event.defaultPrevented).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }));
-  expect(screen.getByLabelText('Text size').getAttribute('aria-valuenow')).toBe('19');
+  fireEvent.click(screen.getByRole('button', { name: 'Настройки чтения' }));
+  expect(screen.getByLabelText('Размер текста').getAttribute('aria-valuenow')).toBe('19');
 });
 
 test('control wheel inside an EPUB chapter changes its text size', async () => {
@@ -228,8 +228,8 @@ test('control wheel inside an EPUB chapter changes its text size', async () => {
   const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -1, cancelable: true });
   act(() => chapter.dispatchEvent(event));
   expect(event.defaultPrevented).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Reader settings' }));
-  expect(screen.getByLabelText('Text size').getAttribute('aria-valuenow')).toBe('19');
+  fireEvent.click(screen.getByRole('button', { name: 'Настройки чтения' }));
+  expect(screen.getByLabelText('Размер текста').getAttribute('aria-valuenow')).toBe('19');
 });
 
 test('dismisses selection when pressing inside an EPUB chapter', async () => {

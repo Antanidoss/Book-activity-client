@@ -14,7 +14,7 @@ it('explains when the selected year has no activity', () => {
       }}
     />,
   );
-  expect(screen.getByText('No reading activity in the selected year yet')).toBeTruthy();
+  expect(screen.getByText('За выбранный год активности чтения пока нет')).toBeTruthy();
   unmount();
 });
 
@@ -28,7 +28,7 @@ it('shows the selected calendar year including its last day', async () => {
       }}
     />,
   );
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Year' }));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Год' }));
   fireEvent.click(await screen.findByTitle(String(year)));
   expect(container.querySelector(`[data-date="31-12-${year}"]`)).toBeTruthy();
   const rows = Array.from(container.querySelectorAll('#calendarStatistics-table tbody tr'));
@@ -38,7 +38,7 @@ it('shows the selected calendar year including its last day', async () => {
     (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000,
   );
   expect(container.querySelector('.calendarReading-empty button')).toBeNull();
-  expect(screen.getByText(/4.0 percentage points in the selected year/)).toBeTruthy();
+  expect(screen.getByText(/4.0 процентных пунктов за выбранный год/)).toBeTruthy();
 });
 
 it('labels weekdays and shows progressively stronger colors with a legend', () => {
@@ -56,7 +56,7 @@ it('labels weekdays and shows progressively stronger colors with a legend', () =
   );
   expect(
     Array.from(container.querySelectorAll('tbody th')).map((header) => header.textContent),
-  ).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  ).toEqual(['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']);
   const colors = values.map(
     (_, index) =>
       (container.querySelector(`[data-date="0${index + 1}-01-${year}"]`) as HTMLElement).style

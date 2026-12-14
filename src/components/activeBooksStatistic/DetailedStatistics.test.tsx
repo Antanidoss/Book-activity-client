@@ -46,12 +46,14 @@ describe('detailed statistics', () => {
         }}
       />,
     );
-    const toggle = screen.getByRole('button', { name: /Detailed statistics/i });
+    const toggle = screen.getByRole('button', { name: /Подробная статистика/i });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    const select = screen.getByRole('combobox', { name: 'Select a book to view its statistics' });
-    expect(screen.getByText(/Progress is measured in percentage points/)).toBeTruthy();
+    const select = screen.getByRole('combobox', {
+      name: 'Выберите книгу, чтобы посмотреть её статистику',
+    });
+    expect(screen.getByText(/Прогресс измеряется в процентных пунктах/)).toBeTruthy();
     fireEvent.mouseDown(select);
     fireEvent.change(select, { target: { value: 'oo' } });
     expect(screen.queryByTitle('Different')).toBeNull();

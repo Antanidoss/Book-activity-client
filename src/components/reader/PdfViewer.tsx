@@ -1,6 +1,6 @@
 import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
 import { Button, Checkbox, Input, Spin } from 'antd';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -47,8 +47,6 @@ function OutlineItems({
   items: OutlineItem[];
   onNavigate: (destination: string | unknown[]) => void;
 }) {
-  useLanguage();
-
   return (
     <ul>
       {items.map((item, index) => (
@@ -108,7 +106,6 @@ function PdfPage({
   onVisible: (page: number) => void;
   quote?: { page: number; start: number; endPage: number; end: number } | null;
 }) {
-  useLanguage();
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const textContainer = useRef<HTMLDivElement>(null);
@@ -283,7 +280,6 @@ export default function PdfViewer({
   quoteLocation?: string | null;
   onPage: (page: number, total: number) => void;
 }) {
-  useLanguage();
   const match = /^pdf:(\d+):(\d+):(\d+)(?::(\d+))?$/.exec(quoteLocation ?? '');
   const quote = match
     ? {

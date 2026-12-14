@@ -46,16 +46,18 @@ test('a reader can retry a failed review without losing the draft', async ({ pag
     return route.fulfill({ status: 200, json: { success: true } });
   });
   await page.goto('/book?bookId=book');
-  await page.getByRole('button', { name: 'Add review' }).last().click();
+  await page.getByRole('button', { name: 'Добавить отзыв' }).last().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByPlaceholder('Description').fill('A thoughtful review');
+  await dialog.getByPlaceholder('Описание').fill('A thoughtful review');
   await dialog.locator('.ant-rate-star').nth(3).click();
-  await dialog.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByText("Couldn't add a review, try again")).toBeVisible();
-  await expect(dialog.getByPlaceholder('Description')).toHaveValue('A thoughtful review');
-  await expect(dialog.getByRole('button', { name: 'Submit' })).not.toHaveClass(/ant-btn-loading/);
-  await dialog.getByRole('button', { name: 'Submit' }).click();
+  await dialog.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(page.getByText('Не удалось добавить отзыв. Попробуйте ещё раз.')).toBeVisible();
+  await expect(dialog.getByPlaceholder('Описание')).toHaveValue('A thoughtful review');
+  await expect(dialog.getByRole('button', { name: 'Сохранить' })).not.toHaveClass(
+    /ant-btn-loading/,
+  );
+  await dialog.getByRole('button', { name: 'Сохранить' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: 'View review' }).last()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Посмотреть отзыв' }).last()).toBeVisible();
   expect(requests).toBe(2);
 });

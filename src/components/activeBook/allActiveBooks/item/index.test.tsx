@@ -38,7 +38,7 @@ test('shows percentage without page controls for an EPUB with no page count', ()
   );
   expect(screen.getAllByText('35%')).toHaveLength(1);
   expect(screen.queryByText('35% read')).toBeNull();
-  expect(screen.queryByText('Update progress')).toBeNull();
+  expect(screen.queryByText('Обновить прогресс')).toBeNull();
   expect(screen.queryByText(/pages read/)).toBeNull();
 });
 
@@ -64,9 +64,9 @@ const show = () =>
 test('offers private notes from the book actions even without a file', async () => {
   mocks.notes.mockResolvedValue([{ id: 'note', text: 'My private note' }]);
   show();
-  await screen.findByRole('button', { name: 'Add book file' });
-  fireEvent.click(screen.getByRole('button', { name: 'More book actions' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'View private notes' }));
+  await screen.findByRole('button', { name: 'Добавить файл книги' });
+  fireEvent.click(screen.getByRole('button', { name: 'Другие действия с книгой' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Посмотреть личные заметки' }));
   expect(await screen.findByText('My private note')).toBeTruthy();
   expect(mocks.notes).toHaveBeenCalledWith('id');
 });
@@ -74,16 +74,16 @@ test('offers private notes from the book actions even without a file', async () 
 test('shows a retry when private notes cannot be loaded', async () => {
   mocks.notes.mockRejectedValueOnce(new Error('failed')).mockResolvedValueOnce([]);
   show();
-  fireEvent.click(screen.getByRole('button', { name: 'More book actions' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'View private notes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Другие действия с книгой' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Посмотреть личные заметки' }));
   expect(await screen.findByRole('alert')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText('No private notes yet')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+  expect(await screen.findByText('Личных заметок пока нет')).toBeTruthy();
 });
 
 test('keeps the same spacing before public posts with and without a file', async () => {
   const { unmount } = show();
-  const fileButton = await screen.findByRole('button', { name: 'Add book file' });
+  const fileButton = await screen.findByRole('button', { name: 'Добавить файл книги' });
   const postsButton = screen.getByRole('button', { name: 'View public posts' });
   const fileItem = fileButton.closest('.ant-space-item')!;
   const postsItem = postsButton.closest('.ant-space-item')!;
@@ -93,7 +93,7 @@ test('keeps the same spacing before public posts with and without a file', async
   unmount();
   mocks.state.mockResolvedValue({ version: 'v1' });
   show();
-  const readerItem = (await screen.findByRole('button', { name: 'Read' })).closest(
+  const readerItem = (await screen.findByRole('button', { name: 'Читать' })).closest(
     '.ant-space-item',
   )!;
   const readerPostsItem = screen
@@ -107,32 +107,32 @@ test('keeps the same spacing before public posts with and without a file', async
 
 test('uploads a file from the active book and then opens the reader', async () => {
   show();
-  await screen.findByRole('button', { name: 'Add book file' });
-  expect(screen.queryByText('Read')).toBeNull();
+  await screen.findByRole('button', { name: 'Добавить файл книги' });
+  expect(screen.queryByText('Читать')).toBeNull();
   const file = new File(['pdf'], 'book.pdf', { type: 'application/pdf' });
-  fireEvent.change(screen.getByLabelText('Add book file', { selector: 'input' }), {
+  fireEvent.change(screen.getByLabelText('Добавить файл книги', { selector: 'input' }), {
     target: { files: [file] },
   });
   await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith('id', file));
-  expect((await screen.findByText('Read')).closest('a')?.getAttribute('href')).toBe('/reader/id');
+  expect((await screen.findByText('Читать')).closest('a')?.getAttribute('href')).toBe('/reader/id');
 });
 
 test('rejects invalid files and reports upload failures', async () => {
   mocks.upload.mockRejectedValueOnce(new Error('failed'));
   show();
-  await screen.findByRole('button', { name: 'Add book file' });
-  const input = screen.getByLabelText('Add book file', { selector: 'input' });
+  await screen.findByRole('button', { name: 'Добавить файл книги' });
+  const input = screen.getByLabelText('Добавить файл книги', { selector: 'input' });
   fireEvent.change(input, { target: { files: [new File(['x'], 'book.txt')] } });
-  expect(screen.getByRole('alert').textContent).toContain('Choose a PDF or EPUB');
+  expect(screen.getByRole('alert').textContent).toContain('Выберите файл PDF или EPUB');
   expect(mocks.upload).not.toHaveBeenCalled();
   fireEvent.change(input, { target: { files: [new File(['x'], 'book.epub')] } });
-  expect((await screen.findByRole('alert')).textContent).toContain('Upload failed');
-  expect(screen.getByText('Add book file')).toBeTruthy();
+  expect((await screen.findByRole('alert')).textContent).toContain('Не удалось загрузить файл');
+  expect(screen.getByText('Добавить файл книги')).toBeTruthy();
 });
 
 test('opens the reader when a file is already attached', async () => {
   mocks.state.mockResolvedValue({ version: 'v1' });
   show();
-  expect(await screen.findByText('Read')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Add book file' })).toBeNull();
+  expect(await screen.findByText('Читать')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Добавить файл книги' })).toBeNull();
 });

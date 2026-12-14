@@ -36,7 +36,7 @@ function open() {
       <AddActiveBook bookId="book-id" onAddActiveBookSuccess={done} />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByText('Add to my books'));
+  fireEvent.click(screen.getByText('Добавить в мои книги'));
 
   return done;
 }
@@ -50,10 +50,10 @@ test.each(['book.pdf', 'book.epub'])(
     expect(await screen.findByText(name)).toBeTruthy();
     expect(screen.queryByLabelText('Pages read')).toBeNull();
     expect(screen.queryByLabelText('Total pages')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
-    expect(await screen.findByText('File uploaded successfully.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+    expect(await screen.findByText('Файл успешно загружен.')).toBeTruthy();
     expect(mocks.create).toHaveBeenCalledWith('book-id', file);
-    expect(screen.getByRole('link', { name: 'Open book' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Открыть книгу' }).getAttribute('href')).toBe(
       '/reader/active-id',
     );
     expect(done).not.toHaveBeenCalled();
@@ -68,20 +68,23 @@ test('shows a failed upload and allows retry', async () => {
   const file = new File(['pdf'], 'book.pdf');
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
   expect(await screen.findByText('book.pdf')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
-  expect(await screen.findByText('File upload failed. Try again.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  expect(await screen.findByText('Не удалось загрузить файл. Попробуйте ещё раз.')).toBeTruthy();
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: /Retry upload/ })).toHaveProperty('disabled', false),
+    expect(screen.getByRole('button', { name: /Повторить загрузку/ })).toHaveProperty(
+      'disabled',
+      false,
+    ),
   );
-  fireEvent.click(screen.getByRole('button', { name: /Retry upload/ }));
-  expect(await screen.findByText('File uploaded successfully.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Повторить загрузку/ }));
+  expect(await screen.findByText('Файл успешно загружен.')).toBeTruthy();
   expect(mocks.create).toHaveBeenCalledTimes(2);
 });
 
 test('requires a supported file before adding the book', async () => {
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
-  expect(await screen.findByText('Choose a PDF or EPUB file up to 50 MB.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  expect(await screen.findByText('Выберите файл PDF или EPUB размером до 50 МБ.')).toBeTruthy();
   expect(mocks.create).not.toHaveBeenCalled();
 });
 
@@ -99,15 +102,15 @@ test('shows the file upload flow in Russian', async () => {
   expect(screen.getByText(/Для отслеживания чтения загрузите файл PDF или EPUB/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Файл книги' })).toBeTruthy();
   localStorage.removeItem('language');
-  document.documentElement.lang = 'en';
+  document.documentElement.lang = 'ru';
 });
 
 test('adds an already read book without a file', async () => {
   open();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Уже прочитана' }));
   expect(document.querySelector('input[type="file"]')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
-  expect(await screen.findByText('Book added as read.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  expect(await screen.findByText('Книга добавлена как прочитанная.')).toBeTruthy();
   expect(mocks.completed).toHaveBeenCalledWith('book-id');
   expect(mocks.create).not.toHaveBeenCalled();
 });
@@ -117,12 +120,15 @@ test('retries adding a read book after an error', async () => {
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({ activeBookId: 'active-id' });
   open();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Already read' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
-  expect(await screen.findByText('Could not add the book. Try again.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  expect(await screen.findByText('Не удалось добавить книгу. Попробуйте ещё раз.')).toBeTruthy();
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: /Add book/ })).toHaveProperty('disabled', false),
+    expect(screen.getByRole('button', { name: /Добавить книгу/ })).toHaveProperty(
+      'disabled',
+      false,
+    ),
   );
-  fireEvent.click(screen.getByRole('button', { name: /Add book/ }));
-  expect(await screen.findByText('Book added as read.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Добавить книгу/ }));
+  expect(await screen.findByText('Книга добавлена как прочитанная.')).toBeTruthy();
 });

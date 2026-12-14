@@ -1,4 +1,4 @@
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { Avatar, Button, Empty, Input, Pagination, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -14,7 +14,6 @@ import styles from './index.module.css';
 const { Paragraph, Title } = Typography;
 
 const AllUser: React.FC = () => {
-  useLanguage();
   const [users, setUsers] = useState<GetUsersItem[]>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);

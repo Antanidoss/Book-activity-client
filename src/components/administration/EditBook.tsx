@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { useLazyQuery } from '@apollo/client';
 import { Input, Select, Space, Typography } from 'antd';
-import { translate, useLanguage } from 'app/language';
+import { translate } from 'app/language';
 import { GET_BOOKS, GET_BOOK_INFO, GetBooks, GetBookInfo } from 'query';
 import AddBook from './addBook';
 
 export default function EditBook() {
-  useLanguage();
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string>();
   const [findBooks, { data, loading, error }] = useLazyQuery<GetBooks>(GET_BOOKS, {

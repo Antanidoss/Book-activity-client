@@ -59,7 +59,7 @@ describe('REST errors', () => {
   it('localizes invalid credentials without using server text', async () => {
     const { apiErrorMessage } = await import('./instanceAxios');
     expect(apiErrorMessage({ errorCode: 4003, message: 'untrusted' })).toBe(
-      'Invalid email or password.',
+      'Неверная почта или пароль.',
     );
   });
   it('localizes a missing OCR image and ignores server text for unknown errors', async () => {
@@ -117,7 +117,7 @@ describe('REST errors', () => {
       config,
     });
     await instanceAxios.get('/test', { adapter });
-    expect(showError).toHaveBeenCalledWith('Invalid email or password.');
+    expect(showError).toHaveBeenCalledWith('Неверная почта или пароль.');
   });
 
   it('shows a message and keeps a network failure rejected', async () => {

@@ -15,10 +15,10 @@ for (const [username, truncated] of [
     );
     await page.goto('/books');
     if (page.viewportSize().width < 992) {
-      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+      await page.getByRole('button', { name: 'Открыть меню навигации' }).click();
     }
 
-    const card = page.getByRole('link', { name: `Open profile: ${username}` });
+    const card = page.getByRole('link', { name: `Открыть профиль: ${username}` });
     const name = card.getByText(username, { exact: true });
     await expect(name).toBeVisible();
     await expect(name).toHaveAttribute('title', username);

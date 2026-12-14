@@ -54,10 +54,10 @@ it('refreshes the reading filter after a book is finished', async () => {
     </Provider>,
   );
   await screen.findByText('Remove book');
-  fireEvent.click(screen.getByText('Reading'));
+  fireEvent.click(screen.getByText('Читаю'));
   await screen.findByText('Remove book');
   fireEvent.focus(window);
-  expect(await screen.findByText('You are not reading any books yet')).toBeTruthy();
+  expect(await screen.findByText('Вы пока ничего не читаете')).toBeTruthy();
   expect(mocks.get.mock.calls.at(-1)?.[0].variables.withFullRead).toBe(false);
   expect(store.getState().activeBooks.allActiveBooksPage.totalCount).toBe(0);
 });
@@ -123,12 +123,12 @@ it('opens wanted books even while the active books request is pending', async ()
       </MemoryRouter>
     </Provider>,
   );
-  fireEvent.click(screen.getByText('Want to read'));
+  fireEvent.click(screen.getByText('Буду читать'));
   expect(screen.getByText('Wanted list')).toBeTruthy();
-  expect(screen.getByText('All')).toBeTruthy();
+  expect(screen.getByText('Все')).toBeTruthy();
   fireEvent.focus(window);
   expect(mocks.get).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByText('All'));
+  fireEvent.click(screen.getByText('Все'));
   expect(screen.getByText('Loading')).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledTimes(2);
 });
@@ -193,5 +193,5 @@ it('uses the original reading filter value when the labels are Russian', async (
     expect(mocks.get.mock.calls.at(-1)?.[0].variables.withFullRead).toBe(false),
   );
   localStorage.removeItem('language');
-  document.documentElement.lang = 'en';
+  document.documentElement.lang = 'ru';
 });

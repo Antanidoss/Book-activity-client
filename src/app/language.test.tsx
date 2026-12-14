@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { formatFollowCount, LanguageProvider, useLanguage } from './language';
+import { formatFollowCount, LanguageProvider } from './language';
 
 it.each([
   [1, '1 подписчик', '1 подписка'],
@@ -12,37 +12,23 @@ it.each([
 ] as const)(
   'uses Russian plural forms for %i profile connections',
   (count, followers, following) => {
-    expect(formatFollowCount(count, 'followers', 'ru')).toBe(followers);
-    expect(formatFollowCount(count, 'following', 'ru')).toBe(following);
+    expect(formatFollowCount(count, 'followers')).toBe(followers);
+    expect(formatFollowCount(count, 'following')).toBe(following);
   },
 );
-
-const Choice = () => {
-  const { language, setLanguage } = useLanguage();
-
-  return <button onClick={() => setLanguage('ru')}>{language}</button>;
-};
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-it('saves the chosen language and restores it after remount', () => {
-  const view = render(
-    <LanguageProvider>
-      <Choice />
-    </LanguageProvider>,
-  );
-  fireEvent.click(screen.getByRole('button'));
-  expect(document.documentElement.lang).toBe('ru');
-  expect(localStorage.getItem('language')).toBe('ru');
-  view.unmount();
+it('uses Russian even with a saved English preference', () => {
+  localStorage.setItem('language', 'en');
   render(
     <LanguageProvider>
-      <Choice />
+      <span>test</span>
     </LanguageProvider>,
   );
-  expect(screen.getByRole('button').textContent).toBe('ru');
+  expect(document.documentElement.lang).toBe('ru');
 });
 
 it('translates known notifications while preserving names and unknown content', async () => {
@@ -55,7 +41,7 @@ it('translates known notifications while preserving names and unknown content', 
   );
   expect(translateNotification('User-written text')).toBe('User-written text');
   document.documentElement.lang = 'en';
-  expect(translate('Search')).toBe('Search');
+  expect(translate('Search')).toBe('Поиск');
 });
 
 it('uses pseudonym consistently in Russian profile messages', async () => {
@@ -72,7 +58,7 @@ it('uses pseudonym consistently in Russian profile messages', async () => {
   expect(
     translate('Use 3 to 40 Latin letters, numbers or underscores for your nickname.'),
   ).toContain('Псевдоним');
-  document.documentElement.lang = 'en';
+  document.documentElement.lang = 'ru';
 });
 
 it('formats social notifications and links to a specific comment', async () => {

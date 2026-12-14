@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Alert } from 'antd';
-import { useLanguage } from 'app/language';
 import ReactCrop, { centerCrop, makeAspectCrop, type PercentCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { cropImage } from './imageCrop';
@@ -19,8 +18,6 @@ export default function ImageCropModal({
   onCancel: () => void;
   onConfirm: (file: File) => void;
 }) {
-  const { language } = useLanguage();
-  const ru = language === 'ru';
   const [url, setUrl] = useState('');
   const [crop, setCrop] = useState<PercentCrop>();
   const [error, setError] = useState(false);
@@ -45,21 +42,9 @@ export default function ImageCropModal({
   return (
     <Modal
       open={!!file}
-      title={
-        free
-          ? ru
-            ? 'Область изображения'
-            : 'Choose image area'
-          : circle
-            ? ru
-              ? 'Область аватара'
-              : 'Choose avatar area'
-            : ru
-              ? 'Область обложки'
-              : 'Choose cover area'
-      }
-      okText={ru ? 'Применить' : 'Apply'}
-      cancelText={ru ? 'Отмена' : 'Cancel'}
+      title={free ? 'Область изображения' : circle ? 'Область аватара' : 'Область обложки'}
+      okText={'Применить'}
+      cancelText={'Отмена'}
       onCancel={() => {
         if (!busy) onCancel();
       }}
@@ -103,31 +88,23 @@ export default function ImageCropModal({
     >
       <p>
         {free
-          ? ru
-            ? 'Выберите область рамкой или оставьте изображение целиком. Отмена пропустит это изображение.'
-            : 'Select an area or keep the entire image. Cancel skips this image.'
-          : ru
-            ? 'Переместите рамку и измените её размер, чтобы выбрать область изображения.'
-            : 'Move and resize the frame to choose the image area.'}
+          ? 'Выберите область рамкой или оставьте изображение целиком. Отмена пропустит это изображение.'
+          : 'Переместите рамку и измените её размер, чтобы выбрать область изображения.'}
       </p>
       {url && (
         <ReactCrop
           crop={crop}
-          ariaLabels={
-            ru
-              ? {
-                  cropArea: 'Область обрезки',
-                  nwDragHandle: 'Левый верхний угол',
-                  nDragHandle: 'Верхний край',
-                  neDragHandle: 'Правый верхний угол',
-                  eDragHandle: 'Правый край',
-                  seDragHandle: 'Правый нижний угол',
-                  sDragHandle: 'Нижний край',
-                  swDragHandle: 'Левый нижний угол',
-                  wDragHandle: 'Левый край',
-                }
-              : undefined
-          }
+          ariaLabels={{
+            cropArea: 'Область обрезки',
+            nwDragHandle: 'Левый верхний угол',
+            nDragHandle: 'Верхний край',
+            neDragHandle: 'Правый верхний угол',
+            eDragHandle: 'Правый край',
+            seDragHandle: 'Правый нижний угол',
+            sDragHandle: 'Нижний край',
+            swDragHandle: 'Левый нижний угол',
+            wDragHandle: 'Левый край',
+          }}
           aspect={aspect}
           circularCrop={circle}
           keepSelection
@@ -137,7 +114,7 @@ export default function ImageCropModal({
           <img
             ref={image}
             src={url}
-            alt={ru ? 'Изображение для обрезки' : 'Image to crop'}
+            alt={'Изображение для обрезки'}
             onError={() => setError(true)}
             onLoad={(event) => {
               const { naturalWidth, naturalHeight } = event.currentTarget;
@@ -163,11 +140,7 @@ export default function ImageCropModal({
         <Alert
           type="error"
           role="alert"
-          message={
-            ru
-              ? 'Не удалось обработать изображение. Выберите другой файл.'
-              : 'Could not process the image. Choose another file.'
-          }
+          message={'Не удалось обработать изображение. Выберите другой файл.'}
         />
       )}
     </Modal>

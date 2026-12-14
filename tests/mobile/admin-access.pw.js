@@ -17,7 +17,7 @@ test('an existing administrator session is signed out without a warning page', a
   );
   await page.goto('/books');
   await expect.poll(() => logoutCount, { timeout: 15000 }).toBe(1);
-  await expect(page.getByText('Explore the library')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Перейти в библиотеку')).toBeVisible({ timeout: 15000 });
   await expect(
     page.getByText('An administrator account can only use the administration app.'),
   ).toHaveCount(0);
@@ -34,8 +34,8 @@ test('a rejected administrator login shows the normal invalid credentials messag
     route.fulfill({ json: { success: false, errorCode: 1002 } }),
   );
   await page.goto('/login');
-  await page.getByLabel('Email').fill('admin@example.com');
-  await page.getByLabel('Password').fill('password');
-  await page.getByRole('button', { name: 'Login', exact: true }).click();
-  await expect(page.getByText('Invalid email or password.')).toBeVisible();
+  await page.getByLabel('Электронная почта').fill('admin@example.com');
+  await page.getByLabel('Пароль').fill('password');
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(page.getByText('Неверная почта или пароль.')).toBeVisible();
 });

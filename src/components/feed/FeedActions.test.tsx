@@ -48,20 +48,20 @@ it('likes a post and sends a nested reply to the selected comment', async () => 
   });
   render(
     <MemoryRouter>
-      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} userId="me" ru={false} />
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} userId="me" />
     </MemoryRouter>,
   );
-  await screen.findByRole('button', { name: 'Like' });
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  await screen.findByRole('button', { name: 'Нравится' });
+  fireEvent.click(screen.getByRole('button', { name: 'Нравится' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/feed/posts/p1/like'));
-  expect(await screen.findByRole('button', { name: 'Remove like' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
+  expect(await screen.findByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
   await screen.findByText('First');
-  fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Comment' }), {
+  fireEvent.click(screen.getByRole('button', { name: 'Ответить' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
     target: { value: 'Nested reply' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
   await waitFor(() =>
     expect(api.post).toHaveBeenCalledWith('/api/feed/posts/p1/comments', {
       text: 'Nested reply',
@@ -69,7 +69,7 @@ it('likes a post and sends a nested reply to the selected comment', async () => 
     }),
   );
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Comments' }).textContent).toContain('2'),
+    expect(screen.getByRole('button', { name: 'Комментарии' }).textContent).toContain('2'),
   );
 });
 
@@ -85,13 +85,13 @@ it('redirects a guest to login when liking, preserving the current page', async 
       <Routes>
         <Route
           path="/feed"
-          element={<FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} ru={false} />}
+          element={<FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} />}
         />
         <Route path="/login" element={<Login />} />
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Нравится' }));
   expect(await screen.findByText('Login: /feed?seen=1')).toBeTruthy();
   expect(api.post).not.toHaveBeenCalled();
 });
@@ -108,15 +108,15 @@ it('lets guests read replies and redirects when they start commenting', async ()
       <Routes>
         <Route
           path="/post/p1"
-          element={<FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} ru={false} />}
+          element={<FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} />}
         />
         <Route path="/login" element={<Login />} />
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
   expect(await screen.findByText('Nested')).toBeTruthy();
-  fireEvent.focus(screen.getByRole('textbox', { name: 'Comment' }));
+  fireEvent.focus(screen.getByRole('textbox', { name: 'Комментарий' }));
   expect(await screen.findByText('Login: /post/p1')).toBeTruthy();
 });
 
@@ -130,18 +130,17 @@ it('uses the existing review reaction and allows retry after loading fails', asy
       <FeedActions
         item={{ type: 'review', id: 'r1', userId: 'writer', bookId: 'b1' }}
         userId="me"
-        ru={false}
       />
     </MemoryRouter>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry loading likes' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Remove like' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Повторить загрузку лайков' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Убрать лайк' }));
   await waitFor(() =>
     expect(api.delete).toHaveBeenCalledWith(
       '/bookOpinion/removeLike?bookId=b1&userIdOpinion=writer',
     ),
   );
-  expect(await screen.findByRole('button', { name: 'Like' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Нравится' })).toBeTruthy();
 });
 it('redirects a guest who replies to an existing comment', async () => {
   api.get.mockResolvedValue({
@@ -152,14 +151,14 @@ it('redirects a guest who replies to an existing comment', async () => {
       <Routes>
         <Route
           path="/post/p1"
-          element={<FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} ru={false} />}
+          element={<FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} />}
         />
         <Route path="/login" element={<Login />} />
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Ответить' }));
   expect(await screen.findByText('Login: /post/p1')).toBeTruthy();
 });
 
@@ -184,21 +183,23 @@ it('toggles a comment like and retains the correct count', async () => {
   api.delete.mockResolvedValue({});
   render(
     <MemoryRouter>
-      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} userId="me" ru={false} />
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} userId="me" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
-  const like = await screen.findByRole('button', { name: 'Like comment' });
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
+  const like = await screen.findByRole('button', { name: 'Лайк комментарию' });
   expect(like.textContent).toContain('2');
   fireEvent.click(like);
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/feed/posts/p1/comments/c1/like'));
-  const unlike = await screen.findByRole('button', { name: 'Unlike comment' });
+  const unlike = await screen.findByRole('button', { name: 'Убрать лайк с комментария' });
   expect(unlike.textContent).toContain('3');
   fireEvent.click(unlike);
   await waitFor(() =>
     expect(api.delete).toHaveBeenCalledWith('/api/feed/posts/p1/comments/c1/like'),
   );
-  expect((await screen.findByRole('button', { name: 'Like comment' })).textContent).toContain('2');
+  expect((await screen.findByRole('button', { name: 'Лайк комментарию' })).textContent).toContain(
+    '2',
+  );
 });
 
 it('redirects guests who like a comment to login', async () => {
@@ -210,14 +211,14 @@ it('redirects guests who like a comment to login', async () => {
       <Routes>
         <Route
           path="/post/p1"
-          element={<FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} ru={false} />}
+          element={<FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} />}
         />
         <Route path="/login" element={<Login />} />
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Like comment' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Лайк комментарию' }));
   expect(await screen.findByText('Login: /post/p1')).toBeTruthy();
   expect(api.post).not.toHaveBeenCalled();
 });
@@ -242,11 +243,11 @@ it('keeps a comment reaction unchanged when the request fails', async () => {
   api.post.mockRejectedValue(new Error('offline'));
   render(
     <MemoryRouter>
-      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} userId="me" ru={false} />
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u1' }} userId="me" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
-  const like = await screen.findByRole('button', { name: 'Like comment' });
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
+  const like = await screen.findByRole('button', { name: 'Лайк комментарию' });
   fireEvent.click(like);
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/feed/posts/p1/comments/c1/like'));
   await waitFor(() => expect(like.hasAttribute('disabled')).toBe(false));
@@ -268,11 +269,11 @@ it('opens the discussion and reveals a deeply nested comment from a notification
   );
   render(
     <MemoryRouter initialEntries={['/post/p1?comment=c3']}>
-      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u' }} userId="me" ru={false} />
+      <FeedActions item={{ type: 'post', id: 'p1', userId: 'u' }} userId="me" />
     </MemoryRouter>,
   );
   expect(await screen.findByText('Target reply')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Comments' }).getAttribute('aria-expanded')).toBe(
+  expect(screen.getByRole('button', { name: 'Комментарии' }).getAttribute('aria-expanded')).toBe(
     'true',
   );
 });
