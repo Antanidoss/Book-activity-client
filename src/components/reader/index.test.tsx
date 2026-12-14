@@ -534,6 +534,36 @@ test('preserves the draft on a note version conflict and reloads before retrying
   expect(mocks.updateNote.mock.calls[1][1]).toMatchObject({ id: 'one', version: 'v2' });
 });
 
+test('saves continued edits using the version returned after the reader’s own update', async () => {
+  let note = { id: 'one', version: 'v1', text: 'Original', fileVersion: null, position: null };
+  let finish!: () => void;
+  const firstSave = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  mocks.notes.mockImplementation(async () => [{ ...note }]);
+  mocks.updateNote.mockImplementation(async (_book, submitted, text) => {
+    if (submitted.version !== note.version) throw { response: { status: 409 } };
+    if (note.version === 'v1') await firstSave;
+    note = { ...note, version: note.version === 'v1' ? 'v2' : 'v3', text };
+
+    return { status: 204 };
+  });
+  open();
+  await openNotes();
+  fireEvent.click(await screen.findByRole('button', { name: 'Изменить' }));
+  const editor = screen.getByLabelText('Текст заметки');
+  const save = screen.getByRole('button', { name: 'Сохранить изменения' });
+  fireEvent.change(editor, { target: { value: 'First edit' } });
+  fireEvent.click(save);
+  expect(mocks.updateNote).toHaveBeenCalledTimes(1);
+  fireEvent.change(editor, { target: { value: 'Continued edit' } });
+  await act(async () => finish());
+  await screen.findByText('First edit');
+  expect(editor).toHaveProperty('value', 'Continued edit');
+  await act(async () => fireEvent.click(save));
+  expect(note.text).toBe('Continued edit');
+});
+
 test('can add the next note after deleting the one being edited', async () => {
   const note = {
     id: 'one',
