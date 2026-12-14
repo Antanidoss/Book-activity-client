@@ -249,28 +249,29 @@ export function FeedCard({
         )}
         <FeedActions item={item} userId={currentUserId} />
         {item.type === 'post' && item.userId === currentUserId && (
-          <Button
-            danger
-            style={{ marginTop: 12 }}
-            onClick={() =>
-              Modal.confirm({
-                title: 'Удалить пост?',
-                okText: 'Удалить',
-                cancelText: 'Отмена',
-                okButtonProps: { danger: true },
-                onOk: async () => {
-                  try {
-                    await instanceAxios.delete(`/api/feed/posts/${item.id}`);
-                    onDeleted?.();
-                  } catch {
-                    /* API reports the error. */
-                  }
-                },
-              })
-            }
-          >
-            {'Удалить'}
-          </Button>
+          <Space wrap size={8} style={{ marginTop: 12 }}>
+            <Button
+              danger
+              onClick={() =>
+                Modal.confirm({
+                  title: 'Удалить пост?',
+                  okText: 'Удалить',
+                  cancelText: 'Отмена',
+                  okButtonProps: { danger: true },
+                  onOk: async () => {
+                    try {
+                      await instanceAxios.delete(`/api/feed/posts/${item.id}`);
+                      onDeleted?.();
+                    } catch {
+                      /* API reports the error. */
+                    }
+                  },
+                })
+              }
+            >
+              {'Удалить'}
+            </Button>
+          </Space>
         )}
       </Card>
     </div>
