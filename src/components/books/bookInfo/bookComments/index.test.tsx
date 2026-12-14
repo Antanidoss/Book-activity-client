@@ -26,6 +26,7 @@ vi.mock('api', () => ({
 }));
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: '/book', search: '?bookId=book', hash: '' }),
   Link: ({ children }: any) => <span>{children}</span>,
 }));
 vi.mock('@ant-design/icons', () => ({

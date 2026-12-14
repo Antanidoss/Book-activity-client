@@ -68,6 +68,10 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+Review ratings show half stars. Guests who sign in after reacting to a review return to the same book. On the active bookshelf, the progress indicator reaches 100% when the reader finishes the book.
+
+A comment notification opens the discussion and scrolls to the reply. Readers can start their next draft while a comment is being sent. The discussion and its count use the latest requested list when responses arrive out of order.
+
 The category form keeps edits made while an earlier save is in progress. Invalid category titles and note text or positions receive localized errors.
 
 Author names and surnames must each contain non-blank text of at most 50 characters. If author or category search fails while editing a book, the form shows a retryable search error.

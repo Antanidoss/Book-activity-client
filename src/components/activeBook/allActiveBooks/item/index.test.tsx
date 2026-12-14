@@ -136,3 +136,19 @@ test('opens the reader when a file is already attached', async () => {
   expect(await screen.findByText('Читать')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Добавить файл книги' })).toBeNull();
 });
+
+test('keeps the progress indicator below completion on page 199 of 200', async () => {
+  render(
+    <MemoryRouter>
+      <ActiveBookForList
+        activeBook={{ ...book, readingFraction: 199 / 200 }}
+        onRemoveActiveBook={() => {}}
+      />
+    </MemoryRouter>,
+  );
+  await screen.findByRole('button', { name: 'Добавить файл книги' });
+  const progress = screen.getByRole('progressbar');
+  const value = Number(progress.getAttribute('aria-valuenow'));
+  expect(value).toBeGreaterThanOrEqual(99);
+  expect(value).toBeLessThan(100);
+});

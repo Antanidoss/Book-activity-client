@@ -72,7 +72,8 @@ const ActiveBookForList: React.FC<{
     });
   };
 
-  const progressPercent = Math.round((activeBookState.readingFraction ?? 0) * 100);
+  const fraction = activeBookState.readingFraction ?? 0;
+  const progressPercent = fraction >= 1 ? 100 : Math.min(99, Math.round(fraction * 100));
 
   const actionItems = [
     {
