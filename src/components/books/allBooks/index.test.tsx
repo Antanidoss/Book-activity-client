@@ -63,7 +63,7 @@ it('places the second catalogue banner directly after the first', async () => {
   const { container } = render(<AllBooks />);
   await screen.findByText('Book 3');
   const firstAd = container.querySelector('#yandex_rtb_R-A-20647493-1');
-  expect(firstAd?.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-4-catalog-bottom');
+  expect(firstAd?.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-4');
 });
 
 it('shows only the first banner on a two-book page', async () => {

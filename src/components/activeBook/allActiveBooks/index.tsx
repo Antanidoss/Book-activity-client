@@ -1,5 +1,5 @@
 import { translate } from 'app/language';
-import { Button, Empty, Row, Segmented, Space, Typography } from 'antd';
+import { Button, Empty, Segmented, Space, Typography } from 'antd';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FrownOutlined } from '@ant-design/icons';
 import { GetActiveBooks, GetActiveBooksItem, GET_ACTIVE_BOOKS, Order } from 'query';
@@ -8,7 +8,7 @@ import ActiveBookPagination from './pagination';
 import ActiveBookFilter from './filter';
 import ActiveBookForList from './item';
 import WantedBooks from './WantedBooks';
-import YandexAd from '../../common/YandexAd';
+import BookListLayout from '../../common/BookListLayout';
 import { CustomSpin } from 'commonComponents';
 import {
   activeBookSelectors,
@@ -20,7 +20,6 @@ import {
 import { isActiveBookDefaultFilter, ROUT_PAGE_NAME, SortBy } from 'common';
 import { Link } from 'react-router-dom';
 import { clearActiveBookFilter } from 'store';
-import styles from './index.module.css';
 
 const { Paragraph, Title } = Typography;
 
@@ -144,7 +143,7 @@ const AllCurUserActiveBooks: React.FC = () => {
         </Empty>
       ) : activeBooks?.length ? (
         <>
-          <Row gutter={[24, 24]} className={styles.shelf}>
+          <BookListLayout list="active">
             {activeBooks.map((a) => (
               <ActiveBookForList
                 key={a.id}
@@ -152,10 +151,7 @@ const AllCurUserActiveBooks: React.FC = () => {
                 onRemoveActiveBook={onRemoveActiveBook}
               />
             ))}
-            <div className={styles.ad}>
-              <YandexAd blockId="R-A-20647493-2" />
-            </div>
-          </Row>
+          </BookListLayout>
           <ActiveBookPagination />
           {loading && <CustomSpin loading />}
         </>

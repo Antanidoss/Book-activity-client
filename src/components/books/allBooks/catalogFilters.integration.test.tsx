@@ -32,7 +32,7 @@ it('sorts from page one and applies a keyboard-selected rating range to the same
     }),
   );
   store.dispatch(updateBookPageNumber(2));
-  getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 20 } } });
+  getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 80 } } });
   render(
     <Provider store={store}>
       <AllBooks />
@@ -43,7 +43,7 @@ it('sorts from page one and applies a keyboard-selected rating range to the same
       expect(getBooks).toHaveBeenLastCalledWith({ variables: expect.objectContaining(variables) }),
     );
 
-  await expectQuery({ skip: 10, sort: 'NEWEST' });
+  await expectQuery({ skip: 40, take: 40, sort: 'NEWEST' });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Сортировка' }));
   fireEvent.click(await screen.findByText('По популярности'));
   await expectQuery({ skip: 0, sort: 'POPULAR', averageRatingFrom: 1, averageRatingTo: 5 });

@@ -1,3 +1,5 @@
+export const BOOKS_PER_PAGE = 40;
+
 export const ROUT_PAGE_NAME = {
   FEED: '/feed',
   BOOK_INFO: '/book',

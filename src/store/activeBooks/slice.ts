@@ -1,4 +1,5 @@
 import { PayloadAction, createSlice } from '@reduxjs/toolkit';
+import { BOOKS_PER_PAGE } from 'common/constants';
 import { ActiveBookFilterType, SortBy } from 'common';
 
 type InitialActiveBookStateType = {
@@ -17,7 +18,7 @@ const defaultFiler: ActiveBookFilterType = {
 
 const initialState: InitialActiveBookStateType = {
   allActiveBooksPage: {
-    pageSize: 10,
+    pageSize: BOOKS_PER_PAGE,
     pageNumber: 1,
     totalCount: 0,
     activeBookFilter: defaultFiler,
