@@ -11,6 +11,14 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it.each([
+    [4020, 'Введите название книги длиной до 100 символов.'],
+    [4021, 'Введите описание книги длиной до 5000 символов.'],
+  ])('localizes catalog field validation code %i', async (errorCode, message) => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode })).toBe(message);
+  });
+
   it('localizes a stale catalog selection', async () => {
     const { apiErrorMessage } = await import('./instanceAxios');
     expect(apiErrorMessage({ errorCode: 4019 })).toBe('Выберите авторов и категории заново.');

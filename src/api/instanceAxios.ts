@@ -38,6 +38,8 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4006) return 'Enter a valid category of up to 100 characters.';
   if (code === 4018) return 'A book with this title already exists.';
   if (code === 4019) return 'Select the authors and categories again.';
+  if (code === 4020) return 'Enter a book title of up to 100 characters.';
+  if (code === 4021) return 'Enter a book description of up to 5000 characters.';
 
   return 'Something went wrong. Please try again.';
 };
