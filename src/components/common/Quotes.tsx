@@ -67,7 +67,7 @@ export default function Quotes({
   const [page, setPage] = useState(1);
   const filters = useRef({ bookId, userId });
   const [pending, setPending] = useState<string[]>([]);
-  const { data, loading, error, refetch, fetchMore } = useQuery<{
+  const { data, loading, error, refetch, fetchMore, updateQuery } = useQuery<{
     quotes: { items: Quote[]; totalCount: number };
   }>(GET_QUOTES, {
     variables: { bookId, userId, skip: loadMore ? 0 : (page - 1) * 10, take: loadMore ? 4 : 10 },
@@ -96,7 +96,21 @@ export default function Quotes({
       const result = quote.hasLike
         ? await bookNoteApi.removeLike(quote.id)
         : await bookNoteApi.addLike(quote.id);
-      if (!isBadStatusCode(result.status)) await refetch();
+      if (isBadStatusCode(result.status)) return;
+      if (loadMore) {
+        const hasLike = !quote.hasLike;
+        updateQuery((previous) => ({
+          ...previous,
+          quotes: {
+            ...previous.quotes,
+            items: previous.quotes.items.map((item) =>
+              item.id === quote.id && item.hasLike !== hasLike
+                ? { ...item, hasLike, likesCount: item.likesCount + (hasLike ? 1 : -1) }
+                : item,
+            ),
+          },
+        }));
+      } else await refetch();
     } catch {
       /* The API interceptor reports errors. */
     } finally {

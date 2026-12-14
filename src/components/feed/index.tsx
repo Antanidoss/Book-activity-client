@@ -333,7 +333,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
         .then((r) => {
           if (version !== requestVersion.current) return;
           setItems((previous) => (cursor ? [...previous, ...r.data] : r.data));
-          if (!cursor) setVisible(4);
+          setVisible((count) => (cursor ? count + 4 : 4));
           setHasMore(r.data.length === 20);
         })
         .catch(() => {})
@@ -370,8 +370,8 @@ export function ProfilePosts({ userId }: { userId: string }) {
           icon={<DownOutlined />}
           loading={loading}
           onClick={() => {
-            setVisible((n) => n + 4);
-            if (visible >= items.length) load(items[items.length - 1]);
+            if (visible < items.length) setVisible((n) => n + 4);
+            else load(items[items.length - 1]);
           }}
         >
           {'Загрузить ещё'}

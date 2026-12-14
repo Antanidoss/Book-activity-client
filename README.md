@@ -68,6 +68,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+Liking or unliking a quote keeps the expanded list open. Profile posts appear four at a time, including after a failed page request is retried. Blank paragraphs in a post keep their spacing in the preview and the published text.
+
 Review ratings show half stars. Guests who sign in after reacting to a review return to the same book. On the active bookshelf, the progress indicator reaches 100% when the reader finishes the book.
 
 A comment notification opens the discussion and scrolls to the reply. Readers can start their next draft while a comment is being sent. The discussion and its count use the latest requested list when responses arrive out of order.
