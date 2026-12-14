@@ -26,23 +26,24 @@ it.each([BookPagination, ActiveBookPagination])(
       </Provider>,
     );
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.getByTitle('10')).toBeTruthy();
+    expect(screen.getByTitle('3')).toBeTruthy();
+    expect(screen.queryByTitle('4')).toBeNull();
   },
 );
 
 it.each([BookPagination, ActiveBookPagination])(
   'hides pagination until a second page exists',
   (Component) => {
-    store.dispatch(updateBookTotalCount(10));
-    store.dispatch(updateActiveBookTotalCount(10));
+    store.dispatch(updateBookTotalCount(40));
+    store.dispatch(updateActiveBookTotalCount(40));
     const { rerender } = render(
       <Provider store={store}>
         <Component />
       </Provider>,
     );
     expect(screen.queryByTitle('1')).toBeNull();
-    store.dispatch(updateBookTotalCount(11));
-    store.dispatch(updateActiveBookTotalCount(11));
+    store.dispatch(updateBookTotalCount(41));
+    store.dispatch(updateActiveBookTotalCount(41));
     rerender(
       <Provider store={store}>
         <Component />

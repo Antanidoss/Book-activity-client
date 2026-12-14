@@ -74,14 +74,14 @@ it('shows a book cover and heading that link to the book page', () => {
 it('returns to the last available page when books disappear elsewhere', async () => {
   let afterDeletion = false;
   mocks.query.mockImplementation((_query, options) => {
-    const secondPage = options.variables.skip === 10;
+    const secondPage = options.variables.skip === 40;
     if (secondPage) afterDeletion = true;
     const items = secondPage
       ? []
       : [{ id: 'book', title: 'Remaining book', imageDataBase64: 'cover' }];
 
     return {
-      data: { wantedBooks: { totalCount: afterDeletion ? 10 : 11, items } },
+      data: { wantedBooks: { totalCount: afterDeletion ? 40 : 41, items } },
       loading: false,
     };
   });
@@ -98,12 +98,12 @@ it('returns to the last available page when books disappear elsewhere', async ()
 it('returns to page one and shows an empty list when all books disappear', async () => {
   let afterDeletion = false;
   mocks.query.mockImplementation((_query, options) => {
-    if (options.variables.skip === 10) afterDeletion = true;
+    if (options.variables.skip === 40) afterDeletion = true;
 
     return {
       data: {
         wantedBooks: {
-          totalCount: afterDeletion ? 0 : 11,
+          totalCount: afterDeletion ? 0 : 41,
           items: afterDeletion ? [] : [{ id: 'book', title: 'Book', imageDataBase64: '' }],
         },
       },
@@ -123,14 +123,14 @@ it('returns to page one and shows an empty list when all books disappear', async
 it('jumps to the last remaining page after several pages disappear', async () => {
   let afterDeletion = false;
   mocks.query.mockImplementation((_query, options) => {
-    if (options.variables.skip === 30) afterDeletion = true;
+    if (options.variables.skip === 120) afterDeletion = true;
     const items =
-      options.variables.skip === 30
+      options.variables.skip === 120
         ? []
         : [{ id: 'book', title: 'Remaining book', imageDataBase64: '' }];
 
     return {
-      data: { wantedBooks: { totalCount: afterDeletion ? 11 : 31, items } },
+      data: { wantedBooks: { totalCount: afterDeletion ? 41 : 121, items } },
       loading: false,
     };
   });
@@ -140,7 +140,7 @@ it('jumps to the last remaining page after several pages disappear', async () =>
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByTitle('4'));
-  await waitFor(() => expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(10));
+  await waitFor(() => expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(40));
   expect(screen.getByRole('heading', { name: 'Remaining book' })).toBeTruthy();
 });
 
@@ -148,7 +148,7 @@ it('starts on the first page when the current user changes', async () => {
   mocks.query.mockImplementation((_query, options) => ({
     data: {
       wantedBooks: {
-        totalCount: options.variables.userId === 'reader' ? 31 : 11,
+        totalCount: options.variables.userId === 'reader' ? 121 : 41,
         items: [{ id: 'book', title: 'Book', imageDataBase64: '' }],
       },
     },
@@ -160,7 +160,7 @@ it('starts on the first page when the current user changes', async () => {
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByTitle('4'));
-  expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(30);
+  expect(mocks.query.mock.calls.at(-1)?.[1].variables.skip).toBe(120);
   mocks.user = { id: 'another' };
   view.rerender(
     <MemoryRouter>

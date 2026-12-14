@@ -63,7 +63,7 @@ it('refreshes the reading filter after a book is finished', async () => {
 });
 import AllActiveBooks from './index';
 
-it('places an ad below the active books', async () => {
+it('renders one ad for a single active book', async () => {
   mocks.get.mockResolvedValue({
     data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } },
   });
@@ -78,7 +78,7 @@ it('places an ad below the active books', async () => {
   expect(container.querySelector('#yandex_rtb_R-A-20647493-2')).toBeTruthy();
 });
 
-it('keeps the ad in the same list as active books', async () => {
+it('stacks the second ad after the first for three active books', async () => {
   mocks.get.mockResolvedValue({
     data: { activeBooks: { items: [{ id: '1' }, { id: '2' }, { id: '3' }], totalCount: 3 } },
   });
@@ -91,8 +91,7 @@ it('keeps the ad in the same list as active books', async () => {
   );
   await screen.findByText('Remove 3');
   const ad = container.querySelector('#yandex_rtb_R-A-20647493-2')!;
-  expect(ad.parentElement?.parentElement).toBe(screen.getByText('Remove 2').parentElement);
-  expect(ad.parentElement?.parentElement).toBe(screen.getByText('Remove 3').parentElement);
+  expect(ad.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-4');
 });
 
 it('keeps the same ad when the active books refresh', async () => {
@@ -141,10 +140,10 @@ afterEach(() => {
 it('returns to the last existing page after deleting its final book', async () => {
   store.dispatch(updateActiveBookPageNumber(2));
   mocks.get
-    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'last' }], totalCount: 11 } } })
-    .mockResolvedValueOnce({ data: { activeBooks: { items: [], totalCount: 10 } } })
+    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'last' }], totalCount: 41 } } })
+    .mockResolvedValueOnce({ data: { activeBooks: { items: [], totalCount: 40 } } })
     .mockResolvedValueOnce({
-      data: { activeBooks: { items: [{ id: 'remaining' }], totalCount: 10 } },
+      data: { activeBooks: { items: [{ id: 'remaining' }], totalCount: 40 } },
     });
   render(
     <Provider store={store}>
@@ -156,7 +155,7 @@ it('returns to the last existing page after deleting its final book', async () =
   fireEvent.click(await screen.findByText('Remove last'));
   expect(await screen.findByText('Remove remaining')).toBeTruthy();
   expect(store.getState().activeBooks.allActiveBooksPage.pageNumber).toBe(1);
-  expect(store.getState().activeBooks.allActiveBooksPage.totalCount).toBe(10);
+  expect(store.getState().activeBooks.allActiveBooksPage.totalCount).toBe(40);
   expect(mocks.get.mock.calls.at(-1)?.[0].variables.skip).toBe(0);
 });
 

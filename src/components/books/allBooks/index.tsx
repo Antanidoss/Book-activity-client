@@ -3,7 +3,7 @@ import { Button, Empty, Input, Select, Space, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
-import YandexAd from '../../common/YandexAd';
+import BookListLayout from '../../common/BookListLayout';
 import { FrownOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { GetBooks, GetBooksItem, GET_BOOKS } from 'query';
@@ -205,17 +205,11 @@ const AllBooks: React.FC = () => {
         </Empty>
       ) : books?.length ? (
         <>
-          <div className={styles.catalog}>
-            <div className={styles.shelf}>
-              {books.map((b) => (
-                <BookOfList key={b.id} {...b} />
-              ))}
-            </div>
-            <div className={styles.ad}>
-              <YandexAd blockId="R-A-20647493-1" />
-              {books.length > 2 && <YandexAd blockId="R-A-20647493-4" placement="catalog-bottom" />}
-            </div>
-          </div>
+          <BookListLayout list="catalog">
+            {books.map((b) => (
+              <BookOfList key={b.id} {...b} />
+            ))}
+          </BookListLayout>
 
           <BookPagination />
           {loading && <CustomSpin loading />}

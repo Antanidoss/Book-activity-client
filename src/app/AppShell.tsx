@@ -224,7 +224,8 @@ export const AppShell: React.FC = () => {
         <Content
           className={styles.pageContent}
           style={
-            matchPath(ROUT_PAGE_NAME.ALL_BOOKS, location.pathname)
+            matchPath(ROUT_PAGE_NAME.ALL_BOOKS, location.pathname) ||
+            matchPath(ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS, location.pathname)
               ? { container: 'catalog / inline-size' }
               : undefined
           }
