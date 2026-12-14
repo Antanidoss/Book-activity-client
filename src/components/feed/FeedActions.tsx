@@ -51,6 +51,7 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [pendingLikes, setPendingLikes] = useState<string[]>([]);
   const commentRequest = useRef(0);
+  const loadingComments = useRef(false);
   const scrolledTo = useRef<string | null>(null);
   const [error, setError] = useState(false);
   const likeUrl =
@@ -87,6 +88,7 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
 
   const loadComments = useCallback(async () => {
     const request = ++commentRequest.current;
+    loadingComments.current = true;
     try {
       const r = await instanceAxios.get<Comment[]>(commentsUrl);
       if (request !== commentRequest.current) return;
@@ -95,6 +97,8 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
       setError(false);
     } catch {
       if (request === commentRequest.current) setError(true);
+    } finally {
+      if (request === commentRequest.current) loadingComments.current = false;
     }
   }, [commentsUrl]);
 
@@ -111,6 +115,7 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
 
     return () => {
       commentRequest.current += 1;
+      loadingComments.current = false;
     };
   }, [loadComments, target]);
 
@@ -169,17 +174,20 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
       const url = commentsUrl + '/' + comment.id + '/like';
       if (comment.hasLike) await instanceAxios.delete(url);
       else await instanceAxios.post(url);
+      const hasLike = !comment.hasLike;
       setComments((items) =>
         items.map((c) =>
-          c.id === comment.id
+          c.id === comment.id && !!c.hasLike !== hasLike
             ? {
                 ...c,
-                hasLike: !c.hasLike,
-                likesCount: Math.max(0, (c.likesCount ?? 0) + (c.hasLike ? -1 : 1)),
+                hasLike,
+                likesCount: Math.max(0, (c.likesCount ?? 0) + (hasLike ? 1 : -1)),
               }
             : c,
         ),
       );
+      // Replace a pending snapshot that may predate this confirmed reaction.
+      if (loadingComments.current) void loadComments();
     } catch {
       /* API reports the error. */
     } finally {

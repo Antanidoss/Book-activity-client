@@ -486,6 +486,7 @@ export default function Feed() {
   const feedSession = useRef('');
   const snapshot = useRef<string | null>(null);
   const lastPage = useRef<Key[]>([]);
+  const deletedPosts = useRef(new Set<string>());
   const more = useRef<HTMLDivElement>(null);
   const storageKey = `feed-pending:${current?.id}`;
   const flush = useCallback(async () => {
@@ -552,7 +553,10 @@ export default function Feed() {
       if (generation !== sessionGeneration.current) return;
       snapshot.current = response.data.before;
       lastPage.current = response.data.items.map(({ type, id }) => ({ type, id }));
-      setItems((previous) => (reset ? response.data.items : [...previous, ...response.data.items]));
+      const incoming = response.data.items.filter(
+        (item) => item.type !== 'post' || !deletedPosts.current.has(item.id),
+      );
+      setItems((previous) => (reset ? incoming : [...previous, ...incoming]));
       if (reset) setSeenMode(mode);
       setFinished(response.data.items.length < 20);
     } catch {
@@ -571,6 +575,7 @@ export default function Feed() {
     const generation = sessionGeneration;
     generation.current++;
     if (current?.id) {
+      deletedPosts.current.clear();
       sent.current.clear();
       pending.current.clear();
       try {
@@ -629,7 +634,12 @@ export default function Feed() {
           item={item}
           onSeen={seenMode ? undefined : mark}
           currentUserId={current.id}
-          onDeleted={() => void load(true)}
+          onDeleted={() => {
+            deletedPosts.current.add(item.id);
+            setItems((previous) =>
+              previous.filter((entry) => entry.type !== 'post' || entry.id !== item.id),
+            );
+          }}
         />
       ))}
       {failed ? (

@@ -62,7 +62,16 @@ vi.mock('antd', async (importOriginal) => {
       { confirm: mocks.confirm },
     ),
     Select: ({ onChange }: any) => (
-      <button onClick={() => onChange(['b1', 'b2'])}>Choose books</button>
+      <button
+        onClick={() =>
+          onChange([
+            { value: 'b1', label: 'First book' },
+            { value: 'b2', label: 'Second book' },
+          ])
+        }
+      >
+        Choose books
+      </button>
     ),
     Space: Box,
     Typography: { Title: Box, Text: Box },

@@ -622,11 +622,15 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               open={bookPickerOpen}
               onOpenChange={setBookPickerOpen}
               onSelect={() => setBookPickerOpen(false)}
-              value={books.map((book) => book.id)}
-              onChange={(ids: string[]) => {
+              labelInValue
+              value={books.map((book) => ({ value: book.id, label: book.title }))}
+              onChange={(selected: { value: string; label: string }[]) => {
                 const options: MentionedBook[] = [...books, ...(data?.books?.items ?? [])];
                 setBooks(
-                  ids.map((id) => options.find((book) => book.id === id) ?? { id, title: id }),
+                  selected.map(
+                    ({ value, label }) =>
+                      options.find((book) => book.id === value) ?? { id: value, title: label },
+                  ),
                 );
               }}
               placeholder={'Упомянуть книги'}

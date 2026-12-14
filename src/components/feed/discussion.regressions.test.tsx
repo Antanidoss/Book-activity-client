@@ -136,3 +136,34 @@ it('keeps a confirmed comment like when the reopened discussion already includes
   expect(reaction.getAttribute('aria-pressed')).toBe('true');
   expect(reaction.textContent?.trim()).toBe('1');
 });
+
+it('keeps the confirmed like when an older discussion snapshot arrives last', async () => {
+  let finishRead!: () => void;
+  let liked = false;
+  let reads = 0;
+  api.get.mockImplementation(async (url: string) => {
+    if (url !== commentsUrl) return { data: { count: 0, liked: false } };
+    const data = [{ ...comment, hasLike: liked, likesCount: Number(liked) }];
+    if (++reads === 2)
+      await new Promise<void>((resolve) => {
+        finishRead = resolve;
+      });
+
+    return { data };
+  });
+  api.post.mockImplementation(async () => {
+    liked = true;
+  });
+  openPost();
+  const toggle = screen.getByRole('button', { name: 'Комментарии' });
+  fireEvent.click(toggle);
+  await screen.findByText(comment.text);
+  fireEvent.click(toggle);
+  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole('button', { name: 'Лайк комментарию' }));
+  await screen.findByRole('button', { name: 'Убрать лайк с комментария' });
+  await act(async () => finishRead());
+  expect(
+    screen.getByRole('button', { name: 'Убрать лайк с комментария' }).textContent?.trim(),
+  ).toBe('1');
+});
