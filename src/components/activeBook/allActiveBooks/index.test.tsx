@@ -91,7 +91,7 @@ it('stacks the second ad after the first for three active books', async () => {
   );
   await screen.findByText('Remove 3');
   const ad = container.querySelector('#yandex_rtb_R-A-20647493-2')!;
-  expect(ad.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-4');
+  expect(ad.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-12');
 });
 
 it('keeps the same ad when the active books refresh', async () => {

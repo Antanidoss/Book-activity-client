@@ -22,8 +22,10 @@ it.each([
   for (const list of ['catalog', 'active'] as const) {
     const view = render(<BookListLayout list={list}>{books}</BookListLayout>);
     const slots = view.container.querySelectorAll('[id^="yandex_rtb_"]');
-    expect(slots).toHaveLength(expected);
-    expect(new Set(Array.from(slots, (node) => node.id)).size).toBe(expected);
+    const suffixes = list === 'catalog' ? [1, 5, 6, 7] : [2, 12];
+    expect(Array.from(slots, (node) => node.id)).toEqual(
+      suffixes.slice(0, expected).map((suffix) => `yandex_rtb_R-A-20647493-${suffix}`),
+    );
     view.unmount();
   }
 });
