@@ -36,6 +36,7 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4017)
     return 'The server could not process this image. Try again or export another copy.';
   if (code === 4006) return 'Enter a valid category of up to 100 characters.';
+  if (code === 4018) return 'A book with this title already exists.';
 
   return 'Something went wrong. Please try again.';
 };

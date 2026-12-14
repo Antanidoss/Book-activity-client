@@ -11,6 +11,11 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it('localizes a duplicate catalog title', async () => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode: 4018 })).toBe('Книга с таким названием уже есть в каталоге.');
+  });
+
   it('maps nickname errors to local messages', async () => {
     const { apiErrorKey } = await import('./instanceAxios');
     expect(apiErrorKey({ errorCode: 1005 })).toBe('This nickname is already taken.');
