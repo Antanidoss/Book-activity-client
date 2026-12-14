@@ -106,3 +106,33 @@ it('scrolls the comment named by a notification link into view', async () => {
     else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
   }
 });
+
+it('keeps a confirmed comment like when the reopened discussion already includes it', async () => {
+  let liked = false;
+  let confirmLike!: () => void;
+  api.get.mockImplementation(async (url: string) => ({
+    data:
+      url === commentsUrl
+        ? [{ ...comment, hasLike: liked, likesCount: liked ? 1 : 0 }]
+        : { count: 0, liked: false },
+  }));
+  api.post.mockImplementation(() => {
+    liked = true;
+
+    return new Promise<void>((resolve) => {
+      confirmLike = resolve;
+    });
+  });
+  openPost();
+  const toggle = screen.getByRole('button', { name: 'Комментарии' });
+  fireEvent.click(toggle);
+  fireEvent.click(await screen.findByRole('button', { name: 'Лайк комментарию' }));
+  expect(api.post).toHaveBeenCalledWith(commentsUrl + '/c1/like');
+  fireEvent.click(toggle);
+  fireEvent.click(toggle);
+  const reaction = await screen.findByRole('button', { name: 'Убрать лайк с комментария' });
+  expect(reaction.textContent?.trim()).toBe('1');
+  await act(async () => confirmLike());
+  expect(reaction.getAttribute('aria-pressed')).toBe('true');
+  expect(reaction.textContent?.trim()).toBe('1');
+});
