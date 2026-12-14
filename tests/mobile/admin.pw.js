@@ -128,7 +128,9 @@ test('administrator finds and edits a book in the separate app', async ({ page }
   expect(update.bookId).toBe('book-id');
 });
 
-test('administrator sign-in card is centered and fits the viewport', async ({ page }) => {
+test('administrator sign-in card and both headings are centered in the viewport', async ({
+  page,
+}) => {
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: false, result: null } }),
   );
@@ -142,4 +144,16 @@ test('administrator sign-in card is centered and fits the viewport', async ({ pa
   expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1);
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(width);
+
+  for (const level of [1, 2]) {
+    const lineCenters = await page.getByRole('heading', { level }).evaluate((heading) => {
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      return Array.from(range.getClientRects(), (line) => line.x + line.width / 2);
+    });
+    expect(lineCenters.length).toBeGreaterThan(0);
+    for (const center of lineCenters) {
+      expect(Math.abs(center - width / 2)).toBeLessThan(1);
+    }
+  }
 });
