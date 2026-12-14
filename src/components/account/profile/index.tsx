@@ -65,7 +65,7 @@ const Profile: React.FC = () => {
     setError(false);
 
     Promise.all([
-      activeBooksStatisticApi.getActiveBooksStatistic(userId),
+      isSettings ? undefined : activeBooksStatisticApi.getActiveBooksStatistic(userId),
       getUserProfile({ variables: { userId }, fetchPolicy: 'network-only' }),
     ])
       .then(([resGetActiveBooksStatistic, resGetUserProfile]) => {
@@ -74,7 +74,7 @@ const Profile: React.FC = () => {
           throw new Error('Profile unavailable');
         }
 
-        setActiveBooksStatistic(resGetActiveBooksStatistic.data);
+        setActiveBooksStatistic(resGetActiveBooksStatistic?.data);
         setUserProfile(resGetUserProfile.data);
         setLoading(false);
       })
@@ -353,29 +353,28 @@ const Profile: React.FC = () => {
           </div>
         </Card>
 
-        <Card className={`page-card ${styles.calendarCard}`}>
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <div>
-              <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
-                {translate('Reading momentum')}
-              </Title>
-              <Paragraph style={{ marginBottom: 0 }}>
-                {translate('A quick snapshot of recent consistency and reading intensity.')}
-              </Paragraph>
-            </div>
+        {activeBooksStatistic && (
+          <Card className={`page-card ${styles.calendarCard}`}>
+            <Space direction="vertical" size={16} style={{ width: '100%' }}>
+              <div>
+                <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
+                  {translate('Reading momentum')}
+                </Title>
+                <Paragraph style={{ marginBottom: 0 }}>
+                  {translate('A quick snapshot of recent consistency and reading intensity.')}
+                </Paragraph>
+              </div>
 
-            <ReadingCalendarStatistic
-              statistic={activeBooksStatistic as ActiveBooksStatistic}
-              userId={profile?.id}
-            />
-            <DetailedStatistics
-              key={profile?.id}
-              statistic={activeBooksStatistic as ActiveBooksStatistic}
-              userId={profile?.id}
-              isOwner={currentUser?.id === profile?.id}
-            />
-          </Space>
-        </Card>
+              <ReadingCalendarStatistic statistic={activeBooksStatistic} userId={profile?.id} />
+              <DetailedStatistics
+                key={profile?.id}
+                statistic={activeBooksStatistic}
+                userId={profile?.id}
+                isOwner={currentUser?.id === profile?.id}
+              />
+            </Space>
+          </Card>
+        )}
       </div>
 
       {profile && <ProfileBooks key={profile.id} userId={profile.id} />}

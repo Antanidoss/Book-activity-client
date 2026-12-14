@@ -114,6 +114,8 @@ test('post preview preserves a single blank line between paragraphs', async ({ p
     return Math.round((tops.at(-1) - tops[0]) / parseFloat(getComputedStyle(field).lineHeight));
   };
 
+  // The opening animation scales screen coordinates while CSS line-height stays unscaled.
+  await expect(page.locator('.ant-modal.post-composer')).toHaveCSS('transform', 'none');
   expect(await editor.evaluate(paragraphDistance)).toBe(2);
   await page.getByText('Предпросмотр', { exact: true }).click();
   const preview = page.locator('.post-composer .post-article .post-text');

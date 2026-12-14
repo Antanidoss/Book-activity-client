@@ -68,6 +68,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+The active bookshelf sorts by creation date in either direction or by the most recent update. Account settings can open while reading statistics are offline. After deleting a private note in the editor, any unsaved edits can be saved as a new note.
+
 Liking or unliking a quote keeps the expanded list open. Profile posts appear four at a time, including after a failed page request is retried. Blank paragraphs in a post keep their spacing in the preview and the published text.
 
 Review ratings show half stars. Guests who sign in after reacting to a review return to the same book. On the active bookshelf, the progress indicator reaches 100% when the reader finishes the book.

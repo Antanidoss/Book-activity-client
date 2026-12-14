@@ -965,6 +965,13 @@ function ReaderForBook({
                           onOk: async () => {
                             try {
                               await readerApi.deleteNote(activeBookId, note.id, note.version);
+                              if (editingRef.current?.id === note.id) {
+                                noteDraftVersion.current++;
+                                setEditing(null);
+                                setNoteConflict(null);
+                                setText((draft) => (draft === note.text ? '' : draft));
+                              }
+
                               setNotes((previous) =>
                                 previous.filter((item) => item.id !== note.id),
                               );
