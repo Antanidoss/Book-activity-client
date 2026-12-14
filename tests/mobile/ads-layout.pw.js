@@ -43,11 +43,16 @@ for (const path of ['/books', '/activeBooks']) {
       route.fulfill({
         contentType: 'application/javascript',
         body: `
-        window.Ya = { Context: { AdvManager: { render: ({ renderTo, blockId }) => {
+        window.Ya = { Context: { AdvManager: { render: ({ renderTo, blockId }, onNoFill) => {
           const frame = document.createElement('iframe');
           frame.dataset.blockId = blockId;
-          frame.style.cssText = 'display:block;width:100%;height:660px;border:0';
-          document.getElementById(renderTo).appendChild(frame);
+          frame.style.cssText = 'display:block;width:100%;height:var(--test-ad-height,660px);border:0';
+          const target = document.getElementById(renderTo);
+          target.appendChild(frame);
+          target.addEventListener('test-no-fill', () => {
+            frame.remove();
+            onNoFill();
+          }, { once: true });
         } } } };
       `,
       }),
@@ -61,7 +66,10 @@ for (const path of ['/books', '/activeBooks']) {
       await expect(cards.first().locator('input[type=file]')).toHaveCount(1);
     const before = await cards.first().boundingBox();
     await page.waitForFunction(() => window.Ya && window.yaContextCb?.length >= 4);
-    await page.evaluate(() => window.yaContextCb.forEach((callback) => callback()));
+    await page.evaluate(() => {
+      window.yaContextCb.forEach((callback) => callback());
+      window.yaContextCb.push = (callback) => queueMicrotask(callback);
+    });
     const frames = slots.locator('iframe');
     await expect(frames).toHaveCount(4);
     expect(
@@ -102,6 +110,34 @@ for (const path of ['/books', '/activeBooks']) {
         expect(banner.x + banner.width).toBeLessThanOrEqual(width);
         if (width === 2277) expect(shelf.width).toBe(1440);
       }
+
+      const shelf = cards.first().locator('..');
+      await shelf.evaluate((element) => {
+        element.style.height = '1600px';
+      });
+      await expect(slots).toHaveCount(2);
+      await page.evaluate(() =>
+        document.documentElement.style.setProperty('--test-ad-height', '200px'),
+      );
+      await expect(frames).toHaveCount(4);
+      await shelf.evaluate((element) => {
+        element.style.height = '';
+      });
+      await cards.last().scrollIntoViewIfNeeded();
+      const lastAd = await frames.last().boundingBox();
+      expect(lastAd.y + lastAd.height).toBeGreaterThan(80);
+      expect(lastAd.y + lastAd.height).toBeLessThanOrEqual(page.viewportSize().height);
+      const booksBox = await shelf.boundingBox();
+      expect(lastAd.y + lastAd.height).toBeLessThanOrEqual(booksBox.y + booksBox.height + 1);
+      await page.evaluate(() => document.documentElement.style.removeProperty('--test-ad-height'));
+      await expect
+        .poll(async () => {
+          const banner = await frames.last().boundingBox();
+
+          return banner.y + banner.height;
+        })
+        .toBeLessThanOrEqual(page.viewportSize().height);
+      expect((await frames.last().boundingBox()).y + 660).toBeGreaterThan(80);
     }
 
     const pagination = page.locator('.ant-pagination');
@@ -117,5 +153,10 @@ for (const path of ['/books', '/activeBooks']) {
       frame.style.height = '1800px';
     });
     expect((await cards.first().boundingBox()).height).toBe(shortPageCard.height);
+    if (testInfo.project.name === 'desktop') {
+      await slots.first().evaluate((slot) => slot.dispatchEvent(new Event('test-no-fill')));
+      await expect(slots.nth(1).locator('iframe')).toHaveCount(1);
+      await expect(slots.first().locator('iframe')).toHaveCount(0);
+    }
   });
 }

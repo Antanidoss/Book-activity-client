@@ -85,6 +85,12 @@
     gap: 24px;
   }
 
+  .ads {
+    position: sticky;
+    /* A tall stack scrolls until the bottom banner is fully visible. */
+    top: min(80px, calc(100dvh - var(--ad-stack-height, 0px) - 16px));
+  }
+
   .ads > div:not(:empty) ~ div:not(:empty) {
     margin-top: 24px;
   }

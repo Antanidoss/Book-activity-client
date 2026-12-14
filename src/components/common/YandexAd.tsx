@@ -6,21 +6,40 @@ declare global {
     Ya?: {
       Context: {
         AdvManager: {
-          render: (options: { blockId: string; renderTo: string; disableGrab: boolean }) => void;
+          render: (
+            options: { blockId: string; renderTo: string; disableGrab: boolean },
+            onNoFill?: () => void,
+          ) => void;
         };
       };
     };
   }
 }
 
-export default function YandexAd({ blockId, placement }: { blockId: string; placement?: string }) {
+export default function YandexAd({
+  blockId,
+  placement,
+  onNoFill,
+}: {
+  blockId: string;
+  placement?: string;
+  onNoFill?: (blockId: string) => void;
+}) {
   const containerId = `yandex_rtb_${blockId}${placement ? `-${placement}` : ''}`;
   useEffect(() => {
     let active = true;
     window.yaContextCb = window.yaContextCb || [];
     window.yaContextCb.push(() => {
-      if (active)
-        window.Ya?.Context.AdvManager.render({ blockId, renderTo: containerId, disableGrab: true });
+      if (!active) return;
+      const manager = window.Ya?.Context.AdvManager;
+      const options = { blockId, renderTo: containerId, disableGrab: true };
+      if (onNoFill) {
+        manager?.render(options, () => {
+          if (active) onNoFill(blockId);
+        });
+      } else {
+        manager?.render(options);
+      }
     });
 
     if (!document.getElementById('yandex-ads-loader')) {
@@ -34,7 +53,7 @@ export default function YandexAd({ blockId, placement }: { blockId: string; plac
     return () => {
       active = false;
     };
-  }, [blockId, containerId]);
+  }, [blockId, containerId, onNoFill]);
 
   return <div id={containerId} />;
 }
