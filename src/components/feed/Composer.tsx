@@ -64,11 +64,11 @@ type PublishedPost = {
 export default function Composer({
   onCreated,
   post,
-  startEditing = false,
+  onClose,
 }: {
   onCreated: () => void;
   post?: PublishedPost;
-  startEditing?: boolean;
+  onClose?: () => void;
 }) {
   const selection = useRef<Range | null>(null);
   const checking = useRef(false);
@@ -108,7 +108,7 @@ export default function Composer({
   const [error, setError] = useState('');
   const [books, setBooks] = useState<MentionedBook[]>(post?.books ?? []);
   const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
-  const [open, setOpen] = useState(startEditing);
+  const [open, setOpen] = useState(!!post);
   const [bookPickerOpen, setBookPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, { data }] = useLazyQuery(GET_BOOKS);
@@ -361,6 +361,7 @@ export default function Composer({
       if (editor.current) editor.current.innerHTML = '';
       setBooks([]);
       setOpen(false);
+      onClose?.();
       onCreated();
     } catch {
       /* API reports the error. */
@@ -371,26 +372,11 @@ export default function Composer({
 
   return (
     <>
-      <Button
-        type={post ? 'default' : 'primary'}
-        onClick={() => {
-          if (post) {
-            setTitle(post.title ?? '');
-            setPreview(post.preview ?? '');
-            setShowPreview(!!post.preview);
-            setBooks(post.books ?? []);
-            setKeepCover(!!post.hasCover);
-            setCover(undefined);
-            setError('');
-            setImageErrors([]);
-            setSubmitted(false);
-          }
-
-          setOpen(true);
-        }}
-      >
-        {post ? 'Редактировать пост' : 'Создать пост'}
-      </Button>
+      {!post && (
+        <Button type="primary" onClick={() => setOpen(true)}>
+          Создать пост
+        </Button>
+      )}
       <ImageCropModal
         file={coverCandidate}
         onCancel={() => setCoverCandidate(undefined)}
@@ -416,6 +402,7 @@ export default function Composer({
           setBookPickerOpen(false);
           setDraftPreview(null);
           setOpen(false);
+          onClose?.();
         }}
         closable={!saving && !checkingImages && !pendingImages}
         maskClosable={!saving && !checkingImages && !pendingImages}

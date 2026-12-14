@@ -70,10 +70,10 @@ vi.mock('antd', async (importOriginal) => {
   };
 });
 import Feed, { FeedCard } from './index';
-import Composer from './Composer';
 
 it('saves selected book mentions on the existing post and retains its illustration', async () => {
   const onEdited = vi.fn();
+  mocks.get.mockResolvedValue({ data: { count: 0 } });
   mocks.put.mockResolvedValue({ status: 204 });
   const post = {
     id: 'p1',
@@ -85,10 +85,23 @@ it('saves selected book mentions on the existing post and retains its illustrati
   };
   render(
     <MemoryRouter>
-      <Composer post={post} onCreated={onEdited} />
+      <FeedCard
+        item={{
+          ...post,
+          type: 'post',
+          userId: 'me',
+          userName: 'Jane',
+          following: true,
+          createdAt: '2026-01-01',
+        }}
+        currentUserId="me"
+        fullPost
+        onEdited={onEdited}
+      />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Редактировать пост' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Действия с постом' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Редактировать/ }));
   expect(screen.getByDisplayValue(post.title)).toBeTruthy();
   expect(screen.getByRole('textbox', { name: 'Текст поста' }).textContent).toContain(
     'Books for today',
@@ -476,7 +489,9 @@ it('asks for confirmation before deleting a post', async () => {
       <FeedCard item={item} currentUserId="me" onDeleted={onDeleted} />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  expect(screen.queryByRole('menuitem', { name: /Удалить/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Действия с постом' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Удалить/ }));
   expect(mocks.confirm).toHaveBeenCalledOnce();
   expect(mocks.delete).not.toHaveBeenCalled();
   const confirmation = mocks.confirm.mock.calls[0][0];
