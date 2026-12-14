@@ -215,6 +215,11 @@ const AllBooks: React.FC = () => {
           </div>
 
           <BookPagination />
+          {books.length > 2 && (
+            <div className={styles.bottomAd}>
+              <YandexAd blockId="R-A-20647493-4" placement="catalog-bottom" />
+            </div>
+          )}
           {loading && <CustomSpin loading />}
         </>
       ) : (

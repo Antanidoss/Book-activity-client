@@ -56,12 +56,22 @@ vi.mock('antd', () => {
 });
 import AllBooks from './index';
 
-it('places the Yandex ad in the populated catalogue', async () => {
+it('provides distinct side and bottom placements in a populated catalogue', async () => {
   mocks.getBooks.mockResolvedValue({
-    data: { books: { items: [{ id: 'book-1' }], totalCount: 1 } },
+    data: { books: { items: [{ id: '1' }, { id: '2' }, { id: '3' }], totalCount: 3 } },
   });
   const { container } = render(<AllBooks />);
   await waitFor(() => expect(container.querySelector('#yandex_rtb_R-A-20647493-1')).toBeTruthy());
+  expect(container.querySelector('#yandex_rtb_R-A-20647493-4-catalog-bottom')).toBeTruthy();
+});
+
+it('avoids consecutive ads when the page ends after two books', async () => {
+  mocks.getBooks.mockResolvedValue({
+    data: { books: { items: [{ id: '1' }, { id: '2' }], totalCount: 2 } },
+  });
+  const { container } = render(<AllBooks />);
+  await screen.findByText('Book 2');
+  expect(container.querySelectorAll('[id^="yandex_rtb_"]')).toHaveLength(1);
 });
 
 it('keeps the catalogue ad in the same grid as the books', async () => {
@@ -108,8 +118,9 @@ it('keeps the page on a failed request', async () => {
 
 it('keeps the filter available when no books match', async () => {
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
-  render(<AllBooks />);
+  const { container } = render(<AllBooks />);
   await screen.findByText('Нет книг по выбранным фильтрам');
+  expect(container.querySelector('[id^="yandex_rtb_"]')).toBeNull();
   expect(screen.getByText('Book filter')).toBeTruthy();
   expect(screen.getByLabelText('Search books by title')).toBeTruthy();
 });

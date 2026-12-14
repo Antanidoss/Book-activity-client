@@ -71,6 +71,24 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* 1440px shelf plus a 220px banner and 24px gap in the right margin. */
+@container catalog (min-width: 1928px) {
+  .shelf:has(.ad > div:not(:empty)) {
+    padding-right: 0;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .ad {
+    left: calc(100% + 24px);
+    right: auto;
+  }
+}
+
+.bottomAd > div:not(:empty) {
+  margin-top: 24px;
+}
+
 .toolbar,
 .filters {
   display: flex;

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const books = [1, 2, 3, 4].map((id) => ({
+const books = [1, 2, 3, 4, 5].map((id) => ({
   id: `book-${id}`,
   title: `Book ${id}`,
   imageDataBase64: null,
@@ -27,7 +27,7 @@ for (const [path, blockId] of [
       route.fulfill({
         json: {
           data: {
-            books: { items: books, totalCount: books.length },
+            books: { items: books, totalCount: 100 },
             activeBooks: {
               items: books.map((book) => ({ id: `active-${book.id}`, readingFraction: 0.5, book })),
               totalCount: books.length,
@@ -43,10 +43,13 @@ for (const [path, blockId] of [
       route.fulfill({
         contentType: 'application/javascript',
         body: `
-      window.Ya = { Context: { AdvManager: { render: ({ renderTo }) => {
+      window.Ya = { Context: { AdvManager: { render: ({ renderTo, blockId }) => {
         const target = document.getElementById(renderTo);
         target.style.height = '120px';
-        target.appendChild(document.createElement('iframe'));
+        const frame = document.createElement('iframe');
+        frame.dataset.blockId = blockId;
+        frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
+        target.appendChild(frame);
       } } } };
       window.yaContextCb.forEach(callback => callback());
       window.yaContextCb.push = callback => callback();
@@ -70,6 +73,17 @@ for (const [path, blockId] of [
     const third = card('Book 3');
     const ad = page.locator(`[id="yandex_rtb_${blockId}"]`);
     await expect(ad.locator('iframe')).toHaveCount(1);
+    if (path === '/books') {
+      const bottom = page.locator('#yandex_rtb_R-A-20647493-4-catalog-bottom');
+      await expect(ad.locator('iframe')).toHaveAttribute('data-block-id', blockId);
+      await expect(bottom.locator('iframe')).toHaveAttribute('data-block-id', 'R-A-20647493-4');
+      const pagination = await page.locator('.ant-pagination').boundingBox();
+      const lastBook = await card('Book 5').boundingBox();
+      const bottomBanner = await bottom.boundingBox();
+      expect(bottomBanner.y).toBeGreaterThanOrEqual(pagination.y + pagination.height);
+      expect(bottomBanner.y).toBeGreaterThanOrEqual(lastBook.y + lastBook.height);
+    }
+
     const [a, b, c, banner] = await Promise.all([
       first.boundingBox(),
       second.boundingBox(),
@@ -101,6 +115,22 @@ for (const [path, blockId] of [
         ) - 1,
       );
       await expect(ad.locator('iframe')).toHaveCount(1);
+      if (path === '/books') {
+        await page.setViewportSize({ width: 2277, height: 954 });
+        const [firstBook, fifthBook, toolbar, sideBanner] = await Promise.all([
+          first.boundingBox(),
+          card('Book 5').boundingBox(),
+          page
+            .getByRole('combobox')
+            .last()
+            .locator('xpath=ancestor::div[contains(@class,"toolbar")]')
+            .boundingBox(),
+          ad.boundingBox(),
+        ]);
+        expect(fifthBook.y).toBe(firstBook.y);
+        expect(sideBanner.x).toBeGreaterThanOrEqual(toolbar.x + toolbar.width);
+        expect(sideBanner.x + sideBanner.width).toBeLessThanOrEqual(page.viewportSize().width);
+      }
     }
   });
 }
