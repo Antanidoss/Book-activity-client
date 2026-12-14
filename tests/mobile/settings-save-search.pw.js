@@ -1,0 +1,90 @@
+import { expect, test } from '@playwright/test';
+
+const reader = { id: 'me', userName: 'Reader', roles: [] };
+test.beforeEach(async ({ page }) => {
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: reader } }),
+  );
+  await page.route('**/activeBookStatistic/getActiveBooksStatic**', (route) =>
+    route.fulfill({ json: { books: [], readingProgressCalendar: [] } }),
+  );
+  await page.route('**/graphql', (route) => {
+    const { variables } = route.request().postDataJSON();
+    if (variables?.title === 'Astronomy')
+      return route.fulfill({ json: { errors: [{ message: 'Lookup unavailable' }] } });
+
+    return route.fulfill({
+      json: {
+        data: {
+          notifications: { totalCount: 0, items: [] },
+          books: { totalCount: 0, items: [] },
+          categories: { items: [{ id: 'h', title: 'History' }] },
+          userById: {
+            ...reader,
+            firstName: '',
+            lastName: '',
+            description: '',
+            avatarDataBase64: null,
+            favoriteCategories: [],
+            subscribersCount: 0,
+            subscriptionsCount: 0,
+            isSubscribed: false,
+          },
+        },
+      },
+    });
+  });
+});
+
+test('finishing a settings save leaves the reader on the page they opened', async ({ page }) => {
+  await page.route('**/user/update', (route) =>
+    route.fulfill({ status: 200, json: { success: true } }),
+  );
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/user/favorite-categories', async (route) => {
+    await pending;
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/settings');
+  await page.getByLabel('Псевдоним').fill('BookReader');
+  const saving = page.waitForRequest('**/user/favorite-categories');
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await saving;
+  if (page.viewportSize().width < 992)
+    await page.getByRole('button', { name: 'Открыть меню навигации' }).click();
+  await page.getByRole('menuitem', { name: 'Библиотека' }).click();
+  await expect(page).toHaveURL(/\/books$/);
+  const completed = page.waitForEvent('requestfinished', (request) =>
+    request.url().endsWith('/user/favorite-categories'),
+  );
+  release();
+  await completed;
+  // Let React commit the navigation triggered by the save callback, if any.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await expect(page).toHaveURL(/\/books$/);
+  await expect(page.getByRole('button', { name: 'Фильтры книг' })).toBeVisible();
+});
+
+test('favorite genre search clears stale suggestions when the new lookup fails', async ({
+  page,
+}) => {
+  await page.goto('/settings');
+  const search = page.getByRole('combobox', { name: 'Любимые категории' });
+  await search.click();
+  const previous = page.locator('.ant-select-item-option').getByText('History', { exact: true });
+  await expect(previous).toBeVisible();
+  const lookup = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/graphql') &&
+      response.request().postDataJSON()?.variables?.title === 'Astronomy',
+  );
+  await search.fill('Astronomy');
+  expect((await (await lookup).json()).errors).toHaveLength(1);
+  await expect(page.getByText('Не удалось загрузить категории', { exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'History', exact: true })).toHaveCount(0);
+});
