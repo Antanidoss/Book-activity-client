@@ -68,6 +68,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+Deleting a post from an expanded profile keeps the other loaded posts available. In the admin book form, the cover preview follows the most recent selection. If a genre lookup fails in the catalogue filter, the suggestions show a message inviting the reader to search again.
+
 A catalogue refresh updates the rating and vote count on books already shown. If you keep typing in a personal note while it saves, you can save the newer draft as soon as the first save finishes. Leaving the sign-in form during authentication keeps you on the page you chose.
 
 Deleting a post removes it from the current feed, including when another page is loading. Reopening a discussion while a comment like is being saved keeps the confirmed reaction and count. Mentioned books keep their titles when switching between post preview and editing.

@@ -35,7 +35,10 @@ const BookFilter: React.FC = () => {
       },
     });
 
-    return categories.data?.categories.items ?? [];
+    if (categories.error || !categories.data?.categories?.items)
+      throw categories.error ?? new Error('Could not load categories');
+
+    return categories.data.categories.items;
   };
 
   const showDrawer = () => {

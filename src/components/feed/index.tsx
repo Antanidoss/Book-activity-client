@@ -318,7 +318,8 @@ export function PostPage() {
 export function ProfilePosts({ userId }: { userId: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [visible, setVisible] = useState(4);
-  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<Item>();
+  const deletedPosts = useRef(new Set<string>());
   const [firstPageFailed, setFirstPageFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const current = useAppSelector(userSelectors.curUser);
@@ -334,9 +335,10 @@ export function ProfilePosts({ userId }: { userId: string }) {
         .then((r) => {
           if (version !== requestVersion.current) return;
           setFirstPageFailed(false);
-          setItems((previous) => (cursor ? [...previous, ...r.data] : r.data));
+          const page = r.data.filter((post) => !deletedPosts.current.has(post.id));
+          setItems((previous) => (cursor ? [...previous, ...page] : page));
           setVisible((count) => (cursor ? count + 4 : 4));
-          setHasMore(r.data.length === 20);
+          setNextCursor(r.data.length === 20 ? r.data[r.data.length - 1] : undefined);
         })
         .catch(() => {
           if (version === requestVersion.current && !cursor) setFirstPageFailed(true);
@@ -374,16 +376,24 @@ export function ProfilePosts({ userId }: { userId: string }) {
         </div>
       )}
       {items.slice(0, visible).map((item) => (
-        <FeedCard key={item.id} item={item} currentUserId={current?.id} onDeleted={() => load()} />
+        <FeedCard
+          key={item.id}
+          item={item}
+          currentUserId={current?.id}
+          onDeleted={() => {
+            deletedPosts.current.add(item.id);
+            setItems((previous) => previous.filter((post) => post.id !== item.id));
+          }}
+        />
       ))}
-      {(visible < items.length || hasMore) && (
+      {(visible < items.length || nextCursor) && (
         <Button
           block
           icon={<DownOutlined />}
           loading={loading}
           onClick={() => {
             if (visible < items.length) setVisible((n) => n + 4);
-            else load(items[items.length - 1]);
+            else if (nextCursor) load(nextCursor);
           }}
         >
           {'Загрузить ещё'}
