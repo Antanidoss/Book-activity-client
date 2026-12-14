@@ -319,6 +319,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [visible, setVisible] = useState(4);
   const [hasMore, setHasMore] = useState(false);
+  const [firstPageFailed, setFirstPageFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const current = useAppSelector(userSelectors.curUser);
   const requestVersion = useRef(0);
@@ -332,11 +333,14 @@ export function ProfilePosts({ userId }: { userId: string }) {
         })
         .then((r) => {
           if (version !== requestVersion.current) return;
+          setFirstPageFailed(false);
           setItems((previous) => (cursor ? [...previous, ...r.data] : r.data));
           setVisible((count) => (cursor ? count + 4 : 4));
           setHasMore(r.data.length === 20);
         })
-        .catch(() => {})
+        .catch(() => {
+          if (version === requestVersion.current && !cursor) setFirstPageFailed(true);
+        })
         .finally(() => {
           if (version === requestVersion.current) setLoading(false);
         });
@@ -347,7 +351,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
     load();
   }, [load]);
 
-  if (!items.length && current?.id !== userId) return null;
+  if (!items.length && current?.id !== userId && !firstPageFailed) return null;
 
   return (
     <Space
@@ -361,6 +365,14 @@ export function ProfilePosts({ userId }: { userId: string }) {
     >
       {items.length > 0 && <Typography.Title level={4}>{'Посты'}</Typography.Title>}
       {current?.id === userId && <Composer onCreated={() => load()} />}
+      {firstPageFailed && (
+        <div role="alert">
+          Не удалось загрузить посты.{' '}
+          <Button loading={loading} onClick={() => load()}>
+            Повторить
+          </Button>
+        </div>
+      )}
       {items.slice(0, visible).map((item) => (
         <FeedCard key={item.id} item={item} currentUserId={current?.id} onDeleted={() => load()} />
       ))}

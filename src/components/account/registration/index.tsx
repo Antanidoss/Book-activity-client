@@ -1,6 +1,6 @@
 import { translate } from 'app/language';
 import { Button, Card, Form, Input, Typography, Upload, message } from 'antd';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ImageCropModal from 'components/common/ImageCropModal';
 import { userApi } from 'api';
@@ -19,6 +19,13 @@ const Registration: React.FC = () => {
       : ROUT_PAGE_NAME.ALL_BOOKS;
 
   const [loading, setLoading] = useState(false);
+  const requestVersion = useRef(0);
+  useEffect(
+    () => () => {
+      requestVersion.current++;
+    },
+    [],
+  );
   const [avatar, setAvatar] = useState<File>();
   const [candidate, setCandidate] = useState<File>();
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -39,6 +46,7 @@ const Registration: React.FC = () => {
   };
 
   const onFinish = (values: RegisterDataType) => {
+    const version = ++requestVersion.current;
     setLoading(true);
 
     userApi
@@ -51,6 +59,7 @@ const Registration: React.FC = () => {
         values.lastName,
       )
       .then((response) => {
+        if (version !== requestVersion.current) return;
         if (response.success) {
           navigate(ROUT_PAGE_NAME.USER_LOGIN, {
             replace: true,
@@ -63,7 +72,7 @@ const Registration: React.FC = () => {
         setLoading(false);
       })
       .catch(() => {
-        setLoading(false);
+        if (version === requestVersion.current) setLoading(false);
       });
   };
 

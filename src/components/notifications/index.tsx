@@ -21,6 +21,7 @@ import { commonSelectors, userSelectors, useAppSelector } from 'store';
 import { SignalRNotification, signalRUtil } from 'common';
 
 const Notifications: React.FC = () => {
+  const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<GetNotificationsItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -161,7 +162,7 @@ const Notifications: React.FC = () => {
             <List.Item.Meta
               avatar={
                 item.fromUser ? (
-                  <Link to={`/profile?userId=${item.fromUser.id}`}>
+                  <Link to={`/profile?userId=${item.fromUser.id}`} onClick={() => setOpen(false)}>
                     <Avatar
                       src={
                         item.fromUser.avatarDataBase64
@@ -178,7 +179,11 @@ const Notifications: React.FC = () => {
               title={<Typography.Text strong>{translate('Reader update')}</Typography.Text>}
               description={
                 notificationLink(item.description) ? (
-                  <Link to={notificationLink(item.description)!} style={{ whiteSpace: 'pre-wrap' }}>
+                  <Link
+                    to={notificationLink(item.description)!}
+                    style={{ whiteSpace: 'pre-wrap' }}
+                    onClick={() => setOpen(false)}
+                  >
                     {translateNotification(item.description)}
                   </Link>
                 ) : (
@@ -200,6 +205,8 @@ const Notifications: React.FC = () => {
 
   return (
     <Popover
+      open={open}
+      onOpenChange={setOpen}
       trigger="click"
       placement="bottomRight"
       content={content}

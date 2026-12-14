@@ -68,6 +68,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+Registration opens the login page on success while the form is still open. Readers who leave the form stay on their chosen page. Profile posts can be retried after a loading error. Following a post or reader link in the notification panel closes the panel.
+
 After signing in to add a review, follow a reader, or like a quote, readers return to the page where they started. Deleting a quote keeps the other expanded quotes visible. Repeated clicks on Load more while the next batch is loading append that batch once.
 
 The active bookshelf sorts by creation date in either direction or by the most recent update. Account settings can open while reading statistics are offline. After deleting a private note in the editor, any unsaved edits can be saved as a new note.
