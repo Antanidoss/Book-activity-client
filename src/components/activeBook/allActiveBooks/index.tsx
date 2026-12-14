@@ -104,7 +104,7 @@ const AllCurUserActiveBooks: React.FC = () => {
     return () => window.removeEventListener('focus', refresh);
   }, []);
 
-  const onRemoveActiveBook = useCallback(() => setAttempt((value) => value + 1), []);
+  const refreshBooks = useCallback(() => setAttempt((value) => value + 1), []);
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -145,11 +145,7 @@ const AllCurUserActiveBooks: React.FC = () => {
         <>
           <BookListLayout list="active">
             {activeBooks.map((a) => (
-              <ActiveBookForList
-                key={a.id}
-                activeBook={a}
-                onRemoveActiveBook={onRemoveActiveBook}
-              />
+              <ActiveBookForList key={a.id} activeBook={a} refreshBooks={refreshBooks} />
             ))}
           </BookListLayout>
           <ActiveBookPagination />

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), completed: vi.fn() }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), completed: vi.fn(), paper: vi.fn() }));
 vi.mock('store', () => ({
   userSelectors: { isAuthenticated: () => true },
   useAppSelector: () => true,
@@ -99,7 +99,7 @@ test('shows the file upload flow in Russian', async () => {
     </LanguageProvider>,
   );
   fireEvent.click(screen.getByText('Добавить в мои книги'));
-  expect(screen.getByText(/Для отслеживания чтения загрузите файл PDF или EPUB/)).toBeTruthy();
+  expect(screen.getByText(/Загрузите файл PDF или EPUB/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Файл книги' })).toBeTruthy();
   localStorage.removeItem('language');
   document.documentElement.lang = 'ru';
@@ -107,7 +107,7 @@ test('shows the file upload flow in Russian', async () => {
 
 test('adds an already read book without a file', async () => {
   open();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
   expect(document.querySelector('input[type="file"]')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   expect(await screen.findByText('Книга добавлена как прочитанная.')).toBeTruthy();
@@ -120,7 +120,7 @@ test('retries adding a read book after an error', async () => {
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({ activeBookId: 'active-id' });
   open();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   expect(await screen.findByText('Не удалось добавить книгу. Попробуйте ещё раз.')).toBeTruthy();
   await waitFor(() =>
@@ -131,4 +131,27 @@ test('retries adding a read book after an error', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: /Добавить книгу/ }));
   expect(await screen.findByText('Книга добавлена как прочитанная.')).toBeTruthy();
+});
+
+test('validates paper pages and adds a print book without uploading a file', async () => {
+  mocks.paper.mockResolvedValue({ activeBookId: 'paper-id' });
+  open();
+  fireEvent.click(screen.getByRole('radio', { name: 'Читаю на бумаге' }));
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  const submit = screen.getByRole('button', { name: 'Добавить книгу' });
+  const total = screen.getByRole('spinbutton', { name: 'Всего страниц' });
+  const page = screen.getByRole('spinbutton', { name: 'Текущая страница' });
+  expect(page).toHaveProperty('value', '0');
+  fireEvent.click(submit);
+  expect(mocks.paper).not.toHaveBeenCalled();
+  fireEvent.change(total, { target: { value: '100' } });
+  fireEvent.change(page, { target: { value: '101' } });
+  fireEvent.click(submit);
+  expect(mocks.paper).not.toHaveBeenCalled();
+  fireEvent.change(page, { target: { value: '12' } });
+  fireEvent.click(submit);
+  expect(await screen.findByText('Книга добавлена')).toBeTruthy();
+  expect(mocks.paper).toHaveBeenCalledWith('book-id', 100, 12);
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(screen.queryByRole('link', { name: 'Открыть книгу' })).toBeNull();
 });

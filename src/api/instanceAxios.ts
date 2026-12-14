@@ -27,6 +27,10 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4007) return 'Shorten the post text or simplify its formatting.';
   if (code === 4008) return 'Choose a non-empty file of up to 5 MB.';
   if (code === 4009) return 'Unsupported format. Choose a PNG or JPG image.';
+  if (code === 4101)
+    return 'Enter a positive page count and a whole page number from zero to the total.';
+  if (code === 4102) return 'Check the saved book and its current page, then try again.';
+  if (code === 4103) return 'Book not found.';
   if (code === 4010) return 'Choose up to four different badges you have earned.';
   if (code === 4011) return 'The image cannot be read. Export it again as PNG or JPG.';
   if (code === 4012) return 'Insert up to 20 images in the post text.';

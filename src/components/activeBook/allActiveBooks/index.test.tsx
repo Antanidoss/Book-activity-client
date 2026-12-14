@@ -17,8 +17,8 @@ vi.mock('./filter', () => ({ default: () => null }));
 vi.mock('./pagination', () => ({ default: () => null }));
 vi.mock('./WantedBooks', () => ({ default: () => <div>Wanted list</div> }));
 vi.mock('./item', () => ({
-  default: ({ activeBook, onRemoveActiveBook }: any) => (
-    <button onClick={() => onRemoveActiveBook(activeBook.id)}>Remove {activeBook.id}</button>
+  default: ({ activeBook, refreshBooks }: any) => (
+    <button onClick={() => refreshBooks(activeBook.id)}>Remove {activeBook.id}</button>
   ),
 }));
 vi.mock('antd', () => {

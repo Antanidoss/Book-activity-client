@@ -1,0 +1,69 @@
+import { test, expect } from '@playwright/test';
+
+test('adds a paper book and resumes its saved page from My books', async ({ page }) => {
+  let currentPage = null;
+  const book = {
+    id: 'book',
+    title: 'Бумажная книга',
+    description: '',
+    bookAuthors: [],
+    bookCategories: [],
+    imageDataBase64: '',
+    averageRating: 0,
+    bookOpinionsCount: 0,
+    hasOpinion: false,
+  };
+
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({
+      json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
+    }),
+  );
+  await page.route('**/graphql', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          bookById: [{ ...book, isActiveBook: currentPage !== null }],
+          activeBooks: {
+            totalCount: 1,
+            items: [
+              { id: 'active', paperPageCount: 200, readingFraction: currentPage / 200, book },
+            ],
+          },
+          notifications: { totalCount: 0, items: [] },
+          bookOpinions: { totalCount: 0, items: [] },
+          quotes: { totalCount: 0, items: [] },
+          bookNotes: { totalCount: 0, items: [] },
+        },
+      },
+    }),
+  );
+  await page.route('**/api/reader/paper', (route) => {
+    const data = route.request().postDataJSON();
+    expect(data).toEqual({ bookId: 'book', totalPages: 200, currentPage: 20 });
+    currentPage = data.currentPage;
+
+    return route.fulfill({ json: { activeBookId: 'active' } });
+  });
+  await page.route('**/api/reader/paper/active/page', (route) => {
+    currentPage = route.request().postDataJSON();
+
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/book?bookId=book');
+  await page.getByRole('button', { name: 'Добавить в мои книги' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: 'Читаю на бумаге' }).check();
+  await dialog.getByLabel('Всего страниц').fill('200');
+  await dialog.getByLabel('Текущая страница').fill('20');
+  await dialog.getByRole('button', { name: 'Добавить книгу' }).click();
+  await expect(dialog.getByText('Книга добавлена')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Закрыть', exact: true }).last().click();
+  await page.goto('/activeBooks');
+  await expect(page.getByLabel('Текущая страница')).toHaveValue('20');
+  await page.getByLabel('Текущая страница').fill('74');
+  await page.getByRole('button', { name: 'Обновить прогресс' }).click();
+  await expect(page.getByText(/Страница 74 \/ 200/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Текущая страница')).toHaveValue('74');
+});

@@ -11,6 +11,16 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it('maps paper book errors to local messages', async () => {
+    const { apiErrorKey } = await import('./instanceAxios');
+    expect(apiErrorKey({ errorCode: 4101 })).toBe(
+      'Enter a positive page count and a whole page number from zero to the total.',
+    );
+    expect(apiErrorKey({ errorCode: 4102 })).toBe(
+      'Check the saved book and its current page, then try again.',
+    );
+    expect(apiErrorKey({ errorCode: 4103 })).toBe('Book not found.');
+  });
   it('maps nickname errors to local messages', async () => {
     const { apiErrorKey } = await import('./instanceAxios');
     expect(apiErrorKey({ errorCode: 1005 })).toBe('This nickname is already taken.');
