@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Button, Input } from 'antd';
 import { Comment as AntComment } from '@ant-design/compatible';
 import {
@@ -103,7 +103,8 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   }, [commentsUrl]);
 
   const target =
-    item.type === 'post' && location.pathname === '/post/' + item.id
+    item.type === 'post' &&
+    matchPath('/post/:id', location.pathname)?.params.id?.toLowerCase() === item.id.toLowerCase()
       ? new URLSearchParams(location.search).get('comment')
       : null;
   useEffect(() => {

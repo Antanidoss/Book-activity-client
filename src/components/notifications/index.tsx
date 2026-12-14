@@ -26,6 +26,7 @@ const Notifications: React.FC = () => {
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const [removing, setRemoving] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
 
@@ -114,6 +115,8 @@ const Notifications: React.FC = () => {
   }, [appInitialized, currentUserId, isAuthenticated, getNotifications, page, attempt]);
 
   const removeNotification = (notificationId: string) => {
+    if (removing.includes(notificationId)) return;
+    setRemoving((ids) => [...ids, notificationId]);
     notificationApi
       .removeNotification(notificationId)
       .then((res) => {
@@ -121,7 +124,8 @@ const Notifications: React.FC = () => {
       })
       .catch(() => {
         /* The API interceptor reports the failure. */
-      });
+      })
+      .finally(() => setRemoving((ids) => ids.filter((id) => id !== notificationId)));
   };
 
   const content = loading ? (
@@ -152,6 +156,7 @@ const Notifications: React.FC = () => {
               <Button
                 key="close"
                 aria-label={translate('Remove notification')}
+                disabled={removing.includes(item.id)}
                 type="text"
                 size="small"
                 icon={<CloseOutlined />}

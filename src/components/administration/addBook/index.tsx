@@ -92,8 +92,14 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
         const value = categories[i].value as string;
         if (value.startsWith(newCategoryPrefix)) {
           const category = await bookApi.addCategory(value.slice(newCategoryPrefix.length));
-          categories[i] = { value: category.id, label: category.title };
-          form.setFieldValue('categories', categories);
+          const saved = { value: category.id, label: category.title };
+          categories[i] = saved;
+          const current: DefaultOptionType[] = form.getFieldValue('categories') ?? [];
+          if (current.some((option) => option.value === value))
+            form.setFieldValue(
+              'categories',
+              current.map((option) => (option.value === value ? saved : option)),
+            );
         }
       }
 
