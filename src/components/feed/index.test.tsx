@@ -538,6 +538,30 @@ it('does not reload unseen items when more than 100 views are waiting to be sent
 });
 import { ProfilePosts } from './index';
 
+it('can retry posts on another reader’s profile after the initial load fails', async () => {
+  mocks.get.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({
+    data: [
+      {
+        type: 'post',
+        id: 'p1',
+        userId: 'u1',
+        userName: 'Reader',
+        title: 'Recovered post',
+        content: 'Post text',
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    ],
+  });
+  render(
+    <MemoryRouter>
+      <ProfilePosts userId="u1" />
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/api/feed/posts/u1', { params: {} }));
+  fireEvent.click(await screen.findByRole('button', { name: /повторить|попробовать снова/i }));
+  expect(await screen.findByRole('link', { name: 'Recovered post' })).toBeTruthy();
+});
+
 it('reveals four more profile posts after retrying a failed next page', async () => {
   const posts = Array.from({ length: 30 }, (_, i) => ({
     type: 'post',
