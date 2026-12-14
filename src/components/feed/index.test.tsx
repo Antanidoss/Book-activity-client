@@ -24,6 +24,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
+  put: vi.fn(),
   get: vi.fn(),
   delete: vi.fn(),
   confirm: vi.fn(),
@@ -32,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('store', () => ({ userSelectors: { curUser: 'user' }, useAppSelector: () => mocks.user }));
 vi.mock('api/instanceAxios', () => ({
   SERVER_ADDRESS: 'https://api.example',
-  instanceAxios: { post: mocks.post, get: mocks.get, delete: mocks.delete },
+  instanceAxios: { put: mocks.put, post: mocks.post, get: mocks.get, delete: mocks.delete },
 }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
 vi.mock('antd', async (importOriginal) => {
@@ -69,6 +70,55 @@ vi.mock('antd', async (importOriginal) => {
   };
 });
 import Feed, { FeedCard } from './index';
+
+it('saves selected book mentions on the existing post and retains its illustration', async () => {
+  const onEdited = vi.fn();
+  mocks.get.mockResolvedValue({ data: { count: 0 } });
+  mocks.put.mockResolvedValue({ status: 204 });
+  const post = {
+    id: 'p1',
+    version: '42',
+    title: 'A reading list',
+    hasCover: true,
+    content: '[{"text":"Books for today"},{"imageIndex":0}]',
+    books: [{ id: 'b1', title: 'First book' }],
+  };
+  render(
+    <MemoryRouter>
+      <FeedCard
+        item={{
+          ...post,
+          type: 'post',
+          userId: 'me',
+          userName: 'Jane',
+          following: true,
+          createdAt: '2026-01-01',
+        }}
+        currentUserId="me"
+        fullPost
+        onEdited={onEdited}
+      />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Действия с постом' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Редактировать/ }));
+  expect(screen.getByDisplayValue(post.title)).toBeTruthy();
+  expect(screen.getByRole('textbox', { name: 'Текст поста' }).textContent).toContain(
+    'Books for today',
+  );
+  expect(screen.getByRole('button', { name: 'Убрать иллюстрацию 1' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose books' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+  await waitFor(() => expect(onEdited).toHaveBeenCalledOnce());
+  const [url, form] = mocks.put.mock.calls[0];
+  expect(url).toBe('/api/feed/posts/p1');
+  expect(form.getAll('bookIds')).toEqual(['b1', 'b2']);
+  expect(form.getAll('images')).toEqual([]);
+  expect(form.getAll('imageOrder')).toEqual(['0']);
+  expect(form.get('removeCover')).toBe('false');
+  expect(form.get('version')).toBe('42');
+  expect(form.get('content')).toBe(post.content);
+});
 
 it.each([true, false])(
   'inserts separate ads after every three posts for guest=%s',
@@ -439,7 +489,9 @@ it('asks for confirmation before deleting a post', async () => {
       <FeedCard item={item} currentUserId="me" onDeleted={onDeleted} />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  expect(screen.queryByRole('menuitem', { name: /Удалить/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Действия с постом' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Удалить/ }));
   expect(mocks.confirm).toHaveBeenCalledOnce();
   expect(mocks.delete).not.toHaveBeenCalled();
   const confirmation = mocks.confirm.mock.calls[0][0];
