@@ -53,11 +53,19 @@
   object-fit: cover;
 }
 
+.profileText {
+  min-width: 0;
+  flex: 1;
+}
+
 .profileName {
   margin: 0;
   color: #fffdf8;
   font-size: 1rem;
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profileMeta {
