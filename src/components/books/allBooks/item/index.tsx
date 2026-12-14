@@ -1,7 +1,7 @@
 import BookCover from 'components/common/BookCover';
 import { translate } from 'app/language';
 import React, { useState } from 'react';
-import { Typography } from 'antd';
+import { Tooltip, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import { CheckOutlined, StarFilled } from '@ant-design/icons';
 import { ROUT_PAGE_NAME } from 'common';
@@ -11,11 +11,15 @@ import titleStyles from 'components/common/bookTitle.module.css';
 import styles from './index.module.css';
 
 const { Text, Title } = Typography;
+const maxVisibleAuthors = 2;
 
 const BookOfList: React.FC<GetBooksItem> = (book) => {
   const [bookState, setBook] = useState(book);
   const bookUrl = `${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${bookState.id}`;
   const rating = bookState.averageRating?.toFixed(1) ?? '0.0';
+  const authors = bookState.bookAuthors.map(({ author }) =>
+    `${author.firstName} ${author.surname}`.trim(),
+  );
 
   return (
     <article className={styles.card}>
@@ -34,11 +38,15 @@ const BookOfList: React.FC<GetBooksItem> = (book) => {
         </Title>
       </Link>
 
-      <Text type="secondary">
-        {bookState.bookAuthors
-          .map(({ author }) => `${author.firstName} ${author.surname}`)
-          .join(', ')}
-      </Text>
+      {authors.length > maxVisibleAuthors ? (
+        <Tooltip title={authors.join(', ')} trigger={['hover', 'focus']}>
+          <Text type="secondary" tabIndex={0}>
+            {authors.slice(0, maxVisibleAuthors).join(', ')}...
+          </Text>
+        </Tooltip>
+      ) : (
+        <Text type="secondary">{authors.join(', ')}</Text>
+      )}
 
       <div className={styles.metaRow}>
         {bookState.bookOpinionsCount ? (

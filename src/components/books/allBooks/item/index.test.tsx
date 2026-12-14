@@ -48,6 +48,28 @@ it('shows authors below the title', () => {
   );
 });
 
+it.each(['hover', 'focus'])(
+  'reveals all authors on %s when the list is shortened',
+  async (trigger) => {
+    showBook({
+      bookAuthors: [...book.bookAuthors, { author: { firstName: 'Emily', surname: 'Brontë' } }],
+    });
+    const preview = screen.getByText('Jane Austen, Charlotte Brontë...');
+    expect(preview.tabIndex).toBe(0);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    if (trigger === 'hover') {
+      fireEvent.mouseEnter(preview);
+    } else {
+      fireEvent.focus(preview);
+    }
+
+    expect((await screen.findByRole('tooltip')).textContent).toBe(
+      'Jane Austen, Charlotte Brontë, Emily Brontë',
+    );
+  },
+);
+
 it('keeps cover and full title linked to the book', () => {
   showBook();
   const links = screen.getAllByRole('link', { name: book.title });
