@@ -1,6 +1,6 @@
 import BookCover from 'components/common/BookCover';
 import { translate } from 'app/language';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Rate, Space, Tag, Typography } from 'antd';
 import { CheckOutlined, CommentOutlined } from '@ant-design/icons';
 import { instanceAxios } from 'api';
@@ -11,6 +11,7 @@ import { useLazyQuery } from '@apollo/client';
 import { useQuery as useLinkQuery } from '../../../hoc/useQuery';
 import { GetBookInfo, GetBookInfoItem, GET_BOOK_INFO } from 'query';
 import { updateBookFilter, bookSelectors, useAppDispatch, useAppSelector } from 'store';
+import { bookActionReturnTo, pendingBookAction, takeBookAction } from '../bookActionReturn';
 import AddActiveBook from '../../activeBook/addActiveBook';
 import BookOpinionView from '../../bookOpinion/bookOpinionView';
 import AddBookOpinion from '../../bookOpinion/addBookOpinion';
@@ -25,6 +26,7 @@ const { Paragraph, Text, Title } = Typography;
 const BookInfo: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const attemptedBookmark = useRef<string>();
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const user = useAppSelector(userSelectors.curUser);
   const dispatch = useAppDispatch();
@@ -64,6 +66,42 @@ const BookInfo: React.FC = () => {
       active = false;
     };
   }, [getBookInfo, attempt, bookId]);
+
+  const saveWanted = useCallback(async (id: string, wanted: boolean) => {
+    setBookmarkBusy(true);
+    try {
+      await instanceAxios.put(`/user/wanted-books/${id}`, wanted, {
+        headers: { 'Content-Type': 'application/json' },
+      });
+      setBookInfo((previous) =>
+        previous?.id === id ? { ...previous, isWanted: wanted } : previous,
+      );
+    } catch {
+      /* The API interceptor reports the error. */
+    } finally {
+      setBookmarkBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user || loading || error || !bookInfo || bookInfo.id !== bookId) return;
+    if (pendingBookAction(bookInfo.id, 'wanted', location.hash)) {
+      if (!bookInfo.isWanted) {
+        if (attemptedBookmark.current !== location.hash) {
+          attemptedBookmark.current = location.hash;
+          void saveWanted(bookInfo.id, true);
+        }
+
+        return;
+      }
+
+      takeBookAction(bookInfo.id, 'wanted', location.hash);
+    } else if (!bookInfo.isActiveBook || !takeBookAction(bookInfo.id, 'read', location.hash)) {
+      return;
+    }
+
+    navigate(location.pathname + location.search, { replace: true });
+  }, [bookId, bookInfo, error, loading, location, navigate, saveWanted, user]);
 
   if (loading) return <CustomSpin loading={loading} />;
   if (error)
@@ -196,29 +234,13 @@ const BookInfo: React.FC = () => {
                   onClick={async () => {
                     if (!user) {
                       navigate('/login', {
-                        state: { returnTo: location.pathname + location.search },
+                        state: { returnTo: bookActionReturnTo(bookInfo.id, 'wanted') },
                       });
 
                       return;
                     }
 
-                    setBookmarkBusy(true);
-                    try {
-                      await instanceAxios.put(
-                        `/user/wanted-books/${bookInfo.id}`,
-                        !bookInfo.isWanted,
-                        { headers: { 'Content-Type': 'application/json' } },
-                      );
-                      setBookInfo((previous) =>
-                        previous?.id === bookInfo.id
-                          ? { ...previous, isWanted: !bookInfo.isWanted }
-                          : previous,
-                      );
-                    } catch {
-                      /* The API interceptor reports the error. */
-                    } finally {
-                      setBookmarkBusy(false);
-                    }
+                    await saveWanted(bookInfo.id, !bookInfo.isWanted);
                   }}
                 >
                   {translate(
@@ -233,6 +255,7 @@ const BookInfo: React.FC = () => {
                   </Link>
                 ) : (
                   <AddActiveBook
+                    key={bookInfo.id}
                     bookId={bookInfo.id}
                     onAddActiveBookSuccess={onAddActiveBookSuccess}
                   />

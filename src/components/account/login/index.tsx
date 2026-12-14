@@ -4,8 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'antd/es/form/Form';
 import { ROUT_PAGE_NAME } from 'common';
-import { userApi } from 'api';
-import { setCurrentUser, userSelectors, useAppDispatch, useAppSelector } from 'store';
+import { localReturnTo } from '../localReturnTo';
+import { useSignIn } from '../useSignIn';
+import { userSelectors, useAppSelector } from 'store';
 import ExternalLoginButtons from '../ExternalLoginButtons';
 import { notifyOtherTabs } from '../../../session';
 import { apiErrorKey } from 'api/instanceAxios';
@@ -20,15 +21,12 @@ const Login: React.FC = () => {
   const externalSuccess = params.get('external') === 'success';
   const errorCode = params.get('errorCode');
   const target = params.get('returnTo') ?? location.state?.returnTo;
-  const returnTo =
-    typeof target === 'string' && /^\/(?!\/)/.test(target) && !/[\\\s]/.test(target)
-      ? target
-      : ROUT_PAGE_NAME.ALL_BOOKS;
+  const returnTo = localReturnTo(target);
   const [rememberMe, setRememberMe] = useState(true);
 
   const [form] = useForm();
 
-  const dispatch = useAppDispatch();
+  const signIn = useSignIn();
 
   const [loading, setLoading] = useState(false);
 
@@ -50,21 +48,9 @@ const Login: React.FC = () => {
   const onFinish = (values: LoginDataType) => {
     setLoading(true);
 
-    userApi
-      .auth(values.email, values.password, values.rememberMe)
-      .then((response) => {
-        if (response.success) {
-          dispatch(
-            setCurrentUser({
-              userName: response.result.userName,
-              id: response.result.userId,
-              avatarImage: response.result.avatarImage,
-              roles: response.result.roles,
-            }),
-          );
-
-          return navigate(returnTo, { replace: true });
-        }
+    signIn(values.email, values.password, values.rememberMe)
+      .then((success) => {
+        if (success) return navigate(returnTo, { replace: true });
 
         setLoading(false);
       })

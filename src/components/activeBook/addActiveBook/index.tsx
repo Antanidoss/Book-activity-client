@@ -1,5 +1,6 @@
 import { translate } from 'app/language';
-import React, { useState } from 'react';
+import { bookActionReturnTo, takeBookAction } from 'components/books/bookActionReturn';
+import React, { useEffect, useState } from 'react';
 import { Alert, Button, Input, Modal, Radio, Space, Upload } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
@@ -22,6 +23,13 @@ const AddActiveBook: React.FC<{
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
+  useEffect(() => {
+    if (!isAuthenticated || !takeBookAction(bookId, 'read', location.hash)) return;
+    setMode('paper');
+    setOpen(true);
+    navigate(location.pathname + location.search, { replace: true });
+  }, [bookId, isAuthenticated, location.hash, location.pathname, location.search, navigate]);
+
   const close = () => {
     if (busy) return;
     setOpen(false);
@@ -94,7 +102,7 @@ const AddActiveBook: React.FC<{
         type={isAuthenticated ? 'primary' : 'default'}
         onClick={() => {
           if (!isAuthenticated)
-            navigate('/login', { state: { returnTo: location.pathname + location.search } });
+            navigate('/login', { state: { returnTo: bookActionReturnTo(bookId, 'read') } });
           else setOpen(true);
         }}
       >

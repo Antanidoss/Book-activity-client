@@ -3,7 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ add: vi.fn(), navigate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ add: vi.fn(), signIn: vi.fn(), navigate: vi.fn() }));
 vi.mock('components/common/ImageCropModal', () => ({
   default: ({ file, onConfirm }: any) =>
     file ? (
@@ -15,6 +15,7 @@ vi.mock('components/common/ImageCropModal', () => ({
       </button>
     ) : null,
 }));
+vi.mock('../useSignIn', () => ({ useSignIn: () => mocks.signIn }));
 vi.mock('api', () => ({ userApi: { addUser: mocks.add } }));
 vi.mock('common', () => ({ ROUT_PAGE_NAME: { USER_LOGIN: '/login', ALL_BOOKS: '/books' } }));
 vi.mock('commonComponents', () => ({
@@ -77,7 +78,19 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it('sends a newly registered reader to login while preserving the return page', async () => {
+it('opens the return page in a short session after registration', async () => {
+  mocks.add.mockResolvedValue({ success: true });
+  mocks.signIn.mockResolvedValue(true);
+  render(<Registration />);
+  fireEvent.submit(screen.getByText('Зарегистрироваться').closest('form')!);
+  await vi.waitFor(() =>
+    expect(mocks.navigate).toHaveBeenCalledWith('/activity', { replace: true }),
+  );
+  expect(mocks.signIn).toHaveBeenCalledWith('reader@example.com', 'StrongPassword123!', false);
+});
+
+it('preserves the return page for manual login if automatic sign-in fails', async () => {
+  mocks.signIn.mockRejectedValueOnce(new Error('offline'));
   mocks.add.mockResolvedValue({ success: true });
   render(<Registration />);
   fireEvent.submit(screen.getByText('Зарегистрироваться').closest('form')!);
