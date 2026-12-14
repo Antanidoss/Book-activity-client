@@ -46,28 +46,12 @@ const AllBooks: React.FC = () => {
     () => ({
       skip: paginationSkip,
       take: pageSize,
+      search: bookFilter.bookTitle,
       sort,
       averageRatingFrom: bookFilter.averageRatingFrom,
       averageRatingTo: bookFilter.averageRatingTo,
       filter: {
         and: [
-          {
-            or: !bookFilter.bookTitle
-              ? undefined
-              : [
-                  { title: { contains: bookFilter.bookTitle } },
-                  {
-                    bookAuthors: {
-                      some: { author: { firstName: { contains: bookFilter.bookTitle } } },
-                    },
-                  },
-                  {
-                    bookAuthors: {
-                      some: { author: { surname: { contains: bookFilter.bookTitle } } },
-                    },
-                  },
-                ],
-          },
           {
             bookAuthors: bookFilter.author
               ? { some: { author: { id: { eq: bookFilter.author.value } } } }
@@ -132,12 +116,12 @@ const AllBooks: React.FC = () => {
 
       <div className={styles.toolbar}>
         <Input.Search
-          aria-label={translate('Search books by title or author')}
-          placeholder={translate('Search books by title or author')}
+          aria-label={translate('Search books by title, author, or ISBN')}
+          placeholder={translate('Search books by title, author, or ISBN')}
           defaultValue={bookFilter.bookTitle ?? undefined}
           key={bookFilter.bookTitle ?? ''}
           onSearch={(bookTitle) =>
-            dispatch(updateBookFilter({ ...bookFilter, bookTitle: bookTitle || undefined }))
+            dispatch(updateBookFilter({ ...bookFilter, bookTitle: bookTitle.trim() || undefined }))
           }
           allowClear
           enterButton={translate('Search')}

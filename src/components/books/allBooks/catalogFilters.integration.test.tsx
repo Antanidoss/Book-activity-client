@@ -21,6 +21,25 @@ window.matchMedia = vi.fn().mockReturnValue({
 });
 afterEach(cleanup);
 
+it('submits an ISBN from the catalogue search and returns to page one', async () => {
+  const store = configureStore({ reducer: { books } });
+  store.dispatch(updateBookPageNumber(2));
+  getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 80 } } });
+  render(
+    <Provider store={store}>
+      <AllBooks />
+    </Provider>,
+  );
+  const input = screen.getByLabelText('Поиск книг по названию, автору или ISBN');
+  fireEvent.change(input, { target: { value: '978-0-306-40615-7' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Поиск' }));
+  await waitFor(() =>
+    expect(getBooks).toHaveBeenLastCalledWith({
+      variables: expect.objectContaining({ search: '978-0-306-40615-7', skip: 0 }),
+    }),
+  );
+});
+
 it('sorts from page one and applies a keyboard-selected rating range to the same search', async () => {
   const store = configureStore({ reducer: { books } });
   store.dispatch(

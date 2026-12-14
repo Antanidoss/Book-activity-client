@@ -6,6 +6,7 @@ export const GET_BOOKS = gql`
     $take: Int!
     $averageRatingFrom: Int
     $averageRatingTo: Int
+    $search: String
     $sort: CatalogBookSort
     $filter: BookFilterInput
   ) {
@@ -14,6 +15,7 @@ export const GET_BOOKS = gql`
       take: $take
       averageRatingFrom: $averageRatingFrom
       averageRatingTo: $averageRatingTo
+      search: $search
       sort: $sort
       where: $filter
     ) {

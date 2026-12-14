@@ -42,7 +42,7 @@ vi.mock('antd', () => {
       {children}
     </div>
   );
-  const Search = () => <input aria-label="Search books by title" />;
+  const Search = (props: React.AriaAttributes) => <input aria-label={props['aria-label']} />;
 
   return {
     Button,
@@ -112,7 +112,7 @@ it('keeps the filter available when no books match', async () => {
   await screen.findByText('Нет книг по выбранным фильтрам');
   expect(container.querySelector('[id^="yandex_rtb_"]')).toBeNull();
   expect(screen.getByText('Book filter')).toBeTruthy();
-  expect(screen.getByLabelText('Search books by title')).toBeTruthy();
+  expect(screen.getByLabelText('Поиск книг по названию, автору или ISBN')).toBeTruthy();
 });
 
 it('ignores a response from an older filter', async () => {
@@ -131,16 +131,12 @@ it('ignores a response from an older filter', async () => {
   await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledTimes(1));
 });
 
-it('searches both book titles and author names', async () => {
+it('sends the catalogue search term', async () => {
   mocks.filter = { ...mocks.filter, bookTitle: 'missing' };
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
   render(<AllBooks />);
   await screen.findByText('Нет книг по выбранным фильтрам');
-  expect(mocks.getBooks.mock.calls[0][0].variables.filter.and[0].or).toEqual([
-    { title: { contains: 'missing' } },
-    { bookAuthors: { some: { author: { firstName: { contains: 'missing' } } } } },
-    { bookAuthors: { some: { author: { surname: { contains: 'missing' } } } } },
-  ]);
+  expect(mocks.getBooks.mock.calls[0][0].variables.search).toBe('missing');
 });
 
 it('filters books by the selected author id', async () => {
