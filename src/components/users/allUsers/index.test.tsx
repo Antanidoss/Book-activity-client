@@ -122,9 +122,7 @@ it.each([20, 0])('returns to an existing page when results shrink to %s', async 
         users: {
           totalCount: shrunk ? remaining : 21,
           items:
-            variables.skip === 0 && (!shrunk || remaining)
-              ? [{ id: '1', userName: 'Reader' }]
-              : [],
+            variables.skip === 0 && (!shrunk || remaining) ? [{ id: '1', userName: 'Reader' }] : [],
         },
       },
     });
