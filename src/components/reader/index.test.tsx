@@ -534,6 +534,34 @@ test('preserves the draft on a note version conflict and reloads before retrying
   expect(mocks.updateNote.mock.calls[1][1]).toMatchObject({ id: 'one', version: 'v2' });
 });
 
+test('can add the next note after deleting the one being edited', async () => {
+  const note = {
+    id: 'one',
+    version: 'v1',
+    text: 'Original note',
+    fileVersion: null,
+    position: null,
+  };
+  mocks.notes.mockResolvedValueOnce([note]).mockResolvedValue([]);
+  mocks.deleteNote.mockResolvedValue({});
+  mocks.updateNote.mockRejectedValueOnce({ response: { status: 404 } });
+  open();
+  await openNotes();
+  fireEvent.click(await screen.findByRole('button', { name: 'Изменить' }));
+  const input = screen.getByLabelText('Текст заметки');
+  expect(input).toHaveProperty('value', note.text);
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'ОК' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull());
+  fireEvent.change(input, { target: { value: 'A new note' } });
+  fireEvent.click(
+    screen.getByRole('button', { name: /^(Сохранить изменения|Добавить личную заметку)$/ }),
+  );
+  await act(async () => {});
+  expect(mocks.updateNote).not.toHaveBeenCalled();
+  expect(mocks.addNote).toHaveBeenCalledTimes(1);
+});
+
 test('removes a deleted note even when refreshing the list fails', async () => {
   const note = {
     id: 'one',
