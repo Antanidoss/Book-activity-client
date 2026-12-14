@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { configureStore } from '@reduxjs/toolkit';
+import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -27,7 +28,9 @@ it('submits an ISBN from the catalogue search and returns to page one', async ()
   getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 80 } } });
   render(
     <Provider store={store}>
-      <AllBooks />
+      <MemoryRouter>
+        <AllBooks />
+      </MemoryRouter>
     </Provider>,
   );
   const input = screen.getByLabelText('Поиск книг по названию, автору или ISBN');
@@ -54,7 +57,9 @@ it('sorts from page one and applies a keyboard-selected rating range to the same
   getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 80 } } });
   render(
     <Provider store={store}>
-      <AllBooks />
+      <MemoryRouter>
+        <AllBooks />
+      </MemoryRouter>
     </Provider>,
   );
   const expectQuery = (variables: Record<string, unknown>) =>

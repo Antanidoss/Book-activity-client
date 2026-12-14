@@ -5,6 +5,7 @@ import AddBook from './addBook';
 import AddAuthor from './addAuthor';
 import AddCategory from './addCategory';
 import EditBook from './EditBook';
+import BookRequests from './BookRequests';
 import { useAppSelector, userSelectors } from 'store';
 import { ROLE_NAME } from 'common';
 import { instanceAxios } from 'api/instanceAxios';
@@ -43,6 +44,7 @@ const AdministrationMain: React.FC = () => {
               label: translate('Edit Book'),
               children: <EditBook />,
             },
+            { key: 'requests', label: 'Заявки на добавление книг', children: <BookRequests /> },
             { key: '3', label: translate('Add Author'), children: <AddAuthor /> },
             { key: '4', label: translate('Add Category'), children: <AddCategory /> },
             {

@@ -19,7 +19,8 @@ import {
   useAppSelector,
 } from 'store';
 import { CustomSpin } from 'commonComponents';
-import { isBookDefaultFilter } from 'common';
+import { isBookDefaultFilter, ROUT_PAGE_NAME } from 'common';
+import { useNavigate } from 'react-router-dom';
 import styles from './index.module.css';
 
 const { Title } = Typography;
@@ -36,6 +37,7 @@ const AllBooks: React.FC = () => {
   const [books, setBooks] = useState<GetBooksItem[]>();
   const [total, setTotal] = useState(0);
 
+  const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
   const [getBooks] = useLazyQuery<GetBooks>(GET_BOOKS, {
@@ -127,6 +129,7 @@ const AllBooks: React.FC = () => {
           enterButton={translate('Search')}
         />
         <BookFilter />
+        <Button onClick={() => navigate(ROUT_PAGE_NAME.REQUEST_BOOK)}>Нет моей книги</Button>
         <Select
           aria-label={translate('Sort by')}
           value={sort}

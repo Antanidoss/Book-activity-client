@@ -42,7 +42,30 @@ export const parseSocialNotification = (text: string): SocialNotification | unde
   return undefined;
 };
 
+const parseBookRequestNotice = (
+  text: string,
+): { bookId: string; title: string; alreadyAdded: boolean } | undefined => {
+  const prefix = 'book-request:';
+  if (!text.startsWith(prefix)) return undefined;
+  try {
+    const value = JSON.parse(text.slice(prefix.length));
+    if (
+      typeof value?.bookId === 'string' &&
+      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value.bookId) &&
+      typeof value.title === 'string' &&
+      typeof value.alreadyAdded === 'boolean'
+    )
+      return value;
+  } catch {
+    // Ignore malformed notification data.
+  }
+
+  return undefined;
+};
+
 export const notificationLink = (text: string): string | undefined => {
+  const request = parseBookRequestNotice(text);
+  if (request) return `/book?bookId=${request.bookId}`;
   const value = parseSocialNotification(text);
   if (!value?.postId || !/^[a-f0-9-]{36}$/i.test(value.postId)) return undefined;
   const comment =
@@ -54,6 +77,11 @@ export const notificationLink = (text: string): string | undefined => {
 };
 
 export const translateNotification = (text: string): string => {
+  const request = parseBookRequestNotice(text);
+  if (request)
+    return request.alreadyAdded
+      ? `Книга «${request.title}» из вашей заявки уже есть в библиотеке.`
+      : `По вашей заявке в библиотеку добавлена книга «${request.title}».`;
   const social = parseSocialNotification(text);
   if (social) {
     const messages: Record<string, string> = {

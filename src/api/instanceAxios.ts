@@ -40,6 +40,13 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4017)
     return 'The server could not process this image. Try again or export another copy.';
   if (code === 4018) return 'This post has changed. Reload the page before editing it again.';
+  if (code === 4020)
+    return 'Проверьте название, автора и ISBN. Укажите хотя бы одно поле. Если указан ISBN, он должен быть корректным.';
+  if (code === 4021) return 'Заявка уже обработана. Обновите список заявок.';
+  if (code === 4022) return 'Книга больше недоступна. Выберите другую книгу.';
+  if (code === 4023) return 'Проверьте данные книги, обложку, выбранных авторов и категории.';
+  if (code === 4024)
+    return 'Книга с таким названием уже есть в каталоге. Выберите «Книга уже добавлена» в списке заявок.';
   if (code === 4006) return 'Enter a valid category of up to 100 characters.';
 
   return 'Something went wrong. Please try again.';

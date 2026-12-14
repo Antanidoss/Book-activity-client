@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('query', () => ({ GET_BOOKS: {} }));
 vi.mock('store', () => ({
   bookSelectors: { filter: 'filter', pageSize: 'size', paginationSkip: 'skip', sort: 'sort' },

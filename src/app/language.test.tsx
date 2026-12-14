@@ -61,6 +61,22 @@ it('uses pseudonym consistently in Russian profile messages', async () => {
   document.documentElement.lang = 'ru';
 });
 
+it.each([true, false])(
+  'links resolved book requests to the catalog (existing: %s)',
+  async (alreadyAdded) => {
+    const { notificationLink, translateNotification } = await import('./language');
+    const bookId = '11111111-1111-1111-1111-111111111111';
+    const notice = 'book-request:' + JSON.stringify({ bookId, title: 'Солярис', alreadyAdded });
+    expect(notificationLink(notice)).toBe('/book?bookId=' + bookId);
+    expect(translateNotification(notice)).toBe(
+      alreadyAdded
+        ? 'Книга «Солярис» из вашей заявки уже есть в библиотеке.'
+        : 'По вашей заявке в библиотеку добавлена книга «Солярис».',
+    );
+    expect(notificationLink('book-request:{}')).toBeUndefined();
+  },
+);
+
 it('formats social notifications and links to a specific comment', async () => {
   document.documentElement.lang = 'ru';
   const { translateNotification, notificationLink } = await import('./language');

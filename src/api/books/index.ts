@@ -18,7 +18,7 @@ export const bookApi = {
   }) {
     return instanceAxios.put('/book/update', book);
   },
-  addBook(addBookModel: AddBook) {
+  addBook(addBookModel: AddBook, requestId?: string) {
     const formData = new FormData();
     formData.append('title', addBookModel.title);
     formData.append('description', addBookModel.description);
@@ -33,7 +33,10 @@ export const bookApi = {
       formData.append(`categoryIds[${index}]`, categoryId);
     });
 
-    return instanceAxios.post('/book/add', formData);
+    return instanceAxios.post(
+      requestId ? `/book-requests/${requestId}/create` : '/book/add',
+      formData,
+    );
   },
 };
 
