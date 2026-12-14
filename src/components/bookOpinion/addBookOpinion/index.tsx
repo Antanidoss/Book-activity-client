@@ -2,10 +2,9 @@ import { translate } from 'app/language';
 import { Button, Form, Modal, Rate, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import React, { ReactNode, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLoginRedirect } from 'app/useLoginRedirect';
 import { bookOpinionApi, isBadStatusCode } from 'api';
 import { userSelectors, useAppSelector } from 'store';
-import { ROUT_PAGE_NAME } from 'common';
 
 const { Paragraph } = Typography;
 
@@ -22,7 +21,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
   const savingRef = useRef(false);
   const dialogVersion = useRef(0);
   const draftVersion = useRef(0);
-  const navigate = useNavigate();
+  const redirectToLogin = useLoginRedirect();
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
   type AddOpinionType = {
@@ -73,7 +72,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
 
   const showModal = () => {
     if (!isAuthenticated) {
-      navigate(ROUT_PAGE_NAME.USER_LOGIN);
+      redirectToLogin();
 
       return;
     }

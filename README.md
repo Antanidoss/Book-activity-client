@@ -68,6 +68,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+After signing in to add a review, follow a reader, or like a quote, readers return to the page where they started. Deleting a quote keeps the other expanded quotes visible. Repeated clicks on Load more while the next batch is loading append that batch once.
+
 The active bookshelf sorts by creation date in either direction or by the most recent update. Account settings can open while reading statistics are offline. After deleting a private note in the editor, any unsaved edits can be saved as a new note.
 
 Liking or unliking a quote keeps the expanded list open. Profile posts appear four at a time, including after a failed page request is retried. Blank paragraphs in a post keep their spacing in the preview and the published text.
