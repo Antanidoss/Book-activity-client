@@ -105,6 +105,14 @@ for (const [path, heading] of pages) {
       expect(Math.abs(wrapperBox.height - buttonBox.height)).toBeLessThanOrEqual(1);
     }
 
+    if (path === '/users' && viewport >= 992) {
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      const main = await page.locator('main').boundingBox();
+      const content = await page.locator('main > div').boundingBox();
+      expect(content.width).toBe(1440);
+      expect(content.x - main.x).toBeCloseTo((main.width - content.width) / 2, 0);
+    }
+
     if (path === '/settings') {
       const card = page
         .getByRole('heading', { name: 'Настройки профиля' })

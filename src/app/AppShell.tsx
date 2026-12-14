@@ -229,13 +229,7 @@ export const AppShell: React.FC = () => {
               : undefined
           }
         >
-          <div
-            className={
-              matchPath(ROUT_PAGE_NAME.ALL_USERS, location.pathname) ? undefined : styles.pageInner
-            }
-          >
-            {routeContent}
-          </div>
+          <div className={styles.pageInner}>{routeContent}</div>
         </Content>
         {!isDesktop && (
           <nav className={styles.mobileNavigation} aria-label={'Основная навигация'}>
