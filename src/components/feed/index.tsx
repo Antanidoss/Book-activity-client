@@ -254,38 +254,37 @@ export function FeedCard({
           </p>
         )}
         <FeedActions item={item} userId={currentUserId} />
-        {item.type === 'post' &&
-          currentUserId === item.userId &&
-          (fullPost && onEdited ? (
-            <Composer post={item} startEditing={startEditing} onCreated={onEdited} />
-          ) : (
-            <Link to={'/post/' + item.id} state={{ editPost: true }}>
-              {'Редактировать пост'}
-            </Link>
-          ))}
         {item.type === 'post' && item.userId === currentUserId && (
-          <Button
-            danger
-            style={{ marginTop: 12 }}
-            onClick={() =>
-              Modal.confirm({
-                title: 'Удалить пост?',
-                okText: 'Удалить',
-                cancelText: 'Отмена',
-                okButtonProps: { danger: true },
-                onOk: async () => {
-                  try {
-                    await instanceAxios.delete(`/api/feed/posts/${item.id}`);
-                    onDeleted?.();
-                  } catch {
-                    /* API reports the error. */
-                  }
-                },
-              })
-            }
-          >
-            {'Удалить'}
-          </Button>
+          <Space wrap size={8} style={{ marginTop: 12 }}>
+            {fullPost && onEdited ? (
+              <Composer post={item} startEditing={startEditing} onCreated={onEdited} />
+            ) : (
+              <Link to={'/post/' + item.id} state={{ editPost: true }}>
+                {'Редактировать пост'}
+              </Link>
+            )}
+            <Button
+              danger
+              onClick={() =>
+                Modal.confirm({
+                  title: 'Удалить пост?',
+                  okText: 'Удалить',
+                  cancelText: 'Отмена',
+                  okButtonProps: { danger: true },
+                  onOk: async () => {
+                    try {
+                      await instanceAxios.delete(`/api/feed/posts/${item.id}`);
+                      onDeleted?.();
+                    } catch {
+                      /* API reports the error. */
+                    }
+                  },
+                })
+              }
+            >
+              {'Удалить'}
+            </Button>
+          </Space>
         )}
       </Card>
     </div>

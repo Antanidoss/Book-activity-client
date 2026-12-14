@@ -407,4 +407,9 @@ test('authors can preview and publish numbered and bulleted lists', async ({ pag
     .filter({ has: page.getByRole('heading', { name: 'My reading list' }) });
   await expect(card.locator('ol > li')).toHaveText(['First', 'Second']);
   await expect(card.locator('ul > li')).toHaveText(['Third book']);
+  const edit = await page.getByRole('link', { name: 'Редактировать пост' }).boundingBox();
+  const remove = await page.getByRole('button', { name: 'Удалить', exact: true }).boundingBox();
+  const horizontalGap = remove.x - (edit.x + edit.width);
+  const verticalGap = remove.y - (edit.y + edit.height);
+  expect(Math.max(horizontalGap, verticalGap)).toBeGreaterThanOrEqual(8);
 });
