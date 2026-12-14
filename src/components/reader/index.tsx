@@ -596,7 +596,13 @@ function ReaderForBook({
       }
 
       try {
-        await refreshNotes();
+        const latest = await refreshNotes();
+        if (editing && noteDraftVersion.current !== submittedVersion) {
+          const saved = latest?.find((note) => note.id === editing.id);
+          // Keep conflict detection if someone changed the note again after this save.
+          if (saved && saved.text === text)
+            setEditing((current) => (current === editing ? saved : current));
+        }
       } catch {
         setStatus('Note saved, but the list could not be refreshed.');
       }

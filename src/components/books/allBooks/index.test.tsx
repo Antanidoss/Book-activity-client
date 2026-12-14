@@ -31,7 +31,9 @@ vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./filter', () => ({ default: () => <div>Book filter</div> }));
 vi.mock('./pagination', () => ({ default: () => null }));
-vi.mock('./item', () => ({ default: ({ id }: { id: string }) => <div>Book {id}</div> }));
+vi.mock('./item', () => ({
+  default: ({ book }: { book: { id: string } }) => <div>Book {book.id}</div>,
+}));
 vi.mock('@ant-design/icons', () => ({ FrownOutlined: () => null }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;

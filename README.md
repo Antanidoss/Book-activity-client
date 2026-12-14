@@ -68,6 +68,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+A catalogue refresh updates the rating and vote count on books already shown. If you keep typing in a personal note while it saves, you can save the newer draft as soon as the first save finishes. Leaving the sign-in form during authentication keeps you on the page you chose.
+
 Deleting a post removes it from the current feed, including when another page is loading. Reopening a discussion while a comment like is being saved keeps the confirmed reaction and count. Mentioned books keep their titles when switching between post preview and editing.
 
 Registration opens the login page on success while the form is still open. Readers who leave the form stay on their chosen page. Profile posts can be retried after a loading error. Following a post or reader link in the notification panel closes the panel.

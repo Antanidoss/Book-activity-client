@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
+import users from 'store/users/slice';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -8,16 +11,10 @@ import Login from 'components/account/login';
 import AddBookOpinion from 'components/bookOpinion/addBookOpinion';
 import { SubUnsubButton } from 'components/common/SubUnsubButton';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), auth: vi.fn(), dispatch: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), auth: vi.fn() }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
 vi.mock('query', () => ({ GET_BOOK_OPINIONS: {} }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => null }));
-vi.mock('store', () => ({
-  useAppSelector: () => false,
-  useAppDispatch: () => mocks.dispatch,
-  userSelectors: {},
-  setCurrentUser: (user: unknown) => user,
-}));
 vi.mock('api', () => ({ userApi: { auth: mocks.auth } }));
 vi.mock('components/account/ExternalLoginButtons', () => ({ default: () => null }));
 
@@ -57,9 +54,11 @@ afterEach(() => {
 
 it('displays four and a half stars for a review rated 4.5', async () => {
   render(
-    <MemoryRouter>
-      <BookComments bookId="b1" />
-    </MemoryRouter>,
+    <Provider store={configureStore({ reducer: { users } })}>
+      <MemoryRouter>
+        <BookComments bookId="b1" />
+      </MemoryRouter>
+    </Provider>,
   );
   const stars = (await screen.findAllByRole('radio')).map((star) => star.closest('li'));
   expect(stars.filter((star) => star?.classList.contains('ant-rate-star-full'))).toHaveLength(4);
@@ -106,14 +105,16 @@ it.each([
       result: { userId: 'me', userName: 'Me', roles: [] },
     });
     render(
-      <MemoryRouter initialEntries={[origin]}>
-        <CurrentPage />
-        <Routes>
-          <Route path={origin.split('?')[0]} element={element} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/books" element={<div>Catalog</div>} />
-        </Routes>
-      </MemoryRouter>,
+      <Provider store={configureStore({ reducer: { users } })}>
+        <MemoryRouter initialEntries={[origin]}>
+          <CurrentPage />
+          <Routes>
+            <Route path={origin.split('?')[0]} element={element} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/books" element={<div>Catalog</div>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: button }));
     expect(screen.getByRole('status').textContent).toBe('/login');

@@ -63,7 +63,7 @@ const Login: React.FC = () => {
             }),
           );
 
-          return navigate(returnTo, { replace: true });
+          return;
         }
 
         setLoading(false);

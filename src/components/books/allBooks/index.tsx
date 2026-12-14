@@ -208,7 +208,17 @@ const AllBooks: React.FC = () => {
           <div className={styles.catalog}>
             <div className={styles.shelf}>
               {books.map((b) => (
-                <BookOfList key={b.id} {...b} />
+                <BookOfList
+                  key={b.id}
+                  book={b}
+                  onAdded={() =>
+                    setBooks((current) =>
+                      current?.map((book) =>
+                        book.id === b.id ? { ...book, isActiveBook: true } : book,
+                      ),
+                    )
+                  }
+                />
               ))}
             </div>
             <div className={styles.ad}>
