@@ -538,6 +538,38 @@ it('does not reload unseen items when more than 100 views are waiting to be sent
 });
 import { ProfilePosts } from './index';
 
+it('reveals four more profile posts after retrying a failed next page', async () => {
+  const posts = Array.from({ length: 30 }, (_, i) => ({
+    type: 'post',
+    id: 'p' + i,
+    userId: 'u1',
+    userName: 'Reader',
+    title: 'Profile post ' + i,
+    content: 'Post text',
+    createdAt: new Date(Date.UTC(2026, 0, 30 - i)).toISOString(),
+    following: false,
+  }));
+  mocks.user = null;
+  mocks.get
+    .mockResolvedValueOnce({ data: posts.slice(0, 20) })
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockResolvedValueOnce({ data: posts.slice(20) });
+  render(
+    <MemoryRouter>
+      <ProfilePosts userId="u1" />
+    </MemoryRouter>,
+  );
+  const more = await screen.findByRole('button', { name: 'Загрузить ещё' });
+  for (let i = 0; i < 4; i++) fireEvent.click(more);
+  const visiblePosts = () => screen.getAllByRole('link', { name: /^Profile post / }).length;
+  expect(visiblePosts()).toBe(20);
+  await act(async () => fireEvent.click(more));
+  expect(visiblePosts()).toBe(20);
+  await act(async () => fireEvent.click(more));
+  expect(mocks.get.mock.calls[1]).toEqual(mocks.get.mock.calls[2]);
+  expect(visiblePosts()).toBe(24);
+});
+
 it('hides an empty posts section in another reader’s profile', async () => {
   mocks.get.mockResolvedValue({ data: [] });
   const { container } = render(
