@@ -45,7 +45,7 @@ for (const [path, blockId] of [
         body: `
       window.Ya = { Context: { AdvManager: { render: ({ renderTo, blockId }) => {
         const target = document.getElementById(renderTo);
-        target.style.height = '120px';
+        target.style.height = blockId.endsWith('-1') && innerWidth >= 992 ? '660px' : '120px';
         const frame = document.createElement('iframe');
         frame.dataset.blockId = blockId;
         frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
@@ -78,10 +78,17 @@ for (const [path, blockId] of [
       await expect(ad.locator('iframe')).toHaveAttribute('data-block-id', blockId);
       await expect(bottom.locator('iframe')).toHaveAttribute('data-block-id', 'R-A-20647493-4');
       const pagination = await page.locator('.ant-pagination').boundingBox();
-      const lastBook = await card('Book 5').boundingBox();
+      const firstBanner = await ad.boundingBox();
       const bottomBanner = await bottom.boundingBox();
-      expect(bottomBanner.y).toBeGreaterThanOrEqual(pagination.y + pagination.height);
-      expect(bottomBanner.y).toBeGreaterThanOrEqual(lastBook.y + lastBook.height);
+      expect(bottomBanner.x).toBe(firstBanner.x);
+      expect(bottomBanner.width).toBe(firstBanner.width);
+      expect(bottomBanner.y).toBe(firstBanner.y + firstBanner.height + 24);
+      expect(pagination.y).toBeGreaterThanOrEqual(bottomBanner.y + bottomBanner.height);
+      if (testInfo.project.name === 'mobile') {
+        expect((await third.boundingBox()).y).toBeGreaterThanOrEqual(
+          bottomBanner.y + bottomBanner.height,
+        );
+      }
     }
 
     const [a, b, c, banner] = await Promise.all([
@@ -117,19 +124,25 @@ for (const [path, blockId] of [
       await expect(ad.locator('iframe')).toHaveCount(1);
       if (path === '/books') {
         await page.setViewportSize({ width: 2277, height: 954 });
-        const [firstBook, fifthBook, toolbar, sideBanner] = await Promise.all([
-          first.boundingBox(),
-          card('Book 5').boundingBox(),
-          page
-            .getByRole('combobox')
-            .last()
-            .locator('xpath=ancestor::div[contains(@class,"toolbar")]')
-            .boundingBox(),
-          ad.boundingBox(),
-        ]);
+        const [firstBook, fifthBook, toolbar, sideBanner, lowerBanner, pagination] =
+          await Promise.all([
+            first.boundingBox(),
+            card('Book 5').boundingBox(),
+            page
+              .getByRole('combobox')
+              .last()
+              .locator('xpath=ancestor::div[contains(@class,"toolbar")]')
+              .boundingBox(),
+            ad.boundingBox(),
+            page.locator('#yandex_rtb_R-A-20647493-4-catalog-bottom').boundingBox(),
+            page.locator('.ant-pagination').boundingBox(),
+          ]);
         expect(fifthBook.y).toBe(firstBook.y);
         expect(sideBanner.x).toBeGreaterThanOrEqual(toolbar.x + toolbar.width);
         expect(sideBanner.x + sideBanner.width).toBeLessThanOrEqual(page.viewportSize().width);
+        expect(lowerBanner.x).toBe(sideBanner.x);
+        expect(lowerBanner.y).toBe(sideBanner.y + sideBanner.height + 24);
+        expect(pagination.y).toBeGreaterThanOrEqual(lowerBanner.y + lowerBanner.height);
       }
     }
   });

@@ -56,33 +56,23 @@ vi.mock('antd', () => {
 });
 import AllBooks from './index';
 
-it('provides distinct side and bottom placements in a populated catalogue', async () => {
+it('places the second catalogue banner directly after the first', async () => {
   mocks.getBooks.mockResolvedValue({
     data: { books: { items: [{ id: '1' }, { id: '2' }, { id: '3' }], totalCount: 3 } },
   });
   const { container } = render(<AllBooks />);
-  await waitFor(() => expect(container.querySelector('#yandex_rtb_R-A-20647493-1')).toBeTruthy());
-  expect(container.querySelector('#yandex_rtb_R-A-20647493-4-catalog-bottom')).toBeTruthy();
+  await screen.findByText('Book 3');
+  const firstAd = container.querySelector('#yandex_rtb_R-A-20647493-1');
+  expect(firstAd?.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-4-catalog-bottom');
 });
 
-it('avoids consecutive ads when the page ends after two books', async () => {
+it('shows only the first banner on a two-book page', async () => {
   mocks.getBooks.mockResolvedValue({
     data: { books: { items: [{ id: '1' }, { id: '2' }], totalCount: 2 } },
   });
   const { container } = render(<AllBooks />);
   await screen.findByText('Book 2');
   expect(container.querySelectorAll('[id^="yandex_rtb_"]')).toHaveLength(1);
-});
-
-it('keeps the catalogue ad in the same grid as the books', async () => {
-  mocks.getBooks.mockResolvedValue({
-    data: { books: { items: [{ id: '1' }, { id: '2' }, { id: '3' }], totalCount: 3 } },
-  });
-  const { container } = render(<AllBooks />);
-  await screen.findByText('Book 3');
-  const ad = container.querySelector('#yandex_rtb_R-A-20647493-1')!;
-  expect(ad.parentElement?.parentElement).toBe(screen.getByText('Book 2').parentElement);
-  expect(ad.parentElement?.parentElement).toBe(screen.getByText('Book 3').parentElement);
 });
 
 afterEach(() => {

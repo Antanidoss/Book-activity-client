@@ -205,21 +205,19 @@ const AllBooks: React.FC = () => {
         </Empty>
       ) : books?.length ? (
         <>
-          <div className={styles.shelf}>
-            {books.map((b) => (
-              <BookOfList key={b.id} {...b} />
-            ))}
+          <div className={styles.catalog}>
+            <div className={styles.shelf}>
+              {books.map((b) => (
+                <BookOfList key={b.id} {...b} />
+              ))}
+            </div>
             <div className={styles.ad}>
               <YandexAd blockId="R-A-20647493-1" />
+              {books.length > 2 && <YandexAd blockId="R-A-20647493-4" placement="catalog-bottom" />}
             </div>
           </div>
 
           <BookPagination />
-          {books.length > 2 && (
-            <div className={styles.bottomAd}>
-              <YandexAd blockId="R-A-20647493-4" placement="catalog-bottom" />
-            </div>
-          )}
           {loading && <CustomSpin loading />}
         </>
       ) : (
