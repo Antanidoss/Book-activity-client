@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client';
-import { Button, Empty, Pagination, Row } from 'antd';
+import { Button, Empty, Pagination } from 'antd';
+import { BOOKS_PER_PAGE } from 'common/constants';
+import BookListLayout from '../../common/BookListLayout';
 import BookCard from './BookCard';
 import AddActiveBook from '../addActiveBook';
 import { instanceAxios } from 'api';
@@ -20,11 +22,11 @@ export default function WantedBooks() {
   const { data, loading, error, refetch } = useQuery<{
     wantedBooks: { totalCount: number; items: ProfileBook[] };
   }>(GET_WANTED_BOOKS, {
-    variables: { userId: user?.id, skip: (page - 1) * 10, take: 10 },
+    variables: { userId: user?.id, skip: (page - 1) * BOOKS_PER_PAGE, take: BOOKS_PER_PAGE },
     skip: !user?.id,
     fetchPolicy: 'network-only',
   });
-  const lastPage = Math.max(1, Math.ceil((data?.wantedBooks.totalCount ?? 0) / 10));
+  const lastPage = Math.max(1, Math.ceil((data?.wantedBooks.totalCount ?? 0) / BOOKS_PER_PAGE));
   useEffect(() => {
     if (pageUser.current !== user?.id) {
       pageUser.current = user?.id;
@@ -71,7 +73,7 @@ export default function WantedBooks() {
 
   return (
     <>
-      <Row gutter={[24, 24]}>
+      <BookListLayout list="active">
         {books.map((book) => (
           <BookCard key={book.id} book={book}>
             {pendingRemoval.includes(book.id) ? (
@@ -91,11 +93,11 @@ export default function WantedBooks() {
             )}
           </BookCard>
         ))}
-      </Row>
-      {(data?.wantedBooks.totalCount ?? 0) > 10 && (
+      </BookListLayout>
+      {(data?.wantedBooks.totalCount ?? 0) > BOOKS_PER_PAGE && (
         <Pagination
           current={page}
-          pageSize={10}
+          pageSize={BOOKS_PER_PAGE}
           total={data?.wantedBooks.totalCount}
           showSizeChanger={false}
           onChange={setPage}

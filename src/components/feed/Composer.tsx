@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { postAssetVersion } from './postAssetVersion';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   PictureOutlined,
   CommentOutlined,
@@ -21,20 +22,21 @@ import {
 } from 'antd';
 import { type DraftIllustration, insertIllustrations, readIllustration } from './draftImages';
 import { readPostDraft } from './readPostDraft';
+import { restorePostDraft } from './restorePostDraft';
 import PostText from './PostText';
 import BookMention from 'components/common/BookMention';
 import { quoteStyle } from 'components/common/quoteStyle';
 import ImageCropModal from 'components/common/ImageCropModal';
 import { useLazyQuery } from '@apollo/client';
 import { GET_BOOKS } from 'query/books';
-import { apiErrorMessage, instanceAxios } from 'api/instanceAxios';
+import { apiErrorMessage, instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
 
 type DraftPreview = { content: string; imageUrls: string[] };
 type MentionedBook = {
   id: string;
   title: string;
   imageDataBase64?: string;
-  openLibraryCoverId?: number;
+  openLibraryCoverId?: number | null;
 };
 
 function CoverPreview({ file }: { file: File }) {
@@ -49,16 +51,52 @@ function CoverPreview({ file }: { file: File }) {
   return url ? <img src={url} alt="" className="post-cover" /> : null;
 }
 
-export default function Composer({ onCreated }: { onCreated: () => void }) {
+type PublishedPost = {
+  version?: string;
+  id: string;
+  title?: string;
+  preview?: string;
+  content: string;
+  hasCover?: boolean;
+  books?: MentionedBook[];
+};
+
+export default function Composer({
+  onCreated,
+  post,
+  onClose,
+}: {
+  onCreated: () => void;
+  post?: PublishedPost;
+  onClose?: () => void;
+}) {
   const selection = useRef<Range | null>(null);
   const checking = useRef(false);
   const [checkingImages, setCheckingImages] = useState(false);
   const [imageErrors, setImageErrors] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
-  const editor = useRef<HTMLDivElement>(null);
-  const [title, setTitle] = useState('');
-  const [showPreview, setShowPreview] = useState(false);
-  const [preview, setPreview] = useState('');
+  const editor = useRef<HTMLDivElement | null>(null);
+  const originalMarkup = useRef<string>();
+  const attachEditor = useCallback(
+    (field: HTMLDivElement | null) => {
+      editor.current = field;
+      if (field && post) {
+        const structured = restorePostDraft(
+          field,
+          post.content,
+          (SERVER_ADDRESS ?? '') + '/api/feed/posts/' + post.id + '/images/',
+          post.version,
+          'Убрать иллюстрацию ',
+        );
+        originalMarkup.current = structured ? field.innerHTML : undefined;
+      }
+    },
+    [post],
+  );
+  const [keepCover, setKeepCover] = useState(!!post?.hasCover);
+  const [title, setTitle] = useState(post?.title ?? '');
+  const [showPreview, setShowPreview] = useState(!!post?.preview);
+  const [preview, setPreview] = useState(post?.preview ?? '');
   const [cover, setCover] = useState<File>();
   const [coverCandidate, setCoverCandidate] = useState<File>();
   const [pendingImages, setPendingImages] = useState<{
@@ -68,9 +106,9 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
     insertionPoint: Range | null;
   }>();
   const [error, setError] = useState('');
-  const [books, setBooks] = useState<MentionedBook[]>([]);
+  const [books, setBooks] = useState<MentionedBook[]>(post?.books ?? []);
   const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!post);
   const [bookPickerOpen, setBookPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, { data }] = useLazyQuery(GET_BOOKS);
@@ -263,7 +301,14 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
   const submit = async () => {
     if (checking.current || saving) return;
     setSubmitted(true);
-    const { content, images, partCount, hasText } = readPostDraft(editor.current);
+    const draft = readPostDraft(editor.current);
+    const { images, imageOrder, partCount, hasText } = draft;
+    const content =
+      post &&
+      originalMarkup.current === editor.current?.innerHTML &&
+      imageOrder.every((position, index) => position === index)
+        ? post.content
+        : draft.content;
     if (!title.trim() || !hasText) {
       setDraftPreview(null);
       setError(hasText ? '' : 'Введите текст поста.');
@@ -288,7 +333,14 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
     setSaving(true);
     try {
       if (cover) form.append('cover', cover);
-      const result = await instanceAxios.post('/api/feed/posts', form, {
+      if (post) {
+        form.append('version', post.version ?? '');
+        imageOrder.forEach((position) => form.append('imageOrder', String(position)));
+        form.append('removeCover', String(!keepCover));
+      }
+
+      const send = post ? instanceAxios.put : instanceAxios.post;
+      const result = await send(post ? '/api/feed/posts/' + post.id : '/api/feed/posts', form, {
         validateStatus: (status) => status === 204 || status === 400 || status === 413,
       });
       if (result.status === 400 || result.status === 413) {
@@ -309,6 +361,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
       if (editor.current) editor.current.innerHTML = '';
       setBooks([]);
       setOpen(false);
+      onClose?.();
       onCreated();
     } catch {
       /* API reports the error. */
@@ -319,9 +372,11 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
 
   return (
     <>
-      <Button type="primary" onClick={() => setOpen(true)}>
-        {'Создать пост'}
-      </Button>
+      {!post && (
+        <Button type="primary" onClick={() => setOpen(true)}>
+          Создать пост
+        </Button>
+      )}
       <ImageCropModal
         file={coverCandidate}
         onCancel={() => setCoverCandidate(undefined)}
@@ -338,7 +393,8 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
         onConfirm={(file) => void finishImage(file)}
       />
       <Modal
-        title={'Новый пост'}
+        destroyOnHidden={!!post}
+        title={post ? 'Редактировать пост' : 'Новый пост'}
         width={920}
         className="post-composer"
         open={open}
@@ -346,6 +402,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
           setBookPickerOpen(false);
           setDraftPreview(null);
           setOpen(false);
+          onClose?.();
         }}
         closable={!saving && !checkingImages && !pendingImages}
         maskClosable={!saving && !checkingImages && !pendingImages}
@@ -407,7 +464,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
           </Form.Item>
           <Card size="small" className="post-editor-frame">
             <div
-              ref={editor}
+              ref={attachEditor}
               onFocus={() => {
                 selection.current = null;
               }}
@@ -574,16 +631,33 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
                   icon={<PictureOutlined />}
                   disabled={saving || checkingImages || !!pendingImages}
                 >
-                  {cover ? 'Заменить обложку анонса' : 'Добавить обложку анонса'}
+                  {cover || keepCover ? 'Заменить обложку анонса' : 'Добавить обложку анонса'}
                 </Button>
               </Upload>
-              {cover && (
+              {(cover || keepCover) && (
                 <div className="post-cover-preview">
-                  <CoverPreview file={cover} />
+                  {cover ? (
+                    <CoverPreview file={cover} />
+                  ) : (
+                    <img
+                      className="post-cover"
+                      alt=""
+                      src={
+                        (SERVER_ADDRESS ?? '') +
+                        '/api/feed/posts/' +
+                        post?.id +
+                        '/cover' +
+                        postAssetVersion(post?.version)
+                      }
+                    />
+                  )}
                   <Button
                     size="small"
                     disabled={saving || checkingImages || !!pendingImages}
-                    onClick={() => setCover(undefined)}
+                    onClick={() => {
+                      setCover(undefined);
+                      setKeepCover(false);
+                    }}
                   >
                     {'Убрать обложку'}
                   </Button>
@@ -640,7 +714,11 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
               onSearch={(value) =>
                 search({ variables: { skip: 0, take: 10, filter: { title: { contains: value } } } })
               }
-              options={(data?.books?.items ?? []).map((b: { id: string; title: string }) => ({
+              options={Array.from(
+                new Map<string, MentionedBook>(
+                  [...books, ...(data?.books?.items ?? [])].map((b: MentionedBook) => [b.id, b]),
+                ).values(),
+              ).map((b: { id: string; title: string }) => ({
                 value: b.id,
                 label: b.title,
               }))}
@@ -652,7 +730,7 @@ export default function Composer({ onCreated }: { onCreated: () => void }) {
             disabled={checkingImages || !!pendingImages}
             onClick={submit}
           >
-            {'Опубликовать'}
+            {post ? 'Сохранить' : 'Опубликовать'}
           </Button>
         </Space>
       </Modal>

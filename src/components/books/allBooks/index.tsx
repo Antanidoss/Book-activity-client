@@ -3,7 +3,7 @@ import { Button, Empty, Input, Select, Space, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
-import YandexAd from '../../common/YandexAd';
+import BookListLayout from '../../common/BookListLayout';
 import { FrownOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { GetBooks, GetBooksItem, GET_BOOKS } from 'query';
@@ -19,12 +19,13 @@ import {
   useAppSelector,
 } from 'store';
 import { CustomSpin } from 'commonComponents';
-import { isBookDefaultFilter } from 'common';
+import { isBookDefaultFilter, ROUT_PAGE_NAME } from 'common';
+import { useNavigate } from 'react-router-dom';
 import styles from './index.module.css';
 
 const { Title } = Typography;
 
-const AllBooks: React.FC = () => {
+const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const bookFilter = useAppSelector(bookSelectors.filter);
   const sort = useAppSelector(bookSelectors.sort);
   const pageSize = useAppSelector(bookSelectors.pageSize);
@@ -36,6 +37,14 @@ const AllBooks: React.FC = () => {
   const [books, setBooks] = useState<GetBooksItem[]>();
   const [total, setTotal] = useState(0);
 
+  const requestButton = React.useRef<HTMLButtonElement>(null);
+  const wasOpen = React.useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !children) requestButton.current?.focus();
+    wasOpen.current = Boolean(children);
+  }, [children]);
+
+  const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
   const [getBooks] = useLazyQuery<GetBooks>(GET_BOOKS, {
@@ -46,28 +55,12 @@ const AllBooks: React.FC = () => {
     () => ({
       skip: paginationSkip,
       take: pageSize,
+      search: bookFilter.bookTitle,
       sort,
       averageRatingFrom: bookFilter.averageRatingFrom,
       averageRatingTo: bookFilter.averageRatingTo,
       filter: {
         and: [
-          {
-            or: !bookFilter.bookTitle
-              ? undefined
-              : [
-                  { title: { contains: bookFilter.bookTitle } },
-                  {
-                    bookAuthors: {
-                      some: { author: { firstName: { contains: bookFilter.bookTitle } } },
-                    },
-                  },
-                  {
-                    bookAuthors: {
-                      some: { author: { surname: { contains: bookFilter.bookTitle } } },
-                    },
-                  },
-                ],
-          },
           {
             bookAuthors: bookFilter.author
               ? { some: { author: { id: { eq: bookFilter.author.value } } } }
@@ -132,17 +125,24 @@ const AllBooks: React.FC = () => {
 
       <div className={styles.toolbar}>
         <Input.Search
-          aria-label={translate('Search books by title or author')}
-          placeholder={translate('Search books by title or author')}
+          aria-label={translate('Search books by title, author, or ISBN')}
+          placeholder={translate('Search books by title, author, or ISBN')}
           defaultValue={bookFilter.bookTitle ?? undefined}
           key={bookFilter.bookTitle ?? ''}
           onSearch={(bookTitle) =>
-            dispatch(updateBookFilter({ ...bookFilter, bookTitle: bookTitle || undefined }))
+            dispatch(updateBookFilter({ ...bookFilter, bookTitle: bookTitle.trim() || undefined }))
           }
           allowClear
           enterButton={translate('Search')}
         />
         <BookFilter />
+        <Button
+          ref={requestButton}
+          aria-haspopup="dialog"
+          onClick={() => navigate(ROUT_PAGE_NAME.REQUEST_BOOK, { state: { fromLibrary: true } })}
+        >
+          Нет моей книги
+        </Button>
         <Select
           aria-label={translate('Sort by')}
           value={sort}
@@ -155,6 +155,7 @@ const AllBooks: React.FC = () => {
           ]}
         />
       </div>
+      {children}
       <div className={styles.filters}>
         {bookFilter.author && (
           <Button onClick={() => dispatch(updateBookFilter({ ...bookFilter, author: undefined }))}>
@@ -205,27 +206,21 @@ const AllBooks: React.FC = () => {
         </Empty>
       ) : books?.length ? (
         <>
-          <div className={styles.catalog}>
-            <div className={styles.shelf}>
-              {books.map((b) => (
-                <BookOfList
-                  key={b.id}
-                  book={b}
-                  onAdded={() =>
-                    setBooks((current) =>
-                      current?.map((book) =>
-                        book.id === b.id ? { ...book, isActiveBook: true } : book,
-                      ),
-                    )
-                  }
-                />
-              ))}
-            </div>
-            <div className={styles.ad}>
-              <YandexAd blockId="R-A-20647493-1" />
-              {books.length > 2 && <YandexAd blockId="R-A-20647493-4" placement="catalog-bottom" />}
-            </div>
-          </div>
+          <BookListLayout list="catalog">
+            {books.map((item) => (
+              <BookOfList
+                key={item.id}
+                book={item}
+                onAdded={() =>
+                  setBooks((current) =>
+                    current?.map((book) =>
+                      book.id === item.id ? { ...book, isActiveBook: true } : book,
+                    ),
+                  )
+                }
+              />
+            ))}
+          </BookListLayout>
 
           <BookPagination />
           {loading && <CustomSpin loading />}

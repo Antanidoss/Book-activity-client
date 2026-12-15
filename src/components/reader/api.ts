@@ -17,6 +17,18 @@ export type ReaderNote = {
 };
 const base = (id: string) => `/api/reader/${encodeURIComponent(id)}`;
 export const readerApi = {
+  paper: async (bookId: string, totalPages: number, currentPage: number) =>
+    (
+      await instanceAxios.post<{ activeBookId: string }>('/api/reader/paper', {
+        bookId,
+        totalPages,
+        currentPage,
+      })
+    ).data,
+  updatePaperPage: async (id: string, currentPage: number) =>
+    instanceAxios.put(`/api/reader/paper/${encodeURIComponent(id)}/page`, currentPage, {
+      headers: { 'Content-Type': 'application/json' },
+    }),
   completed: async (bookId: string) =>
     (
       await instanceAxios.post<{ activeBookId: string }>('/api/reader/completed', bookId, {

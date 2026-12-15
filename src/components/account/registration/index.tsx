@@ -3,6 +3,8 @@ import { Button, Card, Form, Input, Typography, Upload, message } from 'antd';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ImageCropModal from 'components/common/ImageCropModal';
+import { useSignIn } from '../useSignIn';
+import { localReturnTo } from '../localReturnTo';
 import { userApi } from 'api';
 import { ROUT_PAGE_NAME } from 'common';
 
@@ -11,12 +13,8 @@ const { Paragraph, Title } = Typography;
 const Registration: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const returnTo =
-    typeof location.state?.returnTo === 'string' &&
-    location.state.returnTo.startsWith('/') &&
-    !location.state.returnTo.startsWith('//')
-      ? location.state.returnTo
-      : ROUT_PAGE_NAME.ALL_BOOKS;
+  const signIn = useSignIn();
+  const returnTo = localReturnTo(location.state?.returnTo);
 
   const [loading, setLoading] = useState(false);
   const requestVersion = useRef(0);
@@ -45,35 +43,35 @@ const Registration: React.FC = () => {
     password: string;
   };
 
-  const onFinish = (values: RegisterDataType) => {
+  const onFinish = async (values: RegisterDataType) => {
     const version = ++requestVersion.current;
     setLoading(true);
-
-    userApi
-      .addUser(
+    try {
+      const result = await userApi.addUser(
         values.userName,
         values.email,
         values.password,
         avatar,
         values.firstName,
         values.lastName,
-      )
-      .then((response) => {
-        if (version !== requestVersion.current) return;
-        if (response.success) {
-          navigate(ROUT_PAGE_NAME.USER_LOGIN, {
-            replace: true,
-            state: { returnTo, registered: true },
-          });
+      );
+      if (version !== requestVersion.current || !result.success) return;
 
-          return;
-        }
-
-        setLoading(false);
-      })
-      .catch(() => {
-        if (version === requestVersion.current) setLoading(false);
-      });
+      const signedIn = await signIn(values.email, values.password, false).catch(() => false);
+      if (version !== requestVersion.current) return;
+      if (signedIn) {
+        navigate(returnTo, { replace: true });
+      } else {
+        navigate(ROUT_PAGE_NAME.USER_LOGIN, {
+          replace: true,
+          state: { returnTo, registered: true },
+        });
+      }
+    } catch {
+      // The API reports registration failures.
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
+    }
   };
 
   return (

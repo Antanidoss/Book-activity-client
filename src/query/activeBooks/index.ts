@@ -21,6 +21,7 @@ export const GET_ACTIVE_BOOKS = gql`
       items {
         id
         readingFraction
+        paperPageCount
         book {
           id
           title

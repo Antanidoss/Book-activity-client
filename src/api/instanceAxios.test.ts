@@ -11,6 +11,28 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it('maps paper book errors to local messages', async () => {
+    const { apiErrorKey } = await import('./instanceAxios');
+    expect(apiErrorKey({ errorCode: 4101 })).toBe(
+      'Enter a positive page count and a whole page number from zero to the total.',
+    );
+    expect(apiErrorKey({ errorCode: 4102 })).toBe(
+      'Check the saved book and its current page, then try again.',
+    );
+    expect(apiErrorKey({ errorCode: 4103 })).toBe('Book not found.');
+  });
+
+  it.each([
+    [4020, 'хотя бы одно поле'],
+    [4021, 'Заявка уже обработана'],
+    [4022, 'Книга больше недоступна'],
+    [4023, 'Проверьте данные книги'],
+    [4024, 'Книга уже добавлена'],
+  ] as const)('localizes request error %s', async (errorCode, expected) => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode })).toContain(expected);
+  });
+
   it('maps nickname errors to local messages', async () => {
     const { apiErrorKey } = await import('./instanceAxios');
     expect(apiErrorKey({ errorCode: 1005 })).toBe('This nickname is already taken.');
@@ -41,6 +63,9 @@ describe('REST errors', () => {
     expect(apiErrorKey({ errorCode: 4016 })).toBe('Select up to 20 available books again.');
     expect(apiErrorKey({ errorCode: 4017 })).toBe(
       'The server could not process this image. Try again or export another copy.',
+    );
+    expect(apiErrorKey({ errorCode: 4018 })).toBe(
+      'This post has changed. Reload the page before editing it again.',
     );
     expect(apiErrorKey({ errorCode: 4005 })).toBe('Enter a valid note or position.');
     expect(apiErrorKey({ errorCode: 4006 })).toBe(

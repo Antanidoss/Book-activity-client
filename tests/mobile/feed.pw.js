@@ -81,6 +81,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     'href',
     '/post/post',
   );
+  await expect(page.getByRole('button', { name: 'Действия с постом' })).toHaveCount(0);
   const cover = page.locator('article .post-cover');
   await expect(cover).toHaveCSS('object-fit', 'cover');
   const frame = await cover.boundingBox();
@@ -407,4 +408,36 @@ test('authors can preview and publish numbered and bulleted lists', async ({ pag
     .filter({ has: page.getByRole('heading', { name: 'My reading list' }) });
   await expect(card.locator('ol > li')).toHaveText(['First', 'Second']);
   await expect(card.locator('ul > li')).toHaveText(['Third book']);
+  const actions = page.getByRole('button', { name: 'Действия с постом' });
+  await expect(actions).toBeVisible();
+  const author = page.getByRole('link', { name: 'Reader', exact: true }).last();
+  const authorBox = await author.boundingBox();
+  const menuBox = await actions.boundingBox();
+  expect(menuBox.x).toBeGreaterThan(authorBox.x + authorBox.width);
+  expect(menuBox.y).toBeLessThan(authorBox.y + authorBox.height);
+  expect(menuBox.y + menuBox.height).toBeGreaterThan(authorBox.y);
+  await actions.focus();
+  await actions.press('Enter');
+  await expect(actions).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('menuitem', { name: /Редактировать/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(actions).toBeFocused();
+  await expect(actions).toHaveAttribute('aria-expanded', 'false');
+  await actions.click();
+  await page.getByRole('menuitem', { name: /Удалить/ }).click();
+  const confirm = page.getByRole('dialog').filter({ hasText: 'Удалить пост?' });
+  await confirm.getByRole('button', { name: 'Отмена' }).click();
+  await expect(card).toBeVisible();
+  await page.route('**/api/feed/post/post', (route) => route.fulfill({ json: published }));
+  await actions.click();
+  await page.getByRole('menuitem', { name: /Редактировать/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Редактировать пост' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Заголовок поста' })).toHaveValue(
+    'My reading list',
+  );
+  const editor = page.getByRole('dialog', { name: 'Редактировать пост' });
+  await expect.poll(() => editor.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Редактировать пост' })).toBeHidden();
+  await expect(actions).toBeFocused();
 });

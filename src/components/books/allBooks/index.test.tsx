@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('query', () => ({ GET_BOOKS: {} }));
 vi.mock('store', () => ({
   bookSelectors: { filter: 'filter', pageSize: 'size', paginationSkip: 'skip', sort: 'sort' },
@@ -44,7 +45,7 @@ vi.mock('antd', () => {
       {children}
     </div>
   );
-  const Search = () => <input aria-label="Search books by title" />;
+  const Search = (props: React.AriaAttributes) => <input aria-label={props['aria-label']} />;
 
   return {
     Button,
@@ -65,7 +66,7 @@ it('places the second catalogue banner directly after the first', async () => {
   const { container } = render(<AllBooks />);
   await screen.findByText('Book 3');
   const firstAd = container.querySelector('#yandex_rtb_R-A-20647493-1');
-  expect(firstAd?.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-4-catalog-bottom');
+  expect(firstAd?.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-5');
 });
 
 it('shows only the first banner on a two-book page', async () => {
@@ -114,7 +115,7 @@ it('keeps the filter available when no books match', async () => {
   await screen.findByText('Нет книг по выбранным фильтрам');
   expect(container.querySelector('[id^="yandex_rtb_"]')).toBeNull();
   expect(screen.getByText('Book filter')).toBeTruthy();
-  expect(screen.getByLabelText('Search books by title')).toBeTruthy();
+  expect(screen.getByLabelText('Поиск книг по названию, автору или ISBN')).toBeTruthy();
 });
 
 it('ignores a response from an older filter', async () => {
@@ -133,16 +134,12 @@ it('ignores a response from an older filter', async () => {
   await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledTimes(1));
 });
 
-it('searches both book titles and author names', async () => {
+it('sends the catalogue search term', async () => {
   mocks.filter = { ...mocks.filter, bookTitle: 'missing' };
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
   render(<AllBooks />);
   await screen.findByText('Нет книг по выбранным фильтрам');
-  expect(mocks.getBooks.mock.calls[0][0].variables.filter.and[0].or).toEqual([
-    { title: { contains: 'missing' } },
-    { bookAuthors: { some: { author: { firstName: { contains: 'missing' } } } } },
-    { bookAuthors: { some: { author: { surname: { contains: 'missing' } } } } },
-  ]);
+  expect(mocks.getBooks.mock.calls[0][0].variables.search).toBe('missing');
 });
 
 it('filters books by the selected author id', async () => {

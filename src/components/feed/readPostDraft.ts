@@ -5,6 +5,7 @@ type Marks = { bold?: boolean; italic?: boolean; heading?: boolean; quote?: bool
 
 export function readPostDraft(editor: HTMLElement | null) {
   const parts: Part[] = [];
+  const imageOrder: number[] = [];
   const images: File[] = [];
   const imageUrls: string[] = [];
   let partCount = 0;
@@ -27,8 +28,10 @@ export function readPostDraft(editor: HTMLElement | null) {
     if (node.hasAttribute('data-post-image')) {
       const image = node.querySelector('img');
       if (image) {
-        append(target, { imageIndex: images.length });
-        images.push(illustrationFile(image));
+        append(target, { imageIndex: imageOrder.length });
+        const retained = node.dataset.postImage;
+        imageOrder.push(retained ? Number(retained) : -1);
+        if (!retained) images.push(illustrationFile(image));
         imageUrls.push(image.src);
       }
 
@@ -61,9 +64,9 @@ export function readPostDraft(editor: HTMLElement | null) {
 
     const quote = marks.quote || node.tagName === 'BLOCKQUOTE';
     const style = {
-      bold: marks.bold || node.matches('b,strong'),
+      bold: marks.bold || node.matches('b,strong:not([data-post-heading])'),
       italic: marks.italic || node.matches('i,em'),
-      ...((marks.heading || node.tagName === 'H3') && { heading: true }),
+      ...((marks.heading || node.matches('h3,[data-post-heading]')) && { heading: true }),
       ...(quote && { quote: true }),
     };
     if (node.tagName === 'BR') {
@@ -92,5 +95,5 @@ export function readPostDraft(editor: HTMLElement | null) {
 
   editor?.childNodes.forEach((node) => visit(node, parts, { bold: false, italic: false }));
 
-  return { content: JSON.stringify(parts), images, imageUrls, partCount, hasText };
+  return { content: JSON.stringify(parts), images, imageOrder, imageUrls, partCount, hasText };
 }

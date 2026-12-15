@@ -4,7 +4,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ state: vi.fn(), upload: vi.fn(), notes: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  updatePaperPage: vi.fn(),
+  state: vi.fn(),
+  upload: vi.fn(),
+  notes: vi.fn(),
+}));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 beforeEach(() => {
   mocks.state.mockReset().mockResolvedValue(null);
@@ -33,7 +38,7 @@ test('shows percentage without page controls for an EPUB with no page count', ()
   };
   render(
     <MemoryRouter>
-      <ActiveBookForList activeBook={book} onRemoveActiveBook={() => {}} />
+      <ActiveBookForList activeBook={book} refreshBooks={() => {}} />
     </MemoryRouter>,
   );
   expect(screen.getAllByText('35%')).toHaveLength(1);
@@ -57,7 +62,7 @@ const book = {
 const show = () =>
   render(
     <MemoryRouter>
-      <ActiveBookForList activeBook={book} onRemoveActiveBook={() => {}} />
+      <ActiveBookForList activeBook={book} refreshBooks={() => {}} />
     </MemoryRouter>,
   );
 
@@ -137,12 +142,60 @@ test('opens the reader when a file is already attached', async () => {
   expect(screen.queryByRole('button', { name: 'Добавить файл книги' })).toBeNull();
 });
 
+test('tracks paper pages on the shelf and refreshes the list after saving', async () => {
+  const refresh = vi.fn();
+  const view = (fraction: number) => (
+    <MemoryRouter>
+      <ActiveBookForList
+        activeBook={{ ...book, paperPageCount: 200, readingFraction: fraction }}
+        refreshBooks={refresh}
+      />
+    </MemoryRouter>
+  );
+  const { rerender } = render(view(0.35));
+  expect(mocks.state).not.toHaveBeenCalled();
+  const page = screen.getByRole('spinbutton', { name: 'Текущая страница' });
+  const save = screen.getByRole('button', { name: 'Обновить прогресс' });
+  expect(page).toHaveProperty('value', '70');
+  fireEvent.change(page, { target: { value: '69' } });
+  expect(save).toHaveProperty('disabled', true);
+  fireEvent.change(page, { target: { value: '200' } });
+  fireEvent.click(save);
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(mocks.updatePaperPage).toHaveBeenCalledWith('id', 200);
+  rerender(view(199 / 200));
+  expect(screen.getByText('99%')).toBeTruthy();
+  rerender(view(1));
+  expect(screen.getByText(/200 \/ 200/)).toBeTruthy();
+  expect(screen.queryByRole('spinbutton')).toBeNull();
+});
+
+test('keeps the entered paper page when a save fails offline', async () => {
+  const refresh = vi.fn();
+  mocks.updatePaperPage.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
+  render(
+    <MemoryRouter>
+      <ActiveBookForList activeBook={{ ...book, paperPageCount: 100 }} refreshBooks={refresh} />
+    </MemoryRouter>,
+  );
+  const page = screen.getByRole('spinbutton', { name: 'Текущая страница' });
+  const save = screen.getByRole('button', { name: 'Обновить прогресс' });
+  fireEvent.change(page, { target: { value: '58' } });
+  fireEvent.click(save);
+  await waitFor(() => expect(page).toHaveProperty('disabled', false));
+  expect(page).toHaveProperty('value', '58');
+  expect(refresh).not.toHaveBeenCalled();
+  fireEvent.click(save);
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(mocks.updatePaperPage).toHaveBeenLastCalledWith('id', 58);
+});
+
 test('keeps the progress indicator below completion on page 199 of 200', async () => {
   render(
     <MemoryRouter>
       <ActiveBookForList
         activeBook={{ ...book, readingFraction: 199 / 200 }}
-        onRemoveActiveBook={() => {}}
+        refreshBooks={() => {}}
       />
     </MemoryRouter>,
   );

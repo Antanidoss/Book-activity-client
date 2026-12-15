@@ -1,0 +1,126 @@
+.layout {
+  display: grid;
+  grid-template-columns: repeat(var(--book-columns), minmax(0, 1fr));
+  gap: 24px 16px;
+}
+
+.catalog {
+  --book-columns: 2;
+}
+
+.active {
+  --book-columns: 1;
+}
+
+.shelf {
+  display: contents;
+}
+
+.ads {
+  min-width: 0;
+}
+
+@media (min-width: 576px) {
+  .active {
+    --book-columns: 2;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .layout {
+    position: relative;
+  }
+
+  .ads {
+    display: contents;
+  }
+
+  .ads > div {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  .ads > div:empty {
+    position: absolute;
+    inset-inline: 0;
+  }
+
+  .shelf > :nth-child(n + 3) {
+    order: 2;
+  }
+
+  .ads > :nth-child(3) {
+    order: 3;
+  }
+
+  .shelf > :nth-child(n + 21) {
+    order: 4;
+  }
+
+  .ads > :nth-child(4) {
+    order: 5;
+  }
+
+  .shelf > :nth-child(n + 31) {
+    order: 6;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .catalog {
+    --book-columns: 3;
+  }
+}
+
+@media (min-width: 992px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 220px;
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .shelf {
+    display: grid;
+    grid-template-columns: repeat(var(--book-columns), minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .ads {
+    position: sticky;
+    /* A tall stack scrolls until the bottom banner is fully visible. */
+    top: min(80px, calc(100dvh - var(--ad-stack-height, 0px) - 16px));
+  }
+
+  .ads > div:not(:empty) ~ div:not(:empty) {
+    margin-top: 24px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .catalog {
+    --book-columns: 3;
+  }
+}
+
+@media (min-width: 1400px) {
+  .catalog {
+    --book-columns: 4;
+  }
+}
+
+@media (min-width: 1600px) {
+  .active {
+    --book-columns: 3;
+  }
+}
+
+/* A 1440px shelf leaves space for a 220px column and 24px gap in the right margin. */
+@container catalog (min-width: 1928px) {
+  .layout {
+    grid-template-columns: 100% 220px;
+  }
+
+  .catalog {
+    --book-columns: 5;
+  }
+}

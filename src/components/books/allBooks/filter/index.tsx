@@ -122,9 +122,7 @@ const BookFilter: React.FC = () => {
                 {translate('Tune the catalogue')}
               </Title>
               <Paragraph>
-                {translate(
-                  'Search by title, author, category, or rating range to zero in on the books you want.',
-                )}
+                {translate('Search by title, author, or ISBN and filter by category or rating.')}
               </Paragraph>
             </div>
 

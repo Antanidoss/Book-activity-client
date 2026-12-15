@@ -27,6 +27,10 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4007) return 'Shorten the post text or simplify its formatting.';
   if (code === 4008) return 'Choose a non-empty file of up to 5 MB.';
   if (code === 4009) return 'Unsupported format. Choose a PNG or JPG image.';
+  if (code === 4101)
+    return 'Enter a positive page count and a whole page number from zero to the total.';
+  if (code === 4102) return 'Check the saved book and its current page, then try again.';
+  if (code === 4103) return 'Book not found.';
   if (code === 4010) return 'Choose up to four different badges you have earned.';
   if (code === 4011) return 'The image cannot be read. Export it again as PNG or JPG.';
   if (code === 4012) return 'Insert up to 20 images in the post text.';
@@ -35,6 +39,14 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4016) return 'Select up to 20 available books again.';
   if (code === 4017)
     return 'The server could not process this image. Try again or export another copy.';
+  if (code === 4018) return 'This post has changed. Reload the page before editing it again.';
+  if (code === 4020)
+    return 'Проверьте название, автора и ISBN. Укажите хотя бы одно поле. Если указан ISBN, он должен быть корректным.';
+  if (code === 4021) return 'Заявка уже обработана. Обновите список заявок.';
+  if (code === 4022) return 'Книга больше недоступна. Выберите другую книгу.';
+  if (code === 4023) return 'Проверьте данные книги, обложку, выбранных авторов и категории.';
+  if (code === 4024)
+    return 'Книга с таким названием уже есть в каталоге. Выберите «Книга уже добавлена» в списке заявок.';
   if (code === 4006) return 'Enter a valid category of up to 100 characters.';
 
   return 'Something went wrong. Please try again.';

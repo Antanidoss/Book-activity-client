@@ -5,6 +5,9 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { userApi } from 'api';
 import Registration from './index';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
+import users from 'store/users/slice';
 
 vi.mock('api', () => ({ userApi: { addUser: vi.fn() } }));
 
@@ -28,14 +31,16 @@ it('keeps the reader on the page they chose while registration was pending', asy
     }),
   );
   render(
-    <MemoryRouter initialEntries={['/registration']}>
-      <Link to="/books">Библиотека</Link>
-      <Routes>
-        <Route path="/registration" element={<Registration />} />
-        <Route path="/books" element={<h1>Каталог</h1>} />
-        <Route path="/login" element={<h1>Вход</h1>} />
-      </Routes>
-    </MemoryRouter>,
+    <Provider store={configureStore({ reducer: { users } })}>
+      <MemoryRouter initialEntries={['/registration']}>
+        <Link to="/books">Библиотека</Link>
+        <Routes>
+          <Route path="/registration" element={<Registration />} />
+          <Route path="/books" element={<h1>Каталог</h1>} />
+          <Route path="/login" element={<h1>Вход</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
   );
   fireEvent.change(screen.getByLabelText('Псевдоним'), { target: { value: 'Reader' } });
   fireEvent.change(screen.getByLabelText('Электронная почта'), {

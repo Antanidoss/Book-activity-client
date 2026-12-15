@@ -14,14 +14,15 @@ import AddBookOpinion from '../../../bookOpinion/addBookOpinion';
 import BookOpinionView from '../../../bookOpinion/bookOpinionView';
 import BookNotes from './BookNotes';
 import PrivateNotes from './PrivateNotes';
+import PaperProgress from './PaperProgress';
 import BookCard from '../BookCard';
 import styles from './index.module.css';
 import { readerApi } from 'components/reader/api';
 
 const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
-  onRemoveActiveBook: (activeBookId: string) => void;
-}> = ({ activeBook, onRemoveActiveBook }) => {
+  refreshBooks: () => void;
+}> = ({ activeBook, refreshBooks }) => {
   const [activeBookState, setActiveBook] = useState(activeBook);
   const [hasFile, setHasFile] = useState<boolean | null>(null);
   const [fileError, setFileError] = useState('');
@@ -30,6 +31,7 @@ const ActiveBookForList: React.FC<{
   const [notesOpen, setNotesOpen] = useState(false);
 
   useEffect(() => {
+    if (activeBook.paperPageCount != null) return;
     let active = true;
     setHasFile(null);
     setFileError('');
@@ -45,7 +47,7 @@ const ActiveBookForList: React.FC<{
     return () => {
       active = false;
     };
-  }, [activeBook.id, attempt]);
+  }, [activeBook.id, activeBook.paperPageCount, attempt]);
 
   useEffect(() => {
     setActiveBook(activeBook);
@@ -56,11 +58,11 @@ const ActiveBookForList: React.FC<{
       if (isBadStatusCode(res.status)) {
         message.error(translate('The active book could not be deleted, please try again'), 6);
       } else {
-        onRemoveActiveBook(activeBookState.id);
+        refreshBooks();
         message.success(translate('Active book has been successfully deleted'), 6);
       }
     });
-  }, [activeBookState.id, onRemoveActiveBook]);
+  }, [activeBookState.id, refreshBooks]);
 
   const onAddBookOpinion = () => {
     setActiveBook({
@@ -153,6 +155,14 @@ const ActiveBookForList: React.FC<{
           </Dropdown>
         </div>
 
+        {activeBookState.paperPageCount != null && (
+          <PaperProgress
+            id={activeBookState.id}
+            total={activeBookState.paperPageCount}
+            page={Math.round(activeBookState.readingFraction * activeBookState.paperPageCount)}
+            refresh={refreshBooks}
+          />
+        )}
         {hasFile === true && (
           <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer">
             <Button>{translate('Read', 'Read (action)')}</Button>

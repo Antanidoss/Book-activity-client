@@ -2,6 +2,7 @@ import React, { lazy } from 'react';
 import { Navigate } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
 
+const RequestBook = lazy(() => import('components/books/RequestBook'));
 const AllBooks = lazy(() => import('components/books/allBooks'));
 const Login = lazy(() => import('components/account/login'));
 const Registration = lazy(() => import('components/account/registration'));
@@ -19,6 +20,16 @@ export const appRoutes = [
   { path: ROUT_PAGE_NAME.FEED, element: <Feed /> },
   { path: '/post/:id', element: <PostPage /> },
   { path: ROUT_PAGE_NAME.READER, element: <Reader /> },
+  {
+    path: ROUT_PAGE_NAME.REQUEST_BOOK,
+    element: (
+      <AllBooks>
+        <React.Suspense fallback={null}>
+          <RequestBook />
+        </React.Suspense>
+      </AllBooks>
+    ),
+  },
   { path: ROUT_PAGE_NAME.ALL_BOOKS, element: <AllBooks /> },
   { path: ROUT_PAGE_NAME.USER_LOGIN, element: <Login /> },
   { path: ROUT_PAGE_NAME.USER_REGISTRATION, element: <Registration /> },

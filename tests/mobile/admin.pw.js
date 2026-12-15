@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { selectAdminSection } from './admin-navigation';
 
-test('administrator opens recurring jobs on the configured API from the Russian tab', async ({
+test('administrator opens recurring jobs on the configured API from the section menu', async ({
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem('language', 'ru'));
@@ -19,7 +20,7 @@ test('administrator opens recurring jobs on the configured API from the Russian 
     route.fulfill({ contentType: 'text/html', body: 'Hangfire' }),
   );
 
-  await page.getByRole('tab', { name: 'Администрирование фоновых задач' }).click();
+  await selectAdminSection(page, 'Администрирование фоновых задач');
   const link = page.getByRole('link', { name: 'Открыть панель Hangfire' });
   await expect(link).toHaveAttribute('href', dashboard);
   await link.click();
@@ -56,10 +57,8 @@ test('administrator adds a category and selects it for a new book', async ({ pag
   expect(sent).toBeUndefined();
   await page.getByLabel('Название', { exact: true }).fill('A new book');
   await page.getByLabel('Описание', { exact: true }).fill('A description');
-  await page.getByRole('tab', { name: 'Редактировать книгу' }).click();
-  await page.getByRole('tab', { name: 'Редактировать книгу' }).focus();
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('Enter');
+  await selectAdminSection(page, 'Редактировать книгу');
+  await selectAdminSection(page, 'Добавить книгу');
   await expect(page.getByLabel('Название', { exact: true })).toHaveValue('A new book');
   await page.locator('#add-book_authors').click();
   await page.locator('#add-book_authors').fill('Jane', { timeout: 4000 });
@@ -116,19 +115,21 @@ test('administrator finds and edits a book in the separate app', async ({ page }
     return route.fulfill({ status: 200, json: {} });
   });
   await page.goto('/admin/');
-  await page.getByRole('tab', { name: 'Редактировать книгу' }).click();
+  await selectAdminSection(page, 'Редактировать книгу');
   await page.getByLabel('Название книги').fill('Old title');
   await page.getByRole('button', { name: 'Поиск' }).click();
   await page.getByRole('combobox', { name: 'Выберите книгу' }).click();
   await page.getByTitle('Old title').last().click();
-  const editPanel = page.getByRole('tabpanel', { name: 'Редактировать книгу' });
+  const editPanel = page.getByRole('region', { name: 'Редактировать книгу' });
   await editPanel.getByLabel('Название', { exact: true }).fill('Updated title');
   await editPanel.getByRole('button', { name: 'Сохранить изменения' }).click();
   await expect.poll(() => update?.title).toBe('Updated title');
   expect(update.bookId).toBe('book-id');
 });
 
-test('administrator sign-in card is centered and fits the viewport', async ({ page }) => {
+test('administrator sign-in card and both headings are centered in the viewport', async ({
+  page,
+}) => {
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: false, result: null } }),
   );
@@ -142,4 +143,17 @@ test('administrator sign-in card is centered and fits the viewport', async ({ pa
   expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1);
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(width);
+
+  for (const level of [1, 2]) {
+    const lineCenters = await page.getByRole('heading', { level }).evaluate((heading) => {
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+
+      return Array.from(range.getClientRects(), (line) => line.x + line.width / 2);
+    });
+    expect(lineCenters.length).toBeGreaterThan(0);
+    for (const center of lineCenters) {
+      expect(Math.abs(center - width / 2)).toBeLessThan(1);
+    }
+  }
 });

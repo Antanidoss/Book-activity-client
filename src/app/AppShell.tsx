@@ -224,7 +224,9 @@ export const AppShell: React.FC = () => {
         <Content
           className={styles.pageContent}
           style={
-            matchPath(ROUT_PAGE_NAME.ALL_BOOKS, location.pathname)
+            matchPath(ROUT_PAGE_NAME.ALL_BOOKS, location.pathname) ||
+            matchPath(ROUT_PAGE_NAME.REQUEST_BOOK, location.pathname) ||
+            matchPath(ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS, location.pathname)
               ? { container: 'catalog / inline-size' }
               : undefined
           }
@@ -252,7 +254,9 @@ export const AppShell: React.FC = () => {
                 aria-current={
                   location.pathname === path ||
                   (path === ROUT_PAGE_NAME.ALL_BOOKS &&
-                    location.pathname === ROUT_PAGE_NAME.BOOK_INFO)
+                    [ROUT_PAGE_NAME.BOOK_INFO, ROUT_PAGE_NAME.REQUEST_BOOK].includes(
+                      location.pathname,
+                    ))
                     ? 'page'
                     : undefined
                 }

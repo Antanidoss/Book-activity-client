@@ -1,7 +1,14 @@
+import { postAssetVersion } from './postAssetVersion';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Avatar, Button, Card, Modal, Space, Tag, Typography } from 'antd';
-import { UserOutlined, DownOutlined } from '@ant-design/icons';
-import { Link, useParams } from 'react-router-dom';
+import { Avatar, Button, Card, Dropdown, Modal, Space, Tag, Typography } from 'antd';
+import {
+  DeleteOutlined,
+  DownOutlined,
+  EditOutlined,
+  EllipsisOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
 import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
@@ -14,6 +21,7 @@ import PostText from './PostText';
 import './posts.css';
 
 type Item = {
+  version?: string;
   type: string;
   id: string;
   userId: string;
@@ -86,7 +94,7 @@ function PostInFeed({ item }: { item: Item }) {
         <img
           className="post-cover"
           loading="lazy"
-          src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/cover`}
+          src={`${SERVER_ADDRESS ?? ''}/api/feed/posts/${item.id}/cover${postAssetVersion(item.version)}`}
           alt=""
         />
       )}
@@ -109,15 +117,24 @@ export function FeedCard({
   onSeen,
   currentUserId,
   onDeleted,
+  onEdited,
   fullPost = false,
+  startEditing = false,
 }: {
   item: Item;
   fullPost?: boolean;
+  startEditing?: boolean;
   onSeen?: (key: Key) => void;
   currentUserId?: string;
   onDeleted?: () => void;
+  onEdited?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const actionsButton = useRef<HTMLButtonElement>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
+  const ownPost = item.type === 'post' && !!currentUserId && item.userId === currentUserId;
   useEffect(() => {
     const element = ref.current;
     if (!element || !onSeen) return;
@@ -171,18 +188,71 @@ export function FeedCard({
   return (
     <div ref={ref}>
       <Card>
-        <Space align="center">
-          <Link to={`/profile?userId=${item.userId}`} aria-label={item.userName}>
-            <Avatar
-              src={
-                item.avatarDataBase64 ? `data:image/png;base64,${item.avatarDataBase64}` : undefined
-              }
-              icon={<UserOutlined />}
-            />
-          </Link>
-          <Link to={`/profile?userId=${item.userId}`}>{item.userName}</Link>
-        </Space>
-        <br />
+        <div className="feed-card-header">
+          <Space align="center">
+            <Link to={`/profile?userId=${item.userId}`} aria-label={item.userName}>
+              <Avatar
+                src={
+                  item.avatarDataBase64
+                    ? `data:image/png;base64,${item.avatarDataBase64}`
+                    : undefined
+                }
+                icon={<UserOutlined />}
+              />
+            </Link>
+            <Link to={`/profile?userId=${item.userId}`}>{item.userName}</Link>
+          </Space>
+          {ownPost && (
+            <Dropdown
+              autoFocus
+              onOpenChange={setActionsOpen}
+              placement="bottomRight"
+              trigger={['click']}
+              menu={{
+                items: [
+                  {
+                    key: 'edit',
+                    icon: <EditOutlined />,
+                    label: 'Редактировать',
+                    onClick: () => {
+                      if (fullPost && onEdited) setEditing(true);
+                      else navigate('/post/' + item.id, { state: { editPost: true } });
+                    },
+                  },
+                  {
+                    key: 'delete',
+                    icon: <DeleteOutlined />,
+                    label: 'Удалить',
+                    danger: true,
+                    onClick: () =>
+                      Modal.confirm({
+                        title: 'Удалить пост?',
+                        okText: 'Удалить',
+                        cancelText: 'Отмена',
+                        okButtonProps: { danger: true },
+                        onOk: async () => {
+                          try {
+                            await instanceAxios.delete(`/api/feed/posts/${item.id}`);
+                            onDeleted?.();
+                          } catch {
+                            /* API reports the error. */
+                          }
+                        },
+                      }),
+                  },
+                ],
+              }}
+            >
+              <Button
+                ref={actionsButton}
+                aria-label="Действия с постом"
+                aria-haspopup="menu"
+                aria-expanded={actionsOpen}
+                icon={<EllipsisOutlined />}
+              />
+            </Dropdown>
+          )}
+        </div>
         <Typography.Text type="secondary">
           <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>
             {new Date(item.createdAt).toLocaleString('ru-RU', {
@@ -207,13 +277,13 @@ export function FeedCard({
             <article className="post-article">
               <h2>{fullPost ? item.title : <Link to={`/post/${item.id}`}>{item.title}</Link>}</h2>
               {fullPost ? (
-                <PostText content={item.content} postId={item.id} />
+                <PostText content={item.content} postId={item.id} version={item.version} />
               ) : (
                 <PostInFeed item={item} />
               )}
             </article>
           ) : fullPost ? (
-            <PostText content={item.content} postId={item.id} />
+            <PostText content={item.content} postId={item.id} version={item.version} />
           ) : (
             <PostInFeed item={item} />
           )
@@ -248,30 +318,15 @@ export function FeedCard({
           </p>
         )}
         <FeedActions item={item} userId={currentUserId} />
-        {item.type === 'post' && item.userId === currentUserId && (
-          <Space wrap size={8} style={{ marginTop: 12 }}>
-            <Button
-              danger
-              onClick={() =>
-                Modal.confirm({
-                  title: 'Удалить пост?',
-                  okText: 'Удалить',
-                  cancelText: 'Отмена',
-                  okButtonProps: { danger: true },
-                  onOk: async () => {
-                    try {
-                      await instanceAxios.delete(`/api/feed/posts/${item.id}`);
-                      onDeleted?.();
-                    } catch {
-                      /* API reports the error. */
-                    }
-                  },
-                })
-              }
-            >
-              {'Удалить'}
-            </Button>
-          </Space>
+        {ownPost && editing && fullPost && onEdited && (
+          <Composer
+            post={item}
+            onClose={() => {
+              setEditing(false);
+              actionsButton.current?.focus();
+            }}
+            onCreated={onEdited}
+          />
         )}
       </Card>
     </div>
@@ -280,6 +335,8 @@ export function FeedCard({
 
 export function PostPage() {
   const { id } = useParams();
+  const location = useLocation();
+  const [revision, setRevision] = useState(0);
   const [item, setItem] = useState<Item>();
   const [error, setError] = useState(false);
   const current = useAppSelector(userSelectors.curUser);
@@ -298,7 +355,7 @@ export function PostPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, revision]);
   if (error) return <Card>{'Пост недоступен'}</Card>;
   if (!item || item.id.toLowerCase() !== id?.toLowerCase()) return <Card>{'Загрузка…'}</Card>;
 
@@ -306,6 +363,8 @@ export function PostPage() {
     <FeedCard
       item={item}
       fullPost
+      startEditing={location.state?.editPost === true}
+      onEdited={() => setRevision((value) => value + 1)}
       currentUserId={current?.id}
       onDeleted={() => {
         setItem(undefined);

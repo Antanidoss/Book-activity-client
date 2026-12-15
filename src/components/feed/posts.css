@@ -177,3 +177,17 @@
 .feed-ad {
   margin-top: 16px;
 }
+
+.feed-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.feed-card-header > .ant-space {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.feed-card-header > button {
+  flex-shrink: 0;
+}

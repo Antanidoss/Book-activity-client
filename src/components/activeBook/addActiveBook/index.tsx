@@ -1,6 +1,7 @@
 import { translate } from 'app/language';
-import React, { useState } from 'react';
-import { Alert, Button, Checkbox, Modal, Upload } from 'antd';
+import { bookActionReturnTo, takeBookAction } from 'components/books/bookActionReturn';
+import React, { useEffect, useState } from 'react';
+import { Alert, Button, Input, Modal, Radio, Space, Upload } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
 import { readerApi } from 'components/reader/api';
@@ -11,7 +12,9 @@ const AddActiveBook: React.FC<{
   buttonLabel?: string;
 }> = ({ bookId, onAddActiveBookSuccess, buttonLabel }) => {
   const [open, setOpen] = useState(false);
-  const [completed, setCompleted] = useState(false);
+  const [mode, setMode] = useState<'file' | 'paper' | 'completed'>('file');
+  const [totalPages, setTotalPages] = useState('');
+  const [currentPage, setCurrentPage] = useState('0');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -20,10 +23,19 @@ const AddActiveBook: React.FC<{
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
+  useEffect(() => {
+    if (!isAuthenticated || !takeBookAction(bookId, 'read', location.hash)) return;
+    setMode('paper');
+    setOpen(true);
+    navigate(location.pathname + location.search, { replace: true });
+  }, [bookId, isAuthenticated, location.hash, location.pathname, location.search, navigate]);
+
   const close = () => {
     if (busy) return;
     setOpen(false);
-    setCompleted(false);
+    setMode('file');
+    setTotalPages('');
+    setCurrentPage('0');
     setFile(null);
     setError('');
     setCreatedId(null);
@@ -34,7 +46,7 @@ const AddActiveBook: React.FC<{
   const submit = async () => {
     if (busy) return;
     if (
-      !completed &&
+      mode === 'file' &&
       (!file || !/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024)
     ) {
       setError(translate('Choose a PDF or EPUB file up to 50 MB.'));
@@ -42,19 +54,40 @@ const AddActiveBook: React.FC<{
       return;
     }
 
+    const total = Number(totalPages);
+    const page = Number(currentPage);
+    if (
+      mode === 'paper' &&
+      (!Number.isInteger(total) ||
+        total <= 0 ||
+        total > 2147483647 ||
+        !Number.isInteger(page) ||
+        page < 0 ||
+        page > total)
+    ) {
+      setError(
+        translate('Enter a positive page count and a whole page number from zero to the total.'),
+      );
+
+      return;
+    }
+
     setBusy(true);
     setError('');
     try {
-      const result = completed
-        ? await readerApi.completed(bookId)
-        : await readerApi.create(bookId, file!);
+      const result =
+        mode === 'paper'
+          ? await readerApi.paper(bookId, total, page)
+          : mode === 'completed'
+            ? await readerApi.completed(bookId)
+            : await readerApi.create(bookId, file!);
       setCreatedId(result.activeBookId);
       setUploadResult('success');
     } catch {
       setUploadResult('error');
       setError(
         translate(
-          completed ? 'Could not add the book. Try again.' : 'File upload failed. Try again.',
+          mode !== 'file' ? 'Could not add the book. Try again.' : 'File upload failed. Try again.',
         ),
       );
     } finally {
@@ -69,7 +102,7 @@ const AddActiveBook: React.FC<{
         type={isAuthenticated ? 'primary' : 'default'}
         onClick={() => {
           if (!isAuthenticated)
-            navigate('/login', { state: { returnTo: location.pathname + location.search } });
+            navigate('/login', { state: { returnTo: bookActionReturnTo(bookId, 'read') } });
           else setOpen(true);
         }}
       >
@@ -91,7 +124,9 @@ const AddActiveBook: React.FC<{
                 {translate('Cancel')}
               </Button>
               <Button type="primary" loading={busy} onClick={() => void submit()}>
-                {translate(uploadResult === 'error' && !completed ? 'Retry upload' : 'Add book')}
+                {translate(
+                  uploadResult === 'error' && mode === 'file' ? 'Retry upload' : 'Add book',
+                )}
               </Button>
             </>
           )
@@ -105,10 +140,14 @@ const AddActiveBook: React.FC<{
                   type="success"
                   showIcon
                   message={translate(
-                    completed ? 'Book added as read.' : 'File uploaded successfully.',
+                    mode === 'paper'
+                      ? 'Book added'
+                      : mode === 'completed'
+                        ? 'Book added as read.'
+                        : 'File uploaded successfully.',
                   )}
                 />
-                {!completed && (
+                {mode === 'file' && (
                   <p>
                     <Link to={`/reader/${createdId}`} target="_blank" rel="noopener noreferrer">
                       {translate('Open book')}
@@ -120,27 +159,55 @@ const AddActiveBook: React.FC<{
           </>
         ) : (
           <>
-            <Checkbox
+            <Radio.Group
+              aria-label={translate('Reading format')}
+              value={mode}
               disabled={busy}
-              checked={completed}
               onChange={(event) => {
-                setCompleted(event.target.checked);
+                setMode(event.target.value);
                 setError('');
                 setUploadResult(null);
               }}
             >
-              {translate('Already read')}
-            </Checkbox>
-            {completed && (
+              <Space wrap>
+                <Radio value="file">PDF / EPUB</Radio>
+                <Radio value="paper">{translate('Reading on paper')}</Radio>
+                <Radio value="completed">{translate('Already read')}</Radio>
+              </Space>
+            </Radio.Group>
+            {mode === 'paper' && (
+              <Space direction="vertical" style={{ display: 'flex', marginTop: 16 }}>
+                <label>
+                  {translate('Total number pages')}
+                  <Input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={totalPages}
+                    disabled={busy}
+                    onChange={(event) => setTotalPages(event.target.value)}
+                  />
+                </label>
+                <label>
+                  {translate('Current page')}
+                  <Input
+                    type="number"
+                    min={0}
+                    max={Number(totalPages) || undefined}
+                    step={1}
+                    value={currentPage}
+                    disabled={busy}
+                    onChange={(event) => setCurrentPage(event.target.value)}
+                  />
+                </label>
+              </Space>
+            )}
+            {mode === 'completed' && (
               <p>{translate('The book will be marked as finished without uploading a file.')}</p>
             )}
-            {!completed && (
+            {mode === 'file' && (
               <>
-                <p>
-                  {translate(
-                    'To track reading, upload a PDF or EPUB file up to 50 MB. Select Already read to add a finished book without a file.',
-                  )}
-                </p>
+                <p>{translate('Upload a PDF or EPUB file up to 50 MB.')}</p>
                 <Upload
                   accept=".pdf,.epub"
                   showUploadList={false}

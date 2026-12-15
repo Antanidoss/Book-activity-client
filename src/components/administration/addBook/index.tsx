@@ -7,6 +7,7 @@ import { DebounceSelect, PropsType as SelectProps } from 'commonComponents/Debou
 import type { DefaultOptionType } from 'antd/es/select';
 import { UploadImage } from 'commonComponents';
 import { bookApi } from 'api';
+import type { BookRequest } from 'api/bookRequests';
 import { GetBookInfoItem } from 'query';
 import { useLazyQuery } from '@apollo/client';
 import {
@@ -21,7 +22,11 @@ import {
 const { Paragraph, Title } = Typography;
 const newCategoryPrefix = 'new-category:';
 
-const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ book, onSaved }) => {
+const AddBook: React.FC<{
+  book?: GetBookInfoItem;
+  request?: BookRequest;
+  onSaved?: () => void;
+}> = ({ book, request, onSaved }) => {
   const saving = React.useRef(false);
   const [loading, setLoading] = React.useState(false);
   const [form] = Form.useForm();
@@ -127,18 +132,21 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
           image,
         });
       } else {
-        await bookApi.addBook({
-          ...model,
-          authorIds,
-          categoryIds,
-          image: model.image.file.originFileObj as Blob,
-        });
+        await bookApi.addBook(
+          {
+            ...model,
+            authorIds,
+            categoryIds,
+            image: model.image.file.originFileObj as Blob,
+          },
+          request?.id,
+        );
       }
 
       message.success(translate(book ? 'Book updated' : 'Book added'));
       onSaved?.();
     } catch {
-      message.error(translate('Could not save book. Try again'));
+      if (!request) message.error(translate('Could not save book. Try again'));
     } finally {
       saving.current = false;
       setLoading(false);
@@ -194,7 +202,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
       </div>
 
       <Form
-        name={book ? 'edit-book' : 'add-book'}
+        name={book ? 'edit-book' : request ? `request-${request.id}` : 'add-book'}
         form={form}
         onFinish={handleSubmit}
         layout="vertical"
@@ -213,7 +221,7 @@ const AddBook: React.FC<{ book?: GetBookInfoItem; onSaved?: () => void }> = ({ b
                   label: category.title,
                 })),
               }
-            : undefined
+            : request && { title: request.title, isbn: request.isbn }
         }
       >
         <Form.Item label="ISBN" name="isbn" extra={translate('Optional; ISBN-10 or ISBN-13')}>

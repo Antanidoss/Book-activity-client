@@ -79,3 +79,19 @@ it('sends note and file versions when editing an anchored note', async () => {
     'updated',
   );
 });
+
+it('sends paper pages as JSON to the paper book endpoints', async () => {
+  const requests: unknown[] = [];
+  instanceAxios.defaults.adapter = async (config) => {
+    requests.push([config.method, config.url, JSON.parse(config.data)]);
+
+    return { config, status: 200, statusText: 'OK', headers: {}, data: { activeBookId: 'paper' } };
+  };
+
+  expect(await readerApi.paper('book', 180, 18)).toEqual({ activeBookId: 'paper' });
+  await readerApi.updatePaperPage('paper', 60);
+  expect(requests).toEqual([
+    ['post', '/api/reader/paper', { bookId: 'book', totalPages: 180, currentPage: 18 }],
+    ['put', '/api/reader/paper/paper/page', 60],
+  ]);
+});

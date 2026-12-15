@@ -7,6 +7,7 @@ import { store } from 'store/redux-store';
 import { clearCurrentUser, setCurrentUser } from 'store';
 import Administration from 'components/administration';
 import { SESSION_CHANGED, SESSION_ENDED, SESSION_RECHECK } from '../session';
+import './AdminApp.css';
 
 type Session = 'loading' | 'signedOut' | 'admin' | 'denied' | 'error';
 
@@ -105,16 +106,8 @@ export default function AdminApp() {
   };
 
   return (
-    <main style={{ maxWidth: 1100, margin: '0 auto', padding: 24 }}>
-      <header
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 16,
-        }}
-      >
+    <main style={{ maxWidth: 1280, margin: '0 auto', padding: 24 }}>
+      <header className="admin-header">
         <Typography.Title level={1}>Book Activity — Администрирование</Typography.Title>
         <ThemeButton />
       </header>
@@ -130,7 +123,9 @@ export default function AdminApp() {
       )}
       {session === 'signedOut' && (
         <Card style={{ maxWidth: 480, margin: '0 auto' }}>
-          <Typography.Title level={2}>{'Вход для администратора'}</Typography.Title>
+          <Typography.Title level={2} className="admin-login-title">
+            {'Вход для администратора'}
+          </Typography.Title>
           <Form
             layout="vertical"
             initialValues={{ rememberMe: true }}
