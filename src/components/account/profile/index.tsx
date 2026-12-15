@@ -46,13 +46,35 @@ const Profile: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [statisticsFailed, setStatisticsFailed] = useState(false);
+  const [statisticsAttempt, setStatisticsAttempt] = useState(0);
   const [activeBooksStatistic, setActiveBooksStatistic] = useState<ActiveBooksStatistic>();
   const [userProfile, setUserProfile] = useState<GetUserProfile>();
 
   const [getUserProfile] = useLazyQuery<GetUserProfile>(GET_USER_PROFILE);
+  const userId = isSettings ? currentUser?.id : (query.get('userId') ?? currentUser?.id);
 
   useEffect(() => {
-    const userId = isSettings ? currentUser?.id : (query.get('userId') ?? currentUser?.id);
+    let active = true;
+    setActiveBooksStatistic(undefined);
+    setStatisticsFailed(false);
+    if (userId && !isSettings) {
+      void activeBooksStatisticApi
+        .getActiveBooksStatistic(userId)
+        .then(({ data }) => {
+          if (active) setActiveBooksStatistic(data);
+        })
+        .catch(() => {
+          if (active) setStatisticsFailed(true);
+        });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [userId, isSettings, statisticsAttempt]);
+
+  useEffect(() => {
     if (!userId) {
       setLoading(false);
       setError(true);
@@ -64,17 +86,13 @@ const Profile: React.FC = () => {
     setLoading(true);
     setError(false);
 
-    Promise.all([
-      isSettings ? undefined : activeBooksStatisticApi.getActiveBooksStatistic(userId),
-      getUserProfile({ variables: { userId }, fetchPolicy: 'network-only' }),
-    ])
-      .then(([resGetActiveBooksStatistic, resGetUserProfile]) => {
+    void getUserProfile({ variables: { userId }, fetchPolicy: 'network-only' })
+      .then((resGetUserProfile) => {
         if (!active) return;
         if (resGetUserProfile.error || !resGetUserProfile.data?.userById) {
           throw new Error('Profile unavailable');
         }
 
-        setActiveBooksStatistic(resGetActiveBooksStatistic?.data);
         setUserProfile(resGetUserProfile.data);
         setLoading(false);
       })
@@ -88,7 +106,7 @@ const Profile: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [currentUser?.id, getUserProfile, query, attempt, isSettings]);
+  }, [userId, currentUser?.id, getUserProfile, attempt, isSettings]);
 
   const changeSubscription = async (userId: string, isSubscribed: boolean) => {
     const res = await (isSubscribed
@@ -353,6 +371,14 @@ const Profile: React.FC = () => {
           </div>
         </Card>
 
+        {statisticsFailed && (
+          <Card className={`page-card ${styles.calendarCard}`}>
+            <p role="alert">{translate('Could not load statistics.')}</p>
+            <Button onClick={() => setStatisticsAttempt((n) => n + 1)}>
+              {translate('Try again')}
+            </Button>
+          </Card>
+        )}
         {activeBooksStatistic && (
           <Card className={`page-card ${styles.calendarCard}`}>
             <Space direction="vertical" size={16} style={{ width: '100%' }}>

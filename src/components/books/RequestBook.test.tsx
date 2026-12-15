@@ -98,3 +98,26 @@ it('requires some information, keeps it after failure and permits an author-only
   fireEvent.click(submit);
   expect(await screen.findByText('Каталог')).toBeTruthy();
 });
+
+it('locks submitted details until the book request completes and allows editing after failure', async () => {
+  let reject!: (reason: Error) => void;
+  mocks.submit.mockImplementation(
+    () =>
+      new Promise<void>((_, rejectRequest) => {
+        reject = rejectRequest;
+      }),
+  );
+  openForm();
+  const title = screen.getByLabelText<HTMLInputElement>('Название');
+  fireEvent.change(title, { target: { value: 'Солярис' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить заявку' }));
+  await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith({ title: 'Солярис' }));
+  for (const input of screen.getAllByRole<HTMLInputElement>('textbox')) {
+    expect(input.disabled || input.readOnly).toBe(true);
+  }
+
+  await act(async () => reject(new Error('Offline')));
+  expect(title.disabled || title.readOnly).toBe(false);
+  fireEvent.change(title, { target: { value: 'Эдем' } });
+  expect(title.value).toBe('Эдем');
+});

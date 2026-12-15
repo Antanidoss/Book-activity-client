@@ -70,6 +70,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 Processing the last request on a queue page returns the administrator to the nearest preceding page with requests. While a book file is uploading, its file picker stays disabled. Choosing the current section in mobile navigation closes the menu.
 
+If reading statistics fail to load, the reader's profile stays available and the statistics can be retried separately. Closing a post editor returns the post to reading mode, including after a reload. While a book request is being submitted, its details are locked. A failed submission makes them editable again.
+
 The notifications panel fits the viewport on narrow screens so both the sender and the remove button remain accessible.
 
 Saving profile settings keeps readers on a page they opened during the save. The favorite genre picker clears previous suggestions when a new search starts. Returning to the active shelf refreshes both reading progress and the availability of uploaded book files.

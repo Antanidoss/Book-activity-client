@@ -83,7 +83,12 @@ export default function RequestBook() {
       <Typography.Paragraph>
         Укажите всё, что знаете о книге. Достаточно заполнить одно поле.
       </Typography.Paragraph>
-      <Form layout="vertical" onFinish={submit} onValuesChange={() => setEmpty(false)}>
+      <Form
+        disabled={busy}
+        layout="vertical"
+        onFinish={submit}
+        onValuesChange={() => setEmpty(false)}
+      >
         <Form.Item name="title" label="Название">
           <Input ref={titleInput} maxLength={100} />
         </Form.Item>

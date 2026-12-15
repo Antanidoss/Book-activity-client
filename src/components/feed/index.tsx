@@ -131,6 +131,7 @@ export function FeedCard({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const actionsButton = useRef<HTMLButtonElement>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [editing, setEditing] = useState(startEditing);
@@ -323,6 +324,13 @@ export function FeedCard({
             post={item}
             onClose={() => {
               setEditing(false);
+              if (startEditing) {
+                navigate(location, {
+                  replace: true,
+                  state: { ...location.state, editPost: false },
+                });
+              }
+
               actionsButton.current?.focus();
             }}
             onCreated={onEdited}
