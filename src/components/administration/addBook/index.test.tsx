@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { message } from 'antd';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -134,6 +135,19 @@ import AddBook from './index';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('leaves the duplicate-title notification to the HTTP client', async () => {
+  mocks.add.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 400, data: { errorCode: 4018 } },
+  });
+  render(<AddBook />);
+  await act(async () => {
+    fireEvent.submit(screen.getByRole('form', { name: 'book form' }));
+  });
+  expect(mocks.add).toHaveBeenCalledOnce();
+  expect(message.error).not.toHaveBeenCalled();
 });
 
 it.each(['add', 'update'])(

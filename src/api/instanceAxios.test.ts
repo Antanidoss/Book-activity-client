@@ -33,6 +33,26 @@ describe('REST errors', () => {
     expect(apiErrorMessage({ errorCode })).toContain(expected);
   });
 
+  it.each([
+    [4026, 'Введите название книги длиной до 100 символов.'],
+    [4027, 'Введите описание книги длиной до 5000 символов.'],
+  ])('localizes catalog field validation code %i', async (errorCode, message) => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode })).toBe(message);
+  });
+
+  it('localizes a stale catalog selection', async () => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode: 4019 })).toBe('Выберите авторов и категории заново.');
+  });
+
+  it('localizes a duplicate catalog title', async () => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode: 4025 })).toBe(
+      'Книга с таким названием уже есть в каталоге.',
+    );
+  });
+
   it('maps nickname errors to local messages', async () => {
     const { apiErrorKey } = await import('./instanceAxios');
     expect(apiErrorKey({ errorCode: 1005 })).toBe('This nickname is already taken.');

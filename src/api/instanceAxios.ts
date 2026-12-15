@@ -48,6 +48,10 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4024)
     return 'Книга с таким названием уже есть в каталоге. Выберите «Книга уже добавлена» в списке заявок.';
   if (code === 4006) return 'Enter a valid category of up to 100 characters.';
+  if (code === 4025) return 'A book with this title already exists.';
+  if (code === 4019) return 'Select the authors and categories again.';
+  if (code === 4026) return 'Enter a book title of up to 100 characters.';
+  if (code === 4027) return 'Enter a book description of up to 5000 characters.';
 
   return 'Something went wrong. Please try again.';
 };
