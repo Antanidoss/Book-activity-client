@@ -36,6 +36,12 @@ test('reader opens the email link, confirms the password and returns to sign-in'
   page,
 }) => {
   const requests = [];
+  let sessionChecks = 0;
+  await page.route('**/user/getCurrentUser', (route) => {
+    sessionChecks++;
+
+    return route.fulfill({ json: { success: true, result: null } });
+  });
   await page.route('**/user/password/reset', (route) => {
     requests.push(route.request().postDataJSON());
 
@@ -51,6 +57,7 @@ test('reader opens the email link, confirms the password and returns to sign-in'
   await page.getByLabel('Повторите новый пароль').fill('example-password');
   await page.getByRole('button', { name: 'Сохранить пароль' }).click();
   await expect(page.getByRole('status')).toContainText('Пароль изменён');
+  expect(sessionChecks).toBeGreaterThanOrEqual(2);
   expect(requests).toEqual([{ userId: 'reader', token: 'a+b/=', password: 'example-password' }]);
   await page.getByRole('link', { name: 'Вернуться ко входу' }).click();
   await expect(page).toHaveURL(/\/login$/);

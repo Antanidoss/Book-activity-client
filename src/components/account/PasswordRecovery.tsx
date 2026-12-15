@@ -1,11 +1,11 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Card, Form, Input, Typography } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { userApi } from 'api';
 import { translate } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
-import { notifyOtherTabs } from '../../session';
+import { notifyOtherTabs, recheckSession } from '../../session';
 
 function ForgotPassword() {
   const [sent, setSent] = useState(false);
@@ -62,7 +62,12 @@ function ResetPassword() {
   const navigate = useNavigate();
   const [credentials, setCredentials] = useState<{ userId: string; token: string } | null>(null);
   const generation = useRef(0);
-  const [done, setDone] = useState(false);
+  useEffect(
+    () => () => {
+      generation.current++;
+    },
+    [],
+  );
   const [pending, setPending] = useState(false);
 
   useLayoutEffect(() => {
@@ -72,7 +77,6 @@ function ResetPassword() {
     const token = params.get('token');
     generation.current++;
     setPending(false);
-    setDone(false);
     setCredentials(userId && token ? { userId, token } : null);
     void navigate(ROUT_PAGE_NAME.RESET_PASSWORD, { replace: true });
   }, [location.hash, navigate]);
@@ -84,9 +88,15 @@ function ResetPassword() {
     try {
       await userApi.resetPassword(credentials.userId, credentials.token, password);
       notifyOtherTabs();
-      if (version !== generation.current) return;
-      setCredentials(null);
-      setDone(true);
+      if (version === generation.current) {
+        setCredentials(null);
+        void navigate(ROUT_PAGE_NAME.RESET_PASSWORD, {
+          replace: true,
+          state: { passwordChanged: true },
+        });
+      }
+
+      recheckSession();
     } catch (error) {
       if (
         version === generation.current &&
@@ -100,7 +110,7 @@ function ResetPassword() {
     }
   };
 
-  if (done)
+  if (location.state?.passwordChanged && !credentials && !location.hash)
     return (
       <Typography.Paragraph role="status">
         {translate('Password changed. Sign in with your new password.')}

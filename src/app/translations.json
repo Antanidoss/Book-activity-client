@@ -9,7 +9,7 @@
   "If this email belongs to a reader account with a password, we will send a reset link.": "Если на эту почту зарегистрирован читатель с паролем, мы отправим ссылку для восстановления.",
   "Use another email address": "Указать другую почту",
   "Send reset link": "Отправить ссылку",
-  "Password changed. Sign in with your new password.": "Пароль изменён. Войдите с новым паролем.",
+  "Password changed. Sign in with your new password.": "Пароль изменён. Для входа используйте новый пароль. Если вход временно заблокирован после неудачных попыток, дождитесь окончания блокировки.",
   "Request a new link": "Запросить новую ссылку",
   "New password": "Новый пароль",
   "Confirm new password": "Повторите новый пароль",
