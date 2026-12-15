@@ -68,6 +68,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+The notifications panel fits the viewport on narrow screens so both the sender and the remove button remain accessible.
+
 Saving profile settings keeps readers on a page they opened during the save. The favorite genre picker clears previous suggestions when a new search starts. Returning to the active shelf refreshes both reading progress and the availability of uploaded book files.
 
 When a new genre is created during a book save, the admin form keeps any genre selections changed in the meantime for the next submission. Post links with a trailing slash open the requested comment. Removing a notification disables its remove button until the request finishes.

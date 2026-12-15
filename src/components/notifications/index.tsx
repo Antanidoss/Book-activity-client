@@ -149,7 +149,7 @@ const Notifications: React.FC = () => {
       <List
         itemLayout="horizontal"
         dataSource={notifications}
-        style={{ width: 360, maxHeight: 420, overflowY: 'auto' }}
+        style={{ width: 360, maxWidth: '100%', maxHeight: 420, overflowY: 'auto' }}
         renderItem={(item) => (
           <List.Item
             actions={[
@@ -203,7 +203,7 @@ const Notifications: React.FC = () => {
       />
     </>
   ) : (
-    <div style={{ width: 320, padding: 12 }}>
+    <div style={{ width: 320, maxWidth: '100%', padding: 12 }}>
       <Empty description={translate('No notifications yet')} />
     </div>
   );
@@ -215,7 +215,7 @@ const Notifications: React.FC = () => {
       trigger="click"
       placement="bottomRight"
       content={content}
-      styles={{ body: { padding: 8 } }}
+      styles={{ root: { maxWidth: 'calc(100vw - 16px)' }, body: { padding: 8 } }}
     >
       <Badge count={totalCount} size="small">
         <Button
