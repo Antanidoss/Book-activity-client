@@ -120,6 +120,7 @@ const ActiveBookForList: React.FC<{
           key: '3',
           label: (
             <BookOpinionView
+              onChanged={refreshBooks}
               trigger={
                 <Space size={8}>
                   <CommentOutlined />

@@ -39,6 +39,8 @@ const BookInfo: React.FC = () => {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  const refreshReviews = () => setAttempt((value) => value + 1);
+
   const bookId = query.get('bookId');
 
   const [getBookInfo] = useLazyQuery<GetBookInfo>(GET_BOOK_INFO, {
@@ -103,7 +105,7 @@ const BookInfo: React.FC = () => {
     navigate(location.pathname + location.search, { replace: true });
   }, [bookId, bookInfo, error, loading, location, navigate, saveWanted, user]);
 
-  if (loading) return <CustomSpin loading={loading} />;
+  if (loading && bookInfo?.id !== bookId) return <CustomSpin loading={loading} />;
   if (error)
     return (
       <div>
@@ -263,6 +265,7 @@ const BookInfo: React.FC = () => {
 
                 {bookInfo.hasOpinion ? (
                   <BookOpinionView
+                    onChanged={refreshReviews}
                     trigger={
                       <Button shape="round" icon={<CommentOutlined />}>
                         {translate('View review')}
@@ -272,7 +275,7 @@ const BookInfo: React.FC = () => {
                   />
                 ) : (
                   <AddBookOpinion
-                    onAddBookOpinion={() => setAttempt((value) => value + 1)}
+                    onAddBookOpinion={refreshReviews}
                     trigger={
                       <Button shape="round" icon={<CommentOutlined />}>
                         {translate('Add review')}
@@ -311,17 +314,23 @@ const BookInfo: React.FC = () => {
         <div id="reviews">
           {bookInfo.hasOpinion ? (
             <BookOpinionView
+              onChanged={refreshReviews}
               bookId={bookInfo.id}
               trigger={<Button icon={<CommentOutlined />}>{translate('View review')}</Button>}
             />
           ) : (
             <AddBookOpinion
               bookId={bookInfo.id}
-              onAddBookOpinion={() => setAttempt((value) => value + 1)}
+              onAddBookOpinion={refreshReviews}
               trigger={<Button icon={<CommentOutlined />}>{translate('Add review')}</Button>}
             />
           )}
-          <BookComments key={bookInfo.id} bookId={bookInfo.id} />
+          <BookComments
+            key={bookInfo.id}
+            bookId={bookInfo.id}
+            revision={attempt}
+            onChanged={refreshReviews}
+          />
         </div>
       </Card>
       <Card className={`page-card ${styles.description}`}>

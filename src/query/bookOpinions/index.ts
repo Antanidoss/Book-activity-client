@@ -10,6 +10,7 @@ export const GET_BOOK_OPINIONS = gql`
     ) {
       totalCount
       items {
+        id
         user {
           id
           userName
@@ -31,6 +32,7 @@ export const GET_BOOK_OPINION_BY_USER_ID = gql`
   query ($bookId: UUID!, $userId: UUID!) {
     bookOpinions(where: { and: [{ bookId: { eq: $bookId } }, { userId: { eq: $userId } }] }) {
       items {
+        id
         bookId
         likesCount
         dislikesCount
@@ -39,6 +41,23 @@ export const GET_BOOK_OPINION_BY_USER_ID = gql`
         user {
           id
         }
+      }
+    }
+  }
+`;
+
+export const GET_PROFILE_REVIEWS = gql`
+  query ProfileReviews($userId: UUID!, $skip: Int!, $take: Int!) {
+    profileReviews(userId: $userId, skip: $skip, take: $take) {
+      totalCount
+      items {
+        id
+        grade
+        description
+        bookId
+        bookTitle
+        bookImageDataBase64
+        bookOpenLibraryCoverId
       }
     }
   }

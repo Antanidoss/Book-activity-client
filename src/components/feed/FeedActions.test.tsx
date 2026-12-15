@@ -137,7 +137,7 @@ it('uses the existing review reaction and allows retry after loading fails', asy
   fireEvent.click(await screen.findByRole('button', { name: 'Убрать лайк' }));
   await waitFor(() =>
     expect(api.delete).toHaveBeenCalledWith(
-      '/bookOpinion/removeLike?bookId=b1&userIdOpinion=writer',
+      '/bookOpinion/removeLike?bookId=b1&userIdOpinion=writer&opinionId=r1',
     ),
   );
   expect(await screen.findByRole('button', { name: 'Нравится' })).toBeTruthy();

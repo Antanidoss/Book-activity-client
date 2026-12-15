@@ -16,11 +16,17 @@ import { userSelectors, useAppSelector } from 'store';
 import { bookOpinionApi, isBadStatusCode } from 'api';
 import { CustomSpin } from 'commonComponents';
 import { ROUT_PAGE_NAME } from 'common';
+import ReviewActions from 'components/bookOpinion/ReviewActions';
 import styles from './index.module.css';
 
 const { Title } = Typography;
 
-const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
+const BookComments: React.FC<{ bookId: string; onChanged?: () => void; revision?: number }> = ({
+  bookId,
+  onChanged,
+  revision,
+}) => {
+  const currentUserId = useAppSelector(userSelectors.userId);
   const redirectToLogin = useLoginRedirect();
 
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
@@ -72,15 +78,20 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
     return () => {
       active = false;
     };
-  }, [getBookOpinions, bookId, attempt, page]);
+  }, [getBookOpinions, bookId, attempt, page, revision]);
 
-  const changeReaction = async (userId: string, reaction: 'like' | 'dislike', remove: boolean) => {
+  const changeReaction = async (
+    review: GetBookOpinionsItem,
+    reaction: 'like' | 'dislike',
+    remove: boolean,
+  ) => {
     if (!isAuthenticated) {
       redirectToLogin();
 
       return;
     }
 
+    const userId = review.user.id;
     if (pending.includes(userId)) return;
     setPending((previous) => [...previous, userId]);
     try {
@@ -92,11 +103,11 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
           : remove
             ? bookOpinionApi.removeDislike
             : bookOpinionApi.addDislike;
-      const res = await request(bookId, userId);
+      const res = await request(bookId, userId, review.id);
       if (isBadStatusCode(res.status)) return;
       setBookOpinions((previous) =>
         previous?.map((opinion) => {
-          if (opinion.user.id !== userId) return opinion;
+          if (opinion.id !== review.id) return opinion;
           const hasLike = reaction === 'like' ? !remove : remove && opinion.hasLike;
           const hasDislike = reaction === 'dislike' ? !remove : remove && opinion.hasDislike;
 
@@ -135,7 +146,17 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
 
   const data = bookOpinions.map((o) => ({
     key: o.user.id,
-    title: <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${o.user.id}`}>{o.user.userName}</Link>,
+    title: (
+      <div className={styles.reviewHeader}>
+        <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${o.user.id}`}>{o.user.userName}</Link>
+        {currentUserId && currentUserId === o.user.id && (
+          <ReviewActions
+            review={o}
+            onChanged={onChanged ?? (() => setAttempt((value) => value + 1))}
+          />
+        )}
+      </div>
+    ),
     avatar: (
       <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${o.user.id}`}>
         <Avatar
@@ -152,14 +173,14 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
     likes: o.hasLike ? (
       <Button
         disabled={pending.includes(o.user.id)}
-        onClick={() => changeReaction(o.user.id, 'like', true)}
+        onClick={() => changeReaction(o, 'like', true)}
       >
         <LikeTwoTone /> {o.likesCount}
       </Button>
     ) : (
       <Button
         disabled={pending.includes(o.user.id)}
-        onClick={() => changeReaction(o.user.id, 'like', false)}
+        onClick={() => changeReaction(o, 'like', false)}
       >
         <LikeOutlined /> {o.likesCount}
       </Button>
@@ -167,14 +188,14 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
     dislikes: o.hasDislike ? (
       <Button
         disabled={pending.includes(o.user.id)}
-        onClick={() => changeReaction(o.user.id, 'dislike', true)}
+        onClick={() => changeReaction(o, 'dislike', true)}
       >
         <DislikeTwoTone /> {o.dislikesCount}
       </Button>
     ) : (
       <Button
         disabled={pending.includes(o.user.id)}
-        onClick={() => changeReaction(o.user.id, 'dislike', false)}
+        onClick={() => changeReaction(o, 'dislike', false)}
       >
         <DislikeOutlined /> {o.dislikesCount}
       </Button>

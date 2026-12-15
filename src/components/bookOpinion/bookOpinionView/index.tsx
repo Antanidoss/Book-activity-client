@@ -11,10 +11,15 @@ import {
 import { useLazyQuery } from '@apollo/client';
 import { userSelectors, useAppSelector } from 'store';
 import { CustomSpin } from 'commonComponents';
+import ReviewActions from '../ReviewActions';
 
 const { Paragraph } = Typography;
 
-const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ bookId, trigger }) => {
+const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode; onChanged?: () => void }> = ({
+  bookId,
+  trigger,
+  onChanged,
+}) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [bookOpinion, setBookOpinion] = useState<GetBookOpinionByUserIdItem>();
   const [loading, setLoading] = useState(bookOpinion === undefined);
@@ -80,9 +85,27 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
           <p role="alert">{translate('Could not load review.')}</p>
         ) : (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Paragraph style={{ marginBottom: 0 }}>
-              {translate('Review details for your current reading account.')}
-            </Paragraph>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <Paragraph style={{ marginBottom: 0 }}>
+                {translate('Review details for your current reading account.')}
+              </Paragraph>
+              {bookOpinion && onChanged && (
+                <ReviewActions
+                  review={bookOpinion}
+                  onChanged={() => {
+                    handleCancel();
+                    onChanged();
+                  }}
+                />
+              )}
+            </div>
             <TextArea
               value={bookOpinion?.description}
               rows={10}

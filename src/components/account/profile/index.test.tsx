@@ -57,6 +57,7 @@ vi.mock('./editProfile/EditProfile', () => ({
     return <button onClick={props.onClose}>Close editor</button>;
   },
 }));
+vi.mock('./ProfileReviews', () => ({ default: () => null }));
 vi.mock('./ProfileBooks', () => ({ default: () => null }));
 vi.mock('./ProfileAchievements', () => ({
   default: ({ userId, isOwner }: { userId: string; isOwner: boolean }) => (

@@ -19,6 +19,7 @@ import { CustomSpin, SubUnsubButton } from 'commonComponents';
 import EditProfile from './editProfile/EditProfile';
 import FollowUsers from './FollowUsers';
 import FavoriteCategories from './FavoriteCategories';
+import ProfileReviews from './ProfileReviews';
 import ProfileBooks from './ProfileBooks';
 import ProfileAchievements from './ProfileAchievements';
 import styles from './index.module.css';
@@ -405,6 +406,12 @@ const Profile: React.FC = () => {
 
       {profile && <ProfileBooks key={profile.id} userId={profile.id} />}
       {profile && <ProfilePosts key={profile.id} userId={profile.id} />}
+
+      {profile && (
+        <Card className={`page-card ${styles.notesCard}`}>
+          <ProfileReviews key={profile.id} userId={profile.id} />
+        </Card>
+      )}
 
       {followList && profile && (
         <FollowUsers

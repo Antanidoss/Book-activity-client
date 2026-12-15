@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), userId: 'user' as string | undefined }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.query] }));
+vi.mock('api', () => ({ bookOpinionApi: {}, isBadStatusCode: () => false }));
 vi.mock('query', () => ({ GET_BOOK_OPINION_BY_USER_ID: {} }));
 vi.mock('store', () => ({
   userSelectors: { userId: () => mocks.userId },

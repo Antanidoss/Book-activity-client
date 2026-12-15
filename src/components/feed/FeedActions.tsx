@@ -148,8 +148,8 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
         if (likes.liked) await bookNoteApi.removeLike(item.id);
         else await bookNoteApi.addLike(item.id);
       } else if (item.type === 'review' && item.bookId) {
-        if (likes.liked) await bookOpinionApi.removeLike(item.bookId, item.userId);
-        else await bookOpinionApi.addLike(item.bookId, item.userId);
+        if (likes.liked) await bookOpinionApi.removeLike(item.bookId, item.userId, item.id);
+        else await bookOpinionApi.addLike(item.bookId, item.userId, item.id);
       } else return;
       setLikes((old) => ({
         liked: !old.liked,
