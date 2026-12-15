@@ -1,4 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
+
+test.use({
+  userAgent: async ({ isMobile }, use) => {
+    await use(isMobile ? devices['iPhone 13'].userAgent : undefined);
+  },
+});
 
 test('reading day shows covers, handles long titles and returns focus to the calendar', async ({
   page,
@@ -76,4 +82,17 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(day).toBeFocused();
+
+  const dateTooltip = page.getByRole('tooltip').filter({ hasText: `11.12.${year}` });
+  if (isMobile) {
+    await day.tap();
+  } else {
+    await day.hover();
+    await expect(dateTooltip).toBeVisible();
+    await day.click();
+  }
+
+  await expect(dialog.getByText('132,5 п. п.')).toBeVisible();
+  await expect(dialog).toHaveCSS('opacity', '1');
+  await expect(dateTooltip).toBeHidden();
 });
