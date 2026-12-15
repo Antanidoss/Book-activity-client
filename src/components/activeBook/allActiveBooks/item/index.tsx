@@ -1,6 +1,6 @@
 import { translate } from 'app/language';
 import { Button, Dropdown, Modal, Progress, Space, message } from 'antd';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CommentOutlined,
@@ -22,32 +22,39 @@ import { readerApi } from 'components/reader/api';
 const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
   refreshBooks: () => void;
-}> = ({ activeBook, refreshBooks }) => {
+  refreshVersion?: number;
+}> = ({ activeBook, refreshBooks, refreshVersion }) => {
   const [activeBookState, setActiveBook] = useState(activeBook);
   const [hasFile, setHasFile] = useState<boolean | null>(null);
   const [fileError, setFileError] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [notesOpen, setNotesOpen] = useState(false);
+  const fileCheck = useRef(0);
 
   useEffect(() => {
-    if (activeBook.paperPageCount != null) return;
-    let active = true;
-    setHasFile(null);
+    const checks = fileCheck;
+    const check = ++checks.current;
     setFileError('');
+    if (activeBook.paperPageCount != null) {
+      setHasFile(null);
+
+      return;
+    }
+
     readerApi
       .state(activeBook.id)
       .then((state) => {
-        if (active) setHasFile(!!state);
+        if (checks.current === check) setHasFile(!!state);
       })
       .catch(() => {
-        if (active) setFileError('Could not check the book file.');
+        if (checks.current === check) setFileError('Could not check the book file.');
       });
 
     return () => {
-      active = false;
+      checks.current++;
     };
-  }, [activeBook.id, activeBook.paperPageCount, attempt]);
+  }, [activeBook.id, activeBook.paperPageCount, attempt, refreshVersion]);
 
   useEffect(() => {
     setActiveBook(activeBook);
@@ -201,6 +208,7 @@ const ActiveBookForList: React.FC<{
                 setFileError('');
                 try {
                   await readerApi.upload(activeBookState.id, file);
+                  fileCheck.current++;
                   setHasFile(true);
                 } catch {
                   setFileError('Upload failed. Check the file and try again.');

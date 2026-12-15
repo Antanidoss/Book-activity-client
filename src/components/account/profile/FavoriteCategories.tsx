@@ -24,6 +24,7 @@ export function CategorySelect({
   const search = useCallback(
     async (title: string) => {
       const id = ++requestId.current;
+      setOptions([]);
       setLoading(true);
       setLoadError(false);
       try {

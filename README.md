@@ -68,6 +68,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+Saving profile settings keeps readers on a page they opened during the save. The favorite genre picker clears previous suggestions when a new search starts. Returning to the active shelf refreshes both reading progress and the availability of uploaded book files.
+
 When a new genre is created during a book save, the admin form keeps any genre selections changed in the meantime for the next submission. Post links with a trailing slash open the requested comment. Removing a notification disables its remove button until the request finishes.
 
 Deleting a post from an expanded profile keeps the other loaded posts available. In the admin book form, the cover preview follows the most recent selection. If a genre lookup fails in the catalogue filter, the suggestions show a message inviting the reader to search again.

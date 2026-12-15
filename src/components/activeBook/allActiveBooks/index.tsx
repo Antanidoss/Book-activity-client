@@ -146,7 +146,12 @@ const AllCurUserActiveBooks: React.FC = () => {
         <>
           <BookListLayout list="active">
             {activeBooks.map((a) => (
-              <ActiveBookForList key={a.id} activeBook={a} refreshBooks={refreshBooks} />
+              <ActiveBookForList
+                key={a.id}
+                activeBook={a}
+                refreshBooks={refreshBooks}
+                refreshVersion={attempt}
+              />
             ))}
           </BookListLayout>
           <ActiveBookPagination />
