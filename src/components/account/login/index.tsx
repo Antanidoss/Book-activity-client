@@ -100,6 +100,10 @@ const Login: React.FC = () => {
             <Input.Password size="large" />
           </Form.Item>
 
+          <Form.Item>
+            <Link to={ROUT_PAGE_NAME.FORGOT_PASSWORD}>{translate('Forgot your password?')}</Link>
+          </Form.Item>
+
           <Form.Item
             name={LOGIN_FIELD_NAMES.REMEMBER_ME}
             valuePropName="checked"

@@ -19,6 +19,9 @@ export const apiErrorKey = (data: unknown): string => {
     return 'Sign in with your existing account, then link this provider in Settings.';
   if (code === 1005) return 'This nickname is already taken.';
   if (code === 1006) return 'Use 3 to 40 Latin letters, numbers or underscores for your nickname.';
+  if (code === 1007) return 'Enter a valid email address.';
+  if (code === 1008) return 'This reset link is invalid or has expired. Request a new one.';
+  if (code === 1009) return 'Choose a password of at least 12 characters.';
   if (code === 4001) return 'Select a non-empty image.';
   if (code === 4002) return 'Enter note text from 1 to 3000 characters.';
   if (code === 4003) return 'Invalid email or password.';

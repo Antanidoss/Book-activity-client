@@ -24,6 +24,12 @@ export const userApi = {
         return { ...r.data, errorMessage: apiErrorKey(r.data) };
       });
   },
+  requestPasswordReset(email: string) {
+    return instanceAxios.post<void>('/user/password/forgot', { email });
+  },
+  resetPassword(userId: string, token: string, password: string) {
+    return instanceAxios.post<void>('/user/password/reset', { userId, token, password });
+  },
   getCurrentUser() {
     return instanceAxios
       .get<ResponseType<GetCurrentUser>>('/user/getCurrentUser')
