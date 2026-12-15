@@ -40,6 +40,18 @@ export const GET_BOOKS = gql`
   }
 `;
 
+export const GET_BOOK_COVERS = gql`
+  query BookCovers($filter: BookFilterInput!, $take: Int!) {
+    books(where: $filter, take: $take) {
+      items {
+        id
+        imageDataBase64
+        openLibraryCoverId
+      }
+    }
+  }
+`;
+
 export const GET_BOOK_INFO = gql`
   query ($bookId: UUID!) {
     bookById(bookId: $bookId) {
