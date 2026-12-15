@@ -210,6 +210,7 @@ const AddActiveBook: React.FC<{
                 <p>{translate('Upload a PDF or EPUB file up to 50 MB.')}</p>
                 <Upload
                   accept=".pdf,.epub"
+                  disabled={busy}
                   showUploadList={false}
                   beforeUpload={(selected) => {
                     setFile(selected);
@@ -218,7 +219,7 @@ const AddActiveBook: React.FC<{
                     return false;
                   }}
                 >
-                  <Button>{translate('Book file')}</Button>
+                  <Button disabled={busy}>{translate('Book file')}</Button>
                 </Upload>
                 {file && <p>{file.name}</p>}
               </>

@@ -4,6 +4,8 @@ import { bookRequests, type BookRequest, type RequestPage } from 'api/bookReques
 import AddBook from './addBook';
 import ExistingRequestBook from './ExistingRequestBook';
 
+const pageSize = 20;
+
 function Details({ request }: { request: BookRequest }) {
   return (
     <Space direction="vertical" size={0}>
@@ -32,7 +34,7 @@ export default function BookRequests() {
       .pending(skip)
       .then((result) => {
         if (!active) return;
-        if (!result.items.length && skip) setSkip(0);
+        if (!result.items.length && skip) setSkip(Math.max(0, skip - pageSize));
         else setPage(result);
       })
       .catch(() => {
@@ -91,7 +93,7 @@ export default function BookRequests() {
       )}
       <Space>
         {skip > 0 && (
-          <Button onClick={() => setSkip(Math.max(0, skip - 20))}>Предыдущие заявки</Button>
+          <Button onClick={() => setSkip(Math.max(0, skip - pageSize))}>Предыдущие заявки</Button>
         )}
         {page?.hasMore && (
           <Button onClick={() => setSkip(skip + page.items.length)}>Следующие заявки</Button>

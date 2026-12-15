@@ -48,10 +48,8 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   }
 
   const onClickMenuItem = (info: MenuInfo) => {
-    if (info.key !== location.pathname) {
-      navigate(info.key);
-      onNavigate?.();
-    }
+    if (info.key !== location.pathname) navigate(info.key);
+    onNavigate?.();
   };
 
   const items: MenuProps['items'] = [

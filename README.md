@@ -68,6 +68,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+Processing the last request on a queue page returns the administrator to the nearest preceding page with requests. While a book file is uploading, its file picker stays disabled. Choosing the current section in mobile navigation closes the menu.
+
 The notifications panel fits the viewport on narrow screens so both the sender and the remove button remain accessible.
 
 Saving profile settings keeps readers on a page they opened during the save. The favorite genre picker clears previous suggestions when a new search starts. Returning to the active shelf refreshes both reading progress and the availability of uploaded book files.
