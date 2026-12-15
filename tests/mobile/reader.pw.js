@@ -295,7 +295,8 @@ test('WebKit keeps EPUB word selection available while handling gestures', async
 }) => {
   test.skip(browserName !== 'webkit');
   await openReader(page, 'epub', false);
-  const frame = page.frameLocator('.reader-epub-pages iframe').first();
+  const chapter = page.locator('.reader-epub-pages iframe').first();
+  const frame = chapter.contentFrame();
   await expect(frame.locator('p')).toBeVisible();
   const point = await frame.locator('p').evaluate((p) => {
     const doc = p.ownerDocument;
@@ -311,7 +312,7 @@ test('WebKit keeps EPUB word selection available while handling gestures', async
       clientY: offset.y + rect.y + rect.height / 2,
     };
   });
-  const surface = page.locator('.reader-chapter-touch');
+  const surface = chapter.locator('..').locator('.reader-chapter-touch');
   await surface.evaluate((target, point) => {
     target.dispatchEvent(
       Object.assign(new Event('touchstart', { bubbles: true }), { touches: [point] }),

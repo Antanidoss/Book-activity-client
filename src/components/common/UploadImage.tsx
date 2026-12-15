@@ -7,12 +7,13 @@ import type {
   UploadFile,
   UploadListType,
 } from 'antd/es/upload/interface';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { LoadingOutlined, PlusOutlined } from '@ant-design/icons';
 
 export const UploadImage: React.FC<PropsType> = (props) => {
   const [loading, setLoading] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
+  const selectedFile = useRef<string>();
 
   const getBase64 = (callback: (url: string | ArrayBuffer | null) => void, img?: RcFile) => {
     const reader = new FileReader();
@@ -25,12 +26,15 @@ export const UploadImage: React.FC<PropsType> = (props) => {
 
     if (!isJpgOrPng) {
       message.error(translate('You can only upload JPG/PNG file!'));
+    } else {
+      selectedFile.current = file.uid;
     }
 
     return isJpgOrPng || Upload.LIST_IGNORE;
   };
 
   const handleChange = (info: UploadChangeParam<UploadFile>) => {
+    if (info.file.uid !== selectedFile.current) return;
     if (info.file.status === 'uploading') {
       setLoading(true);
 
@@ -39,6 +43,7 @@ export const UploadImage: React.FC<PropsType> = (props) => {
 
     if (info.file.status === 'done') {
       getBase64((url) => {
+        if (info.file.uid !== selectedFile.current) return;
         setLoading(false);
         setImageUrl(url as string);
       }, info.file.originFileObj);
@@ -64,6 +69,7 @@ export const UploadImage: React.FC<PropsType> = (props) => {
     >
       <Upload
         listType={props.uploadListType}
+        maxCount={1}
         showUploadList={false}
         beforeUpload={beforeUpload}
         onChange={handleChange}

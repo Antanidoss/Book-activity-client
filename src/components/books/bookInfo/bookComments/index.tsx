@@ -1,7 +1,8 @@
 import { translate } from 'app/language';
 import React, { useEffect, useState } from 'react';
 import { Avatar, Button, List, Pagination, Rate, Space, Typography } from 'antd';
-import { Link, useNavigate } from 'react-router-dom';
+import { useLoginRedirect } from 'app/useLoginRedirect';
+import { Link } from 'react-router-dom';
 import {
   LikeTwoTone,
   DislikeTwoTone,
@@ -20,7 +21,7 @@ import styles from './index.module.css';
 const { Title } = Typography;
 
 const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
-  const navigate = useNavigate();
+  const redirectToLogin = useLoginRedirect();
 
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
@@ -75,7 +76,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
 
   const changeReaction = async (userId: string, reaction: 'like' | 'dislike', remove: boolean) => {
     if (!isAuthenticated) {
-      navigate(ROUT_PAGE_NAME.USER_LOGIN);
+      redirectToLogin();
 
       return;
     }
@@ -147,7 +148,7 @@ const BookComments: React.FC<{ bookId: string }> = ({ bookId }) => {
       </Link>
     ),
     description: o.description,
-    grade: <Rate value={o.grade} disabled />,
+    grade: <Rate value={o.grade} disabled allowHalf />,
     likes: o.hasLike ? (
       <Button
         disabled={pending.includes(o.user.id)}

@@ -207,8 +207,18 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       ) : books?.length ? (
         <>
           <BookListLayout list="catalog">
-            {books.map((b) => (
-              <BookOfList key={b.id} {...b} />
+            {books.map((item) => (
+              <BookOfList
+                key={item.id}
+                book={item}
+                onAdded={() =>
+                  setBooks((current) =>
+                    current?.map((book) =>
+                      book.id === item.id ? { ...book, isActiveBook: true } : book,
+                    ),
+                  )
+                }
+              />
             ))}
           </BookListLayout>
 

@@ -2,7 +2,7 @@ import { translate } from 'app/language';
 import { Button, Card, Form, Input, Space, Typography, message } from 'antd';
 import { apiErrorKey } from 'api/instanceAxios';
 import ExternalLoginButtons from '../../ExternalLoginButtons';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isBadStatusCode, userApi } from 'api';
 import { updateCurrentUserName, userSelectors, useAppDispatch, useAppSelector } from 'store';
 import { getSessionGeneration } from '../../../../session';
@@ -45,10 +45,19 @@ const EditProfile: React.FC<{
   signingOut,
 }) => {
   const [loading, setLoading] = useState(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const currentUser = useAppSelector(userSelectors.curUser);
   const dispatch = useAppDispatch();
   const save = async (values: Values) => {
     const generation = getSessionGeneration();
+    const submittedFrom = window.location.href;
     setLoading(true);
     let profileSaved = false;
     try {
@@ -73,7 +82,7 @@ const EditProfile: React.FC<{
       if (generation !== getSessionGeneration()) return;
       if (isBadStatusCode(categoryResponse.status)) throw new Error();
       onEditCategories(selected);
-      onClose();
+      if (mounted.current && window.location.href === submittedFrom) onClose();
       message.success(translate('Profile changes have been saved successfully'), 6);
     } catch (error) {
       if (!profileSaved && axios.isAxiosError(error)) return;

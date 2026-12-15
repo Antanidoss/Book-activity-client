@@ -11,7 +11,7 @@ vi.mock('antd', () => ({
   ),
   message: { success: vi.fn(), error: vi.fn() },
 }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('app/useLoginRedirect', () => ({ useLoginRedirect: () => vi.fn() }));
 vi.mock('store', () => ({
   userSelectors: { isAuthenticated: 'auth' },
   useAppSelector: () => true,

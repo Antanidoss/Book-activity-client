@@ -41,10 +41,11 @@ const AllCurUserActiveBooks: React.FC = () => {
   });
 
   const variables = useMemo(() => {
-    const order =
-      activeBookFilter.sortBy === SortBy.CreateDate
-        ? { timeOfCreation: Order.ASC }
-        : { timeOfCreation: Order.DESC };
+    const order = {
+      [SortBy.CreateDate]: { timeOfCreation: Order.ASC },
+      [SortBy.CreateDateDescending]: { timeOfCreation: Order.DESC },
+      [SortBy.UpdateDateDescending]: { timeOfUpdate: Order.DESC },
+    }[activeBookFilter.sortBy];
 
     return {
       skip: paginationSkip,
@@ -145,7 +146,12 @@ const AllCurUserActiveBooks: React.FC = () => {
         <>
           <BookListLayout list="active">
             {activeBooks.map((a) => (
-              <ActiveBookForList key={a.id} activeBook={a} refreshBooks={refreshBooks} />
+              <ActiveBookForList
+                key={a.id}
+                activeBook={a}
+                refreshBooks={refreshBooks}
+                refreshVersion={attempt}
+              />
             ))}
           </BookListLayout>
           <ActiveBookPagination />

@@ -63,7 +63,16 @@ vi.mock('antd', async (importOriginal) => {
       { confirm: mocks.confirm },
     ),
     Select: ({ onChange }: any) => (
-      <button onClick={() => onChange(['b1', 'b2'])}>Choose books</button>
+      <button
+        onClick={() =>
+          onChange([
+            { value: 'b1', label: 'First book' },
+            { value: 'b2', label: 'Second book' },
+          ])
+        }
+      >
+        Choose books
+      </button>
     ),
     Space: Box,
     Typography: { Title: Box, Text: Box },
@@ -502,6 +511,57 @@ it('asks for confirmation before deleting a post', async () => {
   expect(onDeleted).toHaveBeenCalledOnce();
 });
 
+it('keeps a deleted post out of the feed when the next page finishes loading', async () => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const items = Array.from({ length: 20 }, (_, i) => ({
+    type: 'post',
+    id: 'post-' + i,
+    userId: i === 0 ? 'me' : 'other',
+    userName: 'Reader',
+    title: 'Post ' + i,
+    content: 'Text',
+    createdAt: '2026-01-01T00:00:00Z',
+  }));
+  const response = (posts: typeof items) => ({
+    data: { items: [...posts], before: '2026-01-01T00:00:00Z' },
+  });
+  let finishPage!: () => void;
+  mocks.get.mockResolvedValue({ data: { count: 0, liked: false } });
+  mocks.post
+    .mockResolvedValueOnce(response(items))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishPage = () => resolve(response([]));
+        }),
+    )
+    .mockImplementation(async () => response(items));
+  mocks.delete.mockImplementationOnce(async () => {
+    items.shift();
+  });
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
+  await screen.findByRole('link', { name: 'Post 0' });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Показать ещё' })));
+  expect(finishPage).toBeTypeOf('function');
+  fireEvent.click(screen.getByRole('button', { name: 'Действия с постом' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Удалить/ }));
+  await act(async () => mocks.confirm.mock.lastCall![0].onOk());
+  expect(mocks.delete).toHaveBeenCalledWith('/api/feed/posts/post-0');
+  await act(async () => finishPage());
+  expect(screen.getByRole('link', { name: 'Post 1' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Post 0' })).toBeNull();
+});
+
 it('shows author avatar and clickable book covers below a post and styles quotes', () => {
   const post = {
     type: 'post',
@@ -590,6 +650,62 @@ it('does not reload unseen items when more than 100 views are waiting to be sent
 });
 import { ProfilePosts } from './index';
 
+it('can retry posts on another reader’s profile after the initial load fails', async () => {
+  mocks.get.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({
+    data: [
+      {
+        type: 'post',
+        id: 'p1',
+        userId: 'u1',
+        userName: 'Reader',
+        title: 'Recovered post',
+        content: 'Post text',
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    ],
+  });
+  render(
+    <MemoryRouter>
+      <ProfilePosts userId="u1" />
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/api/feed/posts/u1', { params: {} }));
+  fireEvent.click(await screen.findByRole('button', { name: /повторить|попробовать снова/i }));
+  expect(await screen.findByRole('link', { name: 'Recovered post' })).toBeTruthy();
+});
+
+it('reveals four more profile posts after retrying a failed next page', async () => {
+  const posts = Array.from({ length: 30 }, (_, i) => ({
+    type: 'post',
+    id: 'p' + i,
+    userId: 'u1',
+    userName: 'Reader',
+    title: 'Profile post ' + i,
+    content: 'Post text',
+    createdAt: new Date(Date.UTC(2026, 0, 30 - i)).toISOString(),
+    following: false,
+  }));
+  mocks.user = null;
+  mocks.get
+    .mockResolvedValueOnce({ data: posts.slice(0, 20) })
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockResolvedValueOnce({ data: posts.slice(20) });
+  render(
+    <MemoryRouter>
+      <ProfilePosts userId="u1" />
+    </MemoryRouter>,
+  );
+  const more = await screen.findByRole('button', { name: 'Загрузить ещё' });
+  for (let i = 0; i < 4; i++) fireEvent.click(more);
+  const visiblePosts = () => screen.getAllByRole('link', { name: /^Profile post / }).length;
+  expect(visiblePosts()).toBe(20);
+  await act(async () => fireEvent.click(more));
+  expect(visiblePosts()).toBe(20);
+  await act(async () => fireEvent.click(more));
+  expect(mocks.get.mock.calls[1]).toEqual(mocks.get.mock.calls[2]);
+  expect(visiblePosts()).toBe(24);
+});
+
 it('hides an empty posts section in another reader’s profile', async () => {
   mocks.get.mockResolvedValue({ data: [] });
   const { container } = render(
@@ -648,6 +764,38 @@ it('shows four profile posts and reveals more in batches', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
   expect(screen.getByText('Post text 8')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Загрузить ещё' })).toBeNull();
+});
+
+it('keeps the expanded profile visible after a post in the second group is deleted', async () => {
+  let posts = Array.from({ length: 8 }, (_, i) => ({
+    id: `p${i}`,
+    type: 'post',
+    userId: 'me',
+    userName: 'Jane',
+    title: `Title ${i}`,
+    content: `Body ${i}`,
+    createdAt: '2026-01-01',
+    following: true,
+  }));
+  mocks.get.mockImplementation(async (url: string) => ({
+    data: url === '/api/feed/posts/me' ? posts : { count: 0, liked: false },
+  }));
+  mocks.delete.mockImplementation(async (url: string) => {
+    posts = posts.filter((post) => url !== '/api/feed/posts/' + post.id);
+  });
+  render(
+    <MemoryRouter>
+      <ProfilePosts userId="me" />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Загрузить ещё' }));
+  expect(screen.getByText('Body 7')).toBeTruthy();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Действия с постом' })[6]);
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Удалить/ }));
+  await act(async () => mocks.confirm.mock.calls[0][0].onOk());
+  expect(mocks.delete).toHaveBeenCalledWith('/api/feed/posts/p6');
+  expect(screen.queryByText('Body 6')).toBeNull();
+  expect(screen.queryByText('Body 7')).toBeTruthy();
 });
 
 it('publishes and displays a heading with formatted text', async () => {
