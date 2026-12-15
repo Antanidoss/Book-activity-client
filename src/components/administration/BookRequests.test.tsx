@@ -37,6 +37,33 @@ afterEach(() => {
   mocks.useExisting.mockReset();
 });
 
+it('returns to the previous queue page after processing the only request on page three', async () => {
+  const requests = Array.from({ length: 41 }, (_, i) => ({
+    ...request,
+    id: String(i + 1),
+    title: `Request ${i + 1}`,
+  }));
+  mocks.pending.mockImplementation(async (skip: number) => ({
+    items: requests.slice(skip, skip + 20),
+    hasMore: skip + 20 < requests.length,
+  }));
+  mocks.useExisting.mockImplementation(async (id: string) => {
+    const index = requests.findIndex((item) => item.id === id);
+    if (index >= 0) requests.splice(index, 1);
+  });
+  render(<BookRequests />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Следующие заявки' }));
+  await screen.findByText('Request 21');
+  fireEvent.click(screen.getByRole('button', { name: 'Следующие заявки' }));
+  await screen.findByText('Request 41');
+  fireEvent.click(screen.getByRole('button', { name: 'Книга уже добавлена' }));
+  fireEvent.click(screen.getByRole('radio', { name: /Книга в каталоге/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить выбор' }));
+  await waitFor(() => expect(mocks.useExisting).toHaveBeenCalledWith('41', 'catalog-id'));
+  expect(await screen.findByText('Request 21')).toBeTruthy();
+  expect(screen.queryByText('Request 1')).toBeNull();
+});
+
 it('opens the catalog creation form with the submitted title and ISBN', async () => {
   mocks.pending.mockResolvedValue({ items: [request], hasMore: false });
   render(<BookRequests />);

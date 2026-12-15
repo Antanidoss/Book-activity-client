@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -59,6 +59,25 @@ test.each(['book.pdf', 'book.epub'])(
     expect(done).not.toHaveBeenCalled();
   },
 );
+
+test('keeps the displayed book file consistent with the file being uploaded', async () => {
+  mocks.create.mockReturnValueOnce(new Promise(() => {}));
+  open();
+  const file = new File(['first'], 'first.pdf');
+  fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+  await screen.findByText(file.name);
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('book-id', file));
+  const picker = screen.getByRole('button', { name: 'Файл книги' }) as HTMLButtonElement;
+  const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+  if (!picker.disabled && !input.disabled) {
+    fireEvent.change(input, { target: { files: [new File(['second'], 'second.epub')] } });
+    await act(async () => {});
+  }
+
+  expect(screen.queryByText('second.epub')).toBeNull();
+  expect(screen.getByText(file.name)).toBeTruthy();
+});
 
 test('shows a failed upload and allows retry', async () => {
   mocks.create
