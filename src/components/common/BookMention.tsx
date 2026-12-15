@@ -21,16 +21,13 @@ export default function BookMention({
 }) {
   const content = (
     <>
-      {book.imageDataBase64 ? (
-        <BookCover
-          imageDataBase64={book.imageDataBase64}
-          openLibraryCoverId={book.openLibraryCoverId}
-          alt={book.title}
-          style={{ width: 54, height: 76, objectFit: 'cover', borderRadius: 6 }}
-        />
-      ) : (
-        <Avatar shape="square" size={80} icon={<BookOutlined />} />
-      )}
+      <BookCover
+        imageDataBase64={book.imageDataBase64}
+        openLibraryCoverId={book.openLibraryCoverId}
+        alt={book.title}
+        style={{ width: 54, height: 76, objectFit: 'cover', borderRadius: 6 }}
+        fallback={<Avatar shape="square" size={80} icon={<BookOutlined />} />}
+      />
       <strong>{book.title}</strong>
       {children}
     </>

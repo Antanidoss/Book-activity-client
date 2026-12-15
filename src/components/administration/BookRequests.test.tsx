@@ -11,9 +11,10 @@ vi.mock('@apollo/client', async (original) => ({
   useQuery: () => ({
     data: {
       books: {
-        totalCount: 1,
+        totalCount: 2,
         items: [
           { id: 'catalog-id', title: 'Книга в каталоге', bookAuthors: [], isbn: '9780306406157' },
+          { id: 'alternative', title: 'Другое издание', bookAuthors: [], isbn: null },
         ],
       },
     },
@@ -71,6 +72,35 @@ it('opens the catalog creation form with the submitted title and ISBN', async ()
   expect(screen.getByDisplayValue(request.title)).toBeTruthy();
   expect(screen.getByDisplayValue(request.isbn)).toBeTruthy();
   expect(screen.getByText(/Автор заявки/)).toBeTruthy();
+});
+
+it('keeps the submitted edition selected until confirmation finishes and allows a retry', async () => {
+  let fail!: () => void;
+  mocks.pending.mockResolvedValue({ items: [request], hasMore: false });
+  mocks.useExisting.mockImplementationOnce(
+    () =>
+      new Promise<void>((_, reject) => {
+        fail = () => reject(new Error('offline'));
+      }),
+  );
+  render(<BookRequests />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Книга уже добавлена' }));
+  const first = screen.getByRole<HTMLInputElement>('radio', { name: /Книга в каталоге/ });
+  const other = screen.getByRole<HTMLInputElement>('radio', { name: /Другое издание/ });
+  const confirm = screen.getByRole('button', { name: 'Подтвердить выбор' });
+  fireEvent.click(first);
+  fireEvent.click(confirm);
+  expect(mocks.useExisting).toHaveBeenCalledWith(request.id, 'catalog-id');
+  other.click();
+  expect(first.checked).toBe(true);
+  expect(screen.getByLabelText<HTMLInputElement>('Найти книгу в каталоге').disabled).toBe(true);
+  fail();
+  await waitFor(() => expect(other.disabled).toBe(false));
+  fireEvent.click(other);
+  fireEvent.click(confirm);
+  await waitFor(() =>
+    expect(mocks.useExisting).toHaveBeenLastCalledWith(request.id, 'alternative'),
+  );
 });
 
 it('resolves the selected request using the selected catalog book and refreshes the queue', async () => {

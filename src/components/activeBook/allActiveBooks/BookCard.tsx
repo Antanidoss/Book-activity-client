@@ -23,7 +23,7 @@ const BookCard: React.FC<{
     <Card
       className={styles.card}
       cover={
-        book.imageDataBase64 !== null && (
+        Boolean(book.imageDataBase64 || book.openLibraryCoverId) && (
           <Link to={bookUrl} className={styles.coverLink}>
             <BookCover
               className={styles.cover}

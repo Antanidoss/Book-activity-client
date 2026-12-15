@@ -22,7 +22,9 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
 
   const userId = useAppSelector(userSelectors.userId);
 
-  const [getBookOpinion] = useLazyQuery<GetBookOpinionByUserId>(GET_BOOK_OPINION_BY_USER_ID);
+  const [getBookOpinion] = useLazyQuery<GetBookOpinionByUserId>(GET_BOOK_OPINION_BY_USER_ID, {
+    fetchPolicy: 'network-only',
+  });
 
   useEffect(() => {
     if (isModalVisible && userId) {

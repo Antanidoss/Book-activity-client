@@ -61,3 +61,69 @@ test('a reader can retry a failed review without losing the draft', async ({ pag
   await expect(page.getByRole('button', { name: 'Посмотреть отзыв' }).last()).toBeVisible();
   expect(requests).toBe(2);
 });
+
+test('reopening a reader’s review shows votes received since the previous visit', async ({
+  page,
+}) => {
+  let likes = 1;
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({
+      json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
+    }),
+  );
+  await page.route('**/graphql', (route) => {
+    const ownReview = route.request().postDataJSON().variables?.userId === 'user';
+    const review = {
+      __typename: 'BookOpinion',
+      bookId: 'book',
+      likesCount: likes,
+      dislikesCount: 0,
+      grade: 4,
+      description: 'An interesting book',
+      user: { __typename: 'User', id: 'user' },
+    };
+
+    return route.fulfill({
+      json: {
+        data: {
+          bookById: [
+            {
+              __typename: 'Book',
+              id: 'book',
+              title: 'Solaris',
+              description: '',
+              isbn: null,
+              isWanted: false,
+              isActiveBook: true,
+              imageDataBase64: '',
+              openLibraryCoverId: null,
+              isDescriptionMachineTranslated: false,
+              hasOpinion: true,
+              averageRating: 4,
+              bookOpinionsCount: 1,
+              bookAuthors: [],
+              bookCategories: [],
+            },
+          ],
+          notifications: { totalCount: 0, items: [] },
+          quotes: { totalCount: 0, items: [] },
+          bookOpinions: {
+            __typename: 'BookOpinionsCollectionSegment',
+            totalCount: ownReview ? 1 : 0,
+            items: ownReview ? [review] : [],
+          },
+        },
+      },
+    });
+  });
+  await page.goto('/book?bookId=book');
+  const open = page.getByRole('button', { name: 'Посмотреть отзыв' }).last();
+  const dialog = page.getByRole('dialog');
+  await open.click();
+  await expect(dialog.getByRole('button', { name: /^like 1$/i })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+  await expect(dialog).toBeHidden();
+  likes = 2;
+  await open.click();
+  await expect(dialog.getByRole('button', { name: /^like 2$/i })).toBeVisible();
+});

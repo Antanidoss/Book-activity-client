@@ -17,15 +17,12 @@ type Shelves = {
 };
 const bookLink = (book: ProfileBook) => (
   <Link key={book.id} to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`} title={book.title}>
-    {book.imageDataBase64 ? (
-      <BookCover
-        imageDataBase64={book.imageDataBase64}
-        openLibraryCoverId={book.openLibraryCoverId}
-        alt={book.title}
-      />
-    ) : (
-      <span>{book.title}</span>
-    )}
+    <BookCover
+      imageDataBase64={book.imageDataBase64}
+      openLibraryCoverId={book.openLibraryCoverId}
+      alt={book.title}
+      fallback={<span>{book.title}</span>}
+    />
   </Link>
 );
 

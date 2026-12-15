@@ -1,3 +1,11 @@
+.placeholder {
+  aspect-ratio: 2 / 3;
+  background: var(--inset);
+  color: var(--muted);
+  text-align: center;
+  align-content: center;
+}
+
 .loading {
   aspect-ratio: 2 / 3;
   background: linear-gradient(110deg, var(--inset) 30%, var(--surface) 50%, var(--inset) 70%);

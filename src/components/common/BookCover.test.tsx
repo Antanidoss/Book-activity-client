@@ -6,6 +6,14 @@ import BookCover from './BookCover';
 
 afterEach(cleanup);
 
+it('shows a named placeholder when a remote-only cover fails to load', () => {
+  render(<BookCover alt="Solaris" openLibraryCoverId={345} />);
+  fireEvent.error(screen.getByRole('img', { name: 'Solaris' }));
+  const placeholder = screen.getByRole('img', { name: 'Solaris' });
+  expect(placeholder.tagName).not.toBe('IMG');
+  expect(placeholder.getAttribute('aria-busy')).not.toBe('true');
+});
+
 it('shows loading until the cover loads and starts again for a different cover', () => {
   const { rerender } = render(<BookCover alt="Book" openLibraryCoverId={123} />);
   const image = screen.getByRole('img');

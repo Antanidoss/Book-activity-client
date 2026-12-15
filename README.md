@@ -70,6 +70,10 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 Processing the last request on a queue page returns the administrator to the nearest preceding page with requests. While a book file is uploading, its file picker stays disabled. Choosing the current section in mobile navigation closes the menu.
 
+When confirming an existing catalogue book for a request, the selected edition, search and pagination are locked until the server responds. A failed confirmation lets the administrator choose again.
+
+Readers see updated vote counts each time they open their own review. Personal shelves, profile shelves and book mentions can display an Open Library cover even when the book has no stored image. If neither image is available, readers see the title or a book icon.
+
 If reading statistics fail to load, the reader's profile stays available and the statistics can be retried separately. Closing a post editor returns the post to reading mode, including after a reload. While a book request is being submitted, its details are locked. A failed submission makes them editable again.
 
 The notifications panel fits the viewport on narrow screens so both the sender and the remove button remain accessible.

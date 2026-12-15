@@ -23,6 +23,21 @@ vi.mock('../../../bookOpinion/bookOpinionView', () => ({ default: () => null }))
 import ActiveBookForList from './index';
 
 afterEach(cleanup);
+
+test('shows the available external cover for a shelf book with no saved image', () => {
+  const activeBook = {
+    ...book,
+    book: { ...book.book, imageDataBase64: null, openLibraryCoverId: 345 },
+  };
+  render(
+    <MemoryRouter>
+      <ActiveBookForList activeBook={activeBook} refreshBooks={() => {}} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('img', { name: 'Book' }).getAttribute('src')).toContain(
+    '/b/id/345-M.jpg',
+  );
+});
 test('shows percentage without page controls for an EPUB with no page count', () => {
   const book = {
     id: 'id',

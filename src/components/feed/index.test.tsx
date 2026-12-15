@@ -574,7 +574,7 @@ it('shows author avatar and clickable book covers below a post and styles quotes
     following: true,
     books: [
       { id: 'b1', title: 'First', imageDataBase64: 'Aw==' },
-      { id: 'b2', title: 'Second', imageDataBase64: 'BA==' },
+      { id: 'b2', title: 'Second', openLibraryCoverId: 345 },
     ],
   };
   const view = render(
@@ -589,6 +589,7 @@ it('shows author avatar and clickable book covers below a post and styles quotes
   );
   expect(screen.getByRole('link', { name: 'First' }).getAttribute('href')).toBe('/book?bookId=b1');
   expect(screen.getByRole('link', { name: 'Second' }).getAttribute('href')).toBe('/book?bookId=b2');
+  expect(screen.getByAltText('Second').getAttribute('src')).toContain('/b/id/345-M.jpg');
   expect(
     screen.getByText('Text').compareDocumentPosition(screen.getByAltText('First')) &
       Node.DOCUMENT_POSITION_FOLLOWING,

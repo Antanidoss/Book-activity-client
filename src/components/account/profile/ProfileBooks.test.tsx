@@ -69,6 +69,25 @@ it('shows the three book shelves without category navigation', () => {
   expect(within(dialog).queryByText('Complete')).toBeNull();
 });
 
+it('opens the same external-only cover on the shelf and in its full list', () => {
+  const book = { id: 'external', title: 'Solaris', imageDataBase64: null, openLibraryCoverId: 345 };
+  const reading = { totalCount: 1, items: [{ book }] };
+  mocks.query.mockImplementation((query: string) => ({
+    data: query === 'shelves' ? { ...shelves, reading } : { activeBooks: reading },
+  }));
+  render(
+    <MemoryRouter>
+      <ProfileBooks userId="reader" />
+    </MemoryRouter>,
+  );
+  const cover = screen.getByRole('img', { name: book.title });
+  expect(cover.getAttribute('src')).toContain('/b/id/345-M.jpg');
+  fireEvent.click(screen.getAllByText('Все')[0]);
+  expect(
+    within(screen.getByRole('dialog')).getByRole('img', { name: book.title }).getAttribute('src'),
+  ).toBe(cover.getAttribute('src'));
+});
+
 it.each(['active', 'wanted'])('returns to the last page when %s books disappear', async (kind) => {
   let deleted = false;
   mocks.query.mockImplementation((query: string, options: any) => {
