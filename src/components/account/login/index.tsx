@@ -50,7 +50,7 @@ const Login: React.FC = () => {
 
     signIn(values.email, values.password, values.rememberMe)
       .then((success) => {
-        if (success) return navigate(returnTo, { replace: true });
+        if (success) return;
 
         setLoading(false);
       })

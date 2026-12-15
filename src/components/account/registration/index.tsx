@@ -1,6 +1,6 @@
 import { translate } from 'app/language';
 import { Button, Card, Form, Input, Typography, Upload, message } from 'antd';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ImageCropModal from 'components/common/ImageCropModal';
 import { useSignIn } from '../useSignIn';
@@ -17,6 +17,13 @@ const Registration: React.FC = () => {
   const returnTo = localReturnTo(location.state?.returnTo);
 
   const [loading, setLoading] = useState(false);
+  const requestVersion = useRef(0);
+  useEffect(
+    () => () => {
+      requestVersion.current++;
+    },
+    [],
+  );
   const [avatar, setAvatar] = useState<File>();
   const [candidate, setCandidate] = useState<File>();
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -37,6 +44,7 @@ const Registration: React.FC = () => {
   };
 
   const onFinish = async (values: RegisterDataType) => {
+    const version = ++requestVersion.current;
     setLoading(true);
     try {
       const result = await userApi.addUser(
@@ -47,9 +55,10 @@ const Registration: React.FC = () => {
         values.firstName,
         values.lastName,
       );
-      if (!result.success) return;
+      if (version !== requestVersion.current || !result.success) return;
 
       const signedIn = await signIn(values.email, values.password, false).catch(() => false);
+      if (version !== requestVersion.current) return;
       if (signedIn) {
         navigate(returnTo, { replace: true });
       } else {
@@ -58,8 +67,10 @@ const Registration: React.FC = () => {
           state: { returnTo, registered: true },
         });
       }
+    } catch {
+      // The API reports registration failures.
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   };
 

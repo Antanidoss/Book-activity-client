@@ -8,7 +8,8 @@ import DeleteQuote from 'components/common/DeleteQuote';
 import BookMention from 'components/common/BookMention';
 import { quoteStyle } from 'components/common/quoteStyle';
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useLoginRedirect } from 'app/useLoginRedirect';
+import { Link } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
 
 const GET_QUOTES = gql`
@@ -61,13 +62,14 @@ export default function Quotes({
   onDeleted?: () => void;
   loadMore?: boolean;
 }) {
-  const navigate = useNavigate();
+  const redirectToLogin = useLoginRedirect();
   const authenticated = useAppSelector(userSelectors.isAuthenticated);
   const currentUserId = useAppSelector(userSelectors.userId);
   const [page, setPage] = useState(1);
   const filters = useRef({ bookId, userId });
   const [pending, setPending] = useState<string[]>([]);
-  const { data, loading, error, refetch, fetchMore } = useQuery<{
+  const [loadingMore, setLoadingMore] = useState(false);
+  const { data, loading, error, refetch, fetchMore, updateQuery } = useQuery<{
     quotes: { items: Quote[]; totalCount: number };
   }>(GET_QUOTES, {
     variables: { bookId, userId, skip: loadMore ? 0 : (page - 1) * 10, take: loadMore ? 4 : 10 },
@@ -83,9 +85,34 @@ export default function Quotes({
     }
   }, [bookId, userId, loading, error, data, page, lastPage]);
 
+  async function loadNextBatch() {
+    if (!data || loadingMore) return;
+    const skip = data.quotes.items.length;
+    setLoadingMore(true);
+    try {
+      await fetchMore({
+        variables: { skip, take: 4 },
+        updateQuery: (previous, { fetchMoreResult }) => {
+          // Deleting a loaded quote changes the offset while this request is in flight.
+          if (!fetchMoreResult || previous.quotes.items.length !== skip) return previous;
+          const loadedIds = new Set(previous.quotes.items.map((quote) => quote.id));
+          const newItems = fetchMoreResult.quotes.items.filter((quote) => !loadedIds.has(quote.id));
+
+          return {
+            quotes: { ...fetchMoreResult.quotes, items: [...previous.quotes.items, ...newItems] },
+          };
+        },
+      });
+    } catch {
+      message.error(translate('Could not load quotes.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   async function toggle(quote: Quote) {
     if (!authenticated) {
-      navigate(ROUT_PAGE_NAME.USER_LOGIN);
+      redirectToLogin();
 
       return;
     }
@@ -96,7 +123,21 @@ export default function Quotes({
       const result = quote.hasLike
         ? await bookNoteApi.removeLike(quote.id)
         : await bookNoteApi.addLike(quote.id);
-      if (!isBadStatusCode(result.status)) await refetch();
+      if (isBadStatusCode(result.status)) return;
+      if (loadMore) {
+        const hasLike = !quote.hasLike;
+        updateQuery((previous) => ({
+          ...previous,
+          quotes: {
+            ...previous.quotes,
+            items: previous.quotes.items.map((item) =>
+              item.id === quote.id && item.hasLike !== hasLike
+                ? { ...item, hasLike, likesCount: item.likesCount + (hasLike ? 1 : -1) }
+                : item,
+            ),
+          },
+        }));
+      } else await refetch();
     } catch {
       /* The API interceptor reports errors. */
     } finally {
@@ -169,7 +210,22 @@ export default function Quotes({
                       id={quote.id}
                       onDeleted={() => {
                         onDeleted?.();
-                        if (page > 1 && data?.quotes.items.length === 1) setPage(page - 1);
+                        if (loadMore) {
+                          updateQuery((previous) => {
+                            const items = previous.quotes.items.filter(
+                              (item) => item.id !== quote.id,
+                            );
+                            if (items.length === previous.quotes.items.length) return previous;
+
+                            return {
+                              quotes: {
+                                ...previous.quotes,
+                                items,
+                                totalCount: previous.quotes.totalCount - 1,
+                              },
+                            };
+                          });
+                        } else if (page > 1 && data?.quotes.items.length === 1) setPage(page - 1);
                         else void refetch();
                       }}
                     />
@@ -184,21 +240,8 @@ export default function Quotes({
               <Button
                 block
                 icon={<DownOutlined />}
-                loading={loading}
-                onClick={() =>
-                  void fetchMore({
-                    variables: { skip: data.quotes.items.length, take: 4 },
-                    updateQuery: (previous, { fetchMoreResult }) =>
-                      fetchMoreResult
-                        ? {
-                            quotes: {
-                              ...fetchMoreResult.quotes,
-                              items: [...previous.quotes.items, ...fetchMoreResult.quotes.items],
-                            },
-                          }
-                        : previous,
-                  }).catch(() => message.error(translate('Could not load quotes.')))
-                }
+                loading={loading || loadingMore}
+                onClick={() => void loadNextBatch()}
               >
                 {translate('Load more')}
               </Button>

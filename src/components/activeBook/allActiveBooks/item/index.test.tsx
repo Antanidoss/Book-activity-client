@@ -189,3 +189,19 @@ test('keeps the entered paper page when a save fails offline', async () => {
   await waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(mocks.updatePaperPage).toHaveBeenLastCalledWith('id', 58);
 });
+
+test('keeps the progress indicator below completion on page 199 of 200', async () => {
+  render(
+    <MemoryRouter>
+      <ActiveBookForList
+        activeBook={{ ...book, readingFraction: 199 / 200 }}
+        refreshBooks={() => {}}
+      />
+    </MemoryRouter>,
+  );
+  await screen.findByRole('button', { name: 'Добавить файл книги' });
+  const progress = screen.getByRole('progressbar');
+  const value = Number(progress.getAttribute('aria-valuenow'));
+  expect(value).toBeGreaterThanOrEqual(99);
+  expect(value).toBeLessThan(100);
+});

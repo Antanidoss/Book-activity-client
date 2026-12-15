@@ -79,7 +79,11 @@ export function readPostDraft(editor: HTMLElement | null) {
     const last = target[target.length - 1];
     if (paragraph && last && !('list' in last) && !!last.quote === quote)
       append(target, { text: '\n', ...(quote && { quote }) });
-    node.childNodes.forEach((child) => visit(child, target, style));
+    // In an empty editable paragraph the sole BR holds the caret. Its block
+    // boundaries already provide the line breaks around that paragraph.
+    if (paragraph && node.childNodes.length === 1 && node.firstElementChild?.tagName === 'BR') {
+      if (!last || 'list' in last) append(target, { text: '', ...style });
+    } else node.childNodes.forEach((child) => visit(child, target, style));
     const next = node.nextSibling;
     if (
       paragraph &&

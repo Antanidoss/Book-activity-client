@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
+import { Link, MemoryRouter, Routes, Route } from 'react-router-dom';
+import { afterEach, expect, it, vi } from 'vitest';
+import users from 'store/users/slice';
+import Login from './index';
+import { userApi } from 'api';
+
+vi.mock('api', () => ({ userApi: { auth: vi.fn() } }));
+vi.mock('../ExternalLoginButtons', () => ({ default: () => null }));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('finishes signing in without leaving the page the reader opened during the request', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  let finish!: () => void;
+  vi.mocked(userApi.auth).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () =>
+        resolve({
+          success: true,
+          errorMessage: '',
+          result: {
+            userId: 'me',
+            userName: 'Reader',
+            roles: [],
+            email: 'reader@example.com',
+            avatarImage: null,
+          },
+        });
+    }),
+  );
+  const store = configureStore({ reducer: { users } });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/login?returnTo=/activeBooks']}>
+        <Link to="/books">Библиотека</Link>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/books" element={<h2>Каталог</h2>} />
+          <Route path="/activeBooks" element={<h2>Мои книги</h2>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+  fireEvent.change(screen.getByLabelText('Электронная почта'), {
+    target: { value: 'reader@example.com' },
+  });
+  fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'example-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
+  await waitFor(() => expect(userApi.auth).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole('link', { name: 'Библиотека' }));
+  expect(screen.getByRole('heading').textContent).toBe('Каталог');
+  await act(async () => finish());
+  expect(store.getState().users.isAuthenticated).toBe(true);
+  expect(screen.getByRole('heading').textContent).toBe('Каталог');
+});

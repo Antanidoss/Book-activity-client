@@ -57,16 +57,14 @@ vi.mock('antd', () => {
     Typography: { Paragraph: Box, Title: Box },
   };
 });
-it('returns to the requested page after login', async () => {
+it('updates the session after login', async () => {
   mocks.auth.mockResolvedValueOnce({
     success: true,
     result: { userName: 'Reader', userId: 'id', roles: [] },
   });
   render(<Login />);
   fireEvent.submit(screen.getByText('Войти').closest('form')!);
-  await vi.waitFor(() =>
-    expect(mocks.navigate).toHaveBeenCalledWith('/activity', { replace: true }),
-  );
+  await vi.waitFor(() => expect(mocks.dispatch).toHaveBeenCalledOnce());
 });
 import Login from './index';
 

@@ -9,7 +9,7 @@ import {
   useAppDispatch,
   useAppSelector,
 } from 'store';
-import { ActiveBookFilterType, isActiveBookDefaultFilter } from 'common';
+import { ActiveBookFilterType, isActiveBookDefaultFilter, SortBy } from 'common';
 import { CustomDrawer } from 'commonComponents';
 import { ACTIVE_BOOK_FILTER_FIELD_NAMES } from './constants';
 
@@ -41,15 +41,15 @@ const ActiveBookFilter: React.FC = () => {
 
   const sortByOptions = [
     {
-      value: 0,
+      value: SortBy.CreateDateDescending,
       label: translate('Creation time descending'),
     },
     {
-      value: 1,
+      value: SortBy.CreateDate,
       label: translate('By ascending time of creation'),
     },
     {
-      value: 2,
+      value: SortBy.UpdateDateDescending,
       label: translate('Descending update time'),
     },
   ];
@@ -104,7 +104,10 @@ const ActiveBookFilter: React.FC = () => {
               name={ACTIVE_BOOK_FILTER_FIELD_NAMES.SORT_BY}
               style={{ marginBottom: 0 }}
             >
-              <Select options={sortByOptions} />
+              <Select
+                options={sortByOptions}
+                getPopupContainer={(trigger) => trigger.parentElement!}
+              />
             </Form.Item>
 
             <Row gutter={12}>

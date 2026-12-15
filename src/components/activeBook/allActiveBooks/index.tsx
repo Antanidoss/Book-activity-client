@@ -41,10 +41,11 @@ const AllCurUserActiveBooks: React.FC = () => {
   });
 
   const variables = useMemo(() => {
-    const order =
-      activeBookFilter.sortBy === SortBy.CreateDate
-        ? { timeOfCreation: Order.ASC }
-        : { timeOfCreation: Order.DESC };
+    const order = {
+      [SortBy.CreateDate]: { timeOfCreation: Order.ASC },
+      [SortBy.CreateDateDescending]: { timeOfCreation: Order.DESC },
+      [SortBy.UpdateDateDescending]: { timeOfUpdate: Order.DESC },
+    }[activeBookFilter.sortBy];
 
     return {
       skip: paginationSkip,
