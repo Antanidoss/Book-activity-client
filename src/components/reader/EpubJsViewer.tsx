@@ -1,4 +1,6 @@
 import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
+import { readSetting, writeSetting } from './readerSettings';
+import { usePageTurnAnimation } from './usePageTurnAnimation';
 import { Button, Checkbox, Select, Slider, Spin } from 'antd';
 import { useAppearance } from 'app/appearance';
 import { translate } from 'app/language';
@@ -7,22 +9,6 @@ import ePub, { type Book, type Rendition, type Location, type NavItem } from 'ep
 import type Section from 'epubjs/types/section';
 import { installChapterTouchSurface } from './chapterTouchSurface';
 import { addLegacyMarkers, protectChapter, validateArchive } from './epubAdapter';
-
-function read(key: string, fallback: string) {
-  try {
-    return localStorage.getItem(key) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function write(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* Settings still apply to this session. */
-  }
-}
 
 const blocked = () =>
   '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;" /></head><body>' +
@@ -81,9 +67,10 @@ export default function EpubJsViewer({
   const [progress, setProgress] = useState(0);
   const [chapter, setChapter] = useState<string>();
   const [toc, setToc] = useState<NavItem[]>([]);
-  const [scroll, setScroll] = useState(() => read('reader-scroll', 'false') === 'true');
+  const [scroll, setScroll] = useState(() => readSetting('reader-scroll') === 'true');
+  const { prepare, play, setting } = usePageTurnAnimation(scroll);
   const [font, setFont] = useState(() => {
-    const n = Number(read('reader-font-size', '18'));
+    const n = Number(readSetting('reader-font-size', '18'));
 
     return n >= 14 && n <= 30 ? n : 18;
   });
@@ -100,7 +87,7 @@ export default function EpubJsViewer({
     const value = Math.max(14, Math.min(30, fontRef.current + (event.deltaY < 0 ? 1 : -1)));
     fontRef.current = value;
     setFont(value);
-    write('reader-font-size', String(value));
+    writeSetting('reader-font-size', String(value));
     renditionRef.current?.themes.fontSize(`${Math.round((value / 18) * 100)}%`);
   });
   useEffect(() => {
@@ -338,6 +325,20 @@ export default function EpubJsViewer({
     };
   }, [targetPosition, opened]);
 
+  const turnPage = async (direction: 'next' | 'previous') => {
+    const rendition = renditionRef.current;
+    if (!rendition) return;
+    clearTimeout(seekTimer.current);
+    ready.current = true;
+    const finish = prepare(direction);
+    try {
+      if (direction === 'next') await rendition.next();
+      else await rendition.prev();
+    } finally {
+      finish();
+    }
+  };
+
   return (
     <section className="reader-epub">
       <ReaderToolbar
@@ -350,11 +351,12 @@ export default function EpubJsViewer({
                 clearTimeout(seekTimer.current);
                 const value = event.target.checked;
                 setScroll(value);
-                write('reader-scroll', String(value));
+                writeSetting('reader-scroll', String(value));
               }}
             >
               {translate('Scroll through chapters')}
             </Checkbox>
+            {setting}
             <div className="reader-font-size">
               <span>{translate('Text size')}</span>
               <Slider
@@ -364,7 +366,7 @@ export default function EpubJsViewer({
                 value={font}
                 onChange={(value) => {
                   setFont(value);
-                  write('reader-font-size', String(value));
+                  writeSetting('reader-font-size', String(value));
                   renditionRef.current?.themes.fontSize(`${Math.round((value / 18) * 100)}%`);
                 }}
               />
@@ -372,15 +374,7 @@ export default function EpubJsViewer({
           </>
         }
       >
-        <Button
-          data-reader-turn="previous"
-          disabled={!opened}
-          onClick={() => {
-            clearTimeout(seekTimer.current);
-            ready.current = true;
-            void renditionRef.current?.prev();
-          }}
-        >
+        <Button data-reader-turn="previous" disabled={!opened} onClick={() => turnPage('previous')}>
           {translate('Previous')}
         </Button>
         {toc.length > 0 && (
@@ -398,15 +392,7 @@ export default function EpubJsViewer({
             }}
           />
         )}
-        <Button
-          data-reader-turn="next"
-          disabled={!opened}
-          onClick={() => {
-            clearTimeout(seekTimer.current);
-            ready.current = true;
-            void renditionRef.current?.next();
-          }}
-        >
+        <Button data-reader-turn="next" disabled={!opened} onClick={() => turnPage('next')}>
           {translate('Next')}
         </Button>
       </ReaderToolbar>
@@ -420,7 +406,14 @@ export default function EpubJsViewer({
         </div>
       </ReaderOverlayContent>
       <div className={scroll ? 'reader-epub-view reader-epub-scroll' : 'reader-epub-view'}>
-        <div ref={host} className="reader-epub-pages" />
+        <div
+          ref={host}
+          className="reader-epub-pages"
+          onScrollCapture={(event) => {
+            // EPUB.js reports the location several frames after moving the page.
+            if ((event.target as Element).classList.contains('epub-container')) play(host.current);
+          }}
+        />
         {scroll && (
           <Slider
             vertical

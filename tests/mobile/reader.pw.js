@@ -78,7 +78,7 @@ async function openReader(page, format, scroll, options = {}) {
       json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
     }),
   );
-  await page.route('**/api/reader/book/**', (route) => {
+  await page.route('**/api/reader/book/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/notes')) return route.fulfill({ json: [] });
     if (path.endsWith('/position'))
@@ -94,13 +94,37 @@ async function openReader(page, format, scroll, options = {}) {
       return route.fulfill({
         status: 200,
         contentType: format === 'epub' ? 'application/epub+zip' : 'application/pdf',
-        body: options.file ?? file,
+        body: (await options.file) ?? file,
       });
 
     return route.abort();
   });
   await page.goto('/reader/book');
 }
+
+test('centers the reader spinner in the viewport while downloading a book', async ({ page }) => {
+  let release;
+  const file = new Promise((resolve) => {
+    release = resolve;
+  });
+  await openReader(page, 'epub', false, { file });
+  const spinner = page.getByLabel('Загрузка…').locator('.ant-spin-dot-holder');
+  try {
+    await expect(spinner).toBeVisible();
+    for (const viewport of [page.viewportSize(), { width: 1280, height: 800 }]) {
+      await page.setViewportSize(viewport);
+      const box = await spinner.boundingBox();
+      expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
+      expect(box.y + box.height / 2).toBeCloseTo(viewport.height / 2, 0);
+      await page.locator('.reader-header a').click({ trial: true });
+    }
+  } finally {
+    release();
+  }
+
+  await expect(page.frameLocator('iframe').first().locator('p')).toBeVisible();
+  await expect(spinner).toBeHidden();
+});
 
 test('EPUB chapter text follows the site theme independently of the device', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
@@ -145,7 +169,9 @@ test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
   await expect(progress).toHaveAttribute('aria-valuenow', '100');
   await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Настройки чтения' }).click();
-  await page.getByRole('dialog', { name: 'Настройки чтения' }).getByRole('checkbox').uncheck();
+  await expect(page.getByRole('checkbox', { name: 'Анимация перелистывания' })).toBeDisabled();
+  await page.getByRole('checkbox', { name: 'Прокрутка глав' }).uncheck();
+  await expect(page.getByRole('checkbox', { name: 'Анимация перелистывания' })).toBeEnabled();
   await expect(progress).toHaveCount(0);
   await expect(container.locator('iframe').first()).toBeVisible();
   await expect.poll(() => container.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
@@ -172,7 +198,7 @@ test('keeps the settings gear available on a landscape phone', async ({ page }) 
   await expect(header).toBeVisible();
   await expect(page.locator('[data-reader-turn=next]')).toHaveCSS('clip-path', 'inset(50%)');
   await settings.tap();
-  await expect(page.getByRole('dialog').getByRole('checkbox')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Прокрутка глав' })).toBeVisible();
 });
 
 test.describe('mobile PDF', () => {
@@ -314,7 +340,8 @@ for (const format of ['epub', 'pdf'])
 
       await settings.tap();
       const dialog = page.getByRole('dialog', { name: 'Настройки чтения' });
-      await expect(dialog.getByRole('checkbox')).toBeVisible();
+      await expect(dialog.getByRole('checkbox', { name: /Прокрутка/ })).toBeVisible();
+      await expect(dialog.getByRole('checkbox', { name: 'Анимация перелистывания' })).toBeChecked();
       await expect(
         format === 'pdf'
           ? dialog.getByRole('button', { name: 'Увеличить' })
@@ -366,6 +393,100 @@ for (const format of ['epub', 'pdf'])
       await expect.poll(position).toBeGreaterThan(start);
       await swipe(0.2, 0.8);
       await expect.poll(position).toBe(start);
+    },
+  );
+
+async function expectRenderedPage(page, format, number) {
+  if (format === 'pdf') {
+    // A newly mounted canvas is visible before PDF.js paints the text.
+    const canvas = page.locator(`[data-reader-page="${number}"] canvas`);
+    await expect
+      .poll(() =>
+        canvas.evaluate((el) => {
+          if (!el.width || !el.height) return false;
+          const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+
+          return pixels.some((red, i) => i % 4 === 0 && red < 100 && pixels[i + 3] === 255);
+        }),
+      )
+      .toBe(true);
+
+    return;
+  }
+
+  const offset = () => page.locator('.epub-container').evaluate((el) => el.scrollLeft);
+  if (number === 1) await expect.poll(offset).toBe(0);
+  else await expect.poll(offset).toBeGreaterThan(0);
+}
+
+for (const format of ['epub', 'pdf'])
+  test(
+    format + ' animates page turns in both directions and remembers the opt-out',
+    async ({ page }) => {
+      await page.addInitScript(() => {
+        window.turns = [];
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (...args) {
+          const animation = animate.apply(this, args);
+          if (this.closest('.reader-document')) {
+            window.turns.push(animation.effect.getKeyframes()[0].transform);
+          }
+
+          return animation;
+        };
+      });
+      await openReader(page, format, false);
+      const ready = page.locator('[data-reader-turn=next]');
+      const turns = () => page.evaluate(() => window.turns);
+      await expect(ready).toBeEnabled();
+      await expectRenderedPage(page, format, 1);
+      expect(await turns()).toEqual([]);
+      if (format === 'epub') {
+        // Return immediately, before EPUB.js publishes its next location.
+        await page.locator('.epub-container').evaluate((el) => {
+          el.addEventListener(
+            'scroll',
+            () => document.querySelector('[data-reader-turn=previous]').click(),
+            { once: true },
+          );
+        });
+      }
+
+      await page.keyboard.press('ArrowRight');
+      if (format === 'pdf') {
+        await expect.poll(turns).toHaveLength(1);
+        await page.keyboard.press('ArrowLeft');
+      }
+
+      await expect.poll(turns).toHaveLength(2);
+      const [forward, backward] = await turns();
+      expect(forward).toMatch(/translateX\([1-9]/);
+      expect(backward).toMatch(/translateX\(-/);
+
+      const settings = page.getByRole('button', { name: 'Настройки чтения' });
+      const animation = page.getByRole('checkbox', { name: 'Анимация перелистывания' });
+      await settings.tap();
+      await animation.uncheck();
+      await page.reload();
+      await expect(ready).toBeEnabled();
+      await settings.tap();
+      await expect(animation).not.toBeChecked();
+      await page.getByRole('button', { name: 'Закрыть' }).tap();
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await page.mouse.move(160, 350);
+      await page.mouse.wheel(0, 100);
+      await expectRenderedPage(page, format, 2);
+      expect(await turns()).toEqual([]);
+
+      await settings.tap();
+      await animation.check();
+      await page.getByRole('button', { name: 'Закрыть' }).tap();
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.mouse.move(160, 350);
+      await page.mouse.wheel(0, -100);
+      await expectRenderedPage(page, format, 1);
+      expect(await turns()).toEqual([]);
     },
   );
 

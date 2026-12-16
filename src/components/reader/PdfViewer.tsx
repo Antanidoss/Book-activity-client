@@ -1,4 +1,6 @@
 import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
+import { readSetting, writeSetting } from './readerSettings';
+import { usePageTurnAnimation } from './usePageTurnAnimation';
 import { Button, Checkbox, Input, Spin } from 'antd';
 import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
@@ -8,6 +10,7 @@ import {
   OutputScale,
   TextLayer,
   type PDFDocumentProxy,
+  type RenderTask,
 } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -27,22 +30,6 @@ const textLayerStyles = `
 .reader-pdf-text[data-main-rotation="270"] { transform:rotate(270deg) translateX(-100%); }
 .reader-pdf-visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0, 0, 0, 0); white-space:nowrap; border:0; }
 `;
-
-function readSetting(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeSetting(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* The current view still works without persistence. */
-  }
-}
 
 type OutlineItem = { title: string; dest: string | unknown[] | null; items: OutlineItem[] };
 
@@ -105,6 +92,7 @@ function PdfPage({
   scale,
   fitWidth,
   onVisible,
+  onRendered,
   quote,
 }: {
   document: PDFDocumentProxy;
@@ -112,6 +100,7 @@ function PdfPage({
   scale: number;
   fitWidth: number;
   onVisible: (page: number) => void;
+  onRendered?: (element: HTMLElement | null) => void;
   quote?: { page: number; start: number; endPage: number; end: number } | null;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -144,7 +133,7 @@ function PdfPage({
   }, [number, onVisible]);
   useEffect(() => {
     let cancelled = false;
-    let task: { cancel: () => void } | undefined;
+    let task: RenderTask | undefined;
     let textTask: TextLayer | undefined;
     let highlightedRange: Range | null = null;
     const textElement = textContainer.current;
@@ -247,7 +236,9 @@ function PdfPage({
             ],
           });
 
-          return (task as ReturnType<typeof page.render>).promise.catch(() => {});
+          return task.promise.then(() => {
+            if (!cancelled) onRendered?.(container.current);
+          });
         })
         .catch(() => {});
 
@@ -263,7 +254,18 @@ function PdfPage({
         canvasElement.height = 0;
       }
     };
-  }, [document, number, scale, fitWidth, visible, quotePage, quoteStart, quoteEndPage, quoteEnd]);
+  }, [
+    document,
+    number,
+    scale,
+    fitWidth,
+    visible,
+    quotePage,
+    quoteStart,
+    quoteEndPage,
+    quoteEnd,
+    onRendered,
+  ]);
 
   return (
     <div
@@ -361,6 +363,7 @@ export default function PdfViewer({
   const pageRef = useRef(page);
   pageRef.current = page;
   const [scroll, setScroll] = useState(() => readSetting('reader-scroll') === 'true');
+  const turn = usePageTurnAnimation(scroll);
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
   useEffect(() => {
@@ -502,6 +505,7 @@ export default function PdfViewer({
   const go = (n: number) => {
     outlineRequest.current++;
     const next = Math.max(1, Math.min(doc.numPages, n));
+    if (next !== page) turn.prepare(next > page ? 'next' : 'previous');
     setPage(next);
     onPage(next, doc.numPages);
     if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView();
@@ -558,6 +562,7 @@ export default function PdfViewer({
             >
               {translate('Scroll through pages')}
             </Checkbox>
+            {turn.setting}
             <div className="reader-zoom">
               <Button
                 aria-label={translate('Zoom out')}
@@ -662,6 +667,7 @@ export default function PdfViewer({
             key={page}
             document={doc}
             number={page}
+            onRendered={turn.play}
             scale={scale}
             fitWidth={mobile ? readerWidth : 0}
             onVisible={scheduleVisible}
