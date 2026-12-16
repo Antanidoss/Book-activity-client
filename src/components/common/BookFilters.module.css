@@ -1,0 +1,44 @@
+.toolbar,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+}
+
+.toolbar > :first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.sort {
+  width: 230px;
+}
+
+.actions > :last-child {
+  flex: 1;
+}
+
+.fields,
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.field {
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .fields :global(.ant-select),
+  .fields :global(.ant-input-affix-wrapper),
+  .actions button,
+  .toolbar :global(.ant-input-affix-wrapper),
+  .toolbar button {
+    min-height: 44px;
+  }
+}

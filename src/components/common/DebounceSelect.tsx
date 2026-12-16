@@ -14,7 +14,9 @@ export type PropsType<T> = {
   placeholder?: string;
 };
 
-export const DebounceSelect = <T,>(props: PropsType<T>) => {
+export function useDebouncedOptions<T>(
+  props: Pick<PropsType<T>, 'fetchOptions' | 'transformToOptions' | 'debounceTimeout'>,
+) {
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState(false);
   const [options, setOptions] = useState(Array<DefaultOptionType>);
@@ -49,23 +51,24 @@ export const DebounceSelect = <T,>(props: PropsType<T>) => {
     }, props.debounceTimeout);
   };
 
+  return {
+    filterOption: false as const,
+    onSearch: debounceFetcher,
+    notFoundContent: fetching ? (
+      <Spin size="small" />
+    ) : error ? (
+      translate('Could not load options. Search again.')
+    ) : null,
+    options,
+  };
+}
+
+export const DebounceSelect = <T,>(props: PropsType<T>) => {
+  const selectProps = useDebouncedOptions(props);
+
   return (
     <Form.Item name={props.fieldName} rules={props.rules} label={props.fieldLabel}>
-      <Select
-        placeholder={props.placeholder}
-        labelInValue
-        filterOption={false}
-        onSearch={debounceFetcher}
-        notFoundContent={
-          fetching ? (
-            <Spin size="small" />
-          ) : error ? (
-            translate('Could not load options. Search again.')
-          ) : null
-        }
-        options={options}
-        mode="multiple"
-      />
+      <Select placeholder={props.placeholder} labelInValue {...selectProps} mode="multiple" />
     </Form.Item>
   );
 };

@@ -160,3 +160,12 @@ it('filters books by the selected author id', async () => {
     payload: { ...mocks.filter, author: undefined },
   });
 });
+
+it('localizes a rejected rating without showing server diagnostics', async () => {
+  mocks.getBooks.mockResolvedValue({
+    error: { graphQLErrors: [{ message: 'diagnostics', extensions: { errorCode: 4030 } }] },
+  });
+  render(<AllBooks />);
+  await screen.findByText('Выберите диапазон рейтинга от 0 до 5.');
+  expect(screen.queryByText('diagnostics')).toBeNull();
+});

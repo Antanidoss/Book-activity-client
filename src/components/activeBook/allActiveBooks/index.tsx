@@ -17,7 +17,7 @@ import {
   useAppDispatch,
   useAppSelector,
 } from 'store';
-import { isActiveBookDefaultFilter, ROUT_PAGE_NAME, SortBy } from 'common';
+import { ROUT_PAGE_NAME, SortBy } from 'common';
 import { Link } from 'react-router-dom';
 import { clearActiveBookFilter } from 'store';
 
@@ -160,7 +160,7 @@ const AllCurUserActiveBooks: React.FC = () => {
       ) : (
         <Empty
           description={
-            !isActiveBookDefaultFilter(activeBookFilter)
+            activeBookFilter.bookTitle
               ? translate('No books match your filters')
               : status === 'Reading'
                 ? translate('You are not reading any books yet')
@@ -171,15 +171,10 @@ const AllCurUserActiveBooks: React.FC = () => {
           image={React.createElement(FrownOutlined)}
           imageStyle={{ fontSize: '30px', display: 'inline' }}
         >
-          {isActiveBookDefaultFilter(activeBookFilter) ? (
+          {!activeBookFilter.bookTitle ? (
             <Link to={ROUT_PAGE_NAME.ALL_BOOKS}>{translate('Explore the library')}</Link>
           ) : (
-            <Button
-              onClick={() => {
-                dispatch(clearActiveBookFilter());
-                setStatus('All');
-              }}
-            >
+            <Button onClick={() => dispatch(clearActiveBookFilter())}>
               {translate('Clear filters')}
             </Button>
           )}

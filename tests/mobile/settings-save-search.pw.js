@@ -67,7 +67,7 @@ test('finishing a settings save leaves the reader on the page they opened', asyn
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   await expect(page).toHaveURL(/\/books$/);
-  await expect(page.getByRole('button', { name: 'Фильтры книг' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: /Поиск книг/ })).toBeVisible();
 });
 
 test('favorite genre search clears stale suggestions when the new lookup fails', async ({

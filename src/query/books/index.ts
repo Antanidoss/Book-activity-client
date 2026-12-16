@@ -4,8 +4,7 @@ export const GET_BOOKS = gql`
   query (
     $skip: Int!
     $take: Int!
-    $averageRatingFrom: Int
-    $averageRatingTo: Int
+    $ratingRange: CatalogRatingRangeInput
     $search: String
     $sort: CatalogBookSort
     $filter: BookFilterInput
@@ -13,8 +12,7 @@ export const GET_BOOKS = gql`
     books(
       skip: $skip
       take: $take
-      averageRatingFrom: $averageRatingFrom
-      averageRatingTo: $averageRatingTo
+      ratingRange: $ratingRange
       search: $search
       sort: $sort
       where: $filter

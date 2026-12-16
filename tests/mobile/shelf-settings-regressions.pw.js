@@ -51,19 +51,20 @@ for (const [label, expected] of [
     await page.goto('/activeBooks');
     const titles = page.getByRole('heading', { level: 4, name: /^Shelf / });
     await expect(titles).toHaveCount(3);
-    await page.getByRole('button', { name: 'Фильтры моих книг' }).click();
-    const drawer = page.getByRole('dialog');
-    await drawer.getByRole('combobox', { name: 'Сортировка' }).press('ArrowDown');
+    const mobile = page.viewportSize().width < 768;
+    if (mobile) await page.getByRole('button', { name: 'Фильтры моих книг' }).click();
+    const controls = mobile ? page.getByRole('dialog') : page.locator('main');
+    await controls.getByRole('combobox', { name: 'Сортировка' }).press('ArrowDown');
     await page.locator('.ant-select-item-option').filter({ hasText: label }).click();
-    await drawer.getByPlaceholder('Введите название книги').fill('Shelf');
     const filtered = page.waitForResponse(
       (response) =>
         response.url().endsWith('/graphql') &&
         response.request().postData()?.includes('"contains":"Shelf"'),
     );
-    await drawer.getByRole('button', { name: 'Поиск', exact: true }).click();
+    await controls.getByPlaceholder('Введите название книги').fill('Shelf');
+    if (mobile) await controls.getByRole('button', { name: 'Показать книги' }).click();
     await filtered;
-    await expect(drawer).toBeHidden();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await expect(titles).toHaveText(expected);
   });
 }

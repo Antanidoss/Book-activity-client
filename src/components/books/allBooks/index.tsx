@@ -1,5 +1,5 @@
 import { translate } from 'app/language';
-import { Button, Empty, Input, Select, Space, Typography } from 'antd';
+import { Button, Empty, Input, Space, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
@@ -12,7 +12,6 @@ import {
   updateBookTotalCount,
   updateBookPageNumber,
   updateBookFilter,
-  updateBookSort,
   clearBookFilter,
   bookSelectors,
   useAppDispatch,
@@ -21,6 +20,7 @@ import {
 import { CustomSpin } from 'commonComponents';
 import { isBookDefaultFilter, ROUT_PAGE_NAME } from 'common';
 import { useNavigate } from 'react-router-dom';
+import controls from 'commonComponents/BookFilters.module.css';
 import styles from './index.module.css';
 
 const { Title } = Typography;
@@ -32,7 +32,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const paginationSkip = useAppSelector(bookSelectors.paginationSkip);
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [books, setBooks] = useState<GetBooksItem[]>();
   const [total, setTotal] = useState(0);
@@ -57,8 +57,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       take: pageSize,
       search: bookFilter.bookTitle,
       sort,
-      averageRatingFrom: bookFilter.averageRatingFrom,
-      averageRatingTo: bookFilter.averageRatingTo,
+      ratingRange: { from: bookFilter.averageRatingFrom, to: bookFilter.averageRatingTo },
       filter: {
         and: [
           {
@@ -86,7 +85,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setError(false);
+    setError(undefined);
     getBooks({ variables })
       .then((res) => {
         if (!active) return;
@@ -104,9 +103,14 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         setBooks(res.data?.books.items);
         setLoading(false);
       })
-      .catch(() => {
+      .catch((reason) => {
         if (!active) return;
-        setError(true);
+        const invalidRange = reason?.graphQLErrors?.[0]?.extensions?.errorCode === 4030;
+        setError(
+          invalidRange
+            ? translate('Choose a rating range from 0 to 5.')
+            : translate('Could not load books.'),
+        );
         setLoading(false);
       });
 
@@ -117,16 +121,24 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
-      <div>
+      <div className={styles.heading}>
         <Title level={2} style={{ margin: 0 }}>
           {translate('Explore the library')}
         </Title>
+        <Button
+          ref={requestButton}
+          aria-haspopup="dialog"
+          onClick={() => navigate(ROUT_PAGE_NAME.REQUEST_BOOK, { state: { fromLibrary: true } })}
+        >
+          Нет моей книги
+        </Button>
       </div>
 
-      <div className={styles.toolbar}>
+      <div className={controls.toolbar + ' ' + styles.catalogToolbar}>
         <Input.Search
+          size="large"
           aria-label={translate('Search books by title, author, or ISBN')}
-          placeholder={translate('Search books by title, author, or ISBN')}
+          placeholder={translate('Title, author or ISBN')}
           defaultValue={bookFilter.bookTitle ?? undefined}
           key={bookFilter.bookTitle ?? ''}
           onSearch={(bookTitle) =>
@@ -136,24 +148,6 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
           enterButton={translate('Search')}
         />
         <BookFilter />
-        <Button
-          ref={requestButton}
-          aria-haspopup="dialog"
-          onClick={() => navigate(ROUT_PAGE_NAME.REQUEST_BOOK, { state: { fromLibrary: true } })}
-        >
-          Нет моей книги
-        </Button>
-        <Select
-          aria-label={translate('Sort by')}
-          value={sort}
-          onChange={(value) => dispatch(updateBookSort(value))}
-          popupMatchSelectWidth={false}
-          options={[
-            { value: 'NEWEST', label: translate('Newest first') },
-            { value: 'OLDEST', label: translate('Oldest first') },
-            { value: 'POPULAR', label: translate('Most readers') },
-          ]}
-        />
       </div>
       {children}
       <div className={styles.filters}>
@@ -185,14 +179,17 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
               )
             }
           >
-            {translate('Rating')}: {bookFilter.averageRatingFrom}–{bookFilter.averageRatingTo} ×
+            {translate('Rating')}: {bookFilter.averageRatingFrom.toLocaleString('ru')}–
+            {bookFilter.averageRatingTo.toLocaleString('ru')} ×
           </Button>
         )}
         {!isBookDefaultFilter(bookFilter) && (
-          <Button onClick={() => dispatch(clearBookFilter())}>{translate('Clear filters')}</Button>
+          <Button type="link" onClick={() => dispatch(clearBookFilter())}>
+            {translate('Clear filters')}
+          </Button>
         )}
         {!loading && !error && (
-          <span>
+          <span role="status" className={styles.count}>
             {translate('Results')}: {total}
           </span>
         )}
@@ -201,7 +198,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       {loading && !books?.length ? (
         <CustomSpin loading />
       ) : error ? (
-        <Empty description={translate('Could not load books.')}>
+        <Empty description={error}>
           <Button onClick={() => setAttempt(attempt + 1)}>{translate('Try again')}</Button>
         </Empty>
       ) : books?.length ? (
@@ -233,13 +230,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
               : translate('No books match your filters')
           }
           image={React.createElement(FrownOutlined)}
-        >
-          {!isBookDefaultFilter(bookFilter) && (
-            <Button onClick={() => dispatch(clearBookFilter())}>
-              {translate('Clear filters')}
-            </Button>
-          )}
-        </Empty>
+        />
       )}
     </Space>
   );

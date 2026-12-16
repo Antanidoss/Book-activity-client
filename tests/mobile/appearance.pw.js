@@ -17,13 +17,18 @@ test('system theme, manual override, navigation and reload', async ({ page }) =>
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('header')).toHaveCSS('background-color', 'rgb(36, 49, 64)');
-  await page.getByRole('button', { name: 'Фильтры книг' }).click();
-  await expect(page.locator('.ant-drawer-content:visible')).toHaveCSS(
-    'background-color',
-    'rgb(41, 57, 72)',
-  );
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  if (page.viewportSize().width < 768) {
+    await page.getByRole('button', { name: 'Фильтры книг' }).click();
+    await expect(page.locator('.ant-drawer-content:visible')).toHaveCSS(
+      'background-color',
+      'rgb(41, 57, 72)',
+    );
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  } else {
+    await expect(page.getByRole('button', { name: 'Рейтинг' })).toBeVisible();
+  }
+
   await toggle.focus();
   await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
