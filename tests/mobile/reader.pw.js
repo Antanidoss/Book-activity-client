@@ -78,7 +78,7 @@ async function openReader(page, format, scroll, options = {}) {
       json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
     }),
   );
-  await page.route('**/api/reader/book/**', (route) => {
+  await page.route('**/api/reader/book/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/notes')) return route.fulfill({ json: [] });
     if (path.endsWith('/position'))
@@ -94,13 +94,37 @@ async function openReader(page, format, scroll, options = {}) {
       return route.fulfill({
         status: 200,
         contentType: format === 'epub' ? 'application/epub+zip' : 'application/pdf',
-        body: options.file ?? file,
+        body: (await options.file) ?? file,
       });
 
     return route.abort();
   });
   await page.goto('/reader/book');
 }
+
+test('centers the reader spinner in the viewport while downloading a book', async ({ page }) => {
+  let release;
+  const file = new Promise((resolve) => {
+    release = resolve;
+  });
+  await openReader(page, 'epub', false, { file });
+  const spinner = page.getByLabel('Загрузка…').locator('.ant-spin-dot-holder');
+  try {
+    await expect(spinner).toBeVisible();
+    for (const viewport of [page.viewportSize(), { width: 1280, height: 800 }]) {
+      await page.setViewportSize(viewport);
+      const box = await spinner.boundingBox();
+      expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
+      expect(box.y + box.height / 2).toBeCloseTo(viewport.height / 2, 0);
+      await page.locator('.reader-header a').click({ trial: true });
+    }
+  } finally {
+    release();
+  }
+
+  await expect(page.frameLocator('iframe').first().locator('p')).toBeVisible();
+  await expect(spinner).toBeHidden();
+});
 
 test('EPUB chapter text follows the site theme independently of the device', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });

@@ -12,7 +12,7 @@ export default defineConfig({
     {
       name: 'webkit-reader',
       testMatch: '**/reader.pw.js',
-      grep: /paginated reader handles|WebKit keeps EPUB|keeps chapter controls|switching from scrolling/,
+      grep: /centers the reader spinner|paginated reader handles|WebKit keeps EPUB|keeps chapter controls|switching from scrolling/,
       use: {
         browserName: 'webkit',
         viewport: { width: 390, height: 844 },

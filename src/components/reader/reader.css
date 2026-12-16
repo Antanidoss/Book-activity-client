@@ -52,6 +52,13 @@
 .reader-status p {
   margin: 0;
 }
+.reader-status .ant-spin-spinning {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
 .reader-content {
   display: flex;
   align-items: flex-start;
