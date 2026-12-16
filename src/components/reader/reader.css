@@ -67,6 +67,7 @@
 .reader-document {
   flex: 1;
   min-width: 0;
+  overflow-x: clip;
 }
 .reader-viewer-toolbar {
   display: flex;
