@@ -2,6 +2,14 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      if (location.hostname === 'book-activity-client.onrender.com') {
+        const destination = new URL(location.href);
+        destination.host = 'book-activity.app';
+        destination.protocol = 'https:';
+        location.replace(destination.href);
+      }
+    </script>
     <script src="/theme-init.js"></script>
     <link rel="stylesheet" href="/src/styles/global.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://book-activity-client.onrender.com/sitemap.xml
+Sitemap: https://book-activity.app/sitemap.xml

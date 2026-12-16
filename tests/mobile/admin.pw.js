@@ -22,7 +22,7 @@ test('administrator opens recurring jobs on the configured API from the section 
 
   await selectAdminSection(page, 'Администрирование фоновых задач');
   const link = page.getByRole('link', { name: 'Открыть панель Hangfire' });
-  await expect(link).toHaveAttribute('href', dashboard);
+  await expect(link).toHaveJSProperty('href', dashboard);
   await link.click();
   await expect(page).toHaveURL(dashboard);
 });

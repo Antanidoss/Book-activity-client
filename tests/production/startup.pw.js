@@ -1,5 +1,19 @@
 import { test, expect } from '@playwright/test';
 
+test('old Render links keep the requested book, query and fragment on the new domain', async ({
+  page,
+  request,
+}) => {
+  const response = await request.get('/books');
+  const path = '/book?bookId=42&returnTo=%2Fbooks#review';
+  await page.route('https://book-activity-client.onrender.com/**', (route) =>
+    route.request().isNavigationRequest() ? route.fulfill({ response }) : route.abort(),
+  );
+  await page.route('https://book-activity.app/**', (route) => route.fulfill({ body: 'Catalog' }));
+  await page.goto('https://book-activity-client.onrender.com' + path, { waitUntil: 'commit' });
+  await expect(page).toHaveURL('https://book-activity.app' + path);
+});
+
 test('a saved dark theme paints before the application starts', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.addInitScript(() => localStorage.setItem('book-activity-theme', 'dark'));
