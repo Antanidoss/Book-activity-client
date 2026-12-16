@@ -183,7 +183,7 @@ const Registration: React.FC = () => {
                 </Form.Item>
               </div>
 
-              <div>
+              <div style={{ marginBottom: 24 }}>
                 <div>{translate('Avatar')}</div>
                 <Upload
                   accept="image/*"
