@@ -38,15 +38,13 @@ export function usePageTurnAnimation(scroll: boolean) {
       return;
 
     active.current?.cancel();
+    const offset = direction === 'next' ? 'min(28%, 220px)' : 'max(-28%, -220px)';
     active.current = element.animate(
       [
-        {
-          transform: direction === 'next' ? 'translateX(36px)' : 'translateX(-36px)',
-          opacity: 0.45,
-        },
+        { transform: `translateX(${offset})`, opacity: 0.55 },
         { transform: 'translateX(0)', opacity: 1 },
       ],
-      { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      { duration: 400, easing: 'ease-out' },
     );
   }, []);
 

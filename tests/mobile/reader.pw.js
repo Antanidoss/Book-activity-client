@@ -429,7 +429,11 @@ for (const format of ['epub', 'pdf'])
         Element.prototype.animate = function (...args) {
           const animation = animate.apply(this, args);
           if (this.closest('.reader-document')) {
-            window.turns.push(animation.effect.getKeyframes()[0].transform);
+            // Sample the rendered page without depending on the test runner's frame rate.
+            animation.currentTime = 150;
+            const offset = new DOMMatrixReadOnly(getComputedStyle(this).transform).m41;
+            animation.currentTime = 0;
+            window.turns.push(offset);
           }
 
           return animation;
@@ -460,8 +464,8 @@ for (const format of ['epub', 'pdf'])
 
       await expect.poll(turns).toHaveLength(2);
       const [forward, backward] = await turns();
-      expect(forward).toMatch(/translateX\([1-9]/);
-      expect(backward).toMatch(/translateX\(-/);
+      expect(forward).toBeGreaterThan(30);
+      expect(backward).toBeLessThan(-30);
 
       const settings = page.getByRole('button', { name: 'Настройки чтения' });
       const animation = page.getByRole('checkbox', { name: 'Анимация перелистывания' });
