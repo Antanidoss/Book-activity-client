@@ -131,7 +131,13 @@ function ReaderForBook({
   const controls = useRef<(doc: Document) => void>(() => {});
   useEffect(() => {
     let lastWheel = 0;
-    let touch: { x: number; y: number; time: number } | null = null;
+    let touch: {
+      x: number;
+      y: number;
+      time: number;
+      canPanLeft: boolean;
+      canPanRight: boolean;
+    } | null = null;
     const navigate = (direction: 'previous' | 'next') => {
       document
         .querySelector<HTMLButtonElement>('[data-reader-turn="' + direction + '"]:not(:disabled)')
@@ -175,12 +181,19 @@ function ReaderForBook({
     };
 
     const start = (event: TouchEvent) => {
+      const page = (event.target as Element | null)?.closest?.('[data-reader-page]');
       touch =
         event.touches.length === 1 &&
         !interactive(event.target) &&
         (event.currentTarget !== document ||
           (event.target as Element | null)?.closest?.('.reader-pdf-pages, .reader-epub-pages'))
-          ? { x: event.touches[0].clientX, y: event.touches[0].clientY, time: Date.now() }
+          ? {
+              x: event.touches[0].clientX,
+              y: event.touches[0].clientY,
+              time: Date.now(),
+              canPanLeft: !!page && page.scrollLeft > 1,
+              canPanRight: !!page && page.scrollLeft + page.clientWidth < page.scrollWidth - 1,
+            }
           : null;
     };
 
@@ -194,6 +207,7 @@ function ReaderForBook({
         dx = point.clientX - first.x,
         dy = point.clientY - first.y;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        if (dx > 0 ? first.canPanLeft : first.canPanRight) return;
         navigate(dx > 0 ? 'previous' : 'next');
 
         return;
@@ -776,6 +790,7 @@ function ReaderForBook({
               (state.fileName.toLowerCase().endsWith('.pdf') ? (
                 <PdfViewer
                   key={state.version}
+                  mobile={mobile}
                   data={data}
                   targetPage={targetPage}
                   quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}

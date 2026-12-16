@@ -152,6 +152,10 @@
 .reader-pdf-pages [data-reader-page] {
   margin-bottom: 16px;
 }
+/* Allow the final page to reach the top so it can become the saved reading position. */
+.reader-pdf-pages [data-reader-page]:last-child:not(:only-child) {
+  min-height: 100dvh;
+}
 .reader-pdf-pages canvas {
   background: white;
   box-shadow: 0 8px 24px rgba(16, 37, 66, 0.16);

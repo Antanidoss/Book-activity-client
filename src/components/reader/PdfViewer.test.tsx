@@ -6,6 +6,11 @@ import { afterEach, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ getDocument: vi.fn(), TextLayer: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({
   getDocument: mocks.getDocument,
+  OutputScale: class {
+    sx = 1;
+    sy = 1;
+    limitCanvas() {}
+  },
   TextLayer: mocks.TextLayer,
   GlobalWorkerOptions: {},
 }));

@@ -2,7 +2,13 @@ import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
 import { Button, Checkbox, Input, Spin } from 'antd';
 import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
-import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
+import {
+  getDocument,
+  GlobalWorkerOptions,
+  OutputScale,
+  TextLayer,
+  type PDFDocumentProxy,
+} from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 GlobalWorkerOptions.workerSrc = worker;
@@ -97,12 +103,14 @@ function PdfPage({
   document,
   number,
   scale,
+  fitWidth,
   onVisible,
   quote,
 }: {
   document: PDFDocumentProxy;
   number: number;
   scale: number;
+  fitWidth: number;
   onVisible: (page: number) => void;
   quote?: { page: number; start: number; endPage: number; end: number } | null;
 }) {
@@ -154,7 +162,10 @@ function PdfPage({
         .getPage(number)
         .then((page) => {
           if (cancelled || !canvas.current) return;
-          const viewport = page.getViewport({ scale });
+          const pageScale = fitWidth
+            ? (fitWidth * scale) / page.getViewport({ scale: 1 }).width
+            : scale;
+          const viewport = page.getViewport({ scale: pageScale });
           const totalScale = viewport.scale * viewport.userUnit;
           setDimensions({ width: viewport.width, height: viewport.height, totalScale });
           if (textElement) {
@@ -211,9 +222,30 @@ function PdfPage({
 
           const context = canvas.current.getContext('2d');
           if (!context) return;
-          canvas.current.height = viewport.height;
-          canvas.current.width = viewport.width;
-          task = page.render({ canvas: canvas.current, canvasContext: context, viewport });
+          const output = new OutputScale();
+          // Bound the bitmap on high-density screens without changing the page or text layout.
+          const limited = output.limitCanvas(
+            viewport.width,
+            viewport.height,
+            8 * 1024 * 1024,
+            4096,
+          );
+          const round = limited ? Math.floor : Math.round;
+          canvas.current.width = Math.max(1, round(viewport.width * output.sx));
+          canvas.current.height = Math.max(1, round(viewport.height * output.sy));
+          task = page.render({
+            canvas: canvas.current,
+            canvasContext: context,
+            viewport,
+            transform: [
+              canvas.current.width / viewport.width,
+              0,
+              0,
+              canvas.current.height / viewport.height,
+              0,
+              0,
+            ],
+          });
 
           return (task as ReturnType<typeof page.render>).promise.catch(() => {});
         })
@@ -231,7 +263,7 @@ function PdfPage({
         canvasElement.height = 0;
       }
     };
-  }, [document, number, scale, visible, quotePage, quoteStart, quoteEndPage, quoteEnd]);
+  }, [document, number, scale, fitWidth, visible, quotePage, quoteStart, quoteEndPage, quoteEnd]);
 
   return (
     <div
@@ -239,16 +271,17 @@ function PdfPage({
       id={'pdf-page-' + number}
       data-reader-page={number}
       role="region"
-      style={{ minHeight: 700, overflowX: 'auto', textAlign: 'center' }}
+      style={{ overflowX: 'auto' }}
       aria-label={translate('Page') + ' ' + number}
     >
       <div
         style={
           {
-            display: 'inline-block',
+            marginInline: 'auto',
             position: 'relative',
             width: dimensions?.width,
             height: dimensions?.height,
+            minHeight: dimensions ? undefined : 700,
             '--total-scale-factor': dimensions?.totalScale ?? scale,
             '--scale-round-x': '1px',
             '--scale-round-y': '1px',
@@ -258,7 +291,7 @@ function PdfPage({
         <canvas
           ref={canvas}
           aria-hidden="true"
-          style={{ display: 'block', maxWidth: 'none', height: 'auto' }}
+          style={{ display: 'block', maxWidth: 'none', width: '100%', height: '100%' }}
         />
         <div ref={textContainer} className="reader-pdf-text" />
       </div>
@@ -269,12 +302,14 @@ function PdfPage({
 
 export default function PdfViewer({
   data,
+  mobile = false,
   initialPage,
   targetPage,
   quoteLocation,
   onPage,
 }: {
   data: ArrayBuffer;
+  mobile?: boolean;
   initialPage: number;
   targetPage: { page: number } | null;
   quoteLocation?: string | null;
@@ -302,7 +337,7 @@ export default function PdfViewer({
   const [scale, setScale] = useState(() => {
     const saved = Number(readSetting('reader-pdf-scale'));
 
-    return saved >= 0.5 && saved <= 3 ? saved : 1.2;
+    return saved >= 0.5 && saved <= 3 ? saved : mobile ? 1 : 1.2;
   });
   useEffect(() => {
     const wheel = (event: WheelEvent) => {
@@ -373,6 +408,17 @@ export default function PdfViewer({
     };
   }, [doc]);
   const reader = useRef<HTMLElement>(null);
+  const [readerWidth, setReaderWidth] = useState(0);
+  React.useLayoutEffect(() => {
+    const element = reader.current;
+    if (!mobile || !element) return;
+    const measure = () => setReaderWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [doc, mobile]);
   const visible = React.useCallback(
     (n: number) => {
       if (!doc) return;
@@ -606,6 +652,7 @@ export default function PdfViewer({
               document={doc}
               number={i + 1}
               scale={scale}
+              fitWidth={mobile ? readerWidth : 0}
               onVisible={scheduleVisible}
               quote={quote}
             />
@@ -616,6 +663,7 @@ export default function PdfViewer({
             document={doc}
             number={page}
             scale={scale}
+            fitWidth={mobile ? readerWidth : 0}
             onVisible={scheduleVisible}
             quote={quote}
           />

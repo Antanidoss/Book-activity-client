@@ -86,7 +86,7 @@ async function openReader(page, format, scroll, options = {}) {
         json: {
           version: 'v1',
           fileName: `Очень длинное название книги.${format}`,
-          position: null,
+          position: options.position ?? null,
           positionVersion: 'v1',
         },
       });
@@ -173,6 +173,86 @@ test('keeps the settings gear available on a landscape phone', async ({ page }) 
   await expect(page.locator('[data-reader-turn=next]')).toHaveCSS('clip-path', 'inset(50%)');
   await settings.tap();
   await expect(page.getByRole('dialog').getByRole('checkbox')).toBeVisible();
+});
+
+test.describe('mobile PDF', () => {
+  test.use({ deviceScaleFactor: 3, viewport: { width: 390, height: 844 } });
+
+  test('fits pages at 100% and leaves only the page gap when scrolling', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('reader-pdf-scale', '1'));
+    await openReader(page, 'pdf', true);
+    const pages = page.locator('.reader-pdf-pages canvas');
+    await expect(page.locator('.reader-pdf-text span')).toHaveCount(2);
+    const first = await pages.first().boundingBox();
+    const second = await pages.last().boundingBox();
+    expect(second.y - first.y - first.height).toBeCloseTo(16, 0);
+    expect(first.width).toBe(390);
+    expect(first.height).toBe(585);
+    await page.setViewportSize({ width: 430, height: 900 });
+    await expect(pages.first()).toHaveCSS('width', '430px');
+    await expect(pages.first()).toHaveCSS('height', '645px');
+  });
+
+  test('restores a short final page at the top when reopening the book', async ({ page }) => {
+    await openReader(page, 'pdf', true, { position: 'page:2' });
+    const last = page.locator('.reader-pdf-pages canvas').last();
+    await expect(last).toHaveCSS('height', '585px');
+    await expect.poll(async () => (await last.boundingBox()).y).toBeCloseTo(0, 0);
+    await expect(page.locator('.reader-viewer-toolbar')).toContainText('Страница 2 из 2');
+  });
+
+  test('renders at screen density while keeping text aligned through zoom', async ({ page }) => {
+    await openReader(page, 'pdf', false);
+    const canvas = page.locator('.reader-pdf-pages canvas');
+    const layer = page.locator('.reader-pdf-text');
+    await expect(layer.locator('span').first()).toHaveText('A selected passage in this book');
+    await expect(canvas).toHaveJSProperty('width', 1170);
+    await expect(canvas).toHaveJSProperty('height', 1755);
+    expect(await canvas.boundingBox()).toEqual(await layer.boundingBox());
+    await page.getByRole('button', { name: 'Настройки чтения' }).click();
+    await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
+    await expect(canvas).toHaveCSS('width', '487.5px');
+    await expect(canvas).toHaveJSProperty('width', 1463);
+    expect(await canvas.boundingBox()).toEqual(await layer.boundingBox());
+    await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click();
+    const text = layer.locator('span').first();
+    await expect(text).toHaveText('A selected passage in this book');
+    // The second half of the selectable line must have ink beneath it, even after zoom.
+    await expect
+      .poll(() =>
+        text.evaluate((span) => {
+          const canvas = document.querySelector('.reader-pdf-pages canvas');
+          const page = canvas.getBoundingClientRect();
+          const line = span.getBoundingClientRect();
+          const scale = canvas.width / page.width;
+          const pixels = canvas
+            .getContext('2d')
+            .getImageData(
+              (line.left + line.width / 2 - page.left) * scale,
+              (line.top - page.top) * scale,
+              (line.width / 2) * scale,
+              line.height * scale,
+            );
+
+          return pixels.data.some(
+            (value, i) => i % 4 === 0 && value < 128 && pixels.data[i + 3] > 0,
+          );
+        }),
+      )
+      .toBe(true);
+  });
+
+  test('limits the bitmap at 300% without shrinking the page', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('reader-pdf-scale', '3'));
+    await openReader(page, 'pdf', false);
+    const canvas = page.locator('.reader-pdf-pages canvas');
+    await expect(canvas).toHaveCSS('width', '1170px');
+    await expect(canvas).toHaveCSS('height', '1755px');
+    const size = await canvas.evaluate(({ width, height }) => ({ width, height }));
+    expect(size.height).toBeGreaterThan(1755);
+    expect(size.height).toBeLessThanOrEqual(4096);
+    expect(size.width * size.height).toBeLessThanOrEqual(8 * 1024 * 1024);
+  });
 });
 
 test('shows the file error and reader navigation when a PDF cannot open', async ({ page }) => {

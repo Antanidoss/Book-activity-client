@@ -249,6 +249,20 @@ test('explains controls once and supports keyboard, wheel and hidden panels', as
   expect(document.querySelector('.reader-panels-hidden')).toBeNull();
 });
 
+test('horizontal swipes pan an enlarged PDF without turning the page', async () => {
+  open();
+  const page = await screen.findByText('Selectable passage');
+  page.setAttribute('data-reader-page', '2');
+  Object.defineProperties(page, { clientWidth: { value: 390 }, scrollWidth: { value: 488 } });
+  fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 50 }] });
+  fireEvent.touchEnd(page, { changedTouches: [{ clientX: 100, clientY: 50 }] });
+  expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
+  page.scrollLeft = 98;
+  fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 50 }] });
+  fireEvent.touchEnd(page, { changedTouches: [{ clientX: 100, clientY: 50 }] });
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+});
+
 test('taps anywhere toggle controls without turning a page, while swipes navigate', async () => {
   open();
   const page = await screen.findByText('Selectable passage');
