@@ -9,7 +9,9 @@ import users from 'store/users/slice';
 import Login from './index';
 import { userApi } from 'api';
 
-vi.mock('api', () => ({ userApi: { auth: vi.fn() } }));
+vi.mock('api', () => ({
+  userApi: { auth: vi.fn(), verifyYandexEmail: vi.fn().mockResolvedValue({}) },
+}));
 vi.mock('../ExternalLoginButtons', () => ({ default: () => null }));
 afterEach(() => {
   cleanup();
@@ -65,4 +67,20 @@ it('finishes signing in without leaving the page the reader opened during the re
   await act(async () => finish());
   expect(store.getState().users.isAuthenticated).toBe(true);
   expect(screen.getByRole('heading').textContent).toBe('Каталог');
+});
+
+it('confirms first Yandex registration using only the pending cookie and the email code', async () => {
+  render(
+    <Provider store={configureStore({ reducer: { users } })}>
+      <MemoryRouter initialEntries={['/login?errorCode=1014&returnTo=/books']}>
+        <Login />
+      </MemoryRouter>
+    </Provider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Получить код' }));
+  const code = await screen.findByLabelText('Код подтверждения');
+  expect(userApi.verifyYandexEmail).toHaveBeenCalledWith();
+  fireEvent.change(code, { target: { value: '009876' } });
+  fireEvent.submit(code.closest('form')!);
+  await waitFor(() => expect(userApi.verifyYandexEmail).toHaveBeenCalledWith('009876'));
 });

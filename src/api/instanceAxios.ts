@@ -22,6 +22,12 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 1007) return 'Enter a valid email address.';
   if (code === 1008) return 'This reset link is invalid or has expired. Request a new one.';
   if (code === 1009) return 'Choose a password of at least 12 characters.';
+  if (code === 1010) return 'The code is incorrect or expired. Try again or request a new code.';
+  if (code === 1011) return 'Wait one minute before requesting another code.';
+  if (code === 1012) return 'Could not send the code. Please try again later.';
+  if (code === 1013) return 'Sign out and sign in again with your provider to change your email.';
+  if (code === 1014) return 'Confirm your Yandex email';
+  if (code === 1015) return 'Enter a different email address.';
   if (code === 4001) return 'Select a non-empty image.';
   if (code === 4002) return 'Enter note text from 1 to 3000 characters.';
   if (code === 4003) return 'Invalid email or password.';

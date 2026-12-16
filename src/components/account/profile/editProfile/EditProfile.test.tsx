@@ -3,15 +3,31 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ update: vi.fn(), categories: vi.fn(), dispatch: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
+  confirm: vi.fn(),
+  update: vi.fn(),
+  categories: vi.fn(),
+  dispatch: vi.fn(),
+}));
 vi.mock('api', () => ({
-  userApi: { updateUser: mocks.update, updateFavoriteCategories: mocks.categories },
+  userApi: {
+    requestEmailChange: mocks.request,
+    confirmEmailChange: mocks.confirm,
+    updateUser: mocks.update,
+    updateFavoriteCategories: mocks.categories,
+  },
   isBadStatusCode: (status: number) => status >= 400,
 }));
 vi.mock('../../ExternalLoginButtons', () => ({ default: () => null }));
 vi.mock('store', () => ({
   useAppDispatch: () => mocks.dispatch,
-  useAppSelector: () => ({ id: '1', userName: 'Jane' }),
+  useAppSelector: () => ({
+    id: '1',
+    userName: 'Jane',
+    email: 'before@example.org',
+    hasPassword: true,
+  }),
   userSelectors: { curUser: () => {} },
   updateCurrentUserName: (user: unknown) => user,
 }));
@@ -168,4 +184,33 @@ it('ignores the categories response after the session changes', async () => {
   );
   expect(onEditCategories).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it('keeps the current email until the new address is confirmed', async () => {
+  mocks.request.mockResolvedValue({});
+  mocks.confirm.mockResolvedValue(false);
+  render(
+    <EditProfile
+      userName="Jane"
+      categories={[]}
+      onEditProfile={vi.fn()}
+      onEditCategories={vi.fn()}
+      onClose={vi.fn()}
+      onSignOut={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Изменить почту' }));
+  fireEvent.change(screen.getByLabelText('Новая почта'), { target: { value: 'new@example.org' } });
+  fireEvent.change(screen.getByLabelText('Текущий пароль'), {
+    target: { value: 'current-password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Получить код' }));
+  const code = await screen.findByLabelText('Код подтверждения');
+  expect(mocks.request).toHaveBeenCalledWith('new@example.org', 'current-password');
+  expect(screen.getByText('before@example.org')).toBeTruthy();
+  expect(mocks.confirm).not.toHaveBeenCalled();
+  fireEvent.change(code, { target: { value: '001234' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить смену почты' }));
+  await waitFor(() => expect(mocks.confirm).toHaveBeenCalledWith('new@example.org', '001234'));
+  expect(mocks.update).not.toHaveBeenCalled();
 });

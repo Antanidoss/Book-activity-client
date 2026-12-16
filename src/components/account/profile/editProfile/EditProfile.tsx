@@ -1,6 +1,7 @@
 import { translate } from 'app/language';
 import { Button, Card, Form, Input, Space, Typography, message } from 'antd';
 import { apiErrorKey } from 'api/instanceAxios';
+import ChangeEmail from './ChangeEmail';
 import ExternalLoginButtons from '../../ExternalLoginButtons';
 import { useEffect, useRef, useState } from 'react';
 import { isBadStatusCode, userApi } from 'api';
@@ -156,6 +157,13 @@ const EditProfile: React.FC<{
           </Button>
         </Space>
       </Form>
+      {onSignOut && currentUser?.email && !currentUser.isDemo && (
+        <ChangeEmail
+          key={currentUser.id}
+          email={currentUser.email}
+          hasPassword={currentUser.hasPassword !== false}
+        />
+      )}
       {onSignOut && (
         <div>
           {params.has('errorCode') && (

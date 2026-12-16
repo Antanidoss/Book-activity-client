@@ -9,7 +9,9 @@ import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import users from 'store/users/slice';
 
-vi.mock('api', () => ({ userApi: { addUser: vi.fn() } }));
+vi.mock('api', () => ({
+  userApi: { addUser: vi.fn(), requestRegistrationCode: vi.fn().mockResolvedValue({}) },
+}));
 
 afterEach(() => {
   cleanup();
@@ -47,6 +49,11 @@ it('keeps the reader on the page they chose while registration was pending', asy
     target: { value: 'reader@example.com' },
   });
   fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'Example-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Получить код' }));
+  const code = await screen.findByLabelText('Код подтверждения');
+  expect(userApi.requestRegistrationCode).toHaveBeenCalledWith('reader@example.com');
+  expect(userApi.addUser).not.toHaveBeenCalled();
+  fireEvent.change(code, { target: { value: '012345' } });
   fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
   await waitFor(() => expect(userApi.addUser).toHaveBeenCalledTimes(1));
   fireEvent.click(screen.getByRole('link', { name: 'Библиотека' }));
