@@ -9,15 +9,29 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 const russianPlural = new Intl.PluralRules('ru');
 
-export const formatFollowCount = (count: number, kind: 'followers' | 'following') => {
-  const forms =
-    kind === 'followers'
-      ? ['подписчик', 'подписчика', 'подписчиков']
-      : ['подписка', 'подписки', 'подписок'];
+function formatCount(count: number, forms: string[]) {
   const plural = russianPlural.select(count);
 
   return `${count} ${forms[plural === 'one' ? 0 : plural === 'few' ? 1 : 2]}`;
+}
+
+export const formatFollowCount = (count: number, kind: 'followers' | 'following') =>
+  formatCount(
+    count,
+    kind === 'followers'
+      ? ['подписчик', 'подписчика', 'подписчиков']
+      : ['подписка', 'подписки', 'подписок'],
+  );
+
+const readingUnits = {
+  pages: ['страница', 'страницы', 'страниц'],
+  minutes: ['минута', 'минуты', 'минут'],
+  days: ['день', 'дня', 'дней'],
+  books: ['книга', 'книги', 'книг'],
 };
+
+export const formatGoalRemaining = (count: number, unit: keyof typeof readingUnits) =>
+  `Ещё ${formatCount(count, readingUnits[unit])}`;
 
 export const translate = (text: string, key = text): string =>
   (translations as Record<string, string>)[key] ?? text;

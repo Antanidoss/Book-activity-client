@@ -1,7 +1,7 @@
 import { CheckCircleFilled, EditOutlined, FireFilled, TrophyOutlined } from '@ant-design/icons';
 import { Button, Checkbox, Input, Modal, Progress, Select, message } from 'antd';
 import catalogue from '../../data/achievements.json';
-import { translate } from 'app/language';
+import { formatGoalRemaining, translate } from 'app/language';
 import { useEffect, useRef, useState } from 'react';
 import { getSessionGeneration } from '../../session';
 import { type Diary, type GoalsInput, saveGoals } from './api';
@@ -21,10 +21,10 @@ function annualPace(today: string, books: number, goal: number) {
 }
 
 const targets = [
-  { key: 'pages', label: 'Pages per day', left: 'Pages to go', max: 10000, start: 5 },
-  { key: 'minutes', label: 'Minutes per day', left: 'Minutes to go', max: 1440, start: 5 },
-  { key: 'days', label: 'Reading days per week', left: 'Days to go', max: 7, start: 3 },
-  { key: 'books', label: 'Different books per year', left: 'Books to go', max: 10000, start: 12 },
+  { key: 'pages', label: 'Pages per day', max: 10000, start: 5 },
+  { key: 'minutes', label: 'Minutes per day', max: 1440, start: 5 },
+  { key: 'days', label: 'Reading days per week', max: 7, start: 3 },
+  { key: 'books', label: 'Different books per year', max: 10000, start: 12 },
 ] as const;
 
 const days = new Intl.NumberFormat('ru', { style: 'unit', unit: 'day', unitDisplay: 'long' });
@@ -256,7 +256,7 @@ export default function Goals({
       </div>
       {active.length ? (
         <div className={styles.grid}>
-          {active.map(({ key, label, left }) => {
+          {active.map(({ key, label }) => {
             const goal = goals[key]!;
             const remaining = goal - diary[key];
             const done = remaining <= 0;
@@ -284,7 +284,7 @@ export default function Goals({
                   ) : (
                     <>
                       {near && <strong>{translate('Nearly there!')} </strong>}
-                      {translate(left)} · {remaining}
+                      {formatGoalRemaining(remaining, key)}
                       {key === 'books' && (
                         <strong className={styles.ahead}>
                           {annualPace(today, diary.books, goal)}

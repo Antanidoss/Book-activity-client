@@ -106,7 +106,7 @@ it('shows precise progress and celebrates a newly crossed target only once', () 
   expect(
     screen.getByRole('progressbar', { name: 'Страниц в день' }).getAttribute('aria-valuenow'),
   ).toBe('90');
-  expect(screen.getByText(/Осталось страниц · 1/)).toBeTruthy();
+  expect(screen.getByText(/Ещё 1 страница/)).toBeTruthy();
   expect(screen.getByText(/Следующий рубеж · 3 дня/)).toBeTruthy();
   expect(screen.getByText(/Рекорд · 7 дней/)).toBeTruthy();
   expect(success).not.toHaveBeenCalled();
@@ -185,4 +185,5 @@ it('shows the annual pace when the reader is ahead of schedule', () => {
     />,
   );
   expect(screen.getByText(/Опережаете план/)).toBeTruthy();
+  expect(screen.getByText(/Ещё 9 книг/)).toBeTruthy();
 });

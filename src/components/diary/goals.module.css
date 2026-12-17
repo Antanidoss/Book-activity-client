@@ -39,16 +39,23 @@
   background: var(--tint);
 }
 
+.goal:only-child {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.goal:only-child > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
 .goal > span,
 .hint,
 .stats dt,
 .editor > span {
   color: var(--muted);
   font-size: 13px;
-}
-
-.count {
-  margin-top: 4px;
 }
 
 .count strong {
@@ -71,6 +78,8 @@
 }
 
 .hint strong {
+  display: block;
+  text-wrap: balance;
   color: var(--text);
 }
 
@@ -105,4 +114,20 @@
 
 .error {
   color: var(--danger);
+}
+
+@media (max-width: 480px) {
+  .goals,
+  .row,
+  .streak {
+    gap: 8px;
+  }
+
+  .streak {
+    font-size: 13px;
+  }
+
+  .goal {
+    padding: 8px 10px;
+  }
 }
