@@ -262,9 +262,10 @@ it('labels a published quote memory without claiming it is private', async () =>
   expect(await screen.findByText('Цитата из книги')).toBeTruthy();
   expect(screen.getByText(/Ваша опубликованная цитата/)).toBeTruthy();
   expect(screen.queryByText('Видно только вам')).toBeNull();
+  expect(screen.queryByText('Поделиться')).toBeNull();
 });
 
-it('shares a private memory only through an editable post draft with its book', async () => {
+it('keeps a private memory separate from the new post editor', async () => {
   mocks.get.mockResolvedValueOnce({ data: memory });
   showFeed();
   expect(await screen.findByText('В этот день год назад')).toBeTruthy();
@@ -274,21 +275,10 @@ it('shares a private memory only through an editable post draft with its book', 
   expect(screen.getByRole('link', { name: 'Открыть книгу' }).getAttribute('href')).toBe(
     '/book?bookId=b1',
   );
-  fireEvent.click(screen.getByText('Поделиться'));
-  const editor = screen.getByRole('textbox', { name: 'Текст поста' });
-  expect(editor.textContent).toBe(memory.text);
-  expect(editor.querySelector('b')).toBeNull();
-  expect((screen.getByLabelText('Заголовок поста') as HTMLInputElement).value).toContain(
-    memory.book.title,
-  );
-  const submitted = () => mocks.post.mock.calls.find(([url]) => url === '/api/feed/posts')?.[1];
-  expect(submitted()).toBeUndefined();
-  editor.textContent = 'Только это';
-  fireEvent.click(screen.getByText('Опубликовать'));
-  await waitFor(() => expect(submitted()?.get('bookIds')).toBe('b1'));
-  expect(submitted().get('expectedUserId')).toBe('me');
-  expect(JSON.parse(submitted().get('content'))[0].text).toBe('Только это');
-  expect(screen.getByText(memory.text)).toBeTruthy();
+  expect(screen.queryByText('Поделиться')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Создать пост' }));
+  expect(screen.getByRole('textbox', { name: 'Текст поста' }).textContent).toBe('');
+  expect((screen.getByLabelText('Заголовок поста') as HTMLInputElement).value).toBe('');
 });
 
 it('hides a memory by user and day, with undo and no note text in storage', async () => {
@@ -311,8 +301,7 @@ it('hides a memory by user and day, with undo and no note text in storage', asyn
       <Feed />
     </MemoryRouter>,
   );
-  fireEvent.click(await screen.findByText('Поделиться'));
-  expect(screen.getByRole('textbox', { name: 'Текст поста' }).textContent).toBe('Другая заметка');
+  expect(await screen.findByText('Другая заметка')).toBeTruthy();
   mocks.user = { id: 'me' };
   mocks.get.mockResolvedValueOnce({ data: { ...memory, userId: 'other', text: 'Другая заметка' } });
   next.rerender(
@@ -320,7 +309,6 @@ it('hides a memory by user and day, with undo and no note text in storage', asyn
       <Feed />
     </MemoryRouter>,
   );
-  expect(screen.queryByRole('dialog')).toBeNull();
   await screen.findByText('Вы всё посмотрели');
   expect(screen.queryByText('Другая заметка')).toBeNull();
   expect(screen.queryByText(memory.text)).toBeNull();

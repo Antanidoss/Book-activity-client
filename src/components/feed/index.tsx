@@ -708,7 +708,7 @@ export default function Feed() {
       <Typography.Title level={2}>{'Лента'}</Typography.Title>
       <div key={current.id}>
         <Composer onCreated={() => void load(true)} />
-        <ReadingMemory userId={current.id} onCreated={() => void load(true)} />
+        <ReadingMemory userId={current.id} />
       </div>
       {feedItemsWithAds(items, (item) => (
         <FeedCard
