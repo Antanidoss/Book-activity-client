@@ -80,6 +80,30 @@ it('sends note and file versions when editing an anchored note', async () => {
   );
 });
 
+it('only appends repeated shelfIds for selected shelves in all three formats', async () => {
+  const urls: string[] = [];
+  instanceAxios.defaults.adapter = async (config) => {
+    urls.push(instanceAxios.getUri({ ...config, baseURL: '' }));
+
+    return { config, status: 200, statusText: 'OK', headers: {}, data: { activeBookId: 'id' } };
+  };
+
+  const ids = ['first', 'second'];
+  const file = new File(['pdf'], 'book.pdf');
+  await readerApi.create('book', file, ids);
+  await readerApi.paper('book', 80, 10, ids);
+  await readerApi.completed('book', ids);
+  await readerApi.create('book', file, []);
+  await readerApi.completed('book');
+  expect(urls).toEqual([
+    '/api/reader?shelfIds=first&shelfIds=second',
+    '/api/reader/paper?shelfIds=first&shelfIds=second',
+    '/api/reader/completed?shelfIds=first&shelfIds=second',
+    '/api/reader',
+    '/api/reader/completed',
+  ]);
+});
+
 it('sends paper pages as JSON to the paper book endpoints', async () => {
   const requests: unknown[] = [];
   instanceAxios.defaults.adapter = async (config) => {

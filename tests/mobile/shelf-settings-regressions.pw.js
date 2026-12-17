@@ -23,7 +23,7 @@ for (const [label, expected] of [
     await page.route('**/api/reader/*/position', (route) => route.fulfill({ status: 404 }));
     await page.route('**/graphql', (route) => {
       const { variables, query } = route.request().postDataJSON();
-      if (!query.includes('activeBooks(')) {
+      if (!query.includes('libraryBooks(')) {
         return route.fulfill({ json: { data: { notifications: { items: [], totalCount: 0 } } } });
       }
 

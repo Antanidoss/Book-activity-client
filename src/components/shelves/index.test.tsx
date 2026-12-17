@@ -2,7 +2,6 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
 import { translate } from 'app/language';
 import { ShelfButton } from './index';
 
@@ -65,55 +64,38 @@ it('creates a shelf for the current book, trims its name and rejects whitespace'
   expect(api.post).toHaveBeenCalledWith('/shelves', { name: 'Summer', bookId: 'book' });
 });
 
-it('retries loading, opens a shelf and asks before deleting it', async () => {
-  api.get
-    .mockRejectedValueOnce(new Error('offline'))
-    .mockResolvedValueOnce({ data: [summer] })
-    .mockResolvedValueOnce({ data: [{ id: 'book', title: 'A book' }] })
-    .mockResolvedValue({ data: [] });
-  render(
-    <MemoryRouter>
-      <ShelfButton />
-    </MemoryRouter>,
-  );
-  fireEvent.click(screen.getByRole('button', { name: translate('My shelves') }));
+it('retries loading, keeps existing shelves and stops offering creation at ten', async () => {
+  api.get.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({
+    data: Array.from({ length: 10 }, (_, i) => ({
+      ...summer,
+      id: String(i),
+      name: 'Shelf ' + i,
+    })),
+  });
+  render(<ShelfButton bookId="book" />);
+  fireEvent.click(screen.getByRole('button', { name: translate('Choose shelves') }));
   fireEvent.click(await screen.findByRole('button', { name: translate('Try again') }));
-  fireEvent.click(await screen.findByRole('button', { name: /Summer/ }));
-  const book = await screen.findByRole('link', { name: 'A book' });
-  expect(book.getAttribute('href')).toBe('/book?bookId=book');
-  expect(api.get).toHaveBeenCalledWith('/shelves/a/books?skip=0');
-  fireEvent.click(screen.getByRole('button', { name: translate('Delete shelf') }));
-  expect(api.delete).not.toHaveBeenCalled();
-  expect(await screen.findByText(translate('Delete shelf?'))).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: translate('Delete') }));
-  await waitFor(() => expect(screen.queryByRole('link', { name: 'A book' })).toBeNull());
-  expect(api.delete).toHaveBeenCalledWith('/shelves/a');
+  expect(await screen.findAllByRole('checkbox')).toHaveLength(10);
+  expect(screen.queryByLabelText(translate('Shelf name'))).toBeNull();
 });
 
-it('stays on the current page when a book is removed and the page still has books', async () => {
-  api.get
-    .mockResolvedValueOnce({ data: [{ ...summer, count: 42 }] })
-    .mockResolvedValueOnce({ data: [{ id: '1', title: 'First' }] })
-    .mockResolvedValueOnce({
-      data: [
-        { id: '41', title: 'Next' },
-        { id: '42', title: 'Last' },
-      ],
-    })
-    .mockResolvedValueOnce({ data: [{ ...summer, count: 41 }] })
-    .mockResolvedValueOnce({ data: [{ id: '42', title: 'Last' }] });
-  render(
-    <MemoryRouter>
-      <ShelfButton />
-    </MemoryRouter>,
+it('waits for a pending change before closing and refreshing the library', async () => {
+  api.get.mockResolvedValue({ data: [winter] });
+  let finish!: () => void;
+  api.put.mockReturnValue(
+    new Promise<void>((resolve) => {
+      finish = resolve;
+    }),
   );
-  fireEvent.click(screen.getByRole('button', { name: translate('My shelves') }));
-  fireEvent.click(await screen.findByRole('button', { name: /Summer/ }));
-  fireEvent.click(await screen.findByTitle('2'));
-  await screen.findByRole('link', { name: 'Next' });
-  fireEvent.click(screen.getAllByRole('button', { name: translate('Remove from shelf') })[0]);
-  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(5));
-  expect(api.delete).toHaveBeenCalledWith('/shelves/a/books/41');
-  expect(api.get).toHaveBeenLastCalledWith('/shelves/a/books?skip=40');
-  expect(await screen.findByRole('link', { name: 'Last' })).toBeTruthy();
+  const refreshed = vi.fn();
+  window.addEventListener('shelves-updated', refreshed, { once: true });
+  render(<ShelfButton bookId="book" />);
+  fireEvent.click(screen.getByRole('button', { name: translate('Choose shelves') }));
+  fireEvent.click(await screen.findByRole('checkbox'));
+  const close = screen.getByRole<HTMLButtonElement>('button', { name: translate('Close') });
+  expect(close.disabled).toBe(true);
+  finish();
+  await waitFor(() => expect(close.disabled).toBe(false));
+  fireEvent.click(close);
+  expect(refreshed).toHaveBeenCalledOnce();
 });

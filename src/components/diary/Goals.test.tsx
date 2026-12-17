@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { message } from 'antd';
 import { afterEach, expect, it, vi } from 'vitest';
-import { type Diary, saveGoals } from './api';
+import { type Diary, getDiary, saveGoals } from './api';
 import Goals from './Goals';
+import DiaryPanel from './DiaryPanel';
+import { ReadingTimeZoneProvider } from './ReadingTimeZone';
 
-vi.mock('./api', () => ({ saveGoals: vi.fn() }));
+vi.mock('./api', () => ({ getDiary: vi.fn(), saveGoals: vi.fn() }));
 
-const goals = { pages: null, minutes: null, days: null, books: null, timeZone: '' };
+const targets = { minutes: null, days: null, books: null };
+const goals = { ...targets, pages: 10, timeZone: 'Europe/Minsk' };
 const diary: Diary = {
   today: '2026-12-17',
   goals,
@@ -30,16 +33,63 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.resetAllMocks();
 });
 
-it('starts with just five editable minutes in the browser time zone and retains a failed draft', async () => {
+it('waits for the latest device zone before loading the diary and falls back on rejection', async () => {
+  const options = Intl.DateTimeFormat().resolvedOptions();
+  const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+  zone.mockReturnValue({ ...options, timeZone: 'Europe/Minsk' });
+  const first = Promise.withResolvers<Response>();
+  const sync = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue({ ok: false });
+  vi.stubGlobal('fetch', sync);
+  vi.mocked(getDiary).mockResolvedValue(diary);
+  render(
+    <ReadingTimeZoneProvider>
+      <DiaryPanel />
+    </ReadingTimeZoneProvider>,
+  );
+  zone.mockReturnValue({ ...options, timeZone: 'UTC' });
+  fireEvent.focus(window);
+  expect(sync).toHaveBeenCalledOnce();
+  expect(getDiary).not.toHaveBeenCalled();
+  await act(async () => {
+    first.resolve(new Response(null, { status: 204 }));
+  });
+  expect(sync).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.objectContaining({ body: '"UTC"' }),
+  );
+  expect(getDiary).toHaveBeenCalledOnce();
+  expect(screen.getByText(/5 минут в день/)).toBeTruthy();
+});
+
+it('keeps the saved reading zone when device detection is unavailable', async () => {
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(() => {
+    throw new Error('Unavailable');
+  });
+  const sync = vi.fn();
+  vi.stubGlobal('fetch', sync);
+  vi.mocked(getDiary).mockResolvedValue(diary);
+  render(
+    <ReadingTimeZoneProvider>
+      <DiaryPanel />
+    </ReadingTimeZoneProvider>,
+  );
+  expect(await screen.findByText(/5 минут в день/)).toBeTruthy();
+  expect(sync).not.toHaveBeenCalled();
+});
+
+it('ignores a legacy pages-only goal and retains a failed draft', async () => {
   vi.mocked(saveGoals).mockRejectedValueOnce(new Error('server details')).mockResolvedValueOnce();
   render(<Goals diary={diary} refresh={refresh} />);
   expect(screen.getByText(/5 минут в день/)).toBeTruthy();
   click('Выбрать цель');
-  expect(screen.getByText(/EPUB/)).toBeTruthy();
+  expect(screen.queryByText('Страниц в день')).toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.getAllByRole('checkbox')).toHaveLength(3);
   expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(1);
   const minutes = screen.getByRole('spinbutton', { name: 'Минут в день' });
   expect(minutes).toHaveProperty('value', '5');
@@ -54,19 +104,17 @@ it('starts with just five editable minutes in the browser time zone and retains 
   click('Сохранить');
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   expect(saveGoals).toHaveBeenLastCalledWith({
-    ...goals,
+    ...targets,
     minutes: 8,
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
 });
 
 it('checks each enabled target and can turn them all off without losing the time zone', async () => {
-  const initial = { ...goals, pages: 10, timeZone: 'Europe/Minsk' };
+  const initial = { ...goals, minutes: 5 };
   render(<Goals diary={{ ...diary, goals: initial }} refresh={refresh} />);
   click('Изменить цели');
   const save = screen.getByRole('button', { name: 'Сохранить' });
   for (const [name, invalid] of [
-    ['Страниц в день', '10001'],
     ['Минут в день', '1441'],
     ['Дней чтения в неделю', '8'],
     ['Разных книг за год', '0'],
@@ -79,46 +127,44 @@ it('checks each enabled target and can turn them all off without losing the time
   }
 
   fireEvent.click(save);
-  await waitFor(() =>
-    expect(saveGoals).toHaveBeenCalledWith({ ...goals, timeZone: 'Europe/Minsk' }),
-  );
+  await waitFor(() => expect(saveGoals).toHaveBeenCalledWith(targets));
 });
 
-it('saves all four upper bounds together with the chosen time zone', async () => {
-  const initial = { pages: 5, minutes: 5, days: 2, books: 2, timeZone: 'Europe/Minsk' };
-  render(<Goals diary={{ ...diary, goals: initial }} refresh={refresh} />);
+it('saves only the three current targets even if the device zone changed during editing', async () => {
+  const initial = { ...goals, minutes: 5, days: 2, books: 2 };
+  const { rerender } = render(<Goals diary={{ ...diary, goals: initial }} refresh={refresh} />);
   click('Изменить цели');
-  const zone = screen.getByRole('combobox', { name: 'Часовой пояс чтения' });
-  fireEvent.change(zone, { target: { value: 'UTC' } });
-  fireEvent.keyDown(zone, { key: 'Enter', keyCode: 13 });
-  const values = { pages: 10000, minutes: 1440, days: 7, books: 10000 };
+  rerender(
+    <Goals diary={{ ...diary, goals: { ...initial, timeZone: 'UTC' } }} refresh={refresh} />,
+  );
+  const values = { minutes: 1440, days: 7, books: 10000 };
   screen.getAllByRole('spinbutton').forEach((field, i) => {
     fireEvent.change(field, { target: { value: String(Object.values(values)[i]) } });
   });
   click('Сохранить');
-  await waitFor(() => expect(saveGoals).toHaveBeenCalledWith({ ...values, timeZone: 'UTC' }));
+  await waitFor(() => expect(saveGoals).toHaveBeenCalledWith(values));
 });
 
 it('shows precise progress and celebrates a newly crossed target only once', () => {
   const success = vi.spyOn(message, 'success').mockImplementation(vi.fn());
-  const reading = { ...diary, goals: { ...goals, pages: 10, books: 2 } };
+  const reading = { ...diary, goals: { ...goals, minutes: 5, books: 2 } };
   const { rerender } = render(<Goals diary={reading} refresh={refresh} />);
   expect(
-    screen.getByRole('progressbar', { name: 'Страниц в день' }).getAttribute('aria-valuenow'),
-  ).toBe('90');
-  expect(screen.getByText(/Ещё 1 страница/)).toBeTruthy();
+    screen.getByRole('progressbar', { name: 'Минут в день' }).getAttribute('aria-valuenow'),
+  ).toBe('80');
+  expect(screen.getByText(/Ещё 1 минута/)).toBeTruthy();
   expect(screen.getByText(/Следующий рубеж · 3 дня/)).toBeTruthy();
   expect(screen.getByText(/Рекорд · 7 дней/)).toBeTruthy();
   expect(success).not.toHaveBeenCalled();
-  rerender(<Goals diary={{ ...reading, pages: 11, streak: 3 }} refresh={refresh} />);
+  rerender(<Goals diary={{ ...reading, minutes: 6, streak: 3 }} refresh={refresh} />);
   expect(screen.getByText(/Следующий рубеж · 7 дней/)).toBeTruthy();
   expect(
-    screen.getByRole('progressbar', { name: 'Страниц в день' }).getAttribute('aria-valuenow'),
+    screen.getByRole('progressbar', { name: 'Минут в день' }).getAttribute('aria-valuenow'),
   ).toBe('100');
   expect(screen.getAllByText(/Цель выполнена!/)).toHaveLength(2);
-  rerender(<Goals diary={{ ...reading, pages: 12 }} refresh={refresh} />);
+  rerender(<Goals diary={{ ...reading, minutes: 7 }} refresh={refresh} />);
   expect(success).toHaveBeenCalledOnce();
-  expect(success).toHaveBeenCalledWith(expect.stringContaining('Страниц в день'));
+  expect(success).toHaveBeenCalledWith(expect.stringContaining('Минут в день'));
 });
 
 it('advances the milestone and celebrates a full year without inventing another target', () => {

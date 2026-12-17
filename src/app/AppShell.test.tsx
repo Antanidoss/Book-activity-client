@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
@@ -55,13 +55,63 @@ vi.mock('antd', () => {
 });
 import { AppShell } from './AppShell';
 
+const syncZone = vi.fn();
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', syncZone.mockResolvedValue({ ok: true }));
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   cleanup();
   vi.clearAllMocks();
   mocks.logout.mockReset();
   mocks.desktop = true;
 });
 const user = { id: 'reader', userName: 'Reader', roles: [], avatarImage: null };
+
+it('syncs the device zone on login outside the diary, retries failures and detects changes on focus', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(updateAppInitialized(true));
+  const options = Intl.DateTimeFormat().resolvedOptions();
+  const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+  zone.mockReturnValue({ ...options, timeZone: 'Europe/Minsk' });
+  syncZone.mockRejectedValueOnce(new Error('offline'));
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/reader/book-id']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  expect(syncZone).not.toHaveBeenCalled();
+  await act(async () => {
+    store.dispatch(setCurrentUser(user));
+  });
+  expect(screen.getByText('Private reader')).toBeTruthy();
+  expect(syncZone).toHaveBeenCalledWith(
+    expect.stringMatching(/\/api\/diary\/time-zone$/),
+    expect.objectContaining({ method: 'PUT', credentials: 'include', body: '"Europe/Minsk"' }),
+  );
+  const focus = () =>
+    act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+  await focus();
+  await focus();
+  expect(syncZone).toHaveBeenCalledTimes(2);
+  zone.mockReturnValue({ ...options, timeZone: 'UTC' });
+  await focus();
+  expect(syncZone).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.objectContaining({ body: '"UTC"' }),
+  );
+  act(() => endSession());
+  zone.mockReturnValue({ ...options, timeZone: 'Europe/Minsk' });
+  await focus();
+  expect(syncZone).toHaveBeenCalledTimes(3);
+});
 
 it('automatically signs an administrator out and shows the guest view', async () => {
   const store = configureStore({ reducer: { users, common } });
@@ -85,6 +135,7 @@ it('automatically signs an administrator out and shows the guest view', async ()
   expect(screen.queryByText('Private activity')).toBeNull();
   await vi.waitFor(() => expect(store.getState().users.isAuthenticated).toBe(false));
   expect(mocks.logout).toHaveBeenCalledOnce();
+  expect(syncZone).not.toHaveBeenCalled();
   expect(screen.getByText('Войдите, чтобы посмотреть свою читательскую активность')).toBeTruthy();
 });
 

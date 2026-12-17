@@ -3,6 +3,7 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
+import { ReadingTimeZoneProvider } from 'components/diary/ReadingTimeZone';
 import Navbar from 'components/navbar';
 import Notifications from 'components/notifications';
 import { TimerButton, TimerProvider } from 'components/readingTimer';
@@ -279,5 +280,9 @@ export const AppShell: React.FC = () => {
   );
   if (!authenticated || signingIn) return content;
 
-  return <TimerProvider key={currentUser?.id}>{content}</TimerProvider>;
+  return (
+    <TimerProvider key={currentUser?.id}>
+      <ReadingTimeZoneProvider>{content}</ReadingTimeZoneProvider>
+    </TimerProvider>
+  );
 };

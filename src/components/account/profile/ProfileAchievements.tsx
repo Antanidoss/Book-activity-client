@@ -4,6 +4,7 @@ import { achievementsApi, ProfileAchievementsData } from 'api/achievements';
 import { translate } from 'app/language';
 import catalogue from '../../../data/achievements.json';
 import { useEffect, useState } from 'react';
+import { useReadingTimeZone } from 'components/diary/ReadingTimeZone';
 import { getSessionGeneration } from '../../../session';
 import styles from './achievements.module.css';
 
@@ -131,6 +132,7 @@ export default function ProfileAchievements({
   userId: string;
   isOwner: boolean;
 }) {
+  const zone = useReadingTimeZone(isOwner);
   const [data, setData] = useState<ProfileAchievementsData>();
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -140,6 +142,8 @@ export default function ProfileAchievements({
   const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
+    if (zone === undefined) return;
+
     let active = true;
     setLoadError(false);
     achievementsApi.get(userId).then(
@@ -154,7 +158,7 @@ export default function ProfileAchievements({
     return () => {
       active = false;
     };
-  }, [userId, attempt]);
+  }, [userId, attempt, zone]);
 
   const earnedIds = new Set(data?.earnedIds);
   const featured = (data?.featuredIds ?? [])

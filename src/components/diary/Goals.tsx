@@ -1,5 +1,5 @@
 import { CheckCircleFilled, EditOutlined, FireFilled, TrophyOutlined } from '@ant-design/icons';
-import { Button, Checkbox, Input, Modal, Progress, Select, message } from 'antd';
+import { Button, Checkbox, Input, Modal, Progress, message } from 'antd';
 import catalogue from '../../data/achievements.json';
 import { formatGoalRemaining, translate } from 'app/language';
 import { useEffect, useRef, useState } from 'react';
@@ -21,7 +21,6 @@ function annualPace(today: string, books: number, goal: number) {
 }
 
 const targets = [
-  { key: 'pages', label: 'Pages per day', max: 10000, start: 5 },
   { key: 'minutes', label: 'Minutes per day', max: 1440, start: 5 },
   { key: 'days', label: 'Reading days per week', max: 7, start: 3 },
   { key: 'books', label: 'Different books per year', max: 10000, start: 12 },
@@ -81,12 +80,6 @@ function GoalEditor({
   const [draft, setDraft] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
-  const [zones] = useState(() =>
-    Array.from(
-      new Set([initial.timeZone, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])]),
-      (value) => ({ value }),
-    ),
-  );
   const invalid = targets.filter(({ key, max }) => {
     const value = draft[key];
 
@@ -170,21 +163,10 @@ function GoalEditor({
             </div>
           );
         })}
+        <span>{translate('Start the timer and finish your session to count minutes.')}</span>
         <span>
-          {translate(
-            'EPUB has no fixed pages. Start the timer and finish your session to count minutes.',
-          )}
+          {translate('Days start at local midnight. The week runs from Monday to Sunday.')}
         </span>
-        <label htmlFor="reading-zone">{translate('Reading time zone')}</label>
-        <Select
-          id="reading-zone"
-          showSearch
-          value={draft.timeZone}
-          disabled={saving}
-          options={zones}
-          onChange={(timeZone) => setDraft({ ...draft, timeZone })}
-        />
-        <span>{translate('Days start at midnight. The week runs from Monday to Sunday.')}</span>
         {error && (
           <div className={styles.error} role="alert">
             {translate('Could not save your goals. Try again.')}
@@ -236,9 +218,9 @@ export default function Goals({
 
   function edit() {
     setInitial({
-      ...goals,
+      books: goals.books,
+      days: goals.days,
       minutes: active.length ? goals.minutes : 5,
-      timeZone: goals.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     });
   }
 

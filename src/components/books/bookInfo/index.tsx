@@ -70,6 +70,13 @@ const BookInfo: React.FC = () => {
     };
   }, [getBookInfo, attempt, bookId]);
 
+  useEffect(() => {
+    const update = () => setAttempt((value) => value + 1);
+    window.addEventListener('shelves-updated', update);
+
+    return () => window.removeEventListener('shelves-updated', update);
+  }, []);
+
   const saveWanted = useCallback(async (id: string, wanted: boolean) => {
     setBookmarkBusy(true);
     try {

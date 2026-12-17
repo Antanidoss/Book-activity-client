@@ -9,6 +9,7 @@ import { ProfilePosts } from 'components/feed';
 import { useQuery } from '../../../hoc/useQuery';
 import { activeBooksStatisticApi, userApi, ActiveBooksStatistic, isBadStatusCode } from 'api';
 import { updateCurrentUserAvatar, userSelectors, useAppDispatch, useAppSelector } from 'store';
+import { useReadingTimeZone } from 'components/diary/ReadingTimeZone';
 import { getSessionGeneration } from '../../../session';
 import { useLazyQuery } from '@apollo/client';
 import { GetUserProfile } from 'query/users/models';
@@ -21,7 +22,6 @@ import FollowUsers from './FollowUsers';
 import FavoriteCategories from './FavoriteCategories';
 import ProfileReviews from './ProfileReviews';
 import DiaryPanel from 'components/diary/DiaryPanel';
-import { ShelfButton } from 'components/shelves';
 import ProfileBooks from './ProfileBooks';
 import ProfileAchievements from './ProfileAchievements';
 import styles from './index.module.css';
@@ -57,7 +57,11 @@ const Profile: React.FC = () => {
   const [getUserProfile] = useLazyQuery<GetUserProfile>(GET_USER_PROFILE);
   const userId = isSettings ? currentUser?.id : (query.get('userId') ?? currentUser?.id);
 
+  const zone = useReadingTimeZone(currentUser?.id === userId);
+
   useEffect(() => {
+    if (zone === undefined) return;
+
     let active = true;
     setActiveBooksStatistic(undefined);
     setStatisticsFailed(false);
@@ -75,7 +79,7 @@ const Profile: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [userId, isSettings, statisticsAttempt]);
+  }, [userId, isSettings, statisticsAttempt, zone]);
 
   useEffect(() => {
     if (!userId) {
@@ -414,7 +418,9 @@ const Profile: React.FC = () => {
             onGoalsSaved={() => setStatisticsAttempt((n) => n + 1)}
           />
           <div style={{ marginTop: 16 }}>
-            <ShelfButton />
+            <Button onClick={() => navigate(ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS)}>
+              {translate('My shelves')}
+            </Button>
           </div>
         </Card>
       )}

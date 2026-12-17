@@ -3,6 +3,7 @@ import { translate } from 'app/language';
 import { useEffect, useState } from 'react';
 import { getSessionGeneration } from '../../session';
 import { type Diary, getDiary } from './api';
+import { useReadingTimeZone } from './ReadingTimeZone';
 import Goals from './Goals';
 
 export default function DiaryPanel({
@@ -16,12 +17,15 @@ export default function DiaryPanel({
   profile?: boolean;
   onGoalsSaved?: () => void;
 }) {
+  const zone = useReadingTimeZone();
   const [diary, setDiary] = useState<Diary>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const refresh = () => setAttempt((count) => count + 1);
 
   useEffect(() => {
+    if (zone === undefined) return;
+
     let active = true;
     const generation = getSessionGeneration();
     setFailed(false);
@@ -40,7 +44,7 @@ export default function DiaryPanel({
     return () => {
       active = false;
     };
-  }, [version, attempt, onLoad]);
+  }, [version, attempt, onLoad, zone]);
 
   useEffect(() => {
     if (!profile) return;

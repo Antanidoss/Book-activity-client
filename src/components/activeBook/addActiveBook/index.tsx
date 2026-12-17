@@ -5,6 +5,7 @@ import { Alert, Button, Input, Modal, Radio, Space, Upload } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
 import { readerApi } from 'components/reader/api';
+import ShelfPicker from './ShelfPicker';
 
 const AddActiveBook: React.FC<{
   bookId: string;
@@ -17,7 +18,10 @@ const AddActiveBook: React.FC<{
   const [currentPage, setCurrentPage] = useState('0');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [shelfIds, setShelfIds] = useState<string[]>([]);
+  const [creatingShelf, setCreatingShelf] = useState(false);
+  const [addingBook, setAddingBook] = useState(false);
+  const busy = creatingShelf || addingBook;
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [uploadResult, setUploadResult] = useState<'success' | 'error' | null>(null);
   const navigate = useNavigate();
@@ -37,6 +41,7 @@ const AddActiveBook: React.FC<{
     setTotalPages('');
     setCurrentPage('0');
     setFile(null);
+    setShelfIds([]);
     setError('');
     setCreatedId(null);
     setUploadResult(null);
@@ -72,15 +77,15 @@ const AddActiveBook: React.FC<{
       return;
     }
 
-    setBusy(true);
+    setAddingBook(true);
     setError('');
     try {
       const result =
         mode === 'paper'
-          ? await readerApi.paper(bookId, total, page)
+          ? await readerApi.paper(bookId, total, page, shelfIds)
           : mode === 'completed'
-            ? await readerApi.completed(bookId)
-            : await readerApi.create(bookId, file!);
+            ? await readerApi.completed(bookId, shelfIds)
+            : await readerApi.create(bookId, file!, shelfIds);
       setCreatedId(result.activeBookId);
       setUploadResult('success');
     } catch {
@@ -91,7 +96,7 @@ const AddActiveBook: React.FC<{
         ),
       );
     } finally {
-      setBusy(false);
+      setAddingBook(false);
     }
   };
 
@@ -123,7 +128,12 @@ const AddActiveBook: React.FC<{
               <Button onClick={close} disabled={busy}>
                 {translate('Cancel')}
               </Button>
-              <Button type="primary" loading={busy} onClick={() => void submit()}>
+              <Button
+                type="primary"
+                loading={addingBook}
+                disabled={creatingShelf}
+                onClick={() => void submit()}
+              >
                 {translate(
                   uploadResult === 'error' && mode === 'file' ? 'Retry upload' : 'Add book',
                 )}
@@ -223,6 +233,15 @@ const AddActiveBook: React.FC<{
                 </Upload>
                 {file && <p>{file.name}</p>}
               </>
+            )}
+            {open && (
+              <ShelfPicker
+                bookId={bookId}
+                value={shelfIds}
+                onChange={setShelfIds}
+                busy={busy}
+                onCreating={setCreatingShelf}
+              />
             )}
             {error && <Alert type="error" showIcon message={error} />}
           </>

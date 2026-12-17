@@ -21,7 +21,7 @@ vi.mock('store', () => ({
   useAppSelector: (key: string) => (key === 'auth' ? true : mocks.user),
 }));
 import { instanceAxios } from 'api';
-import WantedBooks from './WantedBooks';
+import WantedBooks, { PlannedBook } from './WantedBooks';
 
 window.matchMedia = vi.fn().mockReturnValue({
   matches: false,
@@ -41,7 +41,8 @@ beforeEach(() => {
     loading: false,
     refetch: mocks.refetch,
   });
-  mocks.refetch.mockResolvedValue({});
+  mocks.refetch.mockClear().mockResolvedValue({});
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({ data: [] });
 });
 afterEach(() => {
   cleanup();
@@ -187,13 +188,9 @@ it('moves a wanted book to read using the existing add-book dialog', async () =>
   fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   expect(await screen.findByText('Книга добавлена как прочитанная.')).toBeTruthy();
-  expect(mocks.completed).toHaveBeenCalledWith('book');
+  expect(mocks.completed).toHaveBeenCalledWith('book', []);
   fireEvent.click(screen.getByText('Закрыть'));
-  await waitFor(() =>
-    expect(save).toHaveBeenCalledWith('/user/wanted-books/book', false, {
-      headers: { 'Content-Type': 'application/json' },
-    }),
-  );
+  expect(save).not.toHaveBeenCalled();
   await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
   save.mockRestore();
 });
@@ -214,8 +211,14 @@ it('keeps the bookmark if adding the book fails or is cancelled', async () => {
   expect(save).not.toHaveBeenCalled();
 });
 
-it('retries removing the bookmark when the first removal fails', async () => {
-  mocks.completed.mockClear().mockResolvedValueOnce({ activeBookId: 'active' });
+it('retries clearing a pre-existing bookmark on an already active book', async () => {
+  mocks.query.mockReturnValue({
+    data: {
+      wantedBooks: { totalCount: 1, items: [{ id: 'book', title: 'Book', isActiveBook: true }] },
+    },
+    loading: false,
+    refetch: mocks.refetch,
+  });
   const save = vi
     .spyOn(instanceAxios, 'put')
     .mockRejectedValueOnce(new Error('offline'))
@@ -225,14 +228,12 @@ it('retries removing the bookmark when the first removal fails', async () => {
       <WantedBooks />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Начал читать' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
-  await screen.findByText('Книга добавлена как прочитанная.');
-  fireEvent.click(screen.getByText('Закрыть'));
+  fireEvent.click(screen.getByRole('button', { name: /Убрать из/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Повторить перенос книги' }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
-  expect(mocks.completed).toHaveBeenCalledTimes(1);
+  expect(save).toHaveBeenCalledWith('/user/wanted-books/book', false, {
+    headers: { 'Content-Type': 'application/json' },
+  });
 });
 
 it('moves a wanted book to reading after uploading its file', async () => {
@@ -249,11 +250,20 @@ it('moves a wanted book to reading after uploading its file', async () => {
   expect(await screen.findByText('book.epub')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   await screen.findByText('Файл успешно загружен.');
-  expect(mocks.create).toHaveBeenCalledWith('book', file);
+  expect(mocks.create).toHaveBeenCalledWith('book', file, []);
   fireEvent.click(screen.getByText('Закрыть'));
-  await waitFor(() =>
-    expect(save).toHaveBeenCalledWith('/user/wanted-books/book', false, {
-      headers: { 'Content-Type': 'application/json' },
-    }),
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('does not label a manually unbookmarked shelf book as wanted', () => {
+  render(
+    <MemoryRouter>
+      <PlannedBook
+        book={{ id: 'shelved', title: 'Kept', imageDataBase64: null, isWanted: false }}
+        refresh={vi.fn()}
+      />
+    </MemoryRouter>,
   );
+  expect(screen.queryByText('Буду читать')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Начал читать' })).toBeTruthy();
 });

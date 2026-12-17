@@ -24,7 +24,6 @@ export const formatFollowCount = (count: number, kind: 'followers' | 'following'
   );
 
 const readingUnits = {
-  pages: ['страница', 'страницы', 'страниц'],
   minutes: ['минута', 'минуты', 'минут'],
   days: ['день', 'дня', 'дней'],
   books: ['книга', 'книги', 'книг'],

@@ -6,10 +6,12 @@ export const GET_ACTIVE_BOOKS = gql`
     $take: Int!
     $withFullRead: Boolean!
     $completed: Boolean
-    $filter: ActiveBookFilterInput
-    $order: [ActiveBookSortInput!]
+    $shelfId: UUID
+    $filter: LibraryBookFilterInput
+    $order: [LibraryBookSortInput!]
   ) {
-    activeBooks(
+    activeBooks: libraryBooks(
+      shelfId: $shelfId
       skip: $skip
       take: $take
       withFullRead: $withFullRead
@@ -31,6 +33,7 @@ export const GET_ACTIVE_BOOKS = gql`
           openLibraryCoverId
           averageRating
           hasOpinion
+          isWanted
         }
       }
     }

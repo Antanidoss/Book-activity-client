@@ -65,7 +65,13 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
       },
     }),
   );
+  await page.route('**/api/diary/time-zone', (route) => {
+    goals.timeZone = route.request().postDataJSON();
+
+    return route.fulfill({ status: 204 });
+  });
   await page.route('**/api/diary', (route) => {
+    expect(goals.timeZone).toBeTruthy();
     const done = current === 100 || reading > 1;
     const history = [
       { number: 1, started: '2026-12-01', finished: done ? today : null, seconds: done ? 75 : 0 },
@@ -103,7 +109,9 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
     });
   });
   await page.route('**/api/diary/goals', (route) => {
-    goals = route.request().postDataJSON();
+    const input = route.request().postDataJSON();
+    expect(Object.keys(input).sort()).toEqual(['books', 'days', 'minutes']);
+    goals = { ...goals, ...input };
 
     return route.fulfill({ status: 204 });
   });
@@ -138,10 +146,11 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
 
   await click('Выбрать цель');
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('checkbox', { name: 'Минут в день' }).uncheck();
-  await dialog.getByRole('checkbox', { name: 'Страниц в день' }).check();
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('checkbox')).toHaveCount(3);
+  await dialog.getByRole('spinbutton', { name: 'Минут в день' }).fill('1');
   await click('Сохранить');
-  await expect(page.getByText(/Ещё 5 страниц/)).toBeVisible();
+  await expect(page.getByText(/Ещё 1 минута/)).toBeVisible();
   await expect(page.getByText(/Для прогноза нужно/)).toHaveCount(0);
   await click('Другие действия с книгой');
   await page.getByRole('menuitem', { name: 'Закончить к дате' }).click();
@@ -179,14 +188,13 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   await dialog.getByRole('button', { name: 'Закрыть' }).click();
   await expect(dialog).toBeHidden();
   await click('Изменить цели');
-  for (const name of ['Минут в день', 'Дней чтения в неделю', 'Разных книг за год']) {
+  for (const name of ['Дней чтения в неделю', 'Разных книг за год']) {
     await dialog.getByRole('checkbox', { name }).check();
   }
 
   await click('Сохранить');
-  await expect(panel.getByRole('progressbar')).toHaveCount(4);
+  await expect(panel.getByRole('progressbar')).toHaveCount(3);
   await expect(panel.getByText('Цель выполнена!')).toHaveCount(2);
-  await expect(panel.getByText('Ещё 4 минуты')).toBeVisible();
   await expect(panel.getByText('Ещё 11 книг')).toBeVisible();
   await noOverflow();
 });

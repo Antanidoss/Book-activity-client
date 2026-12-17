@@ -21,7 +21,7 @@ test('the shelf offers to read a file uploaded in another tab after the shelf re
   );
   await page.route('**/graphql', (route) => {
     const { query } = route.request().postDataJSON();
-    const data = query.includes('activeBooks(')
+    const data = query.includes('libraryBooks(')
       ? {
           activeBooks: {
             totalCount: 1,

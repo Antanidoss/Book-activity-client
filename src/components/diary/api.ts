@@ -1,11 +1,9 @@
 import { instanceAxios } from 'api/instanceAxios';
 
 export type GoalsInput = {
-  pages: number | null;
   minutes: number | null;
   days: number | null;
   books: number | null;
-  timeZone: string;
 };
 
 export interface DiaryEntry {
@@ -19,7 +17,7 @@ export interface DiaryEntry {
 }
 
 export interface Diary {
-  goals: GoalsInput;
+  goals: GoalsInput & { timeZone: string; pages: number | null };
   today: string;
   pages: number;
   minutes: number;
