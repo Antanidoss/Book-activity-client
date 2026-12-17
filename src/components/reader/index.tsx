@@ -186,7 +186,10 @@ function ReaderForBook({
         event.touches.length === 1 &&
         !interactive(event.target) &&
         (event.currentTarget !== document ||
-          (event.target as Element | null)?.closest?.('.reader-pdf-pages, .reader-epub-pages'))
+          // The EPUB page can still be sliding when the next gesture starts.
+          (event.target as Element | null)?.closest?.(
+            '.reader-pdf-pages, .reader-epub-pages, .reader-epub-view:not(.reader-epub-scroll)',
+          ))
           ? {
               x: event.touches[0].clientX,
               y: event.touches[0].clientY,

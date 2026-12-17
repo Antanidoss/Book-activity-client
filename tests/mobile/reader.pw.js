@@ -389,8 +389,31 @@ for (const format of ['epub', 'pdf'])
         }
       };
 
+      if (format === 'epub') {
+        // Start the return swipe in the gap exposed by the moving page.
+        await page.locator('.reader-epub-pages').evaluate((el) => {
+          const animate = el.animate.bind(el);
+          el.animate = (...args) => {
+            el.animate = animate;
+            const animation = animate(...args);
+            animation.pause();
+            animation.currentTime = 0;
+
+            return animation;
+          };
+        });
+      }
+
       await swipe(0.8, 0.2);
       await expect.poll(position).toBeGreaterThan(start);
+      if (format === 'epub') {
+        await expect
+          .poll(() =>
+            page.locator('.reader-epub-pages').evaluate((el) => el.getBoundingClientRect().left),
+          )
+          .toBeGreaterThan(width * 0.2);
+      }
+
       await swipe(0.2, 0.8);
       await expect.poll(position).toBe(start);
     },
