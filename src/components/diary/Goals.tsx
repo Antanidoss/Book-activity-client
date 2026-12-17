@@ -316,7 +316,7 @@ export default function Goals({
         </span>
       </div>
       <div className={styles.hint} aria-live="polite">
-        {badge && <img alt="" width={44} height={44} src={`/achievements/${badge.id}.webp`} />}
+        {badge && <img alt="" width={48} height={48} src={`/achievements/${badge.id}.webp`} />}
         <div>
           {milestone ? (
             <strong>

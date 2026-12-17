@@ -10,12 +10,13 @@ const { Paragraph } = Typography;
 
 type Props = {
   bookId: string;
-  trigger: ReactNode;
+  trigger?: ReactNode;
+  onClose?: () => void;
   onAddBookOpinion?: (grade: number, description: string) => void;
 };
 
-const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) => {
-  const [isModalVisible, setIsModalVisible] = useState(false);
+const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onClose, onAddBookOpinion }) => {
+  const [isModalVisible, setIsModalVisible] = useState(!!onClose);
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -51,6 +52,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
         if (draft === draftVersion.current) {
           onAddBookOpinion?.(addOpinion.grade, addOpinion.description);
           setIsModalVisible(false);
+          onClose?.();
           form.resetFields();
         }
       } else {
@@ -68,6 +70,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
   const handleCancel = () => {
     dialogVersion.current++;
     setIsModalVisible(false);
+    onClose?.();
   };
 
   const showModal = () => {
@@ -82,7 +85,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
 
   return (
     <>
-      <span onClick={showModal}>{trigger}</span>
+      {trigger && <span onClick={showModal}>{trigger}</span>}
 
       <Modal
         title={translate('Add book opinion')}

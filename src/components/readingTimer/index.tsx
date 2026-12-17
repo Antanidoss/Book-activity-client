@@ -148,9 +148,7 @@ export function TimerButton({ activeBookId, beforeFinish }: ButtonProps) {
         icon={<ClockCircleOutlined />}
         disabled={busy}
         onClick={() => update('start/' + encodeURIComponent(activeBookId))}
-      >
-        {beforeFinish ? null : label}
-      </Button>
+      />
     );
   }
 

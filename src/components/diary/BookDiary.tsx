@@ -1,10 +1,13 @@
-import { Button, Input, Modal, Space, Typography, message } from 'antd';
-import { CalendarOutlined, HistoryOutlined } from '@ant-design/icons';
+import { Button, Input, Modal, Space, message } from 'antd';
 import { translate } from 'app/language';
 import { useState } from 'react';
 import { type DiaryEntry, reread, setDeadline } from './api';
 
+export type DiaryDialog = 'plan' | 'history' | 'restart';
+
 interface Props {
+  dialog?: DiaryDialog;
+  onClose: () => void;
   entry: DiaryEntry;
   fraction: number;
   today: string;
@@ -33,10 +36,9 @@ function pace(value: number, pages: number | null, target = false) {
   );
 }
 
-export default function BookDiary({ entry, fraction, today, refresh }: Props) {
-  const [dialog, setDialog] = useState<'history' | 'restart' | 'plan'>();
+export default function BookDiary({ entry, fraction, today, refresh, dialog, onClose }: Props) {
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(entry.deadline ?? '');
   const { number, activeBookId, pageCount, dailyFraction, forecast, deadline } = entry;
   const complete = fraction >= 1;
   const hint =
@@ -65,7 +67,7 @@ export default function BookDiary({ entry, fraction, today, refresh }: Props) {
     try {
       if (restarting) await reread(activeBookId, number);
       else await setDeadline(activeBookId, number, draft || null);
-      setDialog(undefined);
+      onClose();
       message.success(translate(restarting ? 'New reading started' : 'Plan saved'));
       refresh();
     } catch {
@@ -76,50 +78,31 @@ export default function BookDiary({ entry, fraction, today, refresh }: Props) {
   }
 
   return (
-    <Space direction="vertical" size={6}>
+    <>
       {number > 1 && (
-        <strong>
+        <span>
           {translate('Reading number')} {number}
-        </strong>
+        </span>
       )}
-      {!complete && (
-        <>
-          <Typography.Text type="secondary">{hint}</Typography.Text>
-          {deadline && <Typography.Text>{plan(deadline)}</Typography.Text>}
-        </>
-      )}
-      <Space wrap size="small">
-        {complete ? (
-          <Button type="primary" onClick={() => setDialog('restart')}>
-            {translate('Read again')}
-          </Button>
+      {!complete &&
+        (deadline ? (
+          <span>
+            {translate('Reading plan')} · {plan(deadline)}
+          </span>
         ) : (
-          <Button
-            icon={<CalendarOutlined aria-hidden="true" />}
-            onClick={() => {
-              setDraft(deadline ?? '');
-              setDialog('plan');
-            }}
-          >
-            {translate(deadline ? 'Change date' : 'Finish by')}
-          </Button>
-        )}
-        {(complete || number > 1) && (
-          <Button
-            icon={<HistoryOutlined aria-hidden="true" />}
-            onClick={() => setDialog('history')}
-          >
-            {translate('Reading history')}
-          </Button>
-        )}
-      </Space>
+          forecast && (
+            <span>
+              {translate('Estimated finish')} · {date(forecast)}
+            </span>
+          )
+        ))}
       {dialog && (
         <Modal
           open
           title={translate(
             history ? 'Reading history' : restarting ? 'Read this book again?' : 'Finish by',
           )}
-          onCancel={() => setDialog(undefined)}
+          onCancel={onClose}
           onOk={save}
           confirmLoading={busy}
           closable={!busy}
@@ -177,6 +160,6 @@ export default function BookDiary({ entry, fraction, today, refresh }: Props) {
           )}
         </Modal>
       )}
-    </Space>
+    </>
   );
 }

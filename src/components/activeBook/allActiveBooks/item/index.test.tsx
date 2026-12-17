@@ -18,7 +18,7 @@ beforeEach(() => {
   mocks.notes.mockReset().mockResolvedValue([]);
 });
 vi.mock('./addBookNote', () => ({ default: () => null }));
-vi.mock('./BookNotes', () => ({ default: () => <button>View public posts</button> }));
+vi.mock('./BookNotes', () => ({ default: () => <div role="dialog">Quotes</div> }));
 vi.mock('../../../bookOpinion/addBookOpinion', () => ({ default: () => null }));
 vi.mock('../../../bookOpinion/bookOpinionView', () => ({ default: () => null }));
 import ActiveBookForList from './index';
@@ -104,29 +104,27 @@ test('shows a retry when private notes cannot be loaded', async () => {
   expect(await screen.findByText('Личных заметок пока нет')).toBeTruthy();
 });
 
-test('keeps the same spacing before public posts with and without a file', async () => {
-  const { unmount } = show();
-  const fileButton = await screen.findByRole('button', { name: 'Добавить файл книги' });
-  const postsButton = screen.getByRole('button', { name: 'View public posts' });
-  const fileItem = fileButton.closest('.ant-space-item')!;
-  const postsItem = postsButton.closest('.ant-space-item')!;
-  const distance =
-    Array.from(fileItem.parentElement!.children).indexOf(postsItem) -
-    Array.from(fileItem.parentElement!.children).indexOf(fileItem);
-  unmount();
+test('keeps secondary actions in the menu and opens quotes on demand', async () => {
   mocks.state.mockResolvedValue({ version: 'v1' });
   show();
-  const readerItem = (await screen.findByRole('button', { name: 'Читать' })).closest(
-    '.ant-space-item',
-  )!;
-  const readerPostsItem = screen
-    .getByRole('button', { name: 'View public posts' })
-    .closest('.ant-space-item')!;
-  expect(
-    Array.from(readerItem.parentElement!.children).indexOf(readerPostsItem) -
-      Array.from(readerItem.parentElement!.children).indexOf(readerItem),
-  ).toBe(distance);
+  expect((await screen.findByRole('link', { name: 'Читать' })).getAttribute('href')).toBe(
+    '/reader/id',
+  );
+  expect(screen.queryByText('Выбрать полки')).toBeNull();
+  expect(screen.queryByText('Посмотреть цитаты')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Другие действия с книгой' }));
+  expect(await screen.findByRole('menuitem', { name: 'Выбрать полки' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Посмотреть цитаты' }));
+  expect(await screen.findByText('Quotes')).toBeTruthy();
 });
+
+function openEditor() {
+  expect(screen.queryByRole('spinbutton')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Обновить прогресс' }));
+
+  return screen.getByRole('spinbutton', { name: 'Текущая страница' });
+}
 
 test('uploads a file from the active book and then opens the reader', async () => {
   show();
@@ -172,8 +170,8 @@ test('tracks paper pages on the shelf and refreshes the list after saving', asyn
   );
   const { rerender } = render(view(0.35));
   expect(mocks.state).not.toHaveBeenCalled();
-  const page = screen.getByRole('spinbutton', { name: 'Текущая страница' });
-  const save = screen.getByRole('button', { name: 'Обновить прогресс' });
+  const page = openEditor();
+  const save = screen.getByRole('button', { name: 'Сохранить' });
   expect(page).toHaveProperty('value', '70');
   fireEvent.change(page, { target: { value: '200' } });
   fireEvent.click(save);
@@ -182,11 +180,8 @@ test('tracks paper pages on the shelf and refreshes the list after saving', asyn
   rerender(view(199 / 200));
   expect(screen.getByText('99%')).toBeTruthy();
   rerender(view(1));
-  expect(screen.getByText(/200 \/ 200/)).toBeTruthy();
-  expect(screen.getByRole('spinbutton', { name: 'Текущая страница' })).toHaveProperty(
-    'value',
-    '200',
-  );
+  expect(screen.getByText('Страница 200 из 200')).toBeTruthy();
+  expect(openEditor()).toHaveProperty('value', '200');
 });
 
 test.each([
@@ -202,8 +197,8 @@ test.each([
       />
     </MemoryRouter>,
   );
-  const page = screen.getByRole('spinbutton', { name: 'Текущая страница' });
-  const save = screen.getByRole('button', { name: 'Обновить прогресс' });
+  const page = openEditor();
+  const save = screen.getByRole('button', { name: 'Сохранить' });
   expect(save).toHaveProperty('disabled', true);
   for (const value of ['', '-1', '1.5', '201']) {
     fireEvent.change(page, { target: { value } });
@@ -227,11 +222,11 @@ test('uses the version from the start of editing if the shelf refreshes before s
     </MemoryRouter>
   );
   const { rerender } = render(view(0.3, book.timeOfUpdate));
-  fireEvent.change(screen.getByRole('spinbutton', { name: 'Текущая страница' }), {
+  fireEvent.change(openEditor(), {
     target: { value: '80' },
   });
   rerender(view(0.9, '2026-01-02T00:00:00Z'));
-  fireEvent.click(screen.getByRole('button', { name: 'Обновить прогресс' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   expect(mocks.updatePaperPage).toHaveBeenCalledWith('id', 80, book.timeOfUpdate);
 });
@@ -244,8 +239,8 @@ test('keeps the entered paper page when a save fails offline', async () => {
       <ActiveBookForList activeBook={{ ...book, paperPageCount: 100 }} refreshBooks={refresh} />
     </MemoryRouter>,
   );
-  const page = screen.getByRole('spinbutton', { name: 'Текущая страница' });
-  const save = screen.getByRole('button', { name: 'Обновить прогресс' });
+  const page = openEditor();
+  const save = screen.getByRole('button', { name: 'Сохранить' });
   fireEvent.change(page, { target: { value: '58' } });
   fireEvent.click(save);
   await waitFor(() => expect(page).toHaveProperty('disabled', false));
@@ -270,4 +265,33 @@ test('keeps the progress indicator below completion on page 199 of 200', async (
   const value = Number(progress.getAttribute('aria-valuenow'));
   expect(value).toBeGreaterThanOrEqual(99);
   expect(value).toBeLessThan(100);
+});
+
+test('discards a pending deadline when another tab starts a new reading', async () => {
+  const view = (number: number) => (
+    <MemoryRouter>
+      <ActiveBookForList
+        activeBook={book}
+        refreshBooks={vi.fn()}
+        today="2026-12-17"
+        entry={{
+          number,
+          activeBookId: book.id,
+          history: [],
+          deadline: null,
+          forecast: null,
+          dailyFraction: null,
+          pageCount: null,
+        }}
+      />
+    </MemoryRouter>
+  );
+  const { rerender } = render(view(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Другие действия с книгой' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Закончить к дате' }));
+  fireEvent.change(screen.getByLabelText('Когда хотите закончить книгу?'), {
+    target: { value: '2026-12-31' },
+  });
+  rerender(view(2));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

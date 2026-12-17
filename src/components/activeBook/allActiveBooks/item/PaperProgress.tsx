@@ -1,4 +1,4 @@
-import { Button, Input, Space } from 'antd';
+import { Input, Modal } from 'antd';
 import { isAxiosError } from 'axios';
 import { translate } from 'app/language';
 import { readerApi } from 'components/reader/api';
@@ -10,9 +10,10 @@ type Props = {
   total: number;
   timeOfUpdate: string;
   refresh: () => void;
+  onClose: () => void;
 };
 
-export default function PaperProgress({ id, page, total, timeOfUpdate, refresh }: Props) {
+export default function PaperProgress({ id, page, total, timeOfUpdate, refresh, onClose }: Props) {
   const [draft, setDraft] = useState<{ value: string; expectedUpdate: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const next = Number(draft?.value);
@@ -24,54 +25,63 @@ export default function PaperProgress({ id, page, total, timeOfUpdate, refresh }
     next <= total &&
     next !== page;
 
+  async function save() {
+    if (saving || !valid) return;
+
+    setSaving(true);
+    try {
+      await readerApi.updatePaperPage(id, next, draft.expectedUpdate);
+      window.dispatchEvent(new Event('paper-progress-changed'));
+      onClose();
+      refresh();
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 409) {
+        setDraft(null);
+        refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <Space direction="vertical">
-      <span>
-        {translate('Reading on paper')} · {translate('Page')} {page} / {total}
-      </span>
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (saving || !valid) return;
-          setSaving(true);
-          try {
-            await readerApi.updatePaperPage(id, next, draft.expectedUpdate);
-            window.dispatchEvent(new Event('paper-progress-changed'));
-            setDraft(null);
-            refresh();
-          } catch (error) {
-            if (isAxiosError(error) && error.response?.status === 409) {
-              setDraft(null);
-              refresh();
-            }
-          } finally {
-            setSaving(false);
+    <Modal
+      open
+      title={translate('Update progress')}
+      width={360}
+      onCancel={onClose}
+      onOk={save}
+      confirmLoading={saving}
+      okButtonProps={{ disabled: !valid }}
+      cancelButtonProps={{ disabled: saving }}
+      maskClosable={!saving}
+      closable={!saving}
+      keyboard={!saving}
+      okText={translate('Save')}
+      cancelText={translate('Cancel')}
+    >
+      <label>
+        {translate('Current page')}
+        <Input
+          autoFocus
+          type="number"
+          min={0}
+          max={total}
+          step={1}
+          suffix={'/ ' + total}
+          aria-label={translate('Current page')}
+          value={draft?.value ?? String(page)}
+          disabled={saving}
+          onPressEnter={save}
+          onFocus={(event) => event.target.select()}
+          onChange={(event) =>
+            setDraft({
+              value: event.target.value,
+              expectedUpdate: draft?.expectedUpdate ?? timeOfUpdate,
+            })
           }
-        }}
-      >
-        <Space wrap align="end">
-          <label>
-            {translate('Current page')}
-            <Input
-              type="number"
-              min={0}
-              max={total}
-              step={1}
-              value={draft?.value ?? String(page)}
-              disabled={saving}
-              onChange={(event) =>
-                setDraft({
-                  value: event.target.value,
-                  expectedUpdate: draft?.expectedUpdate ?? timeOfUpdate,
-                })
-              }
-            />
-          </label>
-          <Button htmlType="submit" loading={saving} disabled={!valid}>
-            {translate('Update progress')}
-          </Button>
-        </Space>
-      </form>
-    </Space>
+        />
+      </label>
+    </Modal>
   );
 }

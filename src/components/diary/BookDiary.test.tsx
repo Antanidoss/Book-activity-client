@@ -23,8 +23,16 @@ const entry = {
 
 it('confirms a reread before resetting and refreshes the list', async () => {
   const refresh = vi.fn();
-  render(<BookDiary entry={entry} fraction={1} today="2026-12-17" refresh={refresh} />);
-  fireEvent.click(screen.getByText('Перечитать'));
+  render(
+    <BookDiary
+      dialog="restart"
+      onClose={vi.fn()}
+      entry={entry}
+      fraction={1}
+      today="2026-12-17"
+      refresh={refresh}
+    />,
+  );
   expect(reread).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByText('Начать заново'));
   await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
@@ -32,7 +40,13 @@ it('confirms a reread before resetting and refreshes the list', async () => {
 });
 
 it('shows a pace for paper and a percentage for EPUB', () => {
-  const props = { fraction: 0.65, today: '2026-12-17', refresh: vi.fn() };
+  const props = {
+    dialog: 'plan' as const,
+    onClose: vi.fn(),
+    fraction: 0.65,
+    today: '2026-12-17',
+    refresh: vi.fn(),
+  };
   const { rerender } = render(<BookDiary {...props} entry={entry} />);
   expect(screen.getByText(/16 стр/)).toBeTruthy();
   rerender(<BookDiary {...props} entry={{ ...entry, pageCount: null }} />);
@@ -41,8 +55,16 @@ it('shows a pace for paper and a percentage for EPUB', () => {
 
 it('calculates and saves the required daily pace for a chosen finish date', async () => {
   const refresh = vi.fn();
-  render(<BookDiary entry={entry} fraction={0.65} today="2026-12-17" refresh={refresh} />);
-  fireEvent.click(screen.getByText('Закончить к дате'));
+  render(
+    <BookDiary
+      dialog="plan"
+      onClose={vi.fn()}
+      entry={entry}
+      fraction={0.65}
+      today="2026-12-17"
+      refresh={refresh}
+    />,
+  );
   fireEvent.change(screen.getByLabelText('Когда хотите закончить книгу?'), {
     target: { value: '2026-12-31' },
   });
@@ -50,4 +72,18 @@ it('calculates and saves the required daily pace for a chosen finish date', asyn
   fireEvent.click(screen.getByText('Сохранить'));
   await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(setDeadline).toHaveBeenCalledWith('id', 1, '2026-12-31');
+});
+
+it('shows only a known forecast or the personal target on the card', () => {
+  const props = { fraction: 0.65, today: '2026-12-17', refresh: vi.fn(), onClose: vi.fn() };
+  const { rerender } = render(
+    <BookDiary {...props} entry={{ ...entry, forecast: null, dailyFraction: null }} />,
+  );
+  expect(screen.queryByText(/прогноза/i)).toBeNull();
+  rerender(<BookDiary {...props} entry={entry} />);
+  expect(screen.getByText(/Прогноз · 24/)).toBeTruthy();
+  expect(screen.queryByText(/16 стр/)).toBeNull();
+  rerender(<BookDiary {...props} entry={{ ...entry, deadline: '2026-12-31' }} />);
+  expect(screen.getByText(/План · 31.*8 стр/)).toBeTruthy();
+  expect(screen.queryByText(/Прогноз/)).toBeNull();
 });

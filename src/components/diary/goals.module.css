@@ -77,6 +77,11 @@
   align-items: center;
 }
 
+.hint img {
+  flex: none;
+  object-fit: contain;
+}
+
 .hint strong {
   display: block;
   text-wrap: balance;

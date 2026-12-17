@@ -60,7 +60,7 @@ it('restores one timer, pauses across tabs and finishes with the original page v
     params: { version: 2, currentPage: 80, expectedUpdate: session.bookUpdatedAt },
   });
   expect(success.mock.calls[0][0]).toContain('60 ' + translate('pages/h'));
-  expect(screen.getByText(translate('Start reading timer'))).toBeTruthy();
+  expect(screen.getByRole('button', { name: translate('Start reading timer') })).toBeTruthy();
 });
 
 it('starts a digital timer and sends no page when the reader has saved its position', async () => {

@@ -27,7 +27,14 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
       json: { success: true, result: { id: 'reader', userName: 'Reader', roles: [] } },
     }),
   );
+  await page.route('**/shelves?bookId=book', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/reader/timer', (route) => route.fulfill({ status: 204 }));
+  await page.route('https://covers.openlibrary.org/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect width="100" height="150" fill="green"/></svg>',
+    }),
+  );
   await page.route('**/graphql', (route) =>
     route.fulfill({
       json: {
@@ -49,7 +56,7 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
                   imageDataBase64: null,
                   hasOpinion: false,
                   averageRating: 0,
-                  openLibraryCoverId: null,
+                  openLibraryCoverId: 123,
                 },
               },
             ],
@@ -121,12 +128,33 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
     ).toBeTruthy();
   };
 
+  const cover = page.getByRole('img', { name: timer.title, exact: true });
+  const title = page.getByRole('heading', { name: timer.title, exact: true });
+  await expect(cover).toHaveAttribute('aria-busy', 'false');
+  const imageBox = await cover.boundingBox();
+  const titleBox = await title.boundingBox();
+  if (isMobile) expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(titleBox.x);
+  else expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(titleBox.y);
+
   await click('Выбрать цель');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('checkbox', { name: 'Минут в день' }).uncheck();
   await dialog.getByRole('checkbox', { name: 'Страниц в день' }).check();
   await click('Сохранить');
   await expect(page.getByText(/Ещё 5 страниц/)).toBeVisible();
+  await expect(page.getByText(/Для прогноза нужно/)).toHaveCount(0);
+  await click('Другие действия с книгой');
+  await page.getByRole('menuitem', { name: 'Закончить к дате' }).click();
+  await expect(dialog.getByText(/Для прогноза нужно/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+  await click('Другие действия с книгой');
+  await page.getByRole('menuitem', { name: 'Выбрать полки' }).press('Enter');
+  await expect(dialog.getByLabel('Название полки')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Закрыть' }).last().click();
+  await click('Другие действия с книгой');
+  await page.getByRole('menuitem', { name: 'Добавить отзыв' }).press('Enter');
+  await expect(dialog.getByRole('textbox')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
   await click('Запустить таймер чтения');
   const buttons = page.getByRole('button', { name: /Таймер чтения · Морской волк/ });
   await expect(buttons.first()).toBeVisible();
@@ -137,13 +165,16 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   const panel = page.getByRole('region', { name: 'Мои цели' });
   await expect(panel.getByText('Цель выполнена!')).toBeVisible();
   await expect(panel.getByText(/Серия чтения · 3 дня/)).toBeVisible();
-  await click('Перечитать');
+  await click('Другие действия с книгой');
+  await page.getByRole('menuitem', { name: 'Перечитать' }).click();
   await click('Начать заново');
   await expect(page.getByText(/Прочтение № 2/)).toBeVisible();
   await expect(panel.getByText('Цель выполнена!')).toBeVisible();
   await noOverflow();
   await expect(page.getByRole('button', { name: 'Перечитать' })).toHaveCount(0);
-  await click('История чтения');
+  await click('Другие действия с книгой');
+  await expect(page.getByRole('menuitem', { name: 'Перечитать' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'История чтения' }).click();
   await expect(dialog.getByText(/Прочтение № 1/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Закрыть' }).click();
   await expect(dialog).toBeHidden();

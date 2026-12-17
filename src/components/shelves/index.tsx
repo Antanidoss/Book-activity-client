@@ -241,17 +241,21 @@ export function ShelfButton({ bookId }: { bookId?: string }) {
   return (
     <>
       <Button onClick={() => setOpen(true)}>{label}</Button>
-      {open && (
-        <Modal
-          open
-          width={bookId ? 520 : 800}
-          title={label}
-          onCancel={() => setOpen(false)}
-          footer={<Button onClick={() => setOpen(false)}>{translate('Close')}</Button>}
-        >
-          <Shelves key={bookId} bookId={bookId} />
-        </Modal>
-      )}
+      {open && <ShelfModal bookId={bookId} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+export function ShelfModal({ bookId, onClose }: { bookId?: string; onClose: () => void }) {
+  return (
+    <Modal
+      open
+      width={bookId ? 520 : 800}
+      title={translate(bookId ? 'Choose shelves' : 'My shelves')}
+      onCancel={onClose}
+      footer={<Button onClick={onClose}>{translate('Close')}</Button>}
+    >
+      <Shelves key={bookId} bookId={bookId} />
+    </Modal>
   );
 }

@@ -69,15 +69,20 @@ test('adds a paper book and resumes its saved page from My books', async ({ page
   await expect(dialog.getByText('Книга добавлена')).toBeVisible();
   await dialog.getByRole('button', { name: 'Закрыть', exact: true }).last().click();
   await page.goto('/activeBooks');
-  await expect(page.getByLabel('Текущая страница')).toHaveValue('20');
-  await page.getByLabel('Текущая страница').fill('74');
-  await page.getByRole('button', { name: 'Обновить прогресс' }).click();
-  await expect(page.getByText(/Страница 74 \/ 200/)).toBeVisible();
-  await page.reload();
-  await expect(page.getByLabel('Текущая страница')).toHaveValue('74');
-  await page.getByLabel('Текущая страница').fill('42');
-  await page.getByRole('button', { name: 'Обновить прогресс' }).click();
-  await expect(page.getByText(/Страница 42 \/ 200/)).toBeVisible();
-  await page.reload();
-  await expect(page.getByLabel('Текущая страница')).toHaveValue('42');
+  for (const [from, to] of [
+    [20, 74],
+    [74, 42],
+  ]) {
+    await expect(page.getByText(`Страница ${from} из 200`)).toBeVisible();
+    await expect(page.getByLabel('Текущая страница')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Обновить прогресс' }).click();
+    await expect(dialog.getByLabel('Текущая страница')).toHaveValue(String(from));
+    await dialog.getByLabel('Текущая страница').fill(String(to));
+    await dialog.getByRole('button', { name: 'Сохранить' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(`Страница ${to} из 200`)).toBeVisible();
+    await page.reload();
+  }
+
+  await expect(page.getByText('Страница 42 из 200')).toBeVisible();
 });

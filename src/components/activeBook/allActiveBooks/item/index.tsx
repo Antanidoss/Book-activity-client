@@ -1,13 +1,18 @@
-import BookDiary from 'components/diary/BookDiary';
+import BookDiary, { type DiaryDialog } from 'components/diary/BookDiary';
 import type { DiaryEntry } from 'components/diary/api';
 import { TimerButton } from 'components/readingTimer';
-import { ShelfButton } from 'components/shelves';
+import { ShelfModal } from 'components/shelves';
 import { translate } from 'app/language';
-import { Button, Dropdown, Modal, Progress, Space, message } from 'antd';
+import { Button, Dropdown, Modal, Progress, message } from 'antd';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
+  CalendarOutlined,
   CommentOutlined,
+  EditOutlined,
+  FolderOpenOutlined,
+  HistoryOutlined,
+  ReadOutlined,
+  RedoOutlined,
   DeleteOutlined,
   EllipsisOutlined,
   FileTextOutlined,
@@ -35,7 +40,10 @@ const ActiveBookForList: React.FC<{
   const [fileError, setFileError] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [notesOpen, setNotesOpen] = useState(false);
+  const [dialog, setDialog] = useState<
+    { kind: DiaryDialog; number: number } | 'notes' | 'quotes' | 'shelves' | 'page' | 'review'
+  >();
+  const close = () => setDialog(undefined);
   const fileCheck = useRef(0);
 
   useEffect(() => {
@@ -90,22 +98,65 @@ const ActiveBookForList: React.FC<{
   const fraction = activeBookState.readingFraction ?? 0;
   const progressPercent = fraction >= 1 ? 100 : Math.min(99, Math.round(fraction * 100));
 
+  const { id, book, paperPageCount: total, timeOfUpdate } = activeBookState;
+  const page = total == null ? 0 : Math.round(fraction * total);
   const actionItems = [
+    entry &&
+      !!today &&
+      (fraction < 1
+        ? {
+            key: 'plan',
+            icon: <CalendarOutlined aria-hidden />,
+            label: translate(entry.deadline ? 'Change date' : 'Finish by'),
+            onClick: () => setDialog({ kind: 'plan', number: entry.number }),
+          }
+        : {
+            key: 'restart',
+            icon: <RedoOutlined aria-hidden />,
+            label: translate('Read again'),
+            onClick: () => setDialog({ kind: 'restart', number: entry.number }),
+          }),
+    entry &&
+      !!today &&
+      (fraction >= 1 || entry.number > 1) && {
+        key: 'history',
+        icon: <HistoryOutlined aria-hidden />,
+        label: translate('Reading history'),
+        onClick: () => setDialog({ kind: 'history', number: entry.number }),
+      },
     {
-      key: 'notes',
-      onClick: () => setNotesOpen(true),
-      label: (
-        <Space size={8}>
-          <FileTextOutlined aria-hidden />
-          {translate('View private notes')}
-        </Space>
-      ),
+      key: 'shelves',
+      icon: <FolderOpenOutlined aria-hidden />,
+      label: translate('Choose shelves'),
+      onClick: () => setDialog('shelves'),
     },
     {
-      key: '2',
+      key: 'quotes',
+      icon: <ReadOutlined aria-hidden />,
+      label: translate('View public posts'),
+      onClick: () => setDialog('quotes'),
+    },
+    {
+      key: 'notes',
+      icon: <FileTextOutlined aria-hidden />,
+      label: translate('View private notes'),
+      onClick: () => setDialog('notes'),
+    },
+    {
+      key: 'review',
+      icon: <CommentOutlined aria-hidden />,
+      label: translate(book.hasOpinion ? 'View review' : 'Add review'),
+      onClick: () => setDialog('review'),
+    },
+    { type: 'divider' as const },
+    {
+      key: 'remove',
+      icon: <DeleteOutlined aria-hidden />,
+      label: translate('Remove'),
+      danger: true,
       onClick: () =>
         Modal.confirm({
-          title: `${translate('Remove')} ${activeBookState.book.title}?`,
+          title: `${translate('Remove')} ${book.title}?`,
           content: translate(
             'Your reading progress and its history will be removed. Notes may also be affected.',
           ),
@@ -114,133 +165,71 @@ const ActiveBookForList: React.FC<{
           okButtonProps: { danger: true },
           onOk: onClickRemoveActiveBook,
         }),
-      label: (
-        <Space size={8}>
-          <DeleteOutlined />
-          {translate('Remove')}
-        </Space>
-      ),
     },
-    activeBookState.book.hasOpinion
-      ? {
-          key: '3',
-          label: (
-            <BookOpinionView
-              onChanged={refreshBooks}
-              trigger={
-                <Space size={8}>
-                  <CommentOutlined />
-                  {translate('View review')}
-                </Space>
-              }
-              bookId={activeBook.book.id}
-            />
-          ),
-        }
-      : {
-          key: '4',
-          label: (
-            <AddBookOpinion
-              onAddBookOpinion={onAddBookOpinion}
-              trigger={
-                <Space size={8}>
-                  <CommentOutlined />
-                  {translate('Add review')}
-                </Space>
-              }
-              bookId={activeBook.book.id}
-            />
-          ),
-        },
-  ];
+  ].filter((item) => !!item);
+
+  const diaryDialog =
+    typeof dialog === 'object' && dialog.number === entry?.number ? dialog.kind : undefined;
 
   return (
     <>
-      <PrivateNotes
-        activeBookId={activeBookState.id}
-        open={notesOpen}
-        onClose={() => setNotesOpen(false)}
-      />
-      <BookCard book={activeBookState.book}>
-        <div className={styles.progressRow}>
-          <Progress percent={progressPercent} style={{ flex: 1, marginBottom: 0 }} />
+      <BookCard compact book={book}>
+        <Progress percent={progressPercent} />
+        <div className={styles.details}>
+          {total != null && (
+            <span>
+              {translate('Page')} {page} {translate('of')} {total}
+            </span>
+          )}
+          {entry && today && (
+            <BookDiary
+              key={diaryDialog ?? 'summary'}
+              entry={entry}
+              today={today}
+              fraction={fraction}
+              refresh={refreshBooks}
+              dialog={diaryDialog}
+              onClose={close}
+            />
+          )}
+        </div>
+        <div className={styles.actions}>
+          {total != null ? (
+            <Button
+              type="primary"
+              className={styles.main}
+              icon={<EditOutlined aria-hidden />}
+              onClick={() => setDialog('page')}
+            >
+              {translate('Update progress')}
+            </Button>
+          ) : hasFile === true ? (
+            <Button
+              type="primary"
+              className={styles.main}
+              icon={<ReadOutlined aria-hidden />}
+              href={`/reader/${id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {translate('Read', 'Read (action)')}
+            </Button>
+          ) : hasFile === false ? (
+            <Button
+              type="primary"
+              className={styles.main}
+              loading={busy}
+              disabled={busy}
+              onClick={() => document.getElementById(`book-file-${id}`)?.click()}
+            >
+              {translate('Add book file')}
+            </Button>
+          ) : null}
+          {fraction < 1 && <TimerButton activeBookId={id} />}
           <Dropdown menu={{ items: actionItems }} trigger={['click']}>
             <Button aria-label={translate('More book actions')} icon={<EllipsisOutlined />} />
           </Dropdown>
         </div>
-
-        {entry && today && (
-          <BookDiary
-            key={`diary-${entry.number}`}
-            entry={entry}
-            today={today}
-            fraction={fraction}
-            refresh={refreshBooks}
-          />
-        )}
-        <Space wrap>
-          {fraction < 1 && <TimerButton activeBookId={activeBookState.id} />}
-          <ShelfButton bookId={activeBookState.book.id} />
-        </Space>
-        {activeBookState.paperPageCount != null && (
-          <PaperProgress
-            key={`paper-${entry?.number ?? 1}`}
-            id={activeBookState.id}
-            total={activeBookState.paperPageCount}
-            page={Math.round(activeBookState.readingFraction * activeBookState.paperPageCount)}
-            timeOfUpdate={activeBookState.timeOfUpdate}
-            refresh={refreshBooks}
-          />
-        )}
-        {hasFile === true && (
-          <Link to={`/reader/${activeBookState.id}`} target="_blank" rel="noopener noreferrer">
-            <Button>{translate('Read', 'Read (action)')}</Button>
-          </Link>
-        )}
-        {hasFile === false && (
-          <div>
-            <Button
-              loading={busy}
-              disabled={busy}
-              onClick={() => document.getElementById(`book-file-${activeBookState.id}`)?.click()}
-            >
-              {translate('Add book file')}
-            </Button>
-            <input
-              id={`book-file-${activeBookState.id}`}
-              aria-label={translate('Add book file')}
-              type="file"
-              accept=".pdf,.epub"
-              hidden
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (!file) return;
-                if (
-                  !/\.(pdf|epub)$/i.test(file.name) ||
-                  file.size <= 0 ||
-                  file.size > 50 * 1024 * 1024
-                ) {
-                  setFileError('Choose a PDF or EPUB file up to 50 MB.');
-
-                  return;
-                }
-
-                setBusy(true);
-                setFileError('');
-                try {
-                  await readerApi.upload(activeBookState.id, file);
-                  fileCheck.current++;
-                  setHasFile(true);
-                } catch {
-                  setFileError('Upload failed. Check the file and try again.');
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            />
-          </div>
-        )}
         {fileError && (
           <div role="alert">
             {translate(fileError)}{' '}
@@ -251,8 +240,61 @@ const ActiveBookForList: React.FC<{
             )}
           </div>
         )}
-        <BookNotes activeBookId={activeBookState.id} />
+        {hasFile === false && (
+          <input
+            id={`book-file-${id}`}
+            aria-label={translate('Add book file')}
+            type="file"
+            accept=".pdf,.epub"
+            hidden
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (!file) return;
+              if (
+                !/\.(pdf|epub)$/i.test(file.name) ||
+                file.size <= 0 ||
+                file.size > 50 * 1024 * 1024
+              ) {
+                setFileError('Choose a PDF or EPUB file up to 50 MB.');
+
+                return;
+              }
+
+              setBusy(true);
+              setFileError('');
+              try {
+                await readerApi.upload(id, file);
+                fileCheck.current++;
+                setHasFile(true);
+              } catch {
+                setFileError('Upload failed. Check the file and try again.');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        )}
       </BookCard>
+      {dialog === 'notes' && <PrivateNotes activeBookId={id} open onClose={close} />}
+      {dialog === 'review' &&
+        (book.hasOpinion ? (
+          <BookOpinionView bookId={book.id} onChanged={refreshBooks} onClose={close} />
+        ) : (
+          <AddBookOpinion bookId={book.id} onAddBookOpinion={onAddBookOpinion} onClose={close} />
+        ))}
+      {dialog === 'quotes' && <BookNotes activeBookId={id} onClose={close} />}
+      {dialog === 'shelves' && <ShelfModal bookId={book.id} onClose={close} />}
+      {dialog === 'page' && total != null && (
+        <PaperProgress
+          id={id}
+          total={total}
+          page={page}
+          timeOfUpdate={timeOfUpdate}
+          refresh={refreshBooks}
+          onClose={close}
+        />
+      )}
     </>
   );
 };

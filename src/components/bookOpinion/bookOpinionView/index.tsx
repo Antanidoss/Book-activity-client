@@ -15,12 +15,13 @@ import ReviewActions from '../ReviewActions';
 
 const { Paragraph } = Typography;
 
-const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode; onChanged?: () => void }> = ({
-  bookId,
-  trigger,
-  onChanged,
-}) => {
-  const [isModalVisible, setIsModalVisible] = useState(false);
+const BookOpinionView: React.FC<{
+  bookId: string;
+  trigger?: ReactNode;
+  onClose?: () => void;
+  onChanged?: () => void;
+}> = ({ bookId, trigger, onClose, onChanged }) => {
+  const [isModalVisible, setIsModalVisible] = useState(!!onClose);
   const [bookOpinion, setBookOpinion] = useState<GetBookOpinionByUserIdItem>();
   const [loading, setLoading] = useState(bookOpinion === undefined);
   const [error, setError] = useState(false);
@@ -58,6 +59,7 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode; onChanged?
 
   const handleCancel = () => {
     setIsModalVisible(false);
+    onClose?.();
   };
 
   const showModal = () => {
@@ -66,7 +68,7 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode; onChanged?
 
   return (
     <>
-      <span onClick={showModal}>{trigger}</span>
+      {trigger && <span onClick={showModal}>{trigger}</span>}
       <Modal
         title={translate('Book opinion')}
         open={isModalVisible}
