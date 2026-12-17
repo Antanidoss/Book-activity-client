@@ -32,7 +32,7 @@ import { GET_BOOKS } from 'query/books';
 import { apiErrorMessage, instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
 
 type DraftPreview = { content: string; imageUrls: string[] };
-type MentionedBook = {
+export type MentionedBook = {
   id: string;
   title: string;
   imageDataBase64?: string;
@@ -64,10 +64,12 @@ type PublishedPost = {
 export default function Composer({
   onCreated,
   post,
+  memory,
   onClose,
 }: {
   onCreated: () => void;
   post?: PublishedPost;
+  memory?: { userId: string; book: MentionedBook; text: string };
   onClose?: () => void;
 }) {
   const selection = useRef<Range | null>(null);
@@ -80,7 +82,9 @@ export default function Composer({
   const attachEditor = useCallback(
     (field: HTMLDivElement | null) => {
       editor.current = field;
-      if (field && post) {
+      if (field && memory) {
+        field.textContent = memory.text;
+      } else if (field && post) {
         const structured = restorePostDraft(
           field,
           post.content,
@@ -91,10 +95,10 @@ export default function Composer({
         originalMarkup.current = structured ? field.innerHTML : undefined;
       }
     },
-    [post],
+    [post, memory],
   );
   const [keepCover, setKeepCover] = useState(!!post?.hasCover);
-  const [title, setTitle] = useState(post?.title ?? '');
+  const [title, setTitle] = useState(post?.title ?? memory?.book.title ?? '');
   const [showPreview, setShowPreview] = useState(!!post?.preview);
   const [preview, setPreview] = useState(post?.preview ?? '');
   const [cover, setCover] = useState<File>();
@@ -106,9 +110,9 @@ export default function Composer({
     insertionPoint: Range | null;
   }>();
   const [error, setError] = useState('');
-  const [books, setBooks] = useState<MentionedBook[]>(post?.books ?? []);
+  const [books, setBooks] = useState<MentionedBook[]>(post?.books ?? (memory ? [memory.book] : []));
   const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
-  const [open, setOpen] = useState(!!post);
+  const [open, setOpen] = useState(!!post || !!memory);
   const [bookPickerOpen, setBookPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, { data }] = useLazyQuery(GET_BOOKS);
@@ -324,6 +328,7 @@ export default function Composer({
     }
 
     const form = new FormData();
+    if (memory) form.append('expectedUserId', memory.userId);
     form.append('title', title.trim());
     if (showPreview && preview.trim()) form.append('preview', preview.trim());
     form.append('content', content);
@@ -372,7 +377,7 @@ export default function Composer({
 
   return (
     <>
-      {!post && (
+      {!post && !memory && (
         <Button type="primary" onClick={() => setOpen(true)}>
           Создать пост
         </Button>

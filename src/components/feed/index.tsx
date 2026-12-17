@@ -17,6 +17,7 @@ import BookMention from 'components/common/BookMention';
 import YandexAd from 'components/common/YandexAd';
 
 import Composer from './Composer';
+import ReadingMemory from './ReadingMemory';
 import PostText from './PostText';
 import './posts.css';
 
@@ -705,7 +706,10 @@ export default function Feed() {
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
       <Typography.Title level={2}>{'Лента'}</Typography.Title>
-      <Composer onCreated={() => void load(true)} />
+      <div key={current.id}>
+        <Composer onCreated={() => void load(true)} />
+        <ReadingMemory userId={current.id} onCreated={() => void load(true)} />
+      </div>
       {feedItemsWithAds(items, (item) => (
         <FeedCard
           item={item}

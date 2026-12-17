@@ -1,0 +1,102 @@
+.card,
+.undo {
+  margin-top: 16px;
+  container-type: inline-size;
+}
+.heading,
+.actions,
+.undo,
+.open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.heading {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--gold);
+}
+.heading > button,
+.actions > span {
+  margin-left: auto;
+  color: var(--muted);
+}
+.content {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 14px 22px;
+  margin: 14px 0 20px;
+  overflow-wrap: anywhere;
+}
+.cover {
+  grid-row: span 2;
+  width: 100%;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  border-radius: 5px;
+  box-shadow: 0 5px 12px #10254230;
+}
+.content h3 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.content blockquote {
+  margin: 0;
+}
+.content small {
+  display: block;
+  color: var(--muted);
+  font:
+    600 12px 'Segoe UI',
+    sans-serif;
+  margin-bottom: 5px;
+}
+.text {
+  max-height: 9em;
+  overflow: auto;
+}
+.actions {
+  flex-wrap: wrap;
+}
+.actions > span {
+  font-size: 13px;
+}
+.open {
+  background: var(--accent);
+  color: var(--surface);
+  border-radius: 18px;
+  padding: 0 15px;
+  min-height: 32px;
+}
+.open:hover {
+  background: var(--accent-strong);
+  color: var(--surface);
+}
+@container (max-width: 500px) {
+  .content {
+    grid-template-columns: 65px minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: center;
+    gap: 14px;
+  }
+  .cover {
+    grid-row: auto;
+  }
+  .content blockquote {
+    grid-column: 1/-1;
+  }
+  .content h3 {
+    font-size: 19px;
+  }
+  .actions > span {
+    width: 100%;
+  }
+  .actions > button,
+  .open {
+    padding-inline: 9px;
+    min-height: 38px;
+    font-size: 13px;
+  }
+}

@@ -62,6 +62,7 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4026) return 'Enter a book title of up to 100 characters.';
   if (code === 4028) return 'Введите отзыв длиной от 1 до 1000 символов и оценку от 0 до 5.';
   if (code === 4029) return 'Отзыв недоступен. Обновите страницу.';
+  if (code === 4031) return 'Аккаунт изменился. Обновите страницу перед публикацией.';
   if (code === 4027) return 'Enter a book description of up to 5000 characters.';
 
   return 'Something went wrong. Please try again.';

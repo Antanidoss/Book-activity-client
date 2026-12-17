@@ -30,6 +30,7 @@ describe('REST errors', () => {
     [4024, 'Книга уже добавлена'],
     [4028, 'Введите отзыв'],
     [4029, 'Отзыв недоступен'],
+    [4031, 'Аккаунт изменился'],
   ] as const)('localizes request error %s', async (errorCode, expected) => {
     const { apiErrorMessage } = await import('./instanceAxios');
     expect(apiErrorMessage({ errorCode })).toContain(expected);
