@@ -168,6 +168,7 @@ const ActiveBookForList: React.FC<{
             id={activeBookState.id}
             total={activeBookState.paperPageCount}
             page={Math.round(activeBookState.readingFraction * activeBookState.paperPageCount)}
+            timeOfUpdate={activeBookState.timeOfUpdate}
             refresh={refreshBooks}
           />
         )}

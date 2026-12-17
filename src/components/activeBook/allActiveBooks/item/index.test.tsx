@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 beforeEach(() => {
+  mocks.updatePaperPage.mockReset().mockResolvedValue({});
   mocks.state.mockReset().mockResolvedValue(null);
   mocks.upload.mockReset().mockResolvedValue({});
   mocks.notes.mockReset().mockResolvedValue([]);
@@ -42,6 +43,7 @@ test('shows percentage without page controls for an EPUB with no page count', ()
   const book = {
     id: 'id',
     readingFraction: 0.35,
+    timeOfUpdate: '2026-01-01T00:00:00Z',
     book: {
       id: 'b',
       title: 'An EPUB',
@@ -65,6 +67,7 @@ test('shows percentage without page controls for an EPUB with no page count', ()
 const book = {
   id: 'id',
   readingFraction: 0.35,
+  timeOfUpdate: '2026-01-01T00:00:00Z',
   book: {
     id: 'b',
     title: 'Book',
@@ -172,17 +175,65 @@ test('tracks paper pages on the shelf and refreshes the list after saving', asyn
   const page = screen.getByRole('spinbutton', { name: 'Текущая страница' });
   const save = screen.getByRole('button', { name: 'Обновить прогресс' });
   expect(page).toHaveProperty('value', '70');
-  fireEvent.change(page, { target: { value: '69' } });
-  expect(save).toHaveProperty('disabled', true);
   fireEvent.change(page, { target: { value: '200' } });
   fireEvent.click(save);
   await waitFor(() => expect(refresh).toHaveBeenCalled());
-  expect(mocks.updatePaperPage).toHaveBeenCalledWith('id', 200);
+  expect(mocks.updatePaperPage).toHaveBeenCalledWith('id', 200, book.timeOfUpdate);
   rerender(view(199 / 200));
   expect(screen.getByText('99%')).toBeTruthy();
   rerender(view(1));
   expect(screen.getByText(/200 \/ 200/)).toBeTruthy();
-  expect(screen.queryByRole('spinbutton')).toBeNull();
+  expect(screen.getByRole('spinbutton', { name: 'Текущая страница' })).toHaveProperty(
+    'value',
+    '200',
+  );
+});
+
+test.each([
+  [0.35, '0'],
+  [1, '199'],
+])('lets the user correct paper progress from %s to page %s', async (fraction, corrected) => {
+  const refresh = vi.fn();
+  render(
+    <MemoryRouter>
+      <ActiveBookForList
+        activeBook={{ ...book, paperPageCount: 200, readingFraction: fraction }}
+        refreshBooks={refresh}
+      />
+    </MemoryRouter>,
+  );
+  const page = screen.getByRole('spinbutton', { name: 'Текущая страница' });
+  const save = screen.getByRole('button', { name: 'Обновить прогресс' });
+  expect(save).toHaveProperty('disabled', true);
+  for (const value of ['', '-1', '1.5', '201']) {
+    fireEvent.change(page, { target: { value } });
+    expect(save).toHaveProperty('disabled', true);
+  }
+
+  fireEvent.change(page, { target: { value: corrected } });
+  fireEvent.click(save);
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  expect(mocks.updatePaperPage).toHaveBeenCalledWith('id', Number(corrected), book.timeOfUpdate);
+});
+
+test('uses the version from the start of editing if the shelf refreshes before saving', async () => {
+  const refresh = vi.fn();
+  const view = (readingFraction: number, timeOfUpdate: string) => (
+    <MemoryRouter>
+      <ActiveBookForList
+        activeBook={{ ...book, paperPageCount: 100, readingFraction, timeOfUpdate }}
+        refreshBooks={refresh}
+      />
+    </MemoryRouter>
+  );
+  const { rerender } = render(view(0.3, book.timeOfUpdate));
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Текущая страница' }), {
+    target: { value: '80' },
+  });
+  rerender(view(0.9, '2026-01-02T00:00:00Z'));
+  fireEvent.click(screen.getByRole('button', { name: 'Обновить прогресс' }));
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  expect(mocks.updatePaperPage).toHaveBeenCalledWith('id', 80, book.timeOfUpdate);
 });
 
 test('keeps the entered paper page when a save fails offline', async () => {
@@ -202,7 +253,7 @@ test('keeps the entered paper page when a save fails offline', async () => {
   expect(refresh).not.toHaveBeenCalled();
   fireEvent.click(save);
   await waitFor(() => expect(refresh).toHaveBeenCalled());
-  expect(mocks.updatePaperPage).toHaveBeenLastCalledWith('id', 58);
+  expect(mocks.updatePaperPage).toHaveBeenLastCalledWith('id', 58, book.timeOfUpdate);
 });
 
 test('keeps the progress indicator below completion on page 199 of 200', async () => {

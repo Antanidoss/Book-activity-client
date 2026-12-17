@@ -25,9 +25,10 @@ export const readerApi = {
         currentPage,
       })
     ).data,
-  updatePaperPage: async (id: string, currentPage: number) =>
+  updatePaperPage: async (id: string, currentPage: number, expectedUpdate: string) =>
     instanceAxios.put(`/api/reader/paper/${encodeURIComponent(id)}/page`, currentPage, {
       headers: { 'Content-Type': 'application/json' },
+      params: { expectedUpdate },
     }),
   completed: async (bookId: string) =>
     (
