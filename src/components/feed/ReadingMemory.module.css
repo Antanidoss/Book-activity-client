@@ -93,7 +93,6 @@
   .actions > span {
     width: 100%;
   }
-  .actions > button,
   .open {
     padding-inline: 9px;
     min-height: 38px;
