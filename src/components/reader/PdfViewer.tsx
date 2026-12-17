@@ -434,11 +434,17 @@ export default function PdfViewer({
       const pages = Array.from(
         reader.current?.querySelectorAll<HTMLElement>('[data-reader-page]') ?? [],
       );
+      const viewportTop = Math.max(
+        0,
+        reader.current?.closest('.reader-document')?.getBoundingClientRect().top ?? 0,
+      );
       const candidates = pages
         .map((element) => ({ element, rect: element.getBoundingClientRect() }))
-        .filter(({ rect }) => rect.bottom > 0 && rect.top < window.innerHeight);
+        .filter(({ rect }) => rect.bottom > viewportTop && rect.top < window.innerHeight);
       const top =
-        candidates.filter(({ rect }) => rect.top <= 0).sort((a, b) => b.rect.top - a.rect.top)[0] ??
+        candidates
+          .filter(({ rect }) => rect.top <= viewportTop)
+          .sort((a, b) => b.rect.top - a.rect.top)[0] ??
         candidates.sort((a, b) => a.rect.top - b.rect.top)[0];
       if (top) {
         const selected = Number(top.element.dataset.readerPage);

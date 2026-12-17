@@ -202,6 +202,32 @@
 .reader-epub-scroll .epub-container::-webkit-scrollbar {
   display: none;
 }
+@media not ((max-width: 700px) or ((pointer: coarse) and (max-height: 500px))) {
+  .reader-page {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+  }
+  .reader-overlay {
+    position: relative;
+  }
+  .reader-content {
+    min-height: 0;
+    align-items: stretch;
+  }
+  .reader-document {
+    container-type: size;
+    overflow-y: auto;
+  }
+  .reader-epub-pages,
+  .reader-epub-progress {
+    height: calc(100cqh - 32px);
+  }
+  .reader-pdf-pages [data-reader-page]:last-child:not(:only-child) {
+    min-height: 100cqh;
+  }
+}
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   .reader-header {
     gap: 10px;
@@ -234,7 +260,7 @@
 .reader-selection-menu[hidden] {
   display: none;
 }
-.reader-panels-hidden:has(.reader-pdf-pages, .reader-epub-pages iframe) .reader-header,
+.reader-panels-hidden:has(.reader-pdf-pages, .reader-epub-pages[data-opened='true']) .reader-header,
 .reader-panels-hidden .reader-viewer-toolbar {
   display: none;
 }

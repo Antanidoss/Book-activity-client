@@ -102,6 +102,55 @@ async function openReader(page, format, scroll, options = {}) {
   await page.goto('/reader/book');
 }
 
+test.describe('desktop reader', () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1440, height: 800 } });
+
+  for (const scroll of [false, true])
+    test(`fits EPUB below the toolbar when panels change (scroll: ${scroll})`, async ({ page }) => {
+      await openReader(page, 'epub', scroll, { file: await book(200) });
+      const panel = page.locator('.reader-overlay');
+      const container = page.locator('.reader-epub-pages');
+      const frame = container.locator('iframe').first();
+      await expect(frame).toBeVisible();
+      const checkLayout = async () => {
+        await expect(container).toBeInViewport({ ratio: 1 });
+        const toolbar = await panel.boundingBox();
+        const book = await container.boundingBox();
+        if (toolbar) expect(book.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
+        const pageContent = scroll ? container.locator('.epub-container') : frame;
+        await expect.poll(async () => (await pageContent.boundingBox())?.height).toBe(book.height);
+
+        return book.height;
+      };
+
+      const initial = await checkLayout();
+      await page.locator('.reader-hide-panels input').check();
+      await expect(page.locator('.reader-header')).toBeHidden();
+      expect(await checkLayout()).toBeGreaterThan(initial);
+      await page.keyboard.press('Control');
+      await expect(page.locator('.reader-header')).toBeVisible();
+      expect(await checkLayout()).toBe(initial);
+      await page.setViewportSize({ width: 960, height: 800 });
+      expect(await checkLayout()).toBeLessThan(initial);
+    });
+
+  test('restores the saved PDF page below the toolbar', async ({ page }) => {
+    await openReader(page, 'pdf', true, { position: 'page:2' });
+    const last = page.locator('[data-reader-page="2"] canvas');
+    await expect(last).toHaveCSS('height', '720px');
+    const panel = await page.locator('.reader-overlay').boundingBox();
+    await expect
+      .poll(async () => (await last.boundingBox()).y)
+      .toBeCloseTo(panel.y + panel.height, 0);
+    const toolbar = page.locator('.reader-viewer-toolbar');
+    await expect(toolbar).toContainText('Страница 2 из 2');
+    await page.locator('.reader-document').evaluate((el) => el.scrollTo(0, 0));
+    await expect(toolbar).toContainText('Страница 1 из 2');
+    await last.evaluate((el) => el.scrollIntoView());
+    await expect(toolbar).toContainText('Страница 2 из 2');
+  });
+});
+
 test('centers the reader spinner in the viewport while downloading a book', async ({ page }) => {
   let release;
   const file = new Promise((resolve) => {

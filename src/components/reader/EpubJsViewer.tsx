@@ -130,6 +130,7 @@ export default function EpubJsViewer({
     let live = true;
     let book: Book | undefined;
     let rendition: Rendition | undefined;
+    let observer: ResizeObserver | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const start = async () => {
       try {
@@ -239,7 +240,17 @@ export default function EpubJsViewer({
         renditionRef.current = rendition;
         rendition.themes.fontSize(`${Math.round((fontRef.current / 18) * 100)}%`);
         rendition.on('relocated', (location: Location) => {
-          if (!live || !ready.current || !book || !location?.start?.cfi) return;
+          if (!live || !book || !location?.start?.cfi) return;
+          // A toolbar resize rebuilds the iframe. EPUB.js needs a location to reopen it.
+          const element = host.current;
+          if (!observer && element && typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(() => {
+              rendition?.resize(element.clientWidth, element.clientHeight);
+            });
+            observer.observe(element);
+          }
+
+          if (!ready.current) return;
           const items = outline(book.navigation?.toc ?? []);
           const href = location.start.href?.split('#')[0];
           const section = book.spine.get(location.start.href);
@@ -290,6 +301,7 @@ export default function EpubJsViewer({
 
     return () => {
       live = false;
+      observer?.disconnect();
       ready.current = false;
       clearTimeout(timer);
       clearTimeout(seekTimer.current);
@@ -409,6 +421,7 @@ export default function EpubJsViewer({
         <div
           ref={host}
           className="reader-epub-pages"
+          data-opened={opened}
           onScrollCapture={(event) => {
             // EPUB.js reports the location several frames after moving the page.
             if ((event.target as Element).classList.contains('epub-container')) play(host.current);
