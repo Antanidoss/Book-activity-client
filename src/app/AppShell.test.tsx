@@ -22,6 +22,8 @@ vi.mock('components/notifications', () => ({ default: () => null }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./routes', () => ({
   appRoutes: [
+    { path: '/registration', element: <input aria-label="Account" /> },
+    { path: '/login', element: <input aria-label="Account" /> },
     { path: '/activeBooks', element: <div>Private activity</div> },
     { path: '/reader/:activeBookId', element: <div>Private reader</div> },
   ],
@@ -127,6 +129,23 @@ const query = gql`
     privateNote
   }
 `;
+
+it.each(['/registration', '/login'])('keeps %s mounted until the sign-in redirect', (path) => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(updateAppInitialized(true));
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[path]}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  const form = screen.getByLabelText('Account');
+  act(() => {
+    store.dispatch(setCurrentUser(user));
+  });
+  expect(screen.getByLabelText('Account')).toBe(form);
+});
 
 it('offers main navigation links on mobile screens', () => {
   mocks.desktop = false;

@@ -273,5 +273,11 @@ export const AppShell: React.FC = () => {
     </Layout>
   );
 
-  return authenticated ? <TimerProvider key={currentUser?.id}>{content}</TimerProvider> : content;
+  // Keep the form mounted until sign-in finishes redirecting to the selected book.
+  const signingIn = [ROUT_PAGE_NAME.USER_LOGIN, ROUT_PAGE_NAME.USER_REGISTRATION].some((path) =>
+    matchPath(path, location.pathname),
+  );
+  if (!authenticated || signingIn) return content;
+
+  return <TimerProvider key={currentUser?.id}>{content}</TimerProvider>;
 };
