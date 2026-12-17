@@ -21,14 +21,14 @@ describe('achievement catalog', () => {
     expect(hashes.size).toBe(achievements.length);
   });
 
-  it('matches the server contract for the 100 persistent achievement IDs', () => {
+  it('matches the server contract for the 105 persistent achievement IDs', () => {
     const ids = achievements.map((entry) => entry.id).sort();
 
-    expect(ids).toHaveLength(100);
+    expect(ids).toHaveLength(105);
     expect(new Set(ids).size).toBe(ids.length);
     // The same contract snapshot lives in AchievementCatalogTests in the server repository.
     expect(createHash('sha256').update(ids.join('\n')).digest('hex')).toBe(
-      '7bd85126b88c50eb2f581b178740d8835582461b5a45464c07eaec8c00796140',
+      'ccb89c004ec7664c23b4fcaf0a4fe885b033a03a220497b1870855d48d58d0ab',
     );
   });
 

@@ -17,6 +17,7 @@ import BookOpinionView from '../../bookOpinion/bookOpinionView';
 import AddBookOpinion from '../../bookOpinion/addBookOpinion';
 import BookComments from './bookComments';
 import Quotes from 'components/common/Quotes';
+import { ShelfButton } from 'components/shelves';
 import YandexAd from 'components/common/YandexAd';
 import { CustomSpin } from 'commonComponents';
 import styles from './index.module.css';
@@ -249,6 +250,7 @@ const BookInfo: React.FC = () => {
                     bookInfo.isWanted ? 'Remove from want to read' : 'Add to want to read',
                   )}
                 </Button>
+                {user && <ShelfButton key={bookInfo.id} bookId={bookInfo.id} />}
                 {bookInfo.isActiveBook ? (
                   <Link to={ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS}>
                     <Button shape="round" type="primary" icon={<CheckOutlined />}>

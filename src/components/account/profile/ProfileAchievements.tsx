@@ -71,7 +71,7 @@ function Collection({
               {translate('Earned')} · {earned.length}
             </button>
             <button type="button" aria-pressed={goals} onClick={() => setGoals(true)}>
-              {translate('Reading goals')} · {catalogue.length - earned.length}
+              {translate('Not earned')} · {catalogue.length - earned.length}
             </button>
           </div>
         )

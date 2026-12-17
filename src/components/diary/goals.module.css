@@ -1,0 +1,108 @@
+.goals,
+.editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--text);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.goals h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.row,
+.streak {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.row {
+  justify-content: space-between;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.goal {
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--tint);
+}
+
+.goal > span,
+.hint,
+.stats dt,
+.editor > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.count {
+  margin-top: 4px;
+}
+
+.count strong {
+  font-size: 22px;
+}
+
+.count :global(.anticon) {
+  margin-left: 8px;
+  color: var(--accent-strong);
+}
+
+.streak :global(.anticon) {
+  color: var(--gold);
+}
+
+.hint {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.hint strong {
+  color: var(--text);
+}
+
+.ahead {
+  display: block;
+  color: var(--accent-strong);
+}
+
+.stats {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.stats dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+  margin-top: 12px;
+}
+
+.stats dd {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.editor {
+  margin: 16px 0;
+}
+
+.editor input[type='number'] {
+  width: 96px;
+}
+
+.error {
+  color: var(--danger);
+}

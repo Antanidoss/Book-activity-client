@@ -5,6 +5,7 @@ import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-des
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import Navbar from 'components/navbar';
 import Notifications from 'components/notifications';
+import { TimerButton, TimerProvider } from 'components/readingTimer';
 import { CustomSpin } from 'commonComponents';
 import {
   clearCurrentUser,
@@ -172,11 +173,11 @@ export const AppShell: React.FC = () => {
       </Routes>
     </Suspense>
   );
-  if (matchPath(ROUT_PAGE_NAME.READER, location.pathname)) return routeContent;
-
   const navigation = <Navbar onNavigate={() => setMenuOpen(false)} />;
 
-  return (
+  const content = matchPath(ROUT_PAGE_NAME.READER, location.pathname) ? (
+    routeContent
+  ) : (
     <Layout className={styles.shell}>
       {isDesktop ? (
         <Sider width={280} className={styles.sidebar}>
@@ -216,6 +217,7 @@ export const AppShell: React.FC = () => {
             </div>
           </div>
           <div className={styles.headerActions}>
+            <TimerButton />
             <ThemeButton />
             <Notifications />
           </div>
@@ -270,4 +272,6 @@ export const AppShell: React.FC = () => {
       </Layout>
     </Layout>
   );
+
+  return authenticated ? <TimerProvider key={currentUser?.id}>{content}</TimerProvider> : content;
 };

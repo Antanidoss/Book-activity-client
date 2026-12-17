@@ -1,0 +1,59 @@
+import { instanceAxios } from 'api/instanceAxios';
+
+export type GoalsInput = {
+  pages: number | null;
+  minutes: number | null;
+  days: number | null;
+  books: number | null;
+  timeZone: string;
+};
+
+export interface DiaryEntry {
+  activeBookId: string;
+  number: number;
+  pageCount: number | null;
+  dailyFraction: number | null;
+  forecast: string | null;
+  deadline: string | null;
+  history: { number: number; started: string; finished: string | null; seconds: number }[];
+}
+
+export interface Diary {
+  goals: GoalsInput;
+  today: string;
+  pages: number;
+  minutes: number;
+  days: number;
+  books: number;
+  streak: number;
+  record: number;
+  readToday: boolean;
+  totalBooks: number;
+  totalReadings: number;
+  totalSeconds: number;
+  sessionCount: number;
+  pagesPerHour: number | null;
+  entries: DiaryEntry[];
+}
+
+const url = '/api/diary';
+
+export async function getDiary() {
+  const { data } = await instanceAxios.get<Diary>(url);
+
+  return data;
+}
+
+export async function saveGoals(input: GoalsInput) {
+  await instanceAxios.put(url + '/goals', input);
+}
+
+export async function reread(id: string, number: number) {
+  await instanceAxios.post(url + '/' + id + '/reread', number, {
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export async function setDeadline(id: string, number: number, deadline: string | null) {
+  await instanceAxios.put(url + '/' + id + '/deadline', { number, deadline });
+}

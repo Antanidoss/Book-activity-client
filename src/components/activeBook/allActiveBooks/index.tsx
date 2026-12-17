@@ -21,13 +21,18 @@ import { ROUT_PAGE_NAME, SortBy } from 'common';
 import { Link } from 'react-router-dom';
 import { clearActiveBookFilter } from 'store';
 
-const { Paragraph, Title } = Typography;
+import DiaryPanel from 'components/diary/DiaryPanel';
+import type { Diary } from 'components/diary/api';
+import { ShelfButton } from 'components/shelves';
+
+const { Title } = Typography;
 
 const AllCurUserActiveBooks: React.FC = () => {
   const activeBookFilter = useAppSelector(activeBookSelectors.filter);
   const pageSize = useAppSelector(activeBookSelectors.pageSize);
   const paginationSkip = useAppSelector(activeBookSelectors.paginationSkip);
 
+  const [diary, setDiary] = useState<Diary>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -102,7 +107,12 @@ const AllCurUserActiveBooks: React.FC = () => {
     const refresh = () => setAttempt((value) => value + 1);
     window.addEventListener('focus', refresh);
 
-    return () => window.removeEventListener('focus', refresh);
+    window.addEventListener('reading-updated', refresh);
+
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('reading-updated', refresh);
+    };
   }, []);
 
   const refreshBooks = useCallback(() => setAttempt((value) => value + 1), []);
@@ -110,14 +120,22 @@ const AllCurUserActiveBooks: React.FC = () => {
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
       <div className="page-card" style={{ padding: 28 }}>
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
-          {translate('My books')}
-        </Title>
-        <Paragraph style={{ marginBottom: 0 }}>
-          {translate(
-            'Stay close to what you are reading now, adjust filters quickly, and manage ongoing progress.',
-          )}
-        </Paragraph>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 8,
+            marginBottom: 16,
+          }}
+        >
+          <Title level={2} style={{ margin: 0 }}>
+            {translate('My books')}
+          </Title>
+          <ShelfButton />
+        </div>
+        <DiaryPanel version={attempt} onLoad={setDiary} />
       </div>
 
       <Segmented
@@ -149,6 +167,8 @@ const AllCurUserActiveBooks: React.FC = () => {
               <ActiveBookForList
                 key={a.id}
                 activeBook={a}
+                entry={diary?.entries.find((entry) => entry.activeBookId === a.id)}
+                today={diary?.today}
                 refreshBooks={refreshBooks}
                 refreshVersion={attempt}
               />

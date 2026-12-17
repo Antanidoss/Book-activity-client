@@ -11,12 +11,13 @@ import {
   Observable,
 } from '@apollo/client';
 import { MemoryRouter, Link } from 'react-router-dom';
+import { translate } from 'app/language';
 
-const mocks = vi.hoisted(() => ({ added: false, dispatch: vi.fn() }));
+const mocks = vi.hoisted(() => ({ added: false, guest: false, dispatch: vi.fn() }));
 vi.mock('store', () => ({
   bookSelectors: { filter: 'filter' },
   userSelectors: { curUser: 'user' },
-  useAppSelector: () => ({}),
+  useAppSelector: (key: string) => (key === 'user' && mocks.guest ? undefined : {}),
   useAppDispatch: () => mocks.dispatch,
   updateBookFilter: (filter: unknown) => ({ type: 'filter', payload: filter }),
 }));
@@ -79,6 +80,7 @@ import BookInfo from './index';
 afterEach(() => {
   cleanup();
   mocks.added = false;
+  mocks.guest = false;
 });
 
 const setup = () => {
@@ -125,6 +127,16 @@ const setup = () => {
     </ApolloProvider>,
   );
 };
+
+it.each([true, false])(
+  'offers private shelves only to signed-in readers (guest %s)',
+  async (guest) => {
+    mocks.guest = guest;
+    setup();
+    await screen.findByText('First');
+    expect(!!screen.queryByRole('button', { name: translate('Choose shelves') })).toBe(!guest);
+  },
+);
 
 it('shows the book advertising block', async () => {
   setup();

@@ -1,3 +1,7 @@
+import BookDiary from 'components/diary/BookDiary';
+import type { DiaryEntry } from 'components/diary/api';
+import { TimerButton } from 'components/readingTimer';
+import { ShelfButton } from 'components/shelves';
 import { translate } from 'app/language';
 import { Button, Dropdown, Modal, Progress, Space, message } from 'antd';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,9 +25,11 @@ import { readerApi } from 'components/reader/api';
 
 const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
+  entry?: DiaryEntry;
+  today?: string;
   refreshBooks: () => void;
   refreshVersion?: number;
-}> = ({ activeBook, refreshBooks, refreshVersion }) => {
+}> = ({ activeBook, refreshBooks, refreshVersion, entry, today }) => {
   const [activeBookState, setActiveBook] = useState(activeBook);
   const [hasFile, setHasFile] = useState<boolean | null>(null);
   const [fileError, setFileError] = useState('');
@@ -163,8 +169,22 @@ const ActiveBookForList: React.FC<{
           </Dropdown>
         </div>
 
+        {entry && today && (
+          <BookDiary
+            key={`diary-${entry.number}`}
+            entry={entry}
+            today={today}
+            fraction={fraction}
+            refresh={refreshBooks}
+          />
+        )}
+        <Space wrap>
+          {fraction < 1 && <TimerButton activeBookId={activeBookState.id} />}
+          <ShelfButton bookId={activeBookState.book.id} />
+        </Space>
         {activeBookState.paperPageCount != null && (
           <PaperProgress
+            key={`paper-${entry?.number ?? 1}`}
             id={activeBookState.id}
             total={activeBookState.paperPageCount}
             page={Math.round(activeBookState.readingFraction * activeBookState.paperPageCount)}

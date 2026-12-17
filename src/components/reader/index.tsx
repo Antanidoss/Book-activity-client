@@ -7,11 +7,12 @@ import { readerApi, type ReaderNote, type ReaderState } from './api';
 import PdfViewer from './PdfViewer';
 import EpubJsViewer from './EpubJsViewer';
 import { ToolbarHost } from './ReaderToolbar';
+import { TimerButton } from 'components/readingTimer';
 import './reader.css';
 import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 
 type Location = { position: string; fraction: number };
-type Draft = Location & { fileVersion: string };
+type Draft = Location & { fileVersion: string; readingNumber?: number };
 
 const createDraftStorage = () => {
   const ownedDrafts = new Map<string, string>();
@@ -370,7 +371,7 @@ function ReaderForBook({
   const recoveryRef = useRef(false);
   const draftKey = 'reader-position:' + activeBookId;
   const pending = useRef<Location | null>(null);
-  const saving = useRef(false);
+  const saving = useRef<ReturnType<typeof readerApi.position> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const activeBookRef = useRef(activeBookId);
   activeBookRef.current = activeBookId;
@@ -449,6 +450,13 @@ function ReaderForBook({
             saved.fraction <= 1 &&
             typeof saved.fileVersion === 'string'
           ) {
+            if ((saved.readingNumber ?? 1) !== (next.readingNumber ?? 1)) {
+              draftStorage.remove(draftKey);
+              setStatus('This draft belongs to an earlier reading.');
+
+              return;
+            }
+
             recoveryRef.current = true;
             setRecovery(saved);
             setStatus('An unsaved position was found. Choose which position to use.');
@@ -484,19 +492,14 @@ function ReaderForBook({
   }, [load]);
   const save = useCallback(async () => {
     if (saving.current || !pending.current || !stateRef.current) return;
-    saving.current = true;
     const requestState = stateRef.current;
     const item = pending.current;
     pending.current = null;
     setStatus('');
     let failed = false;
     try {
-      const result = await readerApi.position(
-        activeBookId,
-        requestState,
-        item.position,
-        item.fraction,
-      );
+      saving.current = readerApi.position(activeBookId, requestState, item.position, item.fraction);
+      const result = await saving.current;
       if (
         activeBookRef.current !== activeBookId ||
         stateRef.current?.version !== requestState.version
@@ -520,7 +523,11 @@ function ReaderForBook({
       pending.current = pending.current ?? item;
       if (error.response?.status === 409 && stateRef.current) {
         recoveryRef.current = true;
-        setRecovery({ ...pending.current, fileVersion: stateRef.current.version });
+        setRecovery({
+          ...pending.current,
+          fileVersion: stateRef.current.version,
+          readingNumber: stateRef.current.readingNumber,
+        });
       }
 
       setStatus(
@@ -529,7 +536,7 @@ function ReaderForBook({
           : 'Position not saved. Retry.',
       );
     } finally {
-      saving.current = false;
+      saving.current = null;
       if (
         !failed &&
         pending.current &&
@@ -540,6 +547,19 @@ function ReaderForBook({
         void save();
     }
   }, [activeBookId, draftKey, draftStorage]);
+  const saveBeforeFinish = async () => {
+    if (recoveryRef.current) return false;
+    clearTimeout(timer.current);
+    await save();
+    try {
+      while (saving.current) await saving.current;
+    } catch {
+      return false;
+    }
+
+    return !pending.current && !recoveryRef.current;
+  };
+
   useEffect(() => {
     const flush = () => {
       clearTimeout(timer.current);
@@ -582,7 +602,12 @@ function ReaderForBook({
       pending.current = { position, fraction };
       draftStorage.write(
         draftKey,
-        JSON.stringify({ position, fraction, fileVersion: stateRef.current.version }),
+        JSON.stringify({
+          position,
+          fraction,
+          fileVersion: stateRef.current.version,
+          readingNumber: stateRef.current.readingNumber,
+        }),
       );
       setStatus('');
       clearTimeout(timer.current);
@@ -652,15 +677,18 @@ function ReaderForBook({
             <strong className="reader-filename">{state?.fileName ?? translate('Reader')}</strong>
           </div>
           {(state || noFile) && (
-            <Button
-              className="reader-open-notes"
-              aria-label={translate('View private notes')}
-              aria-expanded={notesOpen}
-              icon={<FileTextOutlined />}
-              onClick={() => setNotesOpen(true)}
-            >
-              <span className="reader-notes-label">{translate('View private notes')}</span>
-            </Button>
+            <div className="reader-actions">
+              {state && <TimerButton activeBookId={activeBookId} beforeFinish={saveBeforeFinish} />}
+              <Button
+                className="reader-open-notes"
+                aria-label={translate('View private notes')}
+                aria-expanded={notesOpen}
+                icon={<FileTextOutlined />}
+                onClick={() => setNotesOpen(true)}
+              >
+                <span className="reader-notes-label">{translate('View private notes')}</span>
+              </Button>
+            </div>
           )}
         </header>
         <div className="reader-toolbar-host" ref={setToolbarHost} />
@@ -690,6 +718,12 @@ function ReaderForBook({
                       const latest = await readerApi.state(activeBookId);
                       if (!latest || latest.version !== recovery.fileVersion) {
                         setStatus('The file was replaced; this position cannot be restored.');
+
+                        return;
+                      }
+
+                      if ((latest.readingNumber ?? 1) !== (recovery.readingNumber ?? 1)) {
+                        setStatus('This draft belongs to an earlier reading.');
 
                         return;
                       }

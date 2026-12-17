@@ -34,6 +34,8 @@ vi.mock('store', () => ({
   useAppDispatch: () => mocks.dispatch,
   updateCurrentUserAvatar: (user: unknown) => user,
 }));
+vi.mock('components/diary/DiaryPanel', () => ({ default: () => null }));
+vi.mock('components/shelves', () => ({ ShelfButton: () => null }));
 vi.mock('api', () => ({
   activeBooksStatisticApi: { getActiveBooksStatistic: async () => ({ data: {} }) },
   userApi: {

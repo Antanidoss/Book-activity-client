@@ -20,6 +20,8 @@ import EditProfile from './editProfile/EditProfile';
 import FollowUsers from './FollowUsers';
 import FavoriteCategories from './FavoriteCategories';
 import ProfileReviews from './ProfileReviews';
+import DiaryPanel from 'components/diary/DiaryPanel';
+import { ShelfButton } from 'components/shelves';
 import ProfileBooks from './ProfileBooks';
 import ProfileAchievements from './ProfileAchievements';
 import styles from './index.module.css';
@@ -404,6 +406,18 @@ const Profile: React.FC = () => {
         )}
       </div>
 
+      {profile && currentUser?.id === profile.id && (
+        <Card className={`page-card ${styles.notesCard}`}>
+          <DiaryPanel
+            key={profile.id}
+            profile
+            onGoalsSaved={() => setStatisticsAttempt((n) => n + 1)}
+          />
+          <div style={{ marginTop: 16 }}>
+            <ShelfButton />
+          </div>
+        </Card>
+      )}
       {profile && <ProfileBooks key={profile.id} userId={profile.id} />}
       {profile && <ProfilePosts key={profile.id} userId={profile.id} />}
 

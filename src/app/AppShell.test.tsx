@@ -13,7 +13,10 @@ import { endSession, notifyOtherTabs, recheckSession } from '../session';
 import { LanguageProvider } from './language';
 
 const mocks = vi.hoisted(() => ({ current: vi.fn(), logout: vi.fn(), desktop: true }));
-vi.mock('api', () => ({ userApi: { getCurrentUser: mocks.current, logout: mocks.logout } }));
+vi.mock('api', () => ({
+  userApi: { getCurrentUser: mocks.current, logout: mocks.logout },
+  instanceAxios: { get: async () => ({ status: 204, data: '' }) },
+}));
 vi.mock('components/navbar', () => ({ default: () => null }));
 vi.mock('components/notifications', () => ({ default: () => null }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));

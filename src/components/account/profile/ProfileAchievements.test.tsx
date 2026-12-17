@@ -78,6 +78,25 @@ it('lets a new owner discover locked goals without editing an empty collection',
   expect(dialog().getByText('Пока нет полученных значков.')).toBeTruthy();
 });
 
+it('separates locked streaks from the streak badge an owner can feature', async () => {
+  const streak = catalogue.find(({ id }) => id === 'streak-3')!;
+  const next = catalogue.find(({ id }) => id === 'streak-7')!;
+  const earnedIds = [streak.id];
+  api.get.mockResolvedValue({ data: { earnedIds, featuredIds: [] } });
+  api.put.mockResolvedValue({ data: { earnedIds, featuredIds: earnedIds } });
+  render(<ProfileAchievements userId="owner" isOwner />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Другие достижения (+1)' }));
+  click(`Не получено · ${catalogue.length - 1}`);
+  expect(dialog().getByText(next.description)).toBeTruthy();
+  expect(dialog().queryByText(streak.title)).toBeNull();
+  click('Выбрать значки для профиля');
+  expect(dialog().queryByText(next.title)).toBeNull();
+  fireEvent.click(select(streak));
+  click('Сохранить');
+  await screen.findByRole('button', { name: streak.title });
+  expect(api.put).toHaveBeenCalledWith('/api/achievements/featured', { ids: earnedIds });
+});
+
 it('saves ordered selections of up to four earned badges and retains the draft for a retry', async () => {
   api.get.mockResolvedValue({ data: collection });
   api.put

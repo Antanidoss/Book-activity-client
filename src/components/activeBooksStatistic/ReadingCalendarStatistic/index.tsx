@@ -19,7 +19,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   statistic,
   userId,
 }) => {
-  const now = new Date();
+  const now = statistic.today ? new Date(statistic.today) : new Date();
   const currentYear = now.getUTCFullYear();
   const [year, setYear] = useState(currentYear);
   const [day, setDay] = useState('');

@@ -36,6 +36,7 @@ export default function PaperProgress({ id, page, total, timeOfUpdate, refresh }
           setSaving(true);
           try {
             await readerApi.updatePaperPage(id, next, draft.expectedUpdate);
+            window.dispatchEvent(new Event('paper-progress-changed'));
             setDraft(null);
             refresh();
           } catch (error) {

@@ -3,6 +3,7 @@ import { useQuery } from '@apollo/client';
 import { Button, Empty, Pagination } from 'antd';
 import { BOOKS_PER_PAGE } from 'common/constants';
 import BookListLayout from '../../common/BookListLayout';
+import { ShelfButton } from 'components/shelves';
 import BookCard from './BookCard';
 import AddActiveBook from '../addActiveBook';
 import { instanceAxios } from 'api';
@@ -91,6 +92,7 @@ export default function WantedBooks() {
                 onAddActiveBookSuccess={() => void removeWanted(book.id)}
               />
             )}
+            <ShelfButton bookId={book.id} />
           </BookCard>
         ))}
       </BookListLayout>

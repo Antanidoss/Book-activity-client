@@ -1,0 +1,26 @@
+.panel {
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.panel .shelf {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
+
+.books {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}

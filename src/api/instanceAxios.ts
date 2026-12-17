@@ -36,6 +36,12 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4007) return 'Shorten the post text or simplify its formatting.';
   if (code === 4008) return 'Choose a non-empty file of up to 5 MB.';
   if (code === 4009) return 'Unsupported format. Choose a PNG or JPG image.';
+  if (code === 4204) return 'Enter a shelf name of up to 100 characters on one line.';
+  if (code === 4205) return 'This shelf is no longer available.';
+  if (code === 4201) return 'Check your reading goals and time zone.';
+  if (code === 4202)
+    return 'Finish the timer and check the book is complete before starting again.';
+  if (code === 4203) return 'Check the book and choose today or a future date.';
   if (code === 4101)
     return 'Enter a positive page count and a whole page number from zero to the total.';
   if (code === 4102) return 'Check the saved book and its current page, then try again.';

@@ -39,6 +39,16 @@
 .reader-header-left {
   display: contents;
 }
+.reader-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 1340px) {
+  .reader-actions:has([data-reading-timer]) .reader-notes-label {
+    display: none;
+  }
+}
 .reader-filename {
   flex: 1;
   overflow: hidden;
@@ -99,6 +109,7 @@
   .reader-filename {
     min-width: 0;
   }
+  .reader-actions,
   .reader-open-notes {
     grid-column: 3;
     justify-self: end;
@@ -406,6 +417,7 @@
   display: none;
 }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  .reader-actions .ant-btn:has(.ant-btn-icon:only-child),
   .reader-open-notes.ant-btn {
     width: 44px;
     height: 44px;

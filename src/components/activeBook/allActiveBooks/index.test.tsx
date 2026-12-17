@@ -9,6 +9,8 @@ import { store } from 'store/redux-store';
 import { clearActiveBookFilter, updateActiveBookPageNumber } from 'store';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('components/diary/DiaryPanel', () => ({ default: () => null }));
+vi.mock('components/shelves', () => ({ ShelfButton: () => null }));
 vi.mock('api', () => ({ SERVER_ADDRESS: '' }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
 vi.mock('query', () => ({ GET_ACTIVE_BOOKS: {}, Order: { ASC: 'ASC', DESC: 'DESC' } }));

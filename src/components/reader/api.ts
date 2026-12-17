@@ -6,6 +6,7 @@ export type ReaderState = {
   position: string | null;
   positionVersion: string;
   progressRestorePending?: boolean;
+  readingNumber?: number;
 };
 export type ReaderNote = {
   id: string;
