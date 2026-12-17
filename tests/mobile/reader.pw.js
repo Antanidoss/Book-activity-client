@@ -168,6 +168,7 @@ test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
   await page.keyboard.press('End');
   await expect(progress).toHaveAttribute('aria-valuenow', '100');
   await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await page.touchscreen.tap(195, 400);
   await page.getByRole('button', { name: 'Настройки чтения' }).click();
   await expect(page.getByRole('checkbox', { name: 'Анимация перелистывания' })).toBeDisabled();
   await page.getByRole('checkbox', { name: 'Прокрутка глав' }).uncheck();
@@ -186,14 +187,14 @@ test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
     .toBeLessThan(2);
 });
 
-test('keeps the settings gear available on a landscape phone', async ({ page }) => {
+test('shows settings with the toolbar on a landscape phone', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await openReader(page, 'epub', false);
   await expect(page.frameLocator('iframe').first().locator('p')).toBeVisible();
   const header = page.locator('.reader-header');
   const settings = page.getByRole('button', { name: 'Настройки чтения' });
   await expect(header).toBeHidden();
-  await expect(settings).toBeVisible();
+  await expect(settings).toBeHidden();
   await page.touchscreen.tap(320, 220);
   await expect(header).toBeVisible();
   await expect(page.locator('[data-reader-turn=next]')).toHaveCSS('clip-path', 'inset(50%)');
@@ -235,6 +236,7 @@ test.describe('mobile PDF', () => {
     await expect(canvas).toHaveJSProperty('width', 1170);
     await expect(canvas).toHaveJSProperty('height', 1755);
     expect(await canvas.boundingBox()).toEqual(await layer.boundingBox());
+    await page.touchscreen.tap(195, 400);
     await page.getByRole('button', { name: 'Настройки чтения' }).click();
     await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
     await expect(canvas).toHaveCSS('width', '487.5px');
@@ -320,7 +322,7 @@ for (const format of ['epub', 'pdf'])
         .first();
       const bounds = await surface.boundingBox();
       const settings = page.getByRole('button', { name: 'Настройки чтения' });
-      await expect(settings).toBeVisible();
+      await expect(settings).toBeHidden();
       for (const fraction of [0.9, 0.5, 0.1]) {
         await tap(fraction);
         await expect(header).toBeVisible();
@@ -335,9 +337,17 @@ for (const format of ['epub', 'pdf'])
         expect(await position()).toBe(start);
         await tap(fraction);
         await expect(header).toBeHidden();
+        await expect(settings).toBeHidden();
         expect(await surface.boundingBox()).toEqual(bounds);
       }
 
+      await tap(0.5);
+      const notes = await page.locator('.reader-open-notes').boundingBox();
+      expect(await settings.boundingBox()).toMatchObject({
+        y: notes.y,
+        width: notes.width,
+        height: notes.height,
+      });
       await settings.tap();
       const dialog = page.getByRole('dialog', { name: 'Настройки чтения' });
       await expect(dialog.getByRole('checkbox', { name: /Прокрутка/ })).toBeVisible();
@@ -349,6 +359,7 @@ for (const format of ['epub', 'pdf'])
       ).toBeVisible();
       await dialog.getByRole('button', { name: 'Закрыть' }).tap();
       await expect(dialog).toBeHidden();
+      await tap(0.5);
       await expect(header).toBeHidden();
       const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
       const swipe = async (from, to) => {
@@ -492,10 +503,12 @@ for (const format of ['epub', 'pdf'])
 
       const settings = page.getByRole('button', { name: 'Настройки чтения' });
       const animation = page.getByRole('checkbox', { name: 'Анимация перелистывания' });
+      await page.touchscreen.tap(160, 350);
       await settings.tap();
       await animation.uncheck();
       await page.reload();
       await expect(ready).toBeEnabled();
+      await page.touchscreen.tap(160, 350);
       await settings.tap();
       await expect(animation).not.toBeChecked();
       await page.getByRole('button', { name: 'Закрыть' }).tap();
@@ -566,6 +579,7 @@ for (const format of ['epub', 'pdf'])
       await expect(
         format === 'epub' ? content.locator('iframe').first() : content.locator('canvas').first(),
       ).toBeVisible();
+      await expect(page.locator('.reader-settings-button')).toBeHidden();
       await content.tap({ position: { x: Math.floor(width / 2), y: 100 } });
       await expect(page.locator('.reader-header')).toBeVisible();
       await fits(page.locator('.reader-header'), width);

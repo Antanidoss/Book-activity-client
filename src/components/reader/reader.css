@@ -379,12 +379,12 @@
 .reader-panels-hidden .reader-settings-button {
   display: none;
 }
-.reader-panels-hidden .reader-overlay:has(.reader-settings-button) {
-  min-height: calc(54px + env(safe-area-inset-top));
-}
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  .reader-panels-hidden .reader-settings-button {
-    display: inline-flex;
+  .reader-open-notes.ant-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
   }
   .reader-viewer-toolbar [data-reader-turn]:not(:focus-visible) {
     position: absolute;
@@ -398,7 +398,7 @@
   }
   .reader-header {
     flex-wrap: wrap;
-    padding-top: max(12px, env(safe-area-inset-top));
+    padding-block: max(10px, env(safe-area-inset-top)) 10px;
   }
   .reader-filename {
     min-width: 0;
