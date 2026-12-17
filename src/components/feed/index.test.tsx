@@ -231,6 +231,7 @@ const memory = {
   day: '2026-12-17',
   noteDate: '2025-12-17',
   isAnniversary: true,
+  isQuote: false,
   text: 'Моя <b>личная</b> заметка',
   book: { id: 'b1', title: 'Вторая жизнь Уве' },
   authors: ['Фредрик Бакман'],
@@ -254,6 +255,14 @@ function showFeed() {
     </MemoryRouter>,
   );
 }
+
+it('labels a published quote memory without claiming it is private', async () => {
+  mocks.get.mockResolvedValueOnce({ data: { ...memory, isQuote: true, text: 'Цитата из книги' } });
+  showFeed();
+  expect(await screen.findByText('Цитата из книги')).toBeTruthy();
+  expect(screen.getByText(/Ваша опубликованная цитата/)).toBeTruthy();
+  expect(screen.queryByText('Видно только вам')).toBeNull();
+});
 
 it('shares a private memory only through an editable post draft with its book', async () => {
   mocks.get.mockResolvedValueOnce({ data: memory });

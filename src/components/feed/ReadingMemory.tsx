@@ -20,6 +20,7 @@ type Memory = {
   day: string;
   noteDate: string;
   isAnniversary: boolean;
+  isQuote: boolean;
   text: string;
   book: MentionedBook;
   authors: string[];
@@ -108,7 +109,7 @@ export default function ReadingMemory({
               </div>
               <blockquote style={{ ...quoteStyle, padding: '12px 16px' }}>
                 <small>
-                  Ваша заметка ·{' '}
+                  {memory.isQuote ? 'Ваша опубликованная цитата' : 'Ваша заметка'} ·{' '}
                   <time dateTime={memory.noteDate}>
                     {new Date(memory.noteDate).toLocaleDateString('ru-RU', {
                       dateStyle: 'long',
@@ -129,9 +130,11 @@ export default function ReadingMemory({
               <Button icon={<ShareAltOutlined />} onClick={() => setDraft(memory)}>
                 Поделиться
               </Button>
-              <span>
-                <LockOutlined /> Видно только вам
-              </span>
+              {!memory.isQuote && (
+                <span>
+                  <LockOutlined /> Видно только вам
+                </span>
+              )}
             </div>
           </Card>
         ))}
