@@ -175,7 +175,9 @@ test('centers the reader spinner in the viewport while downloading a book', asyn
   await expect(spinner).toBeHidden();
 });
 
-test('EPUB chapter text follows the site theme independently of the device', async ({ page }) => {
+test('EPUB text and translucent panels follow the site theme independently of the device', async ({
+  page,
+}) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.addInitScript(() => localStorage.setItem('book-activity-theme', 'dark'));
   await openReader(page, 'epub', false);
@@ -183,6 +185,12 @@ test('EPUB chapter text follows the site theme independently of the device', asy
   await expect(chapter).toBeVisible();
   await expect(chapter).toHaveCSS('color', 'rgb(237, 243, 248)');
   await expect(page.locator('.reader-page')).toHaveCSS('background-color', 'rgb(23, 33, 43)');
+  await page.touchscreen.tap(160, 350);
+  for (const panel of [page.locator('.reader-header'), page.locator('.reader-viewer-toolbar')]) {
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS('background-color', /0\.84\)$/);
+    await expect(panel).toHaveCSS('opacity', '1');
+  }
 });
 
 for (const scroll of [true, false])

@@ -19,7 +19,7 @@
 }
 .reader-header,
 .reader-viewer-toolbar {
-  background: var(--nav);
+  background: color-mix(in srgb, var(--nav) 84%, transparent);
   backdrop-filter: blur(6px);
 }
 .reader-header {
