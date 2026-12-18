@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
           finished: { items: [], totalCount: 0 },
           wanted: { items: [], totalCount: 0 },
           userById: {
-            id: 'me',
+            id: route.request().postDataJSON().variables?.userId ?? 'me',
             userName: 'Reader',
             description: '',
             avatarDataBase64: null,
@@ -61,6 +61,19 @@ test.beforeEach(async ({ page }) => {
     }),
   );
   await page.goto('/profile');
+});
+
+test('follow lists do not duplicate shelves on a public profile', async ({ page }) => {
+  await page.goto('/profile?userId=other');
+  const shelves = page.getByRole('region', { name: 'Статус чтения' });
+  const dialog = page.getByRole('dialog');
+  await expect(shelves).toBeVisible();
+  for (const name of ['2 подписчика', '2 подписки']) {
+    await page.getByRole('button', { name }).click();
+    await dialog.getByRole('button', { name: 'Закрыть' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(shelves).toHaveCount(1);
+  }
 });
 
 test('follow buttons align for short and long reader names', async ({ page }) => {

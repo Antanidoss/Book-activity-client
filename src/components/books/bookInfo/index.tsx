@@ -257,7 +257,7 @@ const BookInfo: React.FC = () => {
                     bookInfo.isWanted ? 'Remove from want to read' : 'Add to want to read',
                   )}
                 </Button>
-                {user && <ShelfButton key={bookInfo.id} bookId={bookInfo.id} />}
+                {user && <ShelfButton key={`shelves:${bookInfo.id}`} bookId={bookInfo.id} />}
                 {bookInfo.isActiveBook ? (
                   <Link to={ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS}>
                     <Button shape="round" type="primary" icon={<CheckOutlined />}>
@@ -266,7 +266,7 @@ const BookInfo: React.FC = () => {
                   </Link>
                 ) : (
                   <AddActiveBook
-                    key={bookInfo.id}
+                    key={`reading:${bookInfo.id}`}
                     bookId={bookInfo.id}
                     onAddActiveBookSuccess={onAddActiveBookSuccess}
                   />

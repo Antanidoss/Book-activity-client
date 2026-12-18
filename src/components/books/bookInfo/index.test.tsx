@@ -138,6 +138,17 @@ it.each([true, false])(
   },
 );
 
+it('renders shelf and reading actions together without duplicate keys', async ({
+  onTestFinished,
+}) => {
+  const errors = vi.spyOn(console, 'error');
+  onTestFinished(() => errors.mockRestore());
+  setup();
+  await screen.findByRole('button', { name: translate('Choose shelves') });
+  expect(screen.getByRole('button', { name: 'Add to my books' })).toBeTruthy();
+  expect(errors.mock.calls.some(([message]) => String(message).includes('same key'))).toBe(false);
+});
+
 it('shows the book advertising block', async () => {
   setup();
   await screen.findByText('First');
