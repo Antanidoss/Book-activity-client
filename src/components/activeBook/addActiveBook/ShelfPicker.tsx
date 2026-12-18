@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Button, Checkbox, Flex, Input, Spin, Typography } from 'antd';
 import { apiErrorMessage, instanceAxios } from 'api';
 import { translate } from 'app/language';
+import { ShelfLabel, ShelfVisibility } from 'components/shelves/ShelfVisibility';
 
-type Shelf = { id: string; name: string; containsBook: boolean };
+type Shelf = { id: string; name: string; containsBook: boolean; isPublic: boolean };
 type Props = {
   bookId: string;
   value: string[];
@@ -15,25 +16,55 @@ const shelfLimit = 10;
 
 export default function ShelfPicker({ bookId, value, onChange, busy, onCreating }: Props) {
   const [shelves, setShelves] = useState<Shelf[] | null>();
-  const [attempt, setAttempt] = useState(0);
   const [name, setName] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
   const [error, setError] = useState('');
+  const [selection, setSelection] = useState<Shelf[]>();
+
+  useEffect(() => {
+    const refresh = () => {
+      if (busy || !shelves) return;
+      setSelection(shelves.filter((shelf) => value.includes(shelf.id)));
+      onCreating(true);
+    };
+
+    window.addEventListener('focus', refresh);
+
+    return () => window.removeEventListener('focus', refresh);
+  }, [busy, shelves, value, onCreating]);
 
   useEffect(() => {
     let active = true;
-    instanceAxios
-      .get<Shelf[]>(`/shelves?bookId=${encodeURIComponent(bookId)}`)
-      .then(({ data }) => {
-        if (active) setShelves(Array.isArray(data) ? data : null);
-      })
-      .catch(() => {
-        if (active) setShelves(null);
-      });
+
+    async function load() {
+      const response = await instanceAxios
+        .get<Shelf[]>(`/shelves?bookId=${encodeURIComponent(bookId)}`)
+        .catch(() => null);
+      if (!active) return;
+      const next = Array.isArray(response?.data) ? response.data : null;
+      setShelves(next);
+      if (selection) {
+        const valid = selection.filter((old) =>
+          next?.some(
+            (shelf) =>
+              shelf.id === old.id && shelf.isPublic === old.isPublic && shelf.name === old.name,
+          ),
+        );
+        if (valid.length !== selection.length) {
+          onChange(valid.map((shelf) => shelf.id));
+          setError(translate('Some shelves changed. Check your selection.'));
+        }
+
+        onCreating(false);
+      }
+    }
+
+    void load();
 
     return () => {
       active = false;
     };
-  }, [bookId, attempt]);
+  }, [bookId, selection, onChange, onCreating]);
 
   async function create() {
     const trimmed = name.trim();
@@ -41,11 +72,13 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
     onCreating(true);
     setError('');
     try {
-      const { data } = await instanceAxios.post<{ id: string }>('/shelves', { name: trimmed });
+      const body = { name: trimmed, isPublic };
+      const { data } = await instanceAxios.post<{ id: string }>('/shelves', body);
       if (!data?.id) throw new Error();
-      setShelves([...shelves, { id: data.id, name: trimmed, containsBook: false }]);
+      setShelves([...shelves, { id: data.id, ...body, containsBook: false }]);
       onChange([...value, data.id]);
       setName('');
+      setIsPublic(false);
       window.dispatchEvent(new Event('shelves-updated'));
     } catch (reason) {
       setError(apiErrorMessage((reason as { response?: { data?: unknown } })?.response?.data));
@@ -58,7 +91,7 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
     return (
       <div role="alert">
         {translate('Could not load shelves.')}{' '}
-        <Button disabled={busy} onClick={() => setAttempt(attempt + 1)}>
+        <Button disabled={busy} onClick={() => setSelection([])}>
           {translate('Try again')}
         </Button>
       </div>
@@ -69,7 +102,7 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
     <Flex vertical gap="small" style={{ marginTop: 16 }}>
       <Typography.Text strong>{translate('Personal shelves (optional)')}</Typography.Text>
       <Flex wrap gap="small" style={{ overflowWrap: 'anywhere' }}>
-        {shelves.map(({ id, name, containsBook }) => (
+        {shelves.map(({ id, name, containsBook, isPublic }) => (
           <Checkbox
             key={id}
             checked={containsBook || value.includes(id)}
@@ -78,7 +111,7 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
               onChange(event.target.checked ? [...value, id] : value.filter((item) => item !== id))
             }
           >
-            {name}
+            <ShelfLabel name={name} isPublic={isPublic} />
           </Checkbox>
         ))}
       </Flex>
@@ -101,6 +134,7 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
           <Button disabled={busy || !name.trim()} onClick={() => void create()}>
             {translate('Create shelf')}
           </Button>
+          <ShelfVisibility checked={isPublic} disabled={busy} onChange={setIsPublic} />
         </Flex>
       )}
       {error && (

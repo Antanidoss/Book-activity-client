@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Button, Checkbox, Flex, Input, Modal, Spin, Typography } from 'antd';
 import { instanceAxios } from 'api';
 import { translate } from 'app/language';
+import { ShelfLabel, ShelfVisibility } from './ShelfVisibility';
 import styles from './index.module.css';
 
-type Shelf = { id: string; name: string; count: number; containsBook: boolean };
+type Shelf = { id: string; name: string; isPublic: boolean; containsBook: boolean };
 
 function Shelves({
   bookId,
@@ -18,11 +19,14 @@ function Shelves({
   setSaving: (busy: boolean) => void;
 }) {
   const [name, setName] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
   const [items, setItems] = useState<Shelf[] | null>();
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
+    const refresh = () => setAttempt((value) => value + 1);
+    window.addEventListener('focus', refresh);
     setLoading(true);
     instanceAxios
       .get<Shelf[]>(`/shelves?bookId=${bookId}`)
@@ -38,6 +42,7 @@ function Shelves({
 
     return () => {
       active = false;
+      window.removeEventListener('focus', refresh);
     };
   }, [bookId, attempt]);
   const busy = saving || loading;
@@ -68,9 +73,6 @@ function Shelves({
 
   return (
     <Flex vertical gap="middle" className={styles.panel}>
-      <Typography.Text type="secondary">
-        {translate('Only you can see your shelves.')}
-      </Typography.Text>
       {items.length < 10 ? (
         <form
           className={styles.form}
@@ -78,8 +80,9 @@ function Shelves({
             event.preventDefault();
             if (!name.trim()) return;
             void save(async () => {
-              await instanceAxios.post('/shelves', { name: name.trim(), bookId });
+              await instanceAxios.post('/shelves', { name: name.trim(), bookId, isPublic });
               setName('');
+              setIsPublic(false);
             });
           }}
         >
@@ -94,6 +97,7 @@ function Shelves({
           <Button htmlType="submit" type="primary" disabled={busy || !name.trim()}>
             {translate('Create and add')}
           </Button>
+          <ShelfVisibility checked={isPublic} disabled={busy} onChange={setIsPublic} />
         </form>
       ) : (
         <Typography.Text type="secondary">
@@ -112,7 +116,7 @@ function Shelves({
             );
           }}
         >
-          {item.name}
+          <ShelfLabel name={item.name} isPublic={item.isPublic} />
         </Checkbox>
       ))}
     </Flex>

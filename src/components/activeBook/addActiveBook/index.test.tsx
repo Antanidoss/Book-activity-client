@@ -3,6 +3,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { translate } from 'app/language';
 
 const mocks = vi.hoisted(() => ({ create: vi.fn(), completed: vi.fn(), paper: vi.fn() }));
 const shelves = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -50,8 +51,8 @@ function open() {
 test('keeps existing shelves and adds selections including an inline creation across format changes', async () => {
   shelves.get.mockResolvedValueOnce({
     data: [
-      { id: 'old', name: 'Summer', containsBook: true },
-      { id: 'new', name: 'Winter', containsBook: false },
+      { id: 'old', name: 'Summer', containsBook: true, isPublic: false },
+      { id: 'new', name: 'Winter', containsBook: false, isPublic: true },
     ],
   });
   shelves.post.mockResolvedValueOnce({ data: { id: 'created' } });
@@ -62,22 +63,43 @@ test('keeps existing shelves and adds selections including an inline creation ac
   expect(shelves.get).toHaveBeenCalledWith('/shelves?bookId=book-id');
   expect(existing.checked).toBe(true);
   expect(existing.disabled).toBe(true);
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Winter' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Winter ' + translate('Public shelf') }));
   const name = screen.getByLabelText('Название полки');
   const create = screen.getByRole<HTMLButtonElement>('button', { name: 'Создать полку' });
   fireEvent.change(name, { target: { value: '   ' } });
   expect(create.disabled).toBe(true);
   fireEvent.change(name, { target: { value: '  Spring ' } });
+  const visibility = screen.getByRole('switch', { name: translate('Show shelf on my profile') });
+  expect(visibility.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(visibility);
   fireEvent.click(create);
-  expect((await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Spring' })).checked).toBe(
-    true,
-  );
-  expect(shelves.post).toHaveBeenCalledWith('/shelves', { name: 'Spring' });
+  const created = await screen.findByRole<HTMLInputElement>('checkbox', {
+    name: 'Spring ' + translate('Public shelf'),
+  });
+  expect(created.checked).toBe(true);
+  expect(visibility.getAttribute('aria-checked')).toBe('false');
+  expect(shelves.post).toHaveBeenCalledWith('/shelves', { name: 'Spring', isPublic: true });
   expect(updated).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   await screen.findByText('Книга добавлена как прочитанная.');
   expect(mocks.completed).toHaveBeenCalledWith('book-id', ['new', 'created']);
+});
+
+test('requires a new selection when a shelf became public in another tab', async () => {
+  const shelf = { id: 'a', name: 'Summer', containsBook: false, isPublic: false };
+  shelves.get
+    .mockResolvedValueOnce({ data: [shelf] })
+    .mockResolvedValueOnce({ data: [{ ...shelf, isPublic: true }] });
+  open();
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Summer' }));
+  fireEvent(window, new Event('focus'));
+  await screen.findByText(translate('Some shelves changed. Check your selection.'));
+  expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /Summer/ }).checked).toBe(false);
+  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
+  await screen.findByText('Книга добавлена как прочитанная.');
+  expect(mocks.completed).toHaveBeenCalledWith('book-id', []);
 });
 
 test('allows adding a book when loading shelves fails', async () => {
@@ -97,6 +119,7 @@ test('keeps the shelf name when creation reaches the server limit', async () => 
   fireEvent.change(name, { target: { value: 'Autumn' } });
   fireEvent.click(screen.getByRole('button', { name: 'Создать полку' }));
   await screen.findByText('Можно создать не больше 10 личных полок.');
+  expect(shelves.post).toHaveBeenCalledWith('/shelves', { name: 'Autumn', isPublic: false });
   expect(name.value).toBe('Autumn');
   expect(mocks.create).not.toHaveBeenCalled();
 });

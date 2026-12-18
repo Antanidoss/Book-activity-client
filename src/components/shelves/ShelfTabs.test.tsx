@@ -12,6 +12,7 @@ const defaults = ['Reading', 'Finished', 'Want to read'];
 const shelf = {
   id: '90000000-0000-4000-8000-000000000001',
   name: 'Summer',
+  isPublic: true,
   count: 2,
   containsBook: false,
 };
@@ -198,6 +199,7 @@ it('refreshes without selecting an invalid id when create returns no shelf', asy
   fireEvent.click(dialog.getByRole('button', { name: translate('Create shelf') }));
   await waitFor(() => expect(props.onRefresh).toHaveBeenCalledOnce());
   expect(props.onChange).not.toHaveBeenCalled();
+  expect(api.post).toHaveBeenCalledWith('/shelves', { name: 'Winter', isPublic: false });
   expect(labels()).toHaveLength(5);
 });
 
@@ -215,16 +217,25 @@ it('keeps the draft on server errors and selects a newly created shelf', async (
   fireEvent.change(input, { target: { value: '   ' } });
   expect(create.disabled).toBe(true);
   fireEvent.change(input, { target: { value: '  Winter  ' } });
+  const visibility = dialog.getByRole('switch', {
+    name: translate('Show shelf on my profile'),
+    description: translate(
+      'When enabled, everyone can see the shelf name and all its books on your profile.',
+    ),
+  });
+  expect(visibility.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(visibility);
   fireEvent.click(create);
   await dialog.findByText(translate('Enter a shelf name of up to 100 characters on one line.'));
   fireEvent.click(create);
   await dialog.findByText(translate('You can create up to 10 personal shelves.'));
   expect(input.value).toBe('  Winter  ');
+  expect(visibility.getAttribute('aria-checked')).toBe('true');
   expect(props.onRefresh).not.toHaveBeenCalled();
   fireEvent.click(create);
   await waitFor(() => expect(props.onRefresh).toHaveBeenCalledOnce());
   expect(props.onChange).toHaveBeenCalledWith('90000000-0000-4000-8000-000000000002');
-  expect(api.post).toHaveBeenLastCalledWith('/shelves', { name: 'Winter' });
+  expect(api.post).toHaveBeenLastCalledWith('/shelves', { name: 'Winter', isPublic: true });
 });
 
 it.each([10, 11])('disables creation without hiding any of %i existing shelves', async (count) => {
@@ -244,17 +255,46 @@ it.each([10, 11])('disables creation without hiding any of %i existing shelves',
   ).toBe(true);
 });
 
-it('confirms a trimmed rename and leaves the current selection alone', async () => {
+it('blocks edits if the shelf visibility changed in another tab', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: { shelves: [{ ...shelf, isPublic: false }], order } })
+    .mockResolvedValueOnce(layout);
+  const { rerender } = render(<ShelfTabs {...props} />);
+  await openMenu('Edit shelf');
+  const input = await screen.findByRole('textbox');
+  fireEvent.change(input, { target: { value: 'Secret' } });
+  rerender(<ShelfTabs {...props} version={1} />);
+  await screen.findByText(translate('Reopen the shelf to check its current settings.'));
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: translate('Save') }).disabled).toBe(
+    true,
+  );
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(api.put).not.toHaveBeenCalled();
+});
+
+it('renames without overwriting visibility or changing the selection', async () => {
   api.get.mockResolvedValue(layout);
   render(<ShelfTabs {...props} value={shelf.id} />);
-  await openMenu('Rename shelf');
+  await openMenu('Edit shelf');
   const input = await screen.findByRole<HTMLInputElement>('textbox');
   expect(input.value).toBe('Summer');
+  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
   fireEvent.change(input, { target: { value: '  Spring  ' } });
   expect(api.put).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: translate('Save') }));
   await waitFor(() => expect(props.onRefresh).toHaveBeenCalledOnce());
   expect(api.put).toHaveBeenCalledWith('/shelves/' + shelf.id, { name: 'Spring' });
+  expect(props.onChange).not.toHaveBeenCalled();
+});
+
+it.each([true, false])('changes visibility to %s without renaming', async (isPublic) => {
+  api.get.mockResolvedValue({ data: { shelves: [{ ...shelf, isPublic: !isPublic }], order } });
+  render(<ShelfTabs {...props} value={shelf.id} />);
+  await openMenu('Edit shelf');
+  fireEvent.click(await screen.findByRole('switch'));
+  fireEvent.click(screen.getByRole('button', { name: translate('Save') }));
+  await waitFor(() => expect(props.onRefresh).toHaveBeenCalledOnce());
+  expect(api.put).toHaveBeenCalledWith('/shelves/' + shelf.id, { name: shelf.name, isPublic });
   expect(props.onChange).not.toHaveBeenCalled();
 });
 

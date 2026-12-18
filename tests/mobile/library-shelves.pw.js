@@ -17,7 +17,7 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
   await page.route('**/api/reader/timer', (route) => route.fulfill({ status: 204 }));
   await page.route('**/shelves/layout', (route) => route.fulfill({ json: { shelves, order } }));
   await page.route('**/shelves', (route) => {
-    shelves.push({ id, name: route.request().postDataJSON().name });
+    shelves.push({ id, ...route.request().postDataJSON() });
     order.push(id);
 
     return route.fulfill({ json: { id } });
@@ -31,7 +31,7 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
     if (route.request().method() === 'DELETE') {
       shelves.pop();
       order = order.filter((key) => key !== id);
-    } else shelves[0].name = route.request().postDataJSON().name;
+    } else Object.assign(shelves[0], route.request().postDataJSON());
 
     return route.fulfill({ status: 204 });
   });
@@ -56,11 +56,15 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
   await page.goto('/activeBooks');
   const button = (name) => page.getByRole('button', { name, exact: true });
   const dialog = page.getByRole('dialog');
+  const visibility = dialog.getByRole('switch', { name: 'Показывать полку всем' });
   const tab = (name) => page.getByRole('radio', { name, exact: true });
   await button('Создать полку').click();
   await dialog.getByLabel('Название полки').fill(title);
+  await expect(visibility).not.toBeChecked();
+  await visibility.click();
   await dialog.getByRole('button', { name: 'Создать полку' }).click();
   await expect(tab(title)).toBeChecked();
+  expect(shelves[0].isPublic).toBe(true);
   await expect(page.getByRole('heading', { name: 'Летняя книга' })).toBeVisible();
   const shelf = tab(title);
   const neighbor = tab('Буду читать');
@@ -135,10 +139,13 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
   await expect(page.getByRole('radio').first()).toHaveAccessibleName('Все');
   await tab(title).click();
   await button('Действия с полкой ' + title).click();
-  await page.getByRole('menuitem', { name: 'Переименовать полку' }).click();
+  await page.getByRole('menuitem', { name: 'Редактировать полку' }).click();
+  await expect(visibility).toBeChecked();
+  await visibility.click();
   await dialog.getByLabel('Название полки').fill('Лето');
   await dialog.getByRole('button', { name: 'Сохранить' }).click();
   await expect(tab('Лето')).toBeChecked();
+  expect(shelves[0].isPublic).toBe(false);
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true);

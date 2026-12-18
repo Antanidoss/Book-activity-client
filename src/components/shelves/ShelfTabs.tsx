@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Button, Dropdown, Input, type MenuProps, Modal } from 'antd';
+import { Button, Dropdown, Flex, Input, type MenuProps, Modal } from 'antd';
 import { EllipsisOutlined, HolderOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import {
   type CollisionDetection,
@@ -18,6 +18,7 @@ import {
 } from '@dnd-kit/sortable';
 import { instanceAxios } from 'api';
 import { translate } from 'app/language';
+import { ShelfVisibility } from './ShelfVisibility';
 import styles from './ShelfTabs.module.css';
 
 type Props = {
@@ -26,9 +27,9 @@ type Props = {
   version: number;
   onRefresh: () => void;
 };
-type Shelf = { id: string; name: string };
+type Shelf = { id: string; name: string; isPublic?: boolean };
 type Layout = { shelves: Shelf[]; order: string[] };
-type Dialog = { action: 'create' } | { action: 'rename' | 'delete'; shelf: Shelf };
+type Dialog = { action: 'create' } | { action: 'edit' | 'delete'; shelf: Shelf };
 
 const statuses = ['Reading', 'Finished', 'Want to read'];
 const defaults = statuses.map((id) => ({ id, name: translate(id) }));
@@ -148,10 +149,12 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
   const group = useId();
   const [items, setItems] = useState<Shelf[]>();
   const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [dialog, setDialog] = useState<Dialog>();
   const [name, setName] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
   const [error, setError] = useState('');
   const rowRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
@@ -160,13 +163,19 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
   );
   const full = (items?.length ?? 0) >= defaults.length + 10;
   const deleting = dialog?.action === 'delete';
-  const invalid = !deleting && (!name.trim() || (dialog?.action === 'create' && full));
+  const edited = dialog?.action === 'edit' ? dialog.shelf : undefined;
+  const latest = edited && items?.find((item) => item.id === edited.id);
+  const conflict =
+    edited && (failed || latest?.name !== edited.name || latest?.isPublic !== edited.isPublic);
+  const invalid =
+    !deleting && (!name.trim() || loading || !!conflict || (dialog?.action === 'create' && full));
   const selectedIndex = items?.findIndex((item) => item.id === value);
 
   useEffect(() => {
     let active = true;
 
     async function load() {
+      setLoading(true);
       try {
         const { data } = await instanceAxios.get<Layout>('/shelves/layout');
         if (active) {
@@ -175,6 +184,8 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
         }
       } catch {
         if (active) setFailed(true);
+      } finally {
+        if (active) setLoading(false);
       }
     }
 
@@ -236,16 +247,18 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
   }
 
   function open(next: Dialog) {
-    setName(next.action === 'rename' ? next.shelf.name : '');
+    setName(next.action === 'edit' ? next.shelf.name : '');
+    setIsPublic(next.action === 'edit' && next.shelf.isPublic === true);
     setError('');
     setDialog(next);
   }
 
   function submit() {
     if (!dialog || !items || invalid) return;
-    const body = { name: name.trim() };
+    const trimmed = name.trim();
     void save(async () => {
       if (dialog.action === 'create') {
+        const body = { name: trimmed, isPublic };
         const response = await instanceAxios.post<{ id: string }>('/shelves', body);
         const id = response?.data?.id;
         if (typeof id !== 'string' || !shelfId.test(id) || items.some((item) => item.id === id))
@@ -257,9 +270,13 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
       }
 
       const { id } = dialog.shelf;
-      if (dialog.action === 'rename') {
+      if (dialog.action === 'edit') {
+        const body =
+          isPublic === (dialog.shelf.isPublic ?? false)
+            ? { name: trimmed }
+            : { name: trimmed, isPublic };
         await instanceAxios.put('/shelves/' + id, body);
-        setItems(items.map((item) => (item.id === id ? { id, ...body } : item)));
+        setItems(items.map((item) => (item.id === id ? { ...item, ...body } : item)));
       } else {
         await instanceAxios.delete('/shelves/' + id);
         setItems(items.filter((item) => item.id !== id));
@@ -274,12 +291,12 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
       items: [
         { key: 'left', label: translate('Move left'), disabled: index === 0 },
         { key: 'right', label: translate('Move right'), disabled: index + 1 === items?.length },
-        custom ? { key: 'rename', label: translate('Rename shelf') } : null,
+        custom ? { key: 'edit', label: translate('Edit shelf') } : null,
         custom ? { key: 'delete', label: translate('Delete shelf'), danger: true } : null,
       ],
       onClick: ({ key }) => {
         if (key === 'left' || key === 'right') move(index, index + (key === 'left' ? -1 : 1));
-        else if (key === 'rename' || key === 'delete') open({ action: key, shelf });
+        else if (key === 'edit' || key === 'delete') open({ action: key, shelf });
       },
     };
   }
@@ -302,7 +319,7 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
   }
 
   const title = translate(
-    deleting ? 'Delete shelf?' : dialog?.action === 'rename' ? 'Rename shelf' : 'Create shelf',
+    deleting ? 'Delete shelf?' : dialog?.action === 'edit' ? 'Edit shelf' : 'Create shelf',
   );
 
   return (
@@ -411,7 +428,7 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
           maskClosable={!saving}
           closable={!saving}
           okText={translate(
-            deleting ? 'Delete' : dialog.action === 'rename' ? 'Save' : 'Create shelf',
+            deleting ? 'Delete' : dialog.action === 'edit' ? 'Save' : 'Create shelf',
           )}
           cancelText={translate('Cancel')}
           cancelButtonProps={{ disabled: saving }}
@@ -423,23 +440,26 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
               <p>{translate('Books and reading progress will be kept.')}</p>
             </>
           ) : (
-            <Input
-              autoFocus
-              aria-label={translate('Shelf name')}
-              placeholder={translate('Shelf name')}
-              maxLength={100}
-              disabled={saving}
-              value={name}
-              onPressEnter={submit}
-              onChange={(event) => {
-                setName(event.target.value);
-                setError('');
-              }}
-            />
+            <Flex vertical gap="small">
+              <Input
+                autoFocus
+                aria-label={translate('Shelf name')}
+                placeholder={translate('Shelf name')}
+                maxLength={100}
+                disabled={saving}
+                value={name}
+                onPressEnter={submit}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setError('');
+                }}
+              />
+              <ShelfVisibility checked={isPublic} disabled={saving} onChange={setIsPublic} />
+            </Flex>
           )}
-          {error && (
+          {(error || conflict) && (
             <div role="alert" className={styles.error}>
-              {error}
+              {conflict ? translate('Reopen the shelf to check its current settings.') : error}
             </div>
           )}
         </Modal>

@@ -29,6 +29,8 @@ const readingUnits = {
   books: ['книга', 'книги', 'книг'],
 };
 
+export const formatBookCount = (count: number) => formatCount(count, readingUnits.books);
+
 export const formatGoalRemaining = (count: number, unit: keyof typeof readingUnits) =>
   `Ещё ${formatCount(count, readingUnits[unit])}`;
 

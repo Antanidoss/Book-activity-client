@@ -417,14 +417,15 @@ const Profile: React.FC = () => {
             profile
             onGoalsSaved={() => setStatisticsAttempt((n) => n + 1)}
           />
-          <div style={{ marginTop: 16 }}>
-            <Button onClick={() => navigate(ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS)}>
-              {translate('My shelves')}
-            </Button>
-          </div>
         </Card>
       )}
-      {profile && <ProfileBooks key={profile.id} userId={profile.id} />}
+      {profile && (
+        <ProfileBooks
+          key={`${profile.id}:${currentUser?.id}`}
+          userId={profile.id}
+          isOwner={currentUser?.id === profile.id}
+        />
+      )}
       {profile && <ProfilePosts key={profile.id} userId={profile.id} />}
 
       {profile && (

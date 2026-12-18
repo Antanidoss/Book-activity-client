@@ -2,19 +2,28 @@ import BookCover from 'components/common/BookCover';
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Modal, Pagination, Spin } from 'antd';
+import { GlobalOutlined, LockOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
-import { translate } from 'app/language';
+import { formatBookCount, translate } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
-import { GET_PROFILE_SHELVES, GET_PROFILE_ACTIVE_BOOKS, GET_WANTED_BOOKS } from 'query';
+import {
+  GET_PROFILE_SHELVES,
+  GET_PROFILE_SHELF_BOOKS,
+  GET_PROFILE_ACTIVE_BOOKS,
+  GET_WANTED_BOOKS,
+} from 'query';
 import { ProfileBook } from 'query/users/models';
 import styles from './index.module.css';
 
 type Page<T> = { totalCount: number; items: T[] };
+type Shelf = { id: string; name: string; count: number; books: ProfileBook[]; isPublic?: boolean };
 type Shelves = {
+  profileShelves?: { order: string[]; shelves: Shelf[] };
   reading: Page<{ book: ProfileBook }>;
   finished: Page<{ book: ProfileBook }>;
   wanted: Page<ProfileBook>;
 };
+const previewLimit = 6;
 const bookLink = (book: ProfileBook) => (
   <Link key={book.id} to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`} title={book.title}>
     <BookCover
@@ -26,22 +35,37 @@ const bookLink = (book: ProfileBook) => (
   </Link>
 );
 
-function ShelfList({ userId, kind }: { userId: string; kind: number }) {
+function useRefreshShelves(refetch: () => Promise<unknown>) {
+  useEffect(() => {
+    const refresh = () => void refetch().catch(() => {});
+    window.addEventListener('focus', refresh);
+    window.addEventListener('shelves-updated', refresh);
+
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('shelves-updated', refresh);
+    };
+  }, [refetch]);
+}
+
+function ShelfList({ userId, id }: { userId: string; id: string }) {
   const [page, setPage] = useState(1);
-  const wanted = kind === 2;
+  const active = id === 'Reading' || id === 'Finished';
+  const wanted = id === 'Want to read';
   const { data, loading, error, refetch } = useQuery(
-    wanted ? GET_WANTED_BOOKS : GET_PROFILE_ACTIVE_BOOKS,
+    active ? GET_PROFILE_ACTIVE_BOOKS : wanted ? GET_WANTED_BOOKS : GET_PROFILE_SHELF_BOOKS,
     {
       variables: {
         userId,
         skip: (page - 1) * 10,
         take: 10,
-        ...(wanted ? {} : { completed: kind === 1 }),
+        ...(active ? { completed: id === 'Finished' } : wanted ? {} : { shelfId: id }),
       },
-      fetchPolicy: 'network-only',
+      fetchPolicy: 'no-cache',
     },
   );
-  const result = wanted ? data?.wantedBooks : data?.activeBooks;
+  useRefreshShelves(refetch);
+  const result = active ? data?.activeBooks : wanted ? data?.wantedBooks : data?.profileShelfBooks;
   const lastPage = Math.max(1, Math.ceil((result?.totalCount ?? 0) / 10));
   useEffect(() => {
     if (!loading && !error && result && page > lastPage) setPage(lastPage);
@@ -49,16 +73,17 @@ function ShelfList({ userId, kind }: { userId: string; kind: number }) {
   if (loading) return <Spin />;
   if (error) return <Button onClick={() => void refetch()}>{translate('Try again')}</Button>;
   if (result && page > lastPage) return <Spin />;
-  const books: ProfileBook[] = wanted
-    ? (result?.items ?? [])
-    : (result?.items ?? []).map((item: { book: ProfileBook }) => item.book);
+  const books: ProfileBook[] = active
+    ? (result?.items ?? []).map((item: { book: ProfileBook }) => item.book)
+    : (result?.items ?? []);
+  if (!result?.totalCount) return <p>{translate('This shelf is empty.')}</p>;
 
   return (
     <>
       <div className={styles.allShelfBooks}>
         {books.map((book) => (
           <div key={book.id}>
-            {bookLink(book)}{' '}
+            {book.imageDataBase64 || book.openLibraryCoverId ? bookLink(book) : null}
             <Link to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`}>{book.title}</Link>
           </div>
         ))}
@@ -76,53 +101,103 @@ function ShelfList({ userId, kind }: { userId: string; kind: number }) {
   );
 }
 
-export default function ProfileBooks({ userId }: { userId: string }) {
-  const [selected, setSelected] = useState<number>();
+export default function ProfileBooks({
+  userId,
+  isOwner = false,
+}: {
+  userId: string;
+  isOwner?: boolean;
+}) {
+  const [selected, setSelected] = useState<string>();
+  const [expanded, setExpanded] = useState(false);
   const { data, loading, error, refetch } = useQuery<Shelves>(GET_PROFILE_SHELVES, {
     variables: { userId },
-    fetchPolicy: 'network-only',
+    fetchPolicy: 'no-cache',
   });
+  useRefreshShelves(refetch);
   if (loading) return <Spin />;
   if (error || !data)
     return <Button onClick={() => void refetch()}>{translate('Try again')}</Button>;
-  const unfinished = data.reading.items.map((item) => item.book);
-  const sections = [
-    { title: 'Currently reading', books: unfinished, count: data.reading.totalCount },
+  const sections: Shelf[] = [
     {
-      title: 'Read',
+      id: 'Reading',
+      name: translate('Currently reading'),
+      books: data.reading.items.map((item) => item.book),
+      count: data.reading.totalCount,
+    },
+    {
+      id: 'Finished',
+      name: translate('Read'),
       books: data.finished.items.map((item) => item.book),
       count: data.finished.totalCount,
     },
-    { title: 'Want to read', books: data.wanted.items, count: data.wanted.totalCount },
+    {
+      id: 'Want to read',
+      name: translate('Want to read'),
+      books: data.wanted.items,
+      count: data.wanted.totalCount,
+    },
   ];
+  if (data.profileShelves) {
+    const { shelves, order } = data.profileShelves;
+    sections.push(...shelves.filter((shelf) => isOwner || shelf.isPublic));
+    sections.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }
+
+  const current = sections.find((shelf) => shelf.id === selected);
 
   return (
     <section className={styles.shelves} aria-label={translate('Reading status')}>
       <div className={styles.shelfGrid}>
-        {sections.map((section, index) => (
-          <div className={styles.shelf} key={section.title}>
+        {(expanded ? sections : sections.slice(0, previewLimit)).map((section) => (
+          <div className={styles.shelf} key={section.id}>
             <div className={styles.shelfHeader}>
-              <strong>{translate(section.title)}</strong>
-              <Button type="link" onClick={() => setSelected(index)}>
+              <strong title={section.name}>{section.name}</strong>
+              <Button
+                type="link"
+                aria-label={`${translate('All books')} · ${section.name}`}
+                onClick={() => setSelected(section.id)}
+              >
                 {translate('All books')}
               </Button>
             </div>
-            <div>
-              {section.count} {translate('books')}
+            <div className={styles.shelfMeta}>
+              {formatBookCount(section.count)}
+              {isOwner &&
+                section.isPublic !== undefined &&
+                (section.isPublic ? (
+                  <GlobalOutlined
+                    aria-label={translate('Public shelf')}
+                    title={translate('Public shelf')}
+                  />
+                ) : (
+                  <LockOutlined
+                    aria-label={translate('Private shelf')}
+                    title={translate('Private shelf')}
+                  />
+                ))}
             </div>
             <div className={styles.shelfCovers}>{section.books.map(bookLink)}</div>
           </div>
         ))}
       </div>
+      {sections.length > previewLimit && (
+        <Button
+          className={styles.expandShelves}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {translate(expanded ? 'Show fewer shelves' : 'Show all shelves')}
+        </Button>
+      )}
       <Modal
-        open={selected !== undefined}
-        title={selected === undefined ? '' : translate(sections[selected].title)}
+        open={!!current}
+        title={current?.name}
+        styles={{ header: { overflowWrap: 'anywhere' } }}
         footer={null}
         onCancel={() => setSelected(undefined)}
       >
-        {selected !== undefined && (
-          <ShelfList key={`${userId}:${selected}`} userId={userId} kind={selected} />
-        )}
+        {current && <ShelfList key={`${userId}:${current.id}`} userId={userId} id={current.id} />}
       </Modal>
     </section>
   );

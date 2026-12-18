@@ -12,12 +12,24 @@ window.matchMedia = vi.fn().mockReturnValue({
   addListener: vi.fn(),
   removeListener: vi.fn(),
 });
-const summer = { id: 'a', name: 'Summer', count: 1, containsBook: true };
-const winter = { id: 'b', name: 'Winter', count: 0, containsBook: false };
+const summer = { id: 'a', name: 'Summer', count: 1, containsBook: true, isPublic: false };
+const winter = { id: 'b', name: 'Winter', count: 0, containsBook: false, isPublic: true };
+const winterLabel = winter.name + ' ' + translate('Public shelf');
 
 afterEach(() => {
   cleanup();
   Object.values(api).forEach((mock) => mock.mockReset());
+});
+
+it('refreshes public shelf labels on focus', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: [summer] })
+    .mockResolvedValueOnce({ data: [{ ...summer, isPublic: true }] });
+  render(<ShelfButton bookId="book" />);
+  fireEvent.click(screen.getByRole('button', { name: translate('Choose shelves') }));
+  await screen.findByRole('checkbox', { name: summer.name });
+  fireEvent(window, new Event('focus'));
+  await screen.findByRole('checkbox', { name: summer.name + ' ' + translate('Public shelf') });
 });
 
 it('assigns an unread catalog book to several shelves and keeps checks on failure', async () => {
@@ -30,11 +42,11 @@ it('assigns an unread catalog book to several shelves and keeps checks on failur
   await screen.findByRole('checkbox', { name: summer.name });
   expect(api.get).toHaveBeenCalledWith('/shelves?bookId=book');
   expect(checkbox(summer.name).checked).toBe(true);
-  expect(checkbox(winter.name).checked).toBe(false);
+  expect(checkbox(winterLabel).checked).toBe(false);
 
   shelves = [summer, { ...winter, containsBook: true, count: 1 }];
-  fireEvent.click(checkbox(winter.name));
-  await waitFor(() => expect(checkbox(winter.name).checked).toBe(true));
+  fireEvent.click(checkbox(winterLabel));
+  await waitFor(() => expect(checkbox(winterLabel).checked).toBe(true));
   expect(api.put).toHaveBeenCalledWith('/shelves/b/books/book');
   expect(checkbox(summer.name).checked).toBe(true);
   api.delete.mockRejectedValueOnce(new Error('offline'));
@@ -45,7 +57,7 @@ it('assigns an unread catalog book to several shelves and keeps checks on failur
   fireEvent.click(checkbox(summer.name));
   await waitFor(() => expect(checkbox(summer.name).checked).toBe(false));
   expect(api.delete).toHaveBeenCalledWith('/shelves/a/books/book');
-  expect(checkbox(winter.name).checked).toBe(true);
+  expect(checkbox(winterLabel).checked).toBe(true);
 });
 
 it('creates a shelf for the current book, trims its name and rejects whitespace', async () => {
@@ -61,7 +73,32 @@ it('creates a shelf for the current book, trims its name and rejects whitespace'
   fireEvent.change(name, { target: { value: ' Summer ' } });
   fireEvent.click(create);
   await screen.findByRole('checkbox', { name: summer.name });
-  expect(api.post).toHaveBeenCalledWith('/shelves', { name: 'Summer', bookId: 'book' });
+  expect(api.post).toHaveBeenCalledWith('/shelves', {
+    name: 'Summer',
+    bookId: 'book',
+    isPublic: false,
+  });
+});
+
+it('publishes the new shelf with the book and resets visibility for the next shelf', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: [] })
+    .mockResolvedValue({ data: [{ ...winter, containsBook: true }] });
+  render(<ShelfButton bookId="book" />);
+  fireEvent.click(screen.getByRole('button', { name: translate('Choose shelves') }));
+  const visibility = await screen.findByRole('switch', {
+    name: translate('Show shelf on my profile'),
+  });
+  fireEvent.change(screen.getByLabelText(translate('Shelf name')), { target: { value: 'Winter' } });
+  fireEvent.click(visibility);
+  fireEvent.click(screen.getByRole('button', { name: translate('Create and add') }));
+  await screen.findByRole('checkbox', { name: winterLabel });
+  expect(api.post).toHaveBeenCalledWith('/shelves', {
+    name: 'Winter',
+    bookId: 'book',
+    isPublic: true,
+  });
+  expect(visibility.getAttribute('aria-checked')).toBe('false');
 });
 
 it('retries loading, keeps existing shelves and stops offering creation at ten', async () => {
