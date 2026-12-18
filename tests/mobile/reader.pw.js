@@ -30,10 +30,10 @@ async function book(repeats = 50) {
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-function pdf() {
+function pdf(withOutline = false) {
   const content = 'BT /F1 20 Tf 40 520 Td (A selected passage in this book) Tj ET';
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Catalog /Pages 2 0 R ${withOutline ? '/Outlines 8 0 R' : ''} >>`,
     '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
     `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
@@ -41,6 +41,12 @@ function pdf() {
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
     `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
   ];
+  if (withOutline)
+    objects.push(
+      '<< /Type /Outlines /First 9 0 R /Last 9 0 R /Count 2 >>',
+      '<< /Title (Introduction to design patterns and object oriented programming in C# and .NET Core) /Parent 8 0 R /First 10 0 R /Last 10 0 R /Count 1 /Dest [3 0 R /Fit] >>',
+      '<< /Title (ExampleProjectWithAnExceptionallyLongUnbrokenChapterName) /Parent 9 0 R /Dest [6 0 R /Fit] >>',
+    );
   let data = '%PDF-1.4\n';
   const offsets = [0];
   objects.forEach((object, index) => {
@@ -133,6 +139,17 @@ test.describe('desktop reader', () => {
       await page.setViewportSize({ width: 960, height: 800 });
       expect(await checkLayout()).toBeLessThan(initial);
     });
+
+  test('keeps the open PDF outline clear of the header actions', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openReader(page, 'pdf', false, { file: pdf(true) });
+    await page.getByText('Содержание', { exact: true }).click();
+    const actions = await page.locator('.reader-actions').boundingBox();
+    const toolbar = await page.locator('.reader-viewer-toolbar').boundingBox();
+    expect(toolbar.y >= actions.y + actions.height || toolbar.x + toolbar.width <= actions.x).toBe(
+      true,
+    );
+  });
 
   test('restores the saved PDF page below the toolbar', async ({ page }) => {
     await openReader(page, 'pdf', true, { position: 'page:2' });
@@ -270,6 +287,33 @@ test('shows settings with the toolbar on a landscape phone', async ({ page }) =>
 
 test.describe('mobile PDF', () => {
   test.use({ deviceScaleFactor: 3, viewport: { width: 390, height: 844 } });
+
+  test('keeps long and nested chapter titles on screen and opens the selected page', async ({
+    page,
+  }) => {
+    await openReader(page, 'pdf', false, { file: pdf(true) });
+    await expect(page.locator('.reader-pdf-text span').first()).toBeVisible();
+    await page.touchscreen.tap(195, 400);
+    const contents = page.getByText('Содержание', { exact: true });
+    await contents.tap();
+    const chapter = page.getByRole('button', { name: /Introduction to design patterns/ });
+    const section = page.getByRole('button', { name: /ExampleProject/ });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await fits(contents, width);
+      for (const item of [chapter, section]) {
+        await fits(item, width);
+        expect(
+          await item.evaluate(
+            (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+          ),
+        ).toBe(true);
+      }
+    }
+
+    await section.tap();
+    await expect(page.locator('.reader-viewer-toolbar')).toContainText('Страница 2 из 2');
+  });
 
   test('fits pages at 100% and leaves only the page gap when scrolling', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('reader-pdf-scale', '1'));

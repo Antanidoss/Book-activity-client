@@ -682,7 +682,7 @@ export default function PdfViewer({
         </form>
 
         {outline.length > 0 && (
-          <details>
+          <details className="reader-pdf-outline">
             <summary>{translate('Contents')}</summary>
             <OutlineItems items={outline} onNavigate={navigateOutline} />
             {outlineError && <p role="alert">{translate('Could not open this section.')}</p>}

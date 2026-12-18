@@ -120,7 +120,11 @@
     align-self: center;
     min-width: 0;
   }
-  .reader-viewer-toolbar {
+  .reader-toolbar-host:has(.reader-pdf-outline[open]) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .reader-viewer-toolbar:not(:has(.reader-pdf-outline[open])) {
     background: transparent;
     box-shadow: none;
   }
@@ -164,6 +168,37 @@
 .reader-viewer-toolbar :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.reader-pdf-outline[open] {
+  width: 100%;
+}
+.reader-pdf-outline summary {
+  cursor: pointer;
+  text-align: center;
+}
+.reader-pdf-outline ul {
+  list-style: none;
+  margin: 0;
+  padding-inline-start: min(1rem, 5%);
+}
+.reader-pdf-outline > ul {
+  max-width: 36rem;
+  max-height: 50dvh;
+  overflow-y: auto;
+  margin-inline: auto;
+  padding: 4px;
+}
+.reader-pdf-outline .ant-btn {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .reader-pdf-pages {
   padding: 20px 0;
