@@ -1,6 +1,21 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Button, Dropdown, Input, type MenuProps, Modal } from 'antd';
 import { EllipsisOutlined, HolderOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  type CollisionDetection,
+  DndContext,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import { restrictToHorizontalAxis, restrictToParentElement } from '@dnd-kit/modifiers';
+import {
+  arrayMove,
+  horizontalListSortingStrategy,
+  SortableContext,
+  useSortable,
+} from '@dnd-kit/sortable';
 import { instanceAxios } from 'api';
 import { translate } from 'app/language';
 import styles from './ShelfTabs.module.css';
@@ -21,6 +36,24 @@ const all = { id: 'All', name: translate('All') };
 const limitMessage = translate('You can create up to 10 personal shelves.');
 const dragHint = translate('Drag to reorder or press Alt and the left or right arrow');
 const shelfId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+
+// A wide tab can reach the end of the row without its center reaching the last narrow tab.
+const closestSlot: CollisionDetection = ({ active, collisionRect, droppableRects }) => {
+  const start = droppableRects.get(active.id);
+  if (!start) return [];
+  const edge = collisionRect.left < start.left ? 'left' : 'right';
+  let closest = active.id;
+  let distance = Math.abs(collisionRect[edge] - start[edge]);
+  for (const [id, rect] of droppableRects) {
+    const delta = Math.abs(collisionRect[edge] - rect[edge]);
+    if (delta < distance) {
+      closest = id;
+      distance = delta;
+    }
+  }
+
+  return [{ id: closest }];
+};
 
 function orderedShelves({ shelves, order }: Layout) {
   if (!Array.isArray(shelves) || !Array.isArray(order)) throw new Error();
@@ -47,6 +80,70 @@ function orderedShelves({ shelves, order }: Layout) {
   });
 }
 
+function SortableTab({
+  id,
+  checked,
+  disabled,
+  children,
+  onKeyDown,
+}: React.PropsWithChildren<{
+  id: string;
+  checked: boolean;
+  disabled: boolean;
+  onKeyDown: React.KeyboardEventHandler;
+}>) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
+    id,
+    disabled,
+  });
+  const pending = useRef<React.PointerEvent>();
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={styles.tab}
+      data-shelf={id}
+      data-active={checked}
+      data-dragging={isDragging}
+      style={{ transform: transform ? `translateX(${transform.x}px)` : undefined, transition }}
+      onPointerDown={(event) => {
+        if (!listeners || event.button !== 0 || !event.isPrimary) return;
+        if (event.pointerType === 'touch' && !(event.target as Element).closest('button')) return;
+        pending.current = event;
+        (event.target as Element).setPointerCapture?.(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        // Activate before the sensor sees this move, even if it's the only move before release.
+        const start = pending.current;
+        if (
+          !start ||
+          start.pointerId !== event.pointerId ||
+          Math.abs(event.clientX - start.clientX) < 5
+        )
+          return;
+        pending.current = undefined;
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        listeners?.onPointerDown(start);
+      }}
+      onPointerUp={() => {
+        pending.current = undefined;
+      }}
+      onPointerCancel={() => {
+        pending.current = undefined;
+      }}
+      onTouchStart={(event) => {
+        if (!pending.current) listeners?.onTouchStart(event);
+      }}
+      onTouchEndCapture={(event) => {
+        if (isDragging) event.preventDefault();
+      }}
+      onKeyDown={onKeyDown}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function ShelfTabs({ value, onChange, version, onRefresh }: Props) {
   const group = useId();
   const [items, setItems] = useState<Shelf[]>();
@@ -56,9 +153,11 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
   const [dialog, setDialog] = useState<Dialog>();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
-  const [target, setTarget] = useState<string>();
-  const drag = useRef<{ pointer: number; x: number; moved: boolean }>();
-  const selected = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+  );
   const full = (items?.length ?? 0) >= defaults.length + 10;
   const deleting = dialog?.action === 'delete';
   const invalid = !deleting && (!name.trim() || (dialog?.action === 'create' && full));
@@ -91,8 +190,8 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
   }, [value, selectedIndex, onChange]);
 
   useEffect(() => {
-    const tab = selected.current;
-    const row = tab?.parentElement;
+    const row = rowRef.current;
+    const tab = row?.querySelector<HTMLElement>('[data-active="true"]');
     if (!tab || !row) return;
     const left = tab.offsetLeft - row.scrollLeft;
     if (left < 0) row.scrollLeft += left;
@@ -121,15 +220,18 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
 
   function move(from: number, to: number) {
     if (!items || from === to || from < 0 || to < 0 || to >= items.length) return;
-    const next = [...items];
-    next.splice(from, 1);
-    next.splice(to, 0, items[from]);
+    const next = arrayMove(items, from, to);
     void save(async () => {
-      await instanceAxios.put(
-        '/shelves/order',
-        next.map((item) => item.id),
-      );
       setItems(next);
+      try {
+        await instanceAxios.put(
+          '/shelves/order',
+          next.map((item) => item.id),
+        );
+      } catch (error) {
+        setItems((current) => (current === next ? items : current));
+        throw error;
+      }
     });
   }
 
@@ -182,22 +284,20 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
     };
   }
 
-  function pointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    const start = drag.current;
-    if (
-      !start ||
-      start.pointer !== event.pointerId ||
-      (Math.abs(event.clientX - start.x) < 5 && !start.moved)
-    )
-      return;
-    start.moved = true;
-    const row = event.currentTarget;
-    const { left, right } = row.getBoundingClientRect();
-    if (event.clientX < left + 24) row.scrollLeft -= 12;
-    if (event.clientX > right - 24) row.scrollLeft += 12;
-    setTarget(
-      document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-shelf]')
-        ?.dataset.shelf,
+  function radio({ id, name: label }: Shelf) {
+    return (
+      <label title={label}>
+        <input
+          type="radio"
+          aria-label={label}
+          name={group}
+          value={id}
+          checked={value === id}
+          aria-keyshortcuts={items && id !== 'All' ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
+          onChange={() => onChange(id)}
+        />
+        {label}
+      </label>
     );
   }
 
@@ -211,86 +311,75 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
         className={styles.tabs}
         role="radiogroup"
         aria-label={translate('Reading status')}
-        onPointerMove={pointerMove}
-        onPointerCancel={() => {
-          drag.current = undefined;
-          setTarget(undefined);
-        }}
-        onClickCapture={(event) => {
-          if (drag.current?.moved && event.detail) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-
-          drag.current = undefined;
-        }}
+        ref={rowRef}
       >
-        {[all, ...(items ?? defaults)].map((shelf, position) => {
-          const { id, name: label } = shelf;
-          const index = position - 1;
-          const custom = index >= 0 && !statuses.includes(id);
-          const movable = items && index >= 0;
-          const checked = value === id;
+        <div className={styles.tab} data-active={value === all.id}>
+          {radio(all)}
+        </div>
+        <DndContext
+          sensors={sensors}
+          modifiers={[restrictToParentElement, restrictToHorizontalAxis]}
+          autoScroll={{ canScroll: (node) => node === rowRef.current }}
+          collisionDetection={closestSlot}
+          accessibility={{
+            screenReaderInstructions: { draggable: dragHint },
+            announcements: {
+              onDragStart: ({ active }) => items?.find((item) => item.id === active.id)?.name,
+              onDragOver: ({ over }) => items?.find((item) => item.id === over?.id)?.name,
+              onDragEnd: ({ active }) => items?.find((item) => item.id === active.id)?.name,
+              onDragCancel: () => translate('Cancel'),
+            },
+          }}
+          onDragEnd={({ active, over }) => {
+            if (items && over)
+              move(
+                items.findIndex((item) => item.id === active.id),
+                items.findIndex((item) => item.id === over.id),
+              );
+          }}
+        >
+          <SortableContext items={items ?? defaults} strategy={horizontalListSortingStrategy}>
+            <div className={styles.sortable}>
+              {(items ?? defaults).map((shelf, index) => {
+                const { id, name: label } = shelf;
+                const custom = !statuses.includes(id);
 
-          return (
-            <div
-              key={id}
-              className={styles.tab}
-              data-shelf={id}
-              data-active={checked}
-              data-target={movable && target === id}
-              ref={checked ? selected : undefined}
-              onPointerDown={(event) => {
-                if (event.button !== 0 || !event.isPrimary) return;
-                drag.current = undefined;
-                if (!movable || saving) return;
-                drag.current = { pointer: event.pointerId, x: event.clientX, moved: false };
-                (event.target as Element).setPointerCapture?.(event.pointerId);
-              }}
-              onPointerUp={(event) => {
-                if (drag.current?.pointer !== event.pointerId) return;
-                if (drag.current.moved && items)
-                  move(
-                    index,
-                    items.findIndex((item) => item.id === target),
-                  );
-                drag.current.pointer = -1;
-                setTarget(undefined);
-              }}
-              onKeyDown={(event) => {
-                if (!movable || !event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key))
-                  return;
-                event.preventDefault();
-                move(index, index + (event.key === 'ArrowLeft' ? -1 : 1));
-              }}
-            >
-              <label title={label}>
-                <input
-                  type="radio"
-                  aria-label={label}
-                  name={group}
-                  value={id}
-                  checked={checked}
-                  aria-keyshortcuts={movable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
-                  onChange={() => onChange(id)}
-                />
-                {label}
-              </label>
-              {movable && (
-                <Dropdown trigger={['click']} autoFocus menu={menu(shelf, index)}>
-                  <Button
-                    type="text"
-                    disabled={saving}
-                    className={styles.handle}
-                    aria-label={translate('Shelf actions') + ' ' + label}
-                    title={dragHint}
-                    icon={custom ? <EllipsisOutlined /> : <HolderOutlined />}
-                  />
-                </Dropdown>
-              )}
+                return (
+                  <SortableTab
+                    key={id}
+                    id={id}
+                    checked={value === id}
+                    disabled={!items || saving}
+                    onKeyDown={(event) => {
+                      if (
+                        !items ||
+                        !event.altKey ||
+                        !['ArrowLeft', 'ArrowRight'].includes(event.key)
+                      )
+                        return;
+                      event.preventDefault();
+                      move(index, index + (event.key === 'ArrowLeft' ? -1 : 1));
+                    }}
+                  >
+                    {radio(shelf)}
+                    {items && (
+                      <Dropdown trigger={['click']} autoFocus menu={menu(shelf, index)}>
+                        <Button
+                          type="text"
+                          disabled={saving}
+                          className={styles.handle}
+                          aria-label={translate('Shelf actions') + ' ' + label}
+                          title={dragHint}
+                          icon={custom ? <EllipsisOutlined /> : <HolderOutlined />}
+                        />
+                      </Dropdown>
+                    )}
+                  </SortableTab>
+                );
+              })}
             </div>
-          );
-        })}
+          </SortableContext>
+        </DndContext>
       </div>
       {failed ? (
         <Button
