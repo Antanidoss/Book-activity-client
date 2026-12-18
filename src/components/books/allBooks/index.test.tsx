@@ -84,6 +84,14 @@ afterEach(() => {
   mocks.skip = 0;
 });
 
+it('keeps the total for pagination without showing a result count', async () => {
+  mocks.getBooks.mockResolvedValue({ data: { books: { items: [{ id: '1' }], totalCount: 500 } } });
+  render(<AllBooks />);
+  await screen.findByText('Book 1');
+  expect(screen.queryByText(/Найдено:/)).toBeNull();
+  expect(mocks.dispatch).toHaveBeenCalledWith(500);
+});
+
 it('returns to the last existing catalogue page after the list shrinks', async () => {
   mocks.skip = 20;
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 10 } } });

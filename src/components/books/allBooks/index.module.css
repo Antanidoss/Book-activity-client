@@ -24,10 +24,6 @@
   border-color: var(--border);
 }
 
-.count {
-  color: var(--muted);
-}
-
 .categories {
   width: 190px;
 }

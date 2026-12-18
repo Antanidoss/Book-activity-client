@@ -35,7 +35,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [books, setBooks] = useState<GetBooksItem[]>();
-  const [total, setTotal] = useState(0);
+  const hasFilters = !isBookDefaultFilter(bookFilter);
 
   const requestButton = React.useRef<HTMLButtonElement>(null);
   const wasOpen = React.useRef(false);
@@ -91,7 +91,6 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         if (!active) return;
         if (res.error) throw res.error;
         const totalCount = res.data?.books.totalCount ?? 0;
-        setTotal(totalCount);
         dispatch(updateBookTotalCount(totalCount));
         const lastPage = Math.max(1, Math.ceil(totalCount / pageSize));
         if (paginationSkip >= lastPage * pageSize) {
@@ -150,50 +149,49 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         <BookFilter />
       </div>
       {children}
-      <div className={styles.filters}>
-        {bookFilter.author && (
-          <Button onClick={() => dispatch(updateBookFilter({ ...bookFilter, author: undefined }))}>
-            {bookFilter.author.label} ×
-          </Button>
-        )}
-        {bookFilter.categories.map((category) => (
-          <Button
-            key={category.value}
-            onClick={() =>
-              dispatch(
-                updateBookFilter({
-                  ...bookFilter,
-                  categories: bookFilter.categories.filter((item) => item.value !== category.value),
-                }),
-              )
-            }
-          >
-            {category.label} ×
-          </Button>
-        ))}
-        {(bookFilter.averageRatingFrom !== 0 || bookFilter.averageRatingTo !== 5) && (
-          <Button
-            onClick={() =>
-              dispatch(
-                updateBookFilter({ ...bookFilter, averageRatingFrom: 0, averageRatingTo: 5 }),
-              )
-            }
-          >
-            {translate('Rating')}: {bookFilter.averageRatingFrom.toLocaleString('ru')}–
-            {bookFilter.averageRatingTo.toLocaleString('ru')} ×
-          </Button>
-        )}
-        {!isBookDefaultFilter(bookFilter) && (
+      {hasFilters && (
+        <div className={styles.filters}>
+          {bookFilter.author && (
+            <Button
+              onClick={() => dispatch(updateBookFilter({ ...bookFilter, author: undefined }))}
+            >
+              {bookFilter.author.label} ×
+            </Button>
+          )}
+          {bookFilter.categories.map((category) => (
+            <Button
+              key={category.value}
+              onClick={() =>
+                dispatch(
+                  updateBookFilter({
+                    ...bookFilter,
+                    categories: bookFilter.categories.filter(
+                      (item) => item.value !== category.value,
+                    ),
+                  }),
+                )
+              }
+            >
+              {category.label} ×
+            </Button>
+          ))}
+          {(bookFilter.averageRatingFrom !== 0 || bookFilter.averageRatingTo !== 5) && (
+            <Button
+              onClick={() =>
+                dispatch(
+                  updateBookFilter({ ...bookFilter, averageRatingFrom: 0, averageRatingTo: 5 }),
+                )
+              }
+            >
+              {translate('Rating')}: {bookFilter.averageRatingFrom.toLocaleString('ru')}–
+              {bookFilter.averageRatingTo.toLocaleString('ru')} ×
+            </Button>
+          )}
           <Button type="link" onClick={() => dispatch(clearBookFilter())}>
             {translate('Clear filters')}
           </Button>
-        )}
-        {!loading && !error && (
-          <span role="status" className={styles.count}>
-            {translate('Results')}: {total}
-          </span>
-        )}
-      </div>
+        </div>
+      )}
 
       {loading && !books?.length ? (
         <CustomSpin loading />
@@ -225,9 +223,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       ) : (
         <Empty
           description={
-            isBookDefaultFilter(bookFilter)
-              ? translate('No books available')
-              : translate('No books match your filters')
+            hasFilters ? translate('No books match your filters') : translate('No books available')
           }
           image={React.createElement(FrownOutlined)}
         />
