@@ -277,6 +277,33 @@ test.describe('mobile PDF', () => {
     await expect(pages.first()).toHaveCSS('height', '645px');
   });
 
+  test('keeps a painted page on screen throughout a turn', async ({ page }) => {
+    await openReader(page, 'pdf', false);
+    await expectRenderedPage(page, 'pdf', 1);
+    const first = page.locator('[data-reader-page="1"] canvas');
+    const frames = await first.evaluate(async (canvas) => {
+      const height = canvas.getBoundingClientRect().height;
+      document.querySelector('[data-reader-turn=next]').click();
+      for (;;) {
+        await new Promise(requestAnimationFrame);
+        const visible = [...document.querySelectorAll('.reader-pdf-pages canvas')].filter(
+          (el) => el.getBoundingClientRect().height > 0,
+        );
+        if (visible.length !== 1 || visible[0].getBoundingClientRect().height !== height)
+          return 'layout jump';
+        if (visible[0] === canvas) continue;
+        const next = visible[0];
+        const pixels = next.getContext('2d').getImageData(0, 0, next.width, next.height).data;
+
+        return pixels.some((red, i) => i % 4 === 0 && red < 100 && pixels[i + 3] === 255)
+          ? 'painted'
+          : 'blank';
+      }
+    });
+    expect(frames).toBe('painted');
+    await expectRenderedPage(page, 'pdf', 2);
+  });
+
   test('restores a short final page at the top when reopening the book', async ({ page }) => {
     await openReader(page, 'pdf', true, { position: 'page:2' });
     const last = page.locator('.reader-pdf-pages canvas').last();
@@ -293,11 +320,15 @@ test.describe('mobile PDF', () => {
     await expect(canvas).toHaveJSProperty('width', 1170);
     await expect(canvas).toHaveJSProperty('height', 1755);
     expect(await canvas.boundingBox()).toEqual(await layer.boundingBox());
+    const surface = page.locator('[data-reader-page]');
+    await expect(surface).toHaveCSS('touch-action', 'pan-y pinch-zoom');
     await page.touchscreen.tap(195, 400);
     await page.getByRole('button', { name: 'Настройки чтения' }).click();
     await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
     await expect(canvas).toHaveCSS('width', '487.5px');
     await expect(canvas).toHaveJSProperty('width', 1463);
+    await expect(surface).toHaveCSS('touch-action', 'auto');
+    expect(await surface.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(90);
     expect(await canvas.boundingBox()).toEqual(await layer.boundingBox());
     await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click();
     const text = layer.locator('span').first();
