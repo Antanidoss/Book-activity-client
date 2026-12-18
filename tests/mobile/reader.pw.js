@@ -204,7 +204,16 @@ for (const scroll of [true, false])
     const header = page.locator('.reader-header');
     const settings = page.getByRole('button', { name: 'Настройки чтения' });
     await expect(header).toBeVisible();
-    await page.getByRole('combobox', { name: 'Глава' }).tap();
+    const chapters = page.getByRole('combobox', { name: 'Глава' });
+    // iPhone Safari zooms on focus when the input font is smaller than 16px.
+    const fontSize = await chapters.evaluate((input) =>
+      parseFloat(getComputedStyle(input).fontSize),
+    );
+    expect(fontSize).toBeGreaterThanOrEqual(16);
+    const scale = await page.evaluate(() => visualViewport.scale);
+    await chapters.tap();
+    await expect(chapters).toHaveAttribute('aria-expanded', 'true');
+    expect(await page.evaluate(() => visualViewport.scale)).toBe(scale);
     await page.locator('.ant-select-item-option').getByText('Second chapter').tap();
     await expect(
       page.frameLocator('iframe').last().locator('p').getByText('Second chapter text'),

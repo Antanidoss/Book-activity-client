@@ -444,6 +444,9 @@
   .reader-viewer-toolbar .ant-select {
     max-width: 100%;
   }
+  .reader-viewer-toolbar .ant-select .ant-select-selector input[role='combobox'] {
+    font-size: 16px;
+  }
 }
 
 .reader-chapter-touch {
