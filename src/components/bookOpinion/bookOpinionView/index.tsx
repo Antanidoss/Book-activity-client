@@ -11,18 +11,26 @@ import {
 import { useLazyQuery } from '@apollo/client';
 import { userSelectors, useAppSelector } from 'store';
 import { CustomSpin } from 'commonComponents';
+import ReviewActions from '../ReviewActions';
 
 const { Paragraph } = Typography;
 
-const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ bookId, trigger }) => {
-  const [isModalVisible, setIsModalVisible] = useState(false);
+const BookOpinionView: React.FC<{
+  bookId: string;
+  trigger?: ReactNode;
+  onClose?: () => void;
+  onChanged?: () => void;
+}> = ({ bookId, trigger, onClose, onChanged }) => {
+  const [isModalVisible, setIsModalVisible] = useState(!!onClose);
   const [bookOpinion, setBookOpinion] = useState<GetBookOpinionByUserIdItem>();
   const [loading, setLoading] = useState(bookOpinion === undefined);
   const [error, setError] = useState(false);
 
   const userId = useAppSelector(userSelectors.userId);
 
-  const [getBookOpinion] = useLazyQuery<GetBookOpinionByUserId>(GET_BOOK_OPINION_BY_USER_ID);
+  const [getBookOpinion] = useLazyQuery<GetBookOpinionByUserId>(GET_BOOK_OPINION_BY_USER_ID, {
+    fetchPolicy: 'network-only',
+  });
 
   useEffect(() => {
     if (isModalVisible && userId) {
@@ -51,6 +59,7 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
 
   const handleCancel = () => {
     setIsModalVisible(false);
+    onClose?.();
   };
 
   const showModal = () => {
@@ -59,7 +68,7 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
 
   return (
     <>
-      <span onClick={showModal}>{trigger}</span>
+      {trigger && <span onClick={showModal}>{trigger}</span>}
       <Modal
         title={translate('Book opinion')}
         open={isModalVisible}
@@ -78,9 +87,27 @@ const BookOpinionView: React.FC<{ bookId: string; trigger: ReactNode }> = ({ boo
           <p role="alert">{translate('Could not load review.')}</p>
         ) : (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Paragraph style={{ marginBottom: 0 }}>
-              {translate('Review details for your current reading account.')}
-            </Paragraph>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <Paragraph style={{ marginBottom: 0 }}>
+                {translate('Review details for your current reading account.')}
+              </Paragraph>
+              {bookOpinion && onChanged && (
+                <ReviewActions
+                  review={bookOpinion}
+                  onChanged={() => {
+                    handleCancel();
+                    onChanged();
+                  }}
+                />
+              )}
+            </div>
             <TextArea
               value={bookOpinion?.description}
               rows={10}

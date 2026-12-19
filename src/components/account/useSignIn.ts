@@ -8,7 +8,17 @@ export function useSignIn() {
     const response = await userApi.auth(email, password, rememberMe);
     if (!response.success) return false;
     const { userName, userId, avatarImage, roles } = response.result;
-    dispatch(setCurrentUser({ userName, id: userId, avatarImage, roles }));
+    dispatch(
+      setCurrentUser({
+        userName,
+        id: userId,
+        avatarImage,
+        roles,
+        email: response.result.email,
+        hasPassword: true,
+        isDemo: response.result.isDemo,
+      }),
+    );
 
     return true;
   };

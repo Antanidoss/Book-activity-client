@@ -17,6 +17,7 @@ import BookOpinionView from '../../bookOpinion/bookOpinionView';
 import AddBookOpinion from '../../bookOpinion/addBookOpinion';
 import BookComments from './bookComments';
 import Quotes from 'components/common/Quotes';
+import { ShelfButton } from 'components/shelves';
 import YandexAd from 'components/common/YandexAd';
 import { CustomSpin } from 'commonComponents';
 import styles from './index.module.css';
@@ -38,6 +39,8 @@ const BookInfo: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+
+  const refreshReviews = () => setAttempt((value) => value + 1);
 
   const bookId = query.get('bookId');
 
@@ -66,6 +69,13 @@ const BookInfo: React.FC = () => {
       active = false;
     };
   }, [getBookInfo, attempt, bookId]);
+
+  useEffect(() => {
+    const update = () => setAttempt((value) => value + 1);
+    window.addEventListener('shelves-updated', update);
+
+    return () => window.removeEventListener('shelves-updated', update);
+  }, []);
 
   const saveWanted = useCallback(async (id: string, wanted: boolean) => {
     setBookmarkBusy(true);
@@ -103,7 +113,7 @@ const BookInfo: React.FC = () => {
     navigate(location.pathname + location.search, { replace: true });
   }, [bookId, bookInfo, error, loading, location, navigate, saveWanted, user]);
 
-  if (loading) return <CustomSpin loading={loading} />;
+  if (loading && bookInfo?.id !== bookId) return <CustomSpin loading={loading} />;
   if (error)
     return (
       <div>
@@ -247,6 +257,7 @@ const BookInfo: React.FC = () => {
                     bookInfo.isWanted ? 'Remove from want to read' : 'Add to want to read',
                   )}
                 </Button>
+                {user && <ShelfButton key={`shelves:${bookInfo.id}`} bookId={bookInfo.id} />}
                 {bookInfo.isActiveBook ? (
                   <Link to={ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS}>
                     <Button shape="round" type="primary" icon={<CheckOutlined />}>
@@ -255,7 +266,7 @@ const BookInfo: React.FC = () => {
                   </Link>
                 ) : (
                   <AddActiveBook
-                    key={bookInfo.id}
+                    key={`reading:${bookInfo.id}`}
                     bookId={bookInfo.id}
                     onAddActiveBookSuccess={onAddActiveBookSuccess}
                   />
@@ -263,6 +274,7 @@ const BookInfo: React.FC = () => {
 
                 {bookInfo.hasOpinion ? (
                   <BookOpinionView
+                    onChanged={refreshReviews}
                     trigger={
                       <Button shape="round" icon={<CommentOutlined />}>
                         {translate('View review')}
@@ -272,7 +284,7 @@ const BookInfo: React.FC = () => {
                   />
                 ) : (
                   <AddBookOpinion
-                    onAddBookOpinion={() => setAttempt((value) => value + 1)}
+                    onAddBookOpinion={refreshReviews}
                     trigger={
                       <Button shape="round" icon={<CommentOutlined />}>
                         {translate('Add review')}
@@ -311,17 +323,23 @@ const BookInfo: React.FC = () => {
         <div id="reviews">
           {bookInfo.hasOpinion ? (
             <BookOpinionView
+              onChanged={refreshReviews}
               bookId={bookInfo.id}
               trigger={<Button icon={<CommentOutlined />}>{translate('View review')}</Button>}
             />
           ) : (
             <AddBookOpinion
               bookId={bookInfo.id}
-              onAddBookOpinion={() => setAttempt((value) => value + 1)}
+              onAddBookOpinion={refreshReviews}
               trigger={<Button icon={<CommentOutlined />}>{translate('Add review')}</Button>}
             />
           )}
-          <BookComments key={bookInfo.id} bookId={bookInfo.id} />
+          <BookComments
+            key={bookInfo.id}
+            bookId={bookInfo.id}
+            revision={attempt}
+            onChanged={refreshReviews}
+          />
         </div>
       </Card>
       <Card className={`page-card ${styles.description}`}>

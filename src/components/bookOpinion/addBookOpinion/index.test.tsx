@@ -16,7 +16,7 @@ vi.mock('api', () => ({
 }));
 vi.mock('store', () => ({ userSelectors: {}, useAppSelector: () => true }));
 vi.mock('common', () => ({ ROUT_PAGE_NAME: { USER_LOGIN: '/login' } }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('app/useLoginRedirect', () => ({ useLoginRedirect: () => vi.fn() }));
 vi.mock('antd/es/input/TextArea', () => ({ default: () => <textarea /> }));
 vi.mock('antd', () => {
   const Form = Object.assign(

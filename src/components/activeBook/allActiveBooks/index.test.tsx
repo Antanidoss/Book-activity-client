@@ -9,13 +9,27 @@ import { store } from 'store/redux-store';
 import { clearActiveBookFilter, updateActiveBookPageNumber } from 'store';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('components/diary/DiaryPanel', () => ({ default: () => null }));
+vi.mock('components/shelves/ShelfTabs', () => ({
+  default: ({ onChange }: any) => (
+    <>
+      <button onClick={() => onChange('All')}>Все</button>
+      <button onClick={() => onChange('Reading')}>Читаю</button>
+      <button onClick={() => onChange('Want to read')}>Буду читать</button>
+      <button onClick={() => onChange('shelf-id')}>Лето</button>
+    </>
+  ),
+}));
 vi.mock('api', () => ({ SERVER_ADDRESS: '' }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
 vi.mock('query', () => ({ GET_ACTIVE_BOOKS: {}, Order: { ASC: 'ASC', DESC: 'DESC' } }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./filter', () => ({ default: () => null }));
 vi.mock('./pagination', () => ({ default: () => null }));
-vi.mock('./WantedBooks', () => ({ default: () => <div>Wanted list</div> }));
+vi.mock('./WantedBooks', () => ({
+  default: () => <div>Wanted list</div>,
+  PlannedBook: ({ book }: any) => <div>{book.title}</div>,
+}));
 vi.mock('./item', () => ({
   default: ({ activeBook, refreshBooks }: any) => (
     <button onClick={() => refreshBooks(activeBook.id)}>Remove {activeBook.id}</button>
@@ -27,15 +41,6 @@ vi.mock('antd', () => {
   return {
     Row: Box,
     Space: Box,
-    Segmented: ({ onChange, options }: any) => (
-      <>
-        {options.map((option: any) => (
-          <button key={option.value} onClick={() => onChange(option.value)}>
-            {option.label}
-          </button>
-        ))}
-      </>
-    ),
     Empty: ({ description }: any) => <div>{description}</div>,
     Button: Box,
     Typography: { Title: Box, Paragraph: Box },
@@ -193,4 +198,28 @@ it('uses the original reading filter value when the labels are Russian', async (
   );
   localStorage.removeItem('language');
   document.documentElement.lang = 'ru';
+});
+
+it('shows planned and active books on a personal shelf and refreshes after membership changes', async () => {
+  mocks.get.mockResolvedValue({
+    data: {
+      activeBooks: {
+        items: [{ id: 'active' }, { id: null, book: { id: 'wanted', title: 'Запланирована' } }],
+        totalCount: 2,
+      },
+    },
+  });
+  render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <AllActiveBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await screen.findByText('Запланирована');
+  fireEvent.click(screen.getByText('Лето'));
+  await screen.findByText('Remove active');
+  expect(mocks.get.mock.calls.at(-1)?.[0].variables.shelfId).toBe('shelf-id');
+  fireEvent(window, new Event('shelves-updated'));
+  await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(3));
 });

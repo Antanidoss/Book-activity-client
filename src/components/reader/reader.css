@@ -19,7 +19,7 @@
 }
 .reader-header,
 .reader-viewer-toolbar {
-  background: var(--nav);
+  background: color-mix(in srgb, var(--nav) 84%, transparent);
   backdrop-filter: blur(6px);
 }
 .reader-header {
@@ -39,6 +39,16 @@
 .reader-header-left {
   display: contents;
 }
+.reader-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 1340px) {
+  .reader-actions:has([data-reading-timer]) .reader-notes-label {
+    display: none;
+  }
+}
 .reader-filename {
   flex: 1;
   overflow: hidden;
@@ -52,6 +62,13 @@
 .reader-status p {
   margin: 0;
 }
+.reader-status .ant-spin-spinning {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
 .reader-content {
   display: flex;
   align-items: flex-start;
@@ -60,6 +77,7 @@
 .reader-document {
   flex: 1;
   min-width: 0;
+  overflow-x: clip;
 }
 .reader-viewer-toolbar {
   display: flex;
@@ -91,6 +109,7 @@
   .reader-filename {
     min-width: 0;
   }
+  .reader-actions,
   .reader-open-notes {
     grid-column: 3;
     justify-self: end;
@@ -146,11 +165,19 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.reader-pdf-outline-popup .ant-select-item-option-content {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .reader-pdf-pages {
   padding: 20px 0;
 }
 .reader-pdf-pages [data-reader-page] {
   margin-bottom: 16px;
+}
+/* Allow the final page to reach the top so it can become the saved reading position. */
+.reader-pdf-pages [data-reader-page]:last-child:not(:only-child) {
+  min-height: 100dvh;
 }
 .reader-pdf-pages canvas {
   background: white;
@@ -190,6 +217,32 @@
 .reader-epub-scroll .epub-container::-webkit-scrollbar {
   display: none;
 }
+@media not ((max-width: 700px) or ((pointer: coarse) and (max-height: 500px))) {
+  .reader-page {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+  }
+  .reader-overlay {
+    position: relative;
+  }
+  .reader-content {
+    min-height: 0;
+    align-items: stretch;
+  }
+  .reader-document {
+    container-type: size;
+    overflow-y: auto;
+  }
+  .reader-epub-pages,
+  .reader-epub-progress {
+    height: calc(100cqh - 32px);
+  }
+  .reader-pdf-pages [data-reader-page]:last-child:not(:only-child) {
+    min-height: 100cqh;
+  }
+}
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   .reader-header {
     gap: 10px;
@@ -222,7 +275,7 @@
 .reader-selection-menu[hidden] {
   display: none;
 }
-.reader-panels-hidden:has(.reader-pdf-pages, .reader-epub-pages iframe) .reader-header,
+.reader-panels-hidden:has(.reader-pdf-pages, .reader-epub-pages[data-opened='true']) .reader-header,
 .reader-panels-hidden .reader-viewer-toolbar {
   display: none;
 }
@@ -367,12 +420,13 @@
 .reader-panels-hidden .reader-settings-button {
   display: none;
 }
-.reader-panels-hidden .reader-overlay:has(.reader-settings-button) {
-  min-height: calc(54px + env(safe-area-inset-top));
-}
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  .reader-panels-hidden .reader-settings-button {
-    display: inline-flex;
+  .reader-actions .ant-btn:has(.ant-btn-icon:only-child),
+  .reader-open-notes.ant-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
   }
   .reader-viewer-toolbar [data-reader-turn]:not(:focus-visible) {
     position: absolute;
@@ -386,13 +440,16 @@
   }
   .reader-header {
     flex-wrap: wrap;
-    padding-top: max(12px, env(safe-area-inset-top));
+    padding-block: max(10px, env(safe-area-inset-top)) 10px;
   }
   .reader-filename {
     min-width: 0;
   }
   .reader-viewer-toolbar .ant-select {
     max-width: 100%;
+  }
+  .reader-viewer-toolbar .ant-select .ant-select-selector input[role='combobox'] {
+    font-size: 16px;
   }
 }
 

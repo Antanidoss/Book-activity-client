@@ -1,27 +1,29 @@
 import { instanceAxios } from '../instanceAxios';
 
+function reactionUrl(action: string, bookId: string, userIdOpinion: string, opinionId: string) {
+  return `/bookOpinion/${action}?bookId=${bookId}&userIdOpinion=${userIdOpinion}&opinionId=${opinionId}`;
+}
+
 export const bookOpinionApi = {
   update(bookId: string, grade: number, description: string) {
     return instanceAxios.post('/bookOpinion/add', { bookId, grade, description });
   },
-  addLike(bookId: string, userIdOpinion: string) {
-    return instanceAxios.post(
-      `/bookOpinion/addLike?bookId=${bookId}&userIdOpinion=${userIdOpinion}`,
-    );
+  edit(id: string, grade: number, description: string) {
+    return instanceAxios.put(`/bookOpinion/${id}`, { grade, description });
   },
-  addDislike(bookId: string, userIdOpinion: string) {
-    return instanceAxios.post(
-      `/bookOpinion/addDislike?bookId=${bookId}&userIdOpinion=${userIdOpinion}`,
-    );
+  remove(id: string) {
+    return instanceAxios.delete(`/bookOpinion/${id}`);
   },
-  removeLike(bookId: string, userIdOpinion: string) {
-    return instanceAxios.delete(
-      `/bookOpinion/removeLike?bookId=${bookId}&userIdOpinion=${userIdOpinion}`,
-    );
+  addLike(bookId: string, userIdOpinion: string, opinionId: string) {
+    return instanceAxios.post(reactionUrl('addLike', bookId, userIdOpinion, opinionId));
   },
-  removeDislike(bookId: string, userIdOpinion: string) {
-    return instanceAxios.delete(
-      `/bookOpinion/removeDislike?bookId=${bookId}&userIdOpinion=${userIdOpinion}`,
-    );
+  addDislike(bookId: string, userIdOpinion: string, opinionId: string) {
+    return instanceAxios.post(reactionUrl('addDislike', bookId, userIdOpinion, opinionId));
+  },
+  removeLike(bookId: string, userIdOpinion: string, opinionId: string) {
+    return instanceAxios.delete(reactionUrl('removeLike', bookId, userIdOpinion, opinionId));
+  },
+  removeDislike(bookId: string, userIdOpinion: string, opinionId: string) {
+    return instanceAxios.delete(reactionUrl('removeDislike', bookId, userIdOpinion, opinionId));
   },
 };

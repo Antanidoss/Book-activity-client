@@ -5,7 +5,20 @@ export type GetBookOpinions = {
   };
 };
 
-export type GetBookOpinionsItem = {
+export type Review = {
+  id: string;
+  grade: number;
+  description: string;
+};
+
+export type ProfileReview = Review & {
+  bookId: string;
+  bookTitle: string;
+  bookImageDataBase64: string | null;
+  bookOpenLibraryCoverId: number | null;
+};
+
+export type GetBookOpinionsItem = Review & {
   user: {
     id: string;
     avatarDataBase64: string | null;
@@ -14,10 +27,8 @@ export type GetBookOpinionsItem = {
   hasLike: boolean;
   hasDislike: boolean;
   bookId: string;
-  grade: number;
   likesCount: number;
   dislikesCount: number;
-  description: string;
 };
 
 export type GetBookOpinionByUserId = {
@@ -26,9 +37,7 @@ export type GetBookOpinionByUserId = {
   };
 };
 
-export type GetBookOpinionByUserIdItem = {
+export type GetBookOpinionByUserIdItem = Review & {
   likesCount: number;
   dislikesCount: number;
-  grade: number;
-  description: string;
 };

@@ -3,6 +3,8 @@ import { useQuery } from '@apollo/client';
 import { Button, Empty, Pagination } from 'antd';
 import { BOOKS_PER_PAGE } from 'common/constants';
 import BookListLayout from '../../common/BookListLayout';
+import { ShelfButton } from 'components/shelves';
+import styles from './item/index.module.css';
 import BookCard from './BookCard';
 import AddActiveBook from '../addActiveBook';
 import { instanceAxios } from 'api';
@@ -13,6 +15,30 @@ import { CustomSpin } from 'commonComponents';
 import { GET_WANTED_BOOKS } from 'query';
 import { ProfileBook } from 'query/users/models';
 import { userSelectors, useAppSelector } from 'store';
+
+export function PlannedBook({
+  book,
+  refresh,
+}: {
+  book: ProfileBook & { isWanted?: boolean };
+  refresh: () => void;
+}) {
+  return (
+    <BookCard compact book={book}>
+      {book.isWanted !== false && (
+        <span className={styles.details}>{translate('Want to read')}</span>
+      )}
+      <div className={styles.actions}>
+        <AddActiveBook
+          bookId={book.id}
+          buttonLabel="Started reading"
+          onAddActiveBookSuccess={refresh}
+        />
+        <ShelfButton bookId={book.id} />
+      </div>
+    </BookCard>
+  );
+}
 
 export default function WantedBooks() {
   const user = useAppSelector(userSelectors.curUser);
@@ -74,25 +100,22 @@ export default function WantedBooks() {
   return (
     <>
       <BookListLayout list="active">
-        {books.map((book) => (
-          <BookCard key={book.id} book={book}>
-            {pendingRemoval.includes(book.id) ? (
+        {books.map((book) =>
+          book.isActiveBook ? (
+            <BookCard compact key={book.id} book={book}>
               <Button onClick={() => void removeWanted(book.id)}>
-                {translate('Retry moving book')}
+                {translate(
+                  pendingRemoval.includes(book.id)
+                    ? 'Retry moving book'
+                    : 'Remove from want to read',
+                )}
               </Button>
-            ) : book.isActiveBook ? (
-              <Button onClick={() => void removeWanted(book.id)}>
-                {translate('Remove from want to read')}
-              </Button>
-            ) : (
-              <AddActiveBook
-                bookId={book.id}
-                buttonLabel="Started reading"
-                onAddActiveBookSuccess={() => void removeWanted(book.id)}
-              />
-            )}
-          </BookCard>
-        ))}
+              <ShelfButton bookId={book.id} />
+            </BookCard>
+          ) : (
+            <PlannedBook key={book.id} book={book} refresh={() => void refetch().catch(() => {})} />
+          ),
+        )}
       </BookListLayout>
       {(data?.wantedBooks.totalCount ?? 0) > BOOKS_PER_PAGE && (
         <Pagination

@@ -1,19 +1,13 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { MockedProvider } from '@apollo/client/testing';
+import { GET_BOOK_COVERS } from 'query/books';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('api', () => ({ activeBooksStatisticApi: { getActiveBooksStatisticByDay: mocks.get } }));
-vi.mock('commonComponents', () => ({
-  CustomDrawer: ({ children, open }: any) => (open ? <div>{children}</div> : null),
-  CustomSpin: () => <div>Loading</div>,
-}));
-vi.mock('antd', () => ({
-  Col: ({ children }: any) => <div>{children}</div>,
-  Divider: ({ children }: any) => <div>{children}</div>,
-}));
 import StatisticsPerDay from './index';
 
 afterEach(() => {
@@ -26,7 +20,18 @@ const result = (title: string) => ({
 });
 const view = (day: string, show = true, userId = 'user') => (
   <MemoryRouter>
-    <StatisticsPerDay day={day} show={show} userId={userId} onClose={() => {}} />
+    <MockedProvider
+      mocks={[
+        {
+          request: { query: GET_BOOK_COVERS },
+          variableMatcher: () => true,
+          maxUsageCount: Infinity,
+          result: { data: { books: { items: [] } } },
+        },
+      ]}
+    >
+      <StatisticsPerDay day={day} show={show} userId={userId} onClose={() => {}} />
+    </MockedProvider>
   </MemoryRouter>
 );
 
@@ -47,7 +52,8 @@ it('shows the selected date when the browser cannot parse dotted date strings', 
   mocks.get.mockResolvedValueOnce(result('Book'));
   render(view('12.01.2026'));
   await screen.findByText('Book');
-  expect(screen.getByText('вт, 1 дек. 2026 г.')).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: /Чтение за день/ })).toBeTruthy();
+  expect(screen.getByText(/вторник, 1 декабря 2026/i)).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledWith('12.01.2026', 'user');
 });
 
@@ -85,24 +91,44 @@ it('clears an error when retrying and reloads for another user', async () => {
     .mockResolvedValueOnce(result('Other reader'));
   const { rerender } = render(view('12.01.2026'));
   await screen.findByText(/Не удалось загрузить/);
-  rerender(view('12.01.2026', false));
-  rerender(view('12.01.2026'));
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
   await screen.findByText('Recovered');
+  expect(screen.queryByText(/Не удалось загрузить/)).toBeNull();
   rerender(view('12.01.2026', true, 'other'));
   expect(await screen.findByText('Other reader')).toBeTruthy();
 });
 
-it('shows percentage progress and hides zero progress', async () => {
+it('shows daily book gains and sums percentage points across books without a 100% cap', async () => {
   mocks.get.mockResolvedValueOnce({
     data: {
       result: [
-        { bookId: 'new', bookTitle: 'New progress', progress: 12.5 },
+        { bookId: 'new', bookTitle: 'Мессия Дюны', progress: 48.9 },
+        { bookId: 'other', bookTitle: 'Солярис', progress: 83.6 },
         { bookId: 'old', bookTitle: 'Old pages', progress: 0 },
       ],
     },
   });
   render(view('12.01.2026'));
-  expect(await screen.findByText('New progress')).toBeTruthy();
-  expect(screen.getByText(/12\.5% этой книги/)).toBeTruthy();
+  const link = await screen.findByRole('link', { name: /Мессия Дюны/ });
+  expect(link.getAttribute('href')).toBe('/book?bookId=new');
+  expect(link.textContent).toContain('48,9%');
+  expect(screen.getByText('83,6%')).toBeTruthy();
+  expect(screen.getByText(/132,5 п\. п\./)).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
   expect(screen.queryByText('Old pages')).toBeNull();
+});
+
+it('shows a neutral empty state for days without recorded progress', async () => {
+  mocks.get.mockResolvedValueOnce({ data: { result: [{ progress: 0 }, {}] } });
+  render(view('12.01.2026'));
+  expect(await screen.findByText('За этот день нет записей о чтении')).toBeTruthy();
+  expect(screen.queryByRole('list')).toBeNull();
+});
+
+it('keeps small gains for missing books without a broken link', async () => {
+  mocks.get.mockResolvedValueOnce({ data: { result: [{ progress: 0.01 }] } });
+  render(view('12.01.2026'));
+  expect(await screen.findByText('Книга недоступна')).toBeTruthy();
+  expect(screen.getByText('<0,1%')).toBeTruthy();
+  expect(screen.queryByRole('link')).toBeNull();
 });

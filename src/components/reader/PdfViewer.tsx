@@ -1,8 +1,17 @@
 import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
+import { readSetting, writeSetting } from './readerSettings';
+import { usePageTurnAnimation } from './usePageTurnAnimation';
 import { Button, Checkbox, Input, Select, Spin } from 'antd';
 import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
-import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
+import {
+  getDocument,
+  GlobalWorkerOptions,
+  OutputScale,
+  TextLayer,
+  type PDFDocumentProxy,
+  type RenderTask,
+} from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 GlobalWorkerOptions.workerSrc = worker;
@@ -21,22 +30,6 @@ const textLayerStyles = `
 .reader-pdf-text[data-main-rotation="270"] { transform:rotate(270deg) translateX(-100%); }
 .reader-pdf-visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0, 0, 0, 0); white-space:nowrap; border:0; }
 `;
-
-function readSetting(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeSetting(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* The current view still works without persistence. */
-  }
-}
 
 type OutlineItem = { title: string; dest: string | unknown[] | null; items: OutlineItem[] };
 
@@ -89,13 +82,19 @@ function PdfPage({
   document,
   number,
   scale,
+  fitWidth,
   onVisible,
+  onRendered,
+  hidden = false,
   quote,
 }: {
   document: PDFDocumentProxy;
   number: number;
   scale: number;
+  fitWidth: number;
   onVisible: (page: number) => void;
+  onRendered?: (page: number) => void;
+  hidden?: boolean;
   quote?: { page: number; start: number; endPage: number; end: number } | null;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -105,19 +104,22 @@ function PdfPage({
     quoteStart = quote?.start,
     quoteEndPage = quote?.endPage,
     quoteEnd = quote?.end;
-  const [visible, setVisible] = useState(false);
+  // A page prepared behind the current one cannot intersect the viewport yet.
+  const [shouldRender, setShouldRender] = useState(hidden);
   const [dimensions, setDimensions] = useState<{
     width: number;
     height: number;
     totalScale: number;
   }>();
   const [textMessage, setTextMessage] = useState<string | null>(null);
+  const [renderError, setRenderError] = useState(false);
   useEffect(() => {
+    if (hidden) return;
     const element = container.current;
     if (!element) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setVisible(entry.isIntersecting);
+        setShouldRender(entry.isIntersecting);
         if (entry.isIntersecting) onVisible(number);
       },
       { rootMargin: '0px', threshold: 0 },
@@ -125,10 +127,10 @@ function PdfPage({
     observer.observe(element);
 
     return () => observer.disconnect();
-  }, [number, onVisible]);
+  }, [number, onVisible, hidden]);
   useEffect(() => {
     let cancelled = false;
-    let task: { cancel: () => void } | undefined;
+    let task: RenderTask | undefined;
     let textTask: TextLayer | undefined;
     let highlightedRange: Range | null = null;
     const textElement = textContainer.current;
@@ -141,12 +143,16 @@ function PdfPage({
         ? { page: quotePage, start: quoteStart, endPage: quoteEndPage, end: quoteEnd }
         : null;
     setTextMessage(null);
-    if (visible)
+    setRenderError(false);
+    if (shouldRender)
       document
         .getPage(number)
         .then((page) => {
           if (cancelled || !canvas.current) return;
-          const viewport = page.getViewport({ scale });
+          const pageScale = fitWidth
+            ? (fitWidth * scale) / page.getViewport({ scale: 1 }).width
+            : scale;
+          const viewport = page.getViewport({ scale: pageScale });
           const totalScale = viewport.scale * viewport.userUnit;
           setDimensions({ width: viewport.width, height: viewport.height, totalScale });
           if (textElement) {
@@ -202,14 +208,41 @@ function PdfPage({
           }
 
           const context = canvas.current.getContext('2d');
-          if (!context) return;
-          canvas.current.height = viewport.height;
-          canvas.current.width = viewport.width;
-          task = page.render({ canvas: canvas.current, canvasContext: context, viewport });
+          if (!context) throw new Error('Canvas unavailable');
+          const output = new OutputScale();
+          // Bound the bitmap on high-density screens without changing the page or text layout.
+          const limited = output.limitCanvas(
+            viewport.width,
+            viewport.height,
+            8 * 1024 * 1024,
+            4096,
+          );
+          const round = limited ? Math.floor : Math.round;
+          canvas.current.width = Math.max(1, round(viewport.width * output.sx));
+          canvas.current.height = Math.max(1, round(viewport.height * output.sy));
+          task = page.render({
+            canvas: canvas.current,
+            canvasContext: context,
+            viewport,
+            transform: [
+              canvas.current.width / viewport.width,
+              0,
+              0,
+              canvas.current.height / viewport.height,
+              0,
+              0,
+            ],
+          });
 
-          return (task as ReturnType<typeof page.render>).promise.catch(() => {});
+          return task.promise.then(() => {
+            if (!cancelled) onRendered?.(number);
+          });
         })
-        .catch(() => {});
+        .catch(() => {
+          if (cancelled || !onRendered) return;
+          setRenderError(true);
+          onRendered(number);
+        });
 
     return () => {
       cancelled = true;
@@ -223,24 +256,43 @@ function PdfPage({
         canvasElement.height = 0;
       }
     };
-  }, [document, number, scale, visible, quotePage, quoteStart, quoteEndPage, quoteEnd]);
+  }, [
+    document,
+    number,
+    scale,
+    fitWidth,
+    shouldRender,
+    quotePage,
+    quoteStart,
+    quoteEndPage,
+    quoteEnd,
+    onRendered,
+  ]);
 
   return (
     <div
       ref={container}
       id={'pdf-page-' + number}
-      data-reader-page={number}
+      hidden={hidden}
+      data-reader-page={hidden ? undefined : number}
       role="region"
-      style={{ minHeight: 700, overflowX: 'auto', textAlign: 'center' }}
+      style={{
+        overflowX: 'auto',
+        overscrollBehaviorX: 'none',
+        touchAction: fitWidth && scale <= 1 ? 'pan-y pinch-zoom' : 'auto',
+      }}
       aria-label={translate('Page') + ' ' + number}
     >
+      {renderError && <div role="alert">{translate('Could not open this position.')}</div>}
       <div
+        hidden={renderError}
         style={
           {
-            display: 'inline-block',
+            marginInline: 'auto',
             position: 'relative',
             width: dimensions?.width,
             height: dimensions?.height,
+            minHeight: dimensions ? undefined : 700,
             '--total-scale-factor': dimensions?.totalScale ?? scale,
             '--scale-round-x': '1px',
             '--scale-round-y': '1px',
@@ -250,7 +302,7 @@ function PdfPage({
         <canvas
           ref={canvas}
           aria-hidden="true"
-          style={{ display: 'block', maxWidth: 'none', height: 'auto' }}
+          style={{ display: 'block', maxWidth: 'none', width: '100%', height: '100%' }}
         />
         <div ref={textContainer} className="reader-pdf-text" />
       </div>
@@ -261,12 +313,14 @@ function PdfPage({
 
 export default function PdfViewer({
   data,
+  mobile = false,
   initialPage,
   targetPage,
   quoteLocation,
   onPage,
 }: {
   data: ArrayBuffer;
+  mobile?: boolean;
   initialPage: number;
   targetPage: { page: number } | null;
   quoteLocation?: string | null;
@@ -286,6 +340,7 @@ export default function PdfViewer({
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState(false);
   const [page, setPage] = useState(initialPage);
+  const [renderedPage, setRenderedPage] = useState<number>();
   const [pageInput, setPageInput] = useState(String(initialPage));
   const [pageError, setPageError] = useState(false);
   const [outline, setOutline] = useState<OutlineItem[]>([]);
@@ -294,7 +349,7 @@ export default function PdfViewer({
   const [scale, setScale] = useState(() => {
     const saved = Number(readSetting('reader-pdf-scale'));
 
-    return saved >= 0.5 && saved <= 3 ? saved : 1.2;
+    return saved >= 0.5 && saved <= 3 ? saved : mobile ? 1 : 1.2;
   });
   useEffect(() => {
     const wheel = (event: WheelEvent) => {
@@ -318,6 +373,7 @@ export default function PdfViewer({
   const pageRef = useRef(page);
   pageRef.current = page;
   const [scroll, setScroll] = useState(() => readSetting('reader-scroll') === 'true');
+  const { prepare, play, setting } = usePageTurnAnimation(scroll);
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
   useEffect(() => {
@@ -327,6 +383,7 @@ export default function PdfViewer({
     task.promise
       .then((value) => {
         if (live) {
+          setRenderedPage(undefined);
           setPage(Math.max(1, Math.min(initialPage, value.numPages)));
           setDoc(value);
         }
@@ -365,6 +422,24 @@ export default function PdfViewer({
     };
   }, [doc]);
   const reader = useRef<HTMLElement>(null);
+  const pageRendered = React.useCallback((number: number) => {
+    if (number === pageRef.current && !scrollRef.current) setRenderedPage(number);
+  }, []);
+  React.useLayoutEffect(() => {
+    if (renderedPage === pageRef.current)
+      play(reader.current?.querySelector(`#pdf-page-${renderedPage}`) ?? null);
+  }, [renderedPage, play]);
+  const [readerWidth, setReaderWidth] = useState(0);
+  React.useLayoutEffect(() => {
+    const element = reader.current;
+    if (!mobile || !element) return;
+    const measure = () => setReaderWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [doc, mobile]);
   const visible = React.useCallback(
     (n: number) => {
       if (!doc) return;
@@ -377,11 +452,17 @@ export default function PdfViewer({
       const pages = Array.from(
         reader.current?.querySelectorAll<HTMLElement>('[data-reader-page]') ?? [],
       );
+      const viewportTop = Math.max(
+        0,
+        reader.current?.closest('.reader-document')?.getBoundingClientRect().top ?? 0,
+      );
       const candidates = pages
         .map((element) => ({ element, rect: element.getBoundingClientRect() }))
-        .filter(({ rect }) => rect.bottom > 0 && rect.top < window.innerHeight);
+        .filter(({ rect }) => rect.bottom > viewportTop && rect.top < window.innerHeight);
       const top =
-        candidates.filter(({ rect }) => rect.top <= 0).sort((a, b) => b.rect.top - a.rect.top)[0] ??
+        candidates
+          .filter(({ rect }) => rect.top <= viewportTop)
+          .sort((a, b) => b.rect.top - a.rect.top)[0] ??
         candidates.sort((a, b) => a.rect.top - b.rect.top)[0];
       if (top) {
         const selected = Number(top.element.dataset.readerPage);
@@ -448,6 +529,7 @@ export default function PdfViewer({
   const go = (n: number) => {
     outlineRequest.current++;
     const next = Math.max(1, Math.min(doc.numPages, n));
+    if (next !== page) prepare(next > page ? 'next' : 'previous');
     setPage(next);
     onPage(next, doc.numPages);
     if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView();
@@ -488,6 +570,13 @@ export default function PdfViewer({
     writeSetting('reader-pdf-scale', String(value));
   };
 
+  // Keep the painted page in place until PDF.js finishes the requested one.
+  const pages = scroll
+    ? Array.from({ length: doc.numPages }, (_, i) => i + 1)
+    : renderedPage && renderedPage !== page
+      ? [renderedPage, page]
+      : [page];
+
   return (
     <section ref={reader} className="reader-pdf">
       <style>{textLayerStyles}</style>
@@ -498,12 +587,14 @@ export default function PdfViewer({
             <Checkbox
               checked={scroll}
               onChange={(e) => {
+                setRenderedPage(undefined);
                 setScroll(e.target.checked);
                 writeSetting('reader-scroll', String(e.target.checked));
               }}
             >
               {translate('Scroll through pages')}
             </Checkbox>
+            {setting}
             <div className="reader-zoom">
               <Button
                 aria-label={translate('Zoom out')}
@@ -588,6 +679,11 @@ export default function PdfViewer({
             placeholder={translate('Contents')}
             value={null}
             options={outlineOptions(outline)}
+            popupClassName="reader-pdf-outline-popup"
+            popupMatchSelectWidth={false}
+            dropdownAlign={{ overflow: { adjustX: true, shiftX: true } }}
+            dropdownStyle={{ width: 'min(36rem, calc(100vw - 24px))' }}
+            virtual={false}
             onChange={(_, option) => {
               if (!Array.isArray(option) && option?.dest) void navigateOutline(option.dest);
             }}
@@ -596,27 +692,19 @@ export default function PdfViewer({
         {outlineError && <p role="alert">{translate('Could not open this section.')}</p>}
       </ReaderToolbar>
       <div className="reader-pdf-pages">
-        {scroll ? (
-          Array.from({ length: doc.numPages }, (_, i) => (
-            <PdfPage
-              key={i}
-              document={doc}
-              number={i + 1}
-              scale={scale}
-              onVisible={scheduleVisible}
-              quote={quote}
-            />
-          ))
-        ) : (
+        {pages.map((number) => (
           <PdfPage
-            key={page}
+            key={number}
             document={doc}
-            number={page}
+            number={number}
+            hidden={!scroll && renderedPage !== undefined && number !== renderedPage}
+            onRendered={scroll ? undefined : pageRendered}
             scale={scale}
+            fitWidth={mobile ? readerWidth : 0}
             onVisible={scheduleVisible}
             quote={quote}
           />
-        )}
+        ))}
       </div>
     </section>
   );

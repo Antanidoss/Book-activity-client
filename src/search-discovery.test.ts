@@ -13,6 +13,6 @@ it('exposes a Russian search description and the public catalog sitemap', () => 
   expect(html).toMatch(/<title>Book Activity — книги, чтение и отзывы<\/title>/);
   expect(html).toContain('name="description"');
   expect(html).toContain('сообщество любителей книг');
-  expect(robots).toContain('Sitemap: https://book-activity-client.onrender.com/sitemap.xml');
-  expect(urls).toEqual(['https://book-activity-client.onrender.com/books']);
+  expect(robots).toContain('Sitemap: https://book-activity.app/sitemap.xml');
+  expect(urls).toEqual(['https://book-activity.app/books']);
 });

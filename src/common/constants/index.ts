@@ -6,6 +6,8 @@ export const ROUT_PAGE_NAME = {
   ALL_BOOKS: '/books',
   REQUEST_BOOK: '/books/request',
   USER_LOGIN: '/login',
+  FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
   USER_REGISTRATION: '/registration',
   ALL_ACTIVE_BOOKS: '/activeBooks',
   READER: '/reader/:activeBookId',

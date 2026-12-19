@@ -2,27 +2,27 @@ import { translate } from 'app/language';
 import { Button, Form, Modal, Rate, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import React, { ReactNode, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLoginRedirect } from 'app/useLoginRedirect';
 import { bookOpinionApi, isBadStatusCode } from 'api';
 import { userSelectors, useAppSelector } from 'store';
-import { ROUT_PAGE_NAME } from 'common';
 
 const { Paragraph } = Typography;
 
 type Props = {
   bookId: string;
-  trigger: ReactNode;
+  trigger?: ReactNode;
+  onClose?: () => void;
   onAddBookOpinion?: (grade: number, description: string) => void;
 };
 
-const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) => {
-  const [isModalVisible, setIsModalVisible] = useState(false);
+const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onClose, onAddBookOpinion }) => {
+  const [isModalVisible, setIsModalVisible] = useState(!!onClose);
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const dialogVersion = useRef(0);
   const draftVersion = useRef(0);
-  const navigate = useNavigate();
+  const redirectToLogin = useLoginRedirect();
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
   type AddOpinionType = {
@@ -52,6 +52,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
         if (draft === draftVersion.current) {
           onAddBookOpinion?.(addOpinion.grade, addOpinion.description);
           setIsModalVisible(false);
+          onClose?.();
           form.resetFields();
         }
       } else {
@@ -69,11 +70,12 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
   const handleCancel = () => {
     dialogVersion.current++;
     setIsModalVisible(false);
+    onClose?.();
   };
 
   const showModal = () => {
     if (!isAuthenticated) {
-      navigate(ROUT_PAGE_NAME.USER_LOGIN);
+      redirectToLogin();
 
       return;
     }
@@ -83,7 +85,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onAddBookOpinion }) 
 
   return (
     <>
-      <span onClick={showModal}>{trigger}</span>
+      {trigger && <span onClick={showModal}>{trigger}</span>}
 
       <Modal
         title={translate('Add book opinion')}

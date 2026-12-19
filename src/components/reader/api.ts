@@ -6,6 +6,7 @@ export type ReaderState = {
   position: string | null;
   positionVersion: string;
   progressRestorePending?: boolean;
+  readingNumber?: number;
 };
 export type ReaderNote = {
   id: string;
@@ -16,31 +17,40 @@ export type ReaderNote = {
   updatedAt: string;
 };
 const base = (id: string) => `/api/reader/${encodeURIComponent(id)}`;
+const shelfParams = (shelfIds?: string[]) => ({
+  params: { shelfIds },
+  paramsSerializer: { indexes: null },
+});
+
 export const readerApi = {
-  paper: async (bookId: string, totalPages: number, currentPage: number) =>
+  paper: async (bookId: string, totalPages: number, currentPage: number, shelfIds?: string[]) =>
     (
-      await instanceAxios.post<{ activeBookId: string }>('/api/reader/paper', {
-        bookId,
-        totalPages,
-        currentPage,
-      })
+      await instanceAxios.post<{ activeBookId: string }>(
+        '/api/reader/paper',
+        { bookId, totalPages, currentPage },
+        shelfParams(shelfIds),
+      )
     ).data,
-  updatePaperPage: async (id: string, currentPage: number) =>
+  updatePaperPage: async (id: string, currentPage: number, expectedUpdate: string) =>
     instanceAxios.put(`/api/reader/paper/${encodeURIComponent(id)}/page`, currentPage, {
       headers: { 'Content-Type': 'application/json' },
+      params: { expectedUpdate },
     }),
-  completed: async (bookId: string) =>
+  completed: async (bookId: string, shelfIds?: string[]) =>
     (
       await instanceAxios.post<{ activeBookId: string }>('/api/reader/completed', bookId, {
+        ...shelfParams(shelfIds),
         headers: { 'Content-Type': 'application/json' },
       })
     ).data,
-  create: async (bookId: string, file: File) => {
+  create: async (bookId: string, file: File, shelfIds?: string[]) => {
     const body = new FormData();
     body.append('bookId', bookId);
     body.append('file', file);
 
-    return (await instanceAxios.post<{ activeBookId: string }>('/api/reader', body)).data;
+    return (
+      await instanceAxios.post<{ activeBookId: string }>('/api/reader', body, shelfParams(shelfIds))
+    ).data;
   },
   state: async (id: string) => {
     const response = await instanceAxios.get<ReaderState>(`${base(id)}/position`, {

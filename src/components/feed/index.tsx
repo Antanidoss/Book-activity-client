@@ -17,6 +17,7 @@ import BookMention from 'components/common/BookMention';
 import YandexAd from 'components/common/YandexAd';
 
 import Composer from './Composer';
+import ReadingMemory from './ReadingMemory';
 import PostText from './PostText';
 import './posts.css';
 
@@ -131,6 +132,7 @@ export function FeedCard({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const actionsButton = useRef<HTMLButtonElement>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [editing, setEditing] = useState(startEditing);
@@ -323,6 +325,13 @@ export function FeedCard({
             post={item}
             onClose={() => {
               setEditing(false);
+              if (startEditing) {
+                navigate(location, {
+                  replace: true,
+                  state: { ...location.state, editPost: false },
+                });
+              }
+
               actionsButton.current?.focus();
             }}
             onCreated={onEdited}
@@ -377,7 +386,9 @@ export function PostPage() {
 export function ProfilePosts({ userId }: { userId: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [visible, setVisible] = useState(4);
-  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<Item>();
+  const deletedPosts = useRef(new Set<string>());
+  const [firstPageFailed, setFirstPageFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const current = useAppSelector(userSelectors.curUser);
   const requestVersion = useRef(0);
@@ -391,11 +402,15 @@ export function ProfilePosts({ userId }: { userId: string }) {
         })
         .then((r) => {
           if (version !== requestVersion.current) return;
-          setItems((previous) => (cursor ? [...previous, ...r.data] : r.data));
-          if (!cursor) setVisible(4);
-          setHasMore(r.data.length === 20);
+          setFirstPageFailed(false);
+          const page = r.data.filter((post) => !deletedPosts.current.has(post.id));
+          setItems((previous) => (cursor ? [...previous, ...page] : page));
+          setVisible((count) => (cursor ? count + 4 : 4));
+          setNextCursor(r.data.length === 20 ? r.data[r.data.length - 1] : undefined);
         })
-        .catch(() => {})
+        .catch(() => {
+          if (version === requestVersion.current && !cursor) setFirstPageFailed(true);
+        })
         .finally(() => {
           if (version === requestVersion.current) setLoading(false);
         });
@@ -406,7 +421,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
     load();
   }, [load]);
 
-  if (!items.length && current?.id !== userId) return null;
+  if (!items.length && current?.id !== userId && !firstPageFailed) return null;
 
   return (
     <Space
@@ -420,17 +435,33 @@ export function ProfilePosts({ userId }: { userId: string }) {
     >
       {items.length > 0 && <Typography.Title level={4}>{'Посты'}</Typography.Title>}
       {current?.id === userId && <Composer onCreated={() => load()} />}
+      {firstPageFailed && (
+        <div role="alert">
+          Не удалось загрузить посты.{' '}
+          <Button loading={loading} onClick={() => load()}>
+            Повторить
+          </Button>
+        </div>
+      )}
       {items.slice(0, visible).map((item) => (
-        <FeedCard key={item.id} item={item} currentUserId={current?.id} onDeleted={() => load()} />
+        <FeedCard
+          key={item.id}
+          item={item}
+          currentUserId={current?.id}
+          onDeleted={() => {
+            deletedPosts.current.add(item.id);
+            setItems((previous) => previous.filter((post) => post.id !== item.id));
+          }}
+        />
       ))}
-      {(visible < items.length || hasMore) && (
+      {(visible < items.length || nextCursor) && (
         <Button
           block
           icon={<DownOutlined />}
           loading={loading}
           onClick={() => {
-            setVisible((n) => n + 4);
-            if (visible >= items.length) load(items[items.length - 1]);
+            if (visible < items.length) setVisible((n) => n + 4);
+            else if (nextCursor) load(nextCursor);
           }}
         >
           {'Загрузить ещё'}
@@ -533,6 +564,7 @@ export default function Feed() {
   const feedSession = useRef('');
   const snapshot = useRef<string | null>(null);
   const lastPage = useRef<Key[]>([]);
+  const deletedPosts = useRef(new Set<string>());
   const more = useRef<HTMLDivElement>(null);
   const storageKey = `feed-pending:${current?.id}`;
   const flush = useCallback(async () => {
@@ -599,7 +631,10 @@ export default function Feed() {
       if (generation !== sessionGeneration.current) return;
       snapshot.current = response.data.before;
       lastPage.current = response.data.items.map(({ type, id }) => ({ type, id }));
-      setItems((previous) => (reset ? response.data.items : [...previous, ...response.data.items]));
+      const incoming = response.data.items.filter(
+        (item) => item.type !== 'post' || !deletedPosts.current.has(item.id),
+      );
+      setItems((previous) => (reset ? incoming : [...previous, ...incoming]));
       if (reset) setSeenMode(mode);
       setFinished(response.data.items.length < 20);
     } catch {
@@ -618,6 +653,7 @@ export default function Feed() {
     const generation = sessionGeneration;
     generation.current++;
     if (current?.id) {
+      deletedPosts.current.clear();
       sent.current.clear();
       pending.current.clear();
       try {
@@ -670,13 +706,21 @@ export default function Feed() {
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
       <Typography.Title level={2}>{'Лента'}</Typography.Title>
-      <Composer onCreated={() => void load(true)} />
+      <div key={current.id}>
+        <Composer onCreated={() => void load(true)} />
+        <ReadingMemory userId={current.id} />
+      </div>
       {feedItemsWithAds(items, (item) => (
         <FeedCard
           item={item}
           onSeen={seenMode ? undefined : mark}
           currentUserId={current.id}
-          onDeleted={() => void load(true)}
+          onDeleted={() => {
+            deletedPosts.current.add(item.id);
+            setItems((previous) =>
+              previous.filter((entry) => entry.type !== 'post' || entry.id !== item.id),
+            );
+          }}
         />
       ))}
       {failed ? (

@@ -32,7 +32,9 @@ vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./filter', () => ({ default: () => <div>Book filter</div> }));
 vi.mock('./pagination', () => ({ default: () => null }));
-vi.mock('./item', () => ({ default: ({ id }: { id: string }) => <div>Book {id}</div> }));
+vi.mock('./item', () => ({
+  default: ({ book }: { book: { id: string } }) => <div>Book {book.id}</div>,
+}));
 vi.mock('@ant-design/icons', () => ({ FrownOutlined: () => null }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
@@ -80,6 +82,14 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.skip = 0;
+});
+
+it('keeps the total for pagination without showing a result count', async () => {
+  mocks.getBooks.mockResolvedValue({ data: { books: { items: [{ id: '1' }], totalCount: 500 } } });
+  render(<AllBooks />);
+  await screen.findByText('Book 1');
+  expect(screen.queryByText(/Найдено:/)).toBeNull();
+  expect(mocks.dispatch).toHaveBeenCalledWith(500);
 });
 
 it('returns to the last existing catalogue page after the list shrinks', async () => {
@@ -157,4 +167,13 @@ it('filters books by the selected author id', async () => {
     type: 'filter',
     payload: { ...mocks.filter, author: undefined },
   });
+});
+
+it('localizes a rejected rating without showing server diagnostics', async () => {
+  mocks.getBooks.mockResolvedValue({
+    error: { graphQLErrors: [{ message: 'diagnostics', extensions: { errorCode: 4030 } }] },
+  });
+  render(<AllBooks />);
+  await screen.findByText('Выберите диапазон рейтинга от 0 до 5.');
+  expect(screen.queryByText('diagnostics')).toBeNull();
 });

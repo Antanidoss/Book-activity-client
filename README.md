@@ -68,6 +68,38 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+Processing the last request on a queue page returns the administrator to the nearest preceding page with requests. While a book file is uploading, its file picker stays disabled. Choosing the current section in mobile navigation closes the menu.
+
+When confirming an existing catalogue book for a request, the selected edition, search and pagination are locked until the server responds. A failed confirmation lets the administrator choose again.
+
+Readers see updated vote counts each time they open their own review. Personal shelves, profile shelves and book mentions can display an Open Library cover even when the book has no stored image. If neither image is available, readers see the title or a book icon.
+
+If reading statistics fail to load, the reader's profile stays available and the statistics can be retried separately. Closing a post editor returns the post to reading mode, including after a reload. While a book request is being submitted, its details are locked. A failed submission makes them editable again.
+
+The notifications panel fits the viewport on narrow screens so both the sender and the remove button remain accessible.
+
+Saving profile settings keeps readers on a page they opened during the save. The favorite genre picker clears previous suggestions when a new search starts. Returning to the active shelf refreshes both reading progress and the availability of uploaded book files.
+
+When a new genre is created during a book save, the admin form keeps any genre selections changed in the meantime for the next submission. Post links with a trailing slash open the requested comment. Removing a notification disables its remove button until the request finishes.
+
+Deleting a post from an expanded profile keeps the other loaded posts available. In the admin book form, the cover preview follows the most recent selection. If a genre lookup fails in the catalogue filter, the suggestions show a message inviting the reader to search again.
+
+A catalogue refresh updates the rating and vote count on books already shown. If you keep typing in a personal note while it saves, you can save the newer draft as soon as the first save finishes. Leaving the sign-in form during authentication keeps you on the page you chose.
+
+Deleting a post removes it from the current feed, including when another page is loading. Reopening a discussion while a comment like is being saved keeps the confirmed reaction and count. Mentioned books keep their titles when switching between post preview and editing.
+
+Registration opens the login page on success while the form is still open. Readers who leave the form stay on their chosen page. Profile posts can be retried after a loading error. Following a post or reader link in the notification panel closes the panel.
+
+After signing in to add a review, follow a reader, or like a quote, readers return to the page where they started. Deleting a quote keeps the other expanded quotes visible. Repeated clicks on Load more while the next batch is loading append that batch once.
+
+The active bookshelf sorts by creation date in either direction or by the most recent update. Account settings can open while reading statistics are offline. After deleting a private note in the editor, any unsaved edits can be saved as a new note.
+
+Liking or unliking a quote keeps the expanded list open. Profile posts appear four at a time, including after a failed page request is retried. Blank paragraphs in a post keep their spacing in the preview and the published text.
+
+Review ratings show half stars. Guests who sign in after reacting to a review return to the same book. On the active bookshelf, the progress indicator reaches 100% when the reader finishes the book.
+
+A comment notification opens the discussion and scrolls to the reply. Readers can start their next draft while a comment is being sent. The discussion and its count use the latest requested list when responses arrive out of order.
+
 The category form keeps edits made while an earlier save is in progress. Invalid category titles and note text or positions receive localized errors.
 
 Author names and surnames must each contain non-blank text of at most 50 characters. If author or category search fails while editing a book, the form shows a retryable search error.
@@ -101,7 +133,9 @@ GitHub Actions runs `npm run test:coverage` and `npm run test:mobile` on every p
 
 ## Search discovery
 
-The public catalog is listed in `public/sitemap.xml` and advertised in `public/robots.txt`. The initial HTML contains a Russian title and description for search engines. The interface language can still be changed in the app. The sitemap uses the production origin `https://book-activity-client.onrender.com`; update both files when the public origin changes, and keep them accessible with HTTP 200 without SPA rewrites. The sitemap deliberately lists only the public catalog; individual book pages are loaded by JavaScript and are not generated in the sitemap.
+The reader site uses [book-activity.app](https://book-activity.app). Set the Render client build variable `VITE_SERVER_ADDRESS=/api` and rewrite `/api/*` to the server before the SPA fallback. Render redirects `www` to the root domain. The HTML entry point forwards old `book-activity-client.onrender.com` links to the new site, preserving the path, query and fragment. Readers need to sign in again because cookies belong to the original host.
+
+The public catalog is listed in `public/sitemap.xml` and advertised in `public/robots.txt`. The initial HTML contains a Russian title and description for search engines. The interface language can still be changed in the app. The sitemap uses the production origin `https://book-activity.app`; update both files when the public origin changes, and keep them accessible with HTTP 200 without SPA rewrites. The sitemap deliberately lists only the public catalog; individual book pages are loaded by JavaScript and are not generated in the sitemap.
 
 After deployment, verify the site and submit `/sitemap.xml` in Yandex Webmaster and Google Search Console. Check page rendering there: the catalog and book content are client-rendered and depend on the API. Sitemap submission does not guarantee indexing or ranking. Separate admin deployments should prevent indexing at their hosting layer.
 

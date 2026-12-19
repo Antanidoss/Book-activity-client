@@ -4,8 +4,7 @@ export const GET_BOOKS = gql`
   query (
     $skip: Int!
     $take: Int!
-    $averageRatingFrom: Int
-    $averageRatingTo: Int
+    $ratingRange: CatalogRatingRangeInput
     $search: String
     $sort: CatalogBookSort
     $filter: BookFilterInput
@@ -13,8 +12,7 @@ export const GET_BOOKS = gql`
     books(
       skip: $skip
       take: $take
-      averageRatingFrom: $averageRatingFrom
-      averageRatingTo: $averageRatingTo
+      ratingRange: $ratingRange
       search: $search
       sort: $sort
       where: $filter
@@ -35,6 +33,18 @@ export const GET_BOOKS = gql`
             surname
           }
         }
+      }
+    }
+  }
+`;
+
+export const GET_BOOK_COVERS = gql`
+  query BookCovers($filter: BookFilterInput!, $take: Int!) {
+    books(where: $filter, take: $take) {
+      items {
+        id
+        imageDataBase64
+        openLibraryCoverId
       }
     }
   }

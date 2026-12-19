@@ -34,6 +34,8 @@ vi.mock('store', () => ({
   useAppDispatch: () => mocks.dispatch,
   updateCurrentUserAvatar: (user: unknown) => user,
 }));
+vi.mock('components/diary/DiaryPanel', () => ({ default: () => null }));
+vi.mock('components/shelves', () => ({ ShelfButton: () => null }));
 vi.mock('api', () => ({
   activeBooksStatisticApi: { getActiveBooksStatistic: async () => ({ data: {} }) },
   userApi: {
@@ -57,6 +59,7 @@ vi.mock('./editProfile/EditProfile', () => ({
     return <button onClick={props.onClose}>Close editor</button>;
   },
 }));
+vi.mock('./ProfileReviews', () => ({ default: () => null }));
 vi.mock('./ProfileBooks', () => ({ default: () => null }));
 vi.mock('./ProfileAchievements', () => ({
   default: ({ userId, isOwner }: { userId: string; isOwner: boolean }) => (
@@ -103,6 +106,7 @@ vi.mock('antd', () => {
   };
 });
 import Profile from './index';
+import { activeBooksStatisticApi } from 'api';
 import { advanceSessionGeneration } from '../../../session';
 
 afterEach(() => {
@@ -183,6 +187,36 @@ it('does not apply a late profile save to a different profile', async () => {
   expect(screen.getByRole('region', { name: 'Achievements for other' }).textContent).toBe('');
   expect(screen.getByText('Other category')).toBeTruthy();
   expect(screen.queryByText('Owner category')).toBeNull();
+});
+
+it('shows a public reader profile when reading statistics are unavailable', async () => {
+  vi.spyOn(activeBooksStatisticApi, 'getActiveBooksStatistic').mockRejectedValueOnce(
+    new Error('Statistics unavailable'),
+  );
+  mocks.profile.mockResolvedValue({
+    data: {
+      userById: {
+        id: 'other',
+        userName: 'Reader',
+        description: '',
+        subscribersCount: 0,
+        subscriptionsCount: 0,
+        isSubscribed: false,
+      },
+    },
+  });
+  render(
+    <MemoryRouter initialEntries={['/profile?userId=other']}>
+      <Profile />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText('Reader')).toBeTruthy();
+  expect(screen.getByText('Подписаться')).toBeTruthy();
+  expect(await screen.findByText('Не удалось загрузить статистику.')).toBeTruthy();
+  fireEvent.click(screen.getByText('Повторить'));
+  await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  expect(activeBooksStatisticApi.getActiveBooksStatistic).toHaveBeenCalledTimes(2);
+  expect(mocks.profile).toHaveBeenCalledTimes(1);
 });
 
 it('updates subscription state and follower count after successful writes only', async () => {

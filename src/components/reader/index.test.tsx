@@ -3,6 +3,9 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import postcss from 'postcss';
 import { Modal } from 'antd';
+import { instanceAxios } from 'api';
+import { translate } from 'app/language';
+import { TimerProvider } from 'components/readingTimer';
 import { render, screen, waitFor, fireEvent, cleanup, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -81,6 +84,51 @@ function open() {
     </MemoryRouter>,
   );
 }
+
+test('finishing the reader timer waits for the last page to be saved', async () => {
+  let resolve!: (result: { positionVersion: string }) => void;
+  mocks.position.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  const session = {
+    id: 'timer',
+    activeBookId: 'book-id',
+    version: 1,
+    paused: true,
+    elapsedSeconds: 120,
+    progress: 0.5,
+    startProgress: 0.2,
+    paperPageCount: null,
+    title: 'Snow',
+  };
+  const load = vi.spyOn(instanceAxios, 'get').mockResolvedValue({ data: session });
+  const finish = vi.spyOn(instanceAxios, 'post').mockResolvedValue({ data: session });
+  try {
+    render(
+      <TimerProvider>
+        <MemoryRouter initialEntries={['/reader/book-id']}>
+          <Routes>
+            <Route path="/reader/:activeBookId" element={<Reader />} />
+          </Routes>
+        </MemoryRouter>
+      </TimerProvider>,
+    );
+    fireEvent.click(await screen.findByText('Read page five'));
+    fireEvent.click(await screen.findByText('02:00'));
+    fireEvent.click(await screen.findByText(translate('Finish session')));
+    await waitFor(() => expect(mocks.position).toHaveBeenCalledOnce());
+    expect(finish).not.toHaveBeenCalled();
+    await act(async () => resolve({ positionVersion: 'saved' }));
+    expect(finish).toHaveBeenCalledWith('/api/reader/timer/timer/finish', null, {
+      params: { version: 1 },
+    });
+  } finally {
+    load.mockRestore();
+    finish.mockRestore();
+  }
+});
 
 test('opens the book if notes fail, and retries notes without losing a draft', async () => {
   const note = { id: 'one', version: 'v1', text: 'Saved note', fileVersion: null, position: null };
@@ -249,6 +297,20 @@ test('explains controls once and supports keyboard, wheel and hidden panels', as
   expect(document.querySelector('.reader-panels-hidden')).toBeNull();
 });
 
+test('horizontal swipes pan an enlarged PDF without turning the page', async () => {
+  open();
+  const page = await screen.findByText('Selectable passage');
+  page.setAttribute('data-reader-page', '2');
+  Object.defineProperties(page, { clientWidth: { value: 390 }, scrollWidth: { value: 488 } });
+  fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 50 }] });
+  fireEvent.touchEnd(page, { changedTouches: [{ clientX: 100, clientY: 50 }] });
+  expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
+  page.scrollLeft = 98;
+  fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 50 }] });
+  fireEvent.touchEnd(page, { changedTouches: [{ clientX: 100, clientY: 50 }] });
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+});
+
 test('taps anywhere toggle controls without turning a page, while swipes navigate', async () => {
   open();
   const page = await screen.findByText('Selectable passage');
@@ -313,6 +375,24 @@ test('returning to the saved page before debounce does not record skipped pages'
   await new Promise((resolve) => setTimeout(resolve, 1000));
   expect(mocks.position).not.toHaveBeenCalled();
 });
+test('does not restore an old reading after a reread starts in another tab', async () => {
+  sessionStorage.setItem(
+    'reader-position:book-id',
+    JSON.stringify({ position: 'page:7', fraction: 0.7, fileVersion: 'file-v1' }),
+  );
+  open();
+  const recover = await screen.findByText('Использовать несохранённую позицию');
+  mocks.state.mockResolvedValue({
+    fileName: 'book.pdf',
+    version: 'file-v1',
+    positionVersion: 'new',
+    readingNumber: 2,
+  });
+  fireEvent.click(recover);
+  expect(await screen.findByText(/предыдущему прочтению/)).toBeTruthy();
+  expect(mocks.position).not.toHaveBeenCalled();
+});
+
 test('recovers an unsaved position only after the user chooses it', async () => {
   sessionStorage.setItem(
     'reader-position:book-id',
@@ -532,6 +612,64 @@ test('preserves the draft on a note version conflict and reloads before retrying
   fireEvent.click(screen.getByText('Сохранить изменения'));
   await waitFor(() => expect(mocks.updateNote).toHaveBeenCalledTimes(2));
   expect(mocks.updateNote.mock.calls[1][1]).toMatchObject({ id: 'one', version: 'v2' });
+});
+
+test('saves continued edits using the version returned after the reader’s own update', async () => {
+  let note = { id: 'one', version: 'v1', text: 'Original', fileVersion: null, position: null };
+  let finish!: () => void;
+  const firstSave = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  mocks.notes.mockImplementation(async () => [{ ...note }]);
+  mocks.updateNote.mockImplementation(async (_book, submitted, text) => {
+    if (submitted.version !== note.version) throw { response: { status: 409 } };
+    if (note.version === 'v1') await firstSave;
+    note = { ...note, version: note.version === 'v1' ? 'v2' : 'v3', text };
+
+    return { status: 204 };
+  });
+  open();
+  await openNotes();
+  fireEvent.click(await screen.findByRole('button', { name: 'Изменить' }));
+  const editor = screen.getByLabelText('Текст заметки');
+  const save = screen.getByRole('button', { name: 'Сохранить изменения' });
+  fireEvent.change(editor, { target: { value: 'First edit' } });
+  fireEvent.click(save);
+  expect(mocks.updateNote).toHaveBeenCalledTimes(1);
+  fireEvent.change(editor, { target: { value: 'Continued edit' } });
+  await act(async () => finish());
+  await screen.findByText('First edit');
+  expect(editor).toHaveProperty('value', 'Continued edit');
+  await act(async () => fireEvent.click(save));
+  expect(note.text).toBe('Continued edit');
+});
+
+test('can add the next note after deleting the one being edited', async () => {
+  const note = {
+    id: 'one',
+    version: 'v1',
+    text: 'Original note',
+    fileVersion: null,
+    position: null,
+  };
+  mocks.notes.mockResolvedValueOnce([note]).mockResolvedValue([]);
+  mocks.deleteNote.mockResolvedValue({});
+  mocks.updateNote.mockRejectedValueOnce({ response: { status: 404 } });
+  open();
+  await openNotes();
+  fireEvent.click(await screen.findByRole('button', { name: 'Изменить' }));
+  const input = screen.getByLabelText('Текст заметки');
+  expect(input).toHaveProperty('value', note.text);
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'ОК' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull());
+  fireEvent.change(input, { target: { value: 'A new note' } });
+  fireEvent.click(
+    screen.getByRole('button', { name: /^(Сохранить изменения|Добавить личную заметку)$/ }),
+  );
+  await act(async () => {});
+  expect(mocks.updateNote).not.toHaveBeenCalled();
+  expect(mocks.addNote).toHaveBeenCalledTimes(1);
 });
 
 test('removes a deleted note even when refreshing the list fails', async () => {

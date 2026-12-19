@@ -19,7 +19,7 @@ export default function DetailedStatistics({
   const books = statistic.books ?? [];
   const book = books.find((item) => item.bookId === bookId);
   const months = useMemo(() => {
-    const now = new Date();
+    const now = statistic.today ? new Date(statistic.today) : new Date();
     const result = Array.from({ length: 12 }, (_, i) => {
       const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + i, 1));
 
@@ -41,7 +41,7 @@ export default function DetailedStatistics({
       ).toLocaleString('ru-RU', { month: 'long', timeZone: 'UTC' }),
       progress: Math.round(item.progress * 10) / 10,
     }));
-  }, [statistic.readingProgressCalendar]);
+  }, [statistic.readingProgressCalendar, statistic.today]);
 
   return (
     <Collapse
@@ -54,7 +54,7 @@ export default function DetailedStatistics({
               <section className={styles.section}>
                 <h3 className={styles.sectionTitle}>{translate('Progress by month')}</h3>
                 <p className={styles.description}>
-                  {translate('Percentage points over the last 12 calendar months (UTC).')}
+                  {translate('Percentage points over the last 12 calendar months.')}
                 </p>
                 <p className={styles.description}>
                   {translate(

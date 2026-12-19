@@ -48,7 +48,7 @@ const ActiveBooksStatistic: React.FC = () => {
       <div style={{ textAlign: 'center', marginTop: '50px' }}>
         <p>
           {translate(
-            'Averages include only days, weeks and months with recorded progress. The calendar shows the last 52 weeks (UTC).',
+            'Averages include only days, weeks and months with recorded progress. The calendar shows the last 52 weeks.',
           )}
         </p>
         <h3>

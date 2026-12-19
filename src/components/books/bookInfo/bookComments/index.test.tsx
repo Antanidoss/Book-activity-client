@@ -26,6 +26,7 @@ vi.mock('api', () => ({
 }));
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: '/book', search: '?bookId=book', hash: '' }),
   Link: ({ children }: any) => <span>{children}</span>,
 }));
 vi.mock('@ant-design/icons', () => ({
@@ -77,6 +78,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 const opinion = (id: string) => ({
+  id: 'review-' + id,
   user: { id, userName: id, avatarDataBase64: '' },
   bookId: 'book',
   grade: 5,
@@ -214,6 +216,7 @@ it('switches and removes reactions without losing other readers counts', async (
   render(<BookComments bookId="book" />);
   fireEvent.click(await screen.findByRole('button', { name: 'Like 5' }));
   await screen.findByRole('button', { name: 'Liked 6' });
+  expect(mocks.like).toHaveBeenCalledWith('book', 'A', 'review-A');
   fireEvent.click(screen.getByRole('button', { name: 'Dislike 3' }));
   await screen.findByRole('button', { name: 'Disliked 4' });
   expect(screen.getByRole('button', { name: 'Like 5' })).toBeTruthy();

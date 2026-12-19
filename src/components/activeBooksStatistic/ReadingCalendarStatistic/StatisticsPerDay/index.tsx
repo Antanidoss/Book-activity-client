@@ -1,86 +1,211 @@
-import { translate } from 'app/language';
-import React, { useEffect, useState } from 'react';
-import { Col, Divider } from 'antd';
+import React, { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@apollo/client';
+import {
+  BookOutlined,
+  CalendarOutlined,
+  InfoCircleOutlined,
+  RightOutlined,
+} from '@ant-design/icons';
+import { Button, Modal, Progress, Spin, Tooltip } from 'antd';
 import { Link } from 'react-router-dom';
 import { activeBooksStatisticApi, ActiveBookStatisticByDay } from 'api';
-import { CustomDrawer, CustomSpin } from 'commonComponents';
+import { translate } from 'app/language';
+import { ROUT_PAGE_NAME } from 'common/constants';
+import BookCover from 'components/common/BookCover';
+import { GET_BOOK_COVERS, GetBooksItem } from 'query/books';
+import styles from './index.module.css';
 
-const StatisticsPerDay: React.FC<{
+type Props = {
   day: string;
   userId?: string;
   show: boolean;
   onClose: () => void;
-}> = (props) => {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [activeBookStatisticsByDay, setActiveBookStatisticByDay] =
-    useState<ActiveBookStatisticByDay[]>();
-  const [month, day, year] = props.day.split('.').map(Number);
-
-  useEffect(() => {
-    if (props.show) {
-      let active = true;
-      setActiveBookStatisticByDay(undefined);
-      setLoading(true);
-      setError(false);
-      activeBooksStatisticApi
-        .getActiveBooksStatisticByDay(props.day, props.userId)
-        .then((res) => {
-          if (!active) return;
-          setActiveBookStatisticByDay(res.data.result);
-          setLoading(false);
-        })
-        .catch(() => {
-          if (!active) return;
-          setLoading(false);
-          setError(true);
-        });
-
-      return () => {
-        active = false;
-      };
-    }
-  }, [props.show, props.day, props.userId]);
-
-  const statistics =
-    activeBookStatisticsByDay !== undefined &&
-    activeBookStatisticsByDay.some((statistics) => (statistics.progress ?? 0) > 0)
-      ? activeBookStatisticsByDay
-          .filter((statistics) => (statistics.progress ?? 0) > 0)
-          .map((statistics) => {
-            return (
-              <Col
-                key={statistics.bookId}
-                style={{ fontSize: '15px', textAlign: 'center', marginBottom: '25px' }}
-              >
-                <Link to={`/book?bookId=${statistics.bookId}`}>{statistics.bookTitle}</Link>:{' '}
-                {(statistics.progress ?? 0).toFixed(1)}% {translate('of this book')}
-              </Col>
-            );
-          })
-      : translate('On this day you have not read');
-
-  return (
-    <CustomDrawer onClose={props.onClose} open={props.show} direction="right" size={600}>
-      {loading ? (
-        <CustomSpin loading={loading} />
-      ) : error ? (
-        <div>{translate("Could not load this day's statistics. Close and try again.")}</div>
-      ) : (
-        <Col style={{ fontSize: '15px' }}>
-          <Divider>
-            {new Date(year, month - 1, day).toLocaleDateString('ru-RU', {
-              weekday: 'short',
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-            })}
-          </Divider>
-          {statistics}
-        </Col>
-      )}
-    </CustomDrawer>
-  );
 };
 
-export default StatisticsPerDay;
+type Cover = Pick<GetBooksItem, 'id' | 'imageDataBase64' | 'openLibraryCoverId'>;
+
+const numberFormat = new Intl.NumberFormat('ru-RU', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+function formatGain(value: number) {
+  return value < 0.05 ? '<0,1' : numberFormat.format(value);
+}
+
+function BookList({ books }: { books: ActiveBookStatisticByDay[] }) {
+  const ids = books.map((book) => book.bookId).filter(Boolean);
+  const { data } = useQuery<{ books: { items: Cover[] } }>(GET_BOOK_COVERS, {
+    variables: { filter: { id: { in: ids } }, take: ids.length },
+    skip: !ids.length,
+  });
+  const covers = new Map(data?.books?.items?.map((cover) => [cover.id, cover]));
+  const total = books.reduce((sum, book) => sum + (book.progress ?? 0), 0);
+
+  return (
+    <>
+      <div className={styles.summary}>
+        <span className={styles.count}>
+          {translate('Books for the day')} <strong>{books.length}</strong>
+        </span>
+        <span className={styles.total}>
+          {translate('Total for the day')}
+          <strong>
+            {formatGain(total)} {translate('pp')}
+          </strong>
+          <Tooltip
+            title={translate('Daily progress explained')}
+            trigger={['hover', 'focus', 'click']}
+          >
+            <Button
+              type="text"
+              size="small"
+              shape="circle"
+              icon={<InfoCircleOutlined />}
+              aria-label={translate('Daily progress in percentage points')}
+            />
+          </Tooltip>
+        </span>
+      </div>
+      <ul className={styles.list}>
+        {books.map(({ bookId, bookTitle, progress }, index) => {
+          const cover = bookId ? covers.get(bookId) : undefined;
+          const content = (
+            <>
+              <span className={styles.cover} aria-hidden="true">
+                <BookCover
+                  alt=""
+                  imageDataBase64={cover?.imageDataBase64}
+                  openLibraryCoverId={cover?.openLibraryCoverId}
+                />
+              </span>
+              <div className={styles.details}>
+                <span className={styles.bookTitle}>
+                  {bookTitle || translate('Book unavailable')}
+                  {bookId && <RightOutlined aria-hidden="true" />}
+                </span>
+                <div className={styles.gain}>
+                  <Progress
+                    aria-hidden="true"
+                    percent={progress}
+                    showInfo={false}
+                    strokeColor="var(--accent)"
+                    trailColor="var(--border)"
+                    size="small"
+                  />
+                  <strong>{formatGain(progress ?? 0)}%</strong>
+                </div>
+              </div>
+            </>
+          );
+
+          return (
+            <li key={bookId ?? index}>
+              {bookId ? (
+                <Link className={styles.book} to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${bookId}`}>
+                  {content}
+                </Link>
+              ) : (
+                <div className={styles.book}>{content}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+function DayContent({
+  day,
+  userId,
+  onRetry,
+}: Pick<Props, 'day' | 'userId'> & { onRetry: () => void }) {
+  const [books, setBooks] = useState<ActiveBookStatisticByDay[]>();
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    activeBooksStatisticApi
+      .getActiveBooksStatisticByDay(day, userId)
+      .then(({ data }) => {
+        if (active) setBooks(data.result.filter((book) => (book.progress ?? 0) > 0));
+      })
+      .catch(() => {
+        if (active) setError(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [day, userId]);
+
+  if (error)
+    return (
+      <div className={styles.status} role="alert">
+        {translate("Could not load this day's statistics.")}
+        <Button onClick={onRetry}>{translate('Try again')}</Button>
+      </div>
+    );
+
+  if (!books)
+    return (
+      <div className={styles.status} role="status">
+        <Spin aria-label={translate('Loading…')} />
+      </div>
+    );
+
+  if (!books.length)
+    return (
+      <div className={styles.status} role="status">
+        <BookOutlined aria-hidden="true" />
+        {translate('No reading recorded for this day')}
+      </div>
+    );
+
+  return <BookList books={books} />;
+}
+
+export default function StatisticsPerDay({ day, userId, show, onClose }: Props) {
+  const title = useRef<HTMLDivElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [month, date, year] = day.split('.').map(Number);
+  const label =
+    day &&
+    new Date(Date.UTC(year, month - 1, date)).toLocaleDateString('ru-RU', {
+      dateStyle: 'full',
+      timeZone: 'UTC',
+    });
+
+  return (
+    <Modal
+      open={show}
+      onCancel={onClose}
+      centered
+      width={520}
+      footer={null}
+      destroyOnHidden
+      title={
+        <div className={styles.header} ref={title} tabIndex={-1}>
+          <CalendarOutlined aria-hidden="true" className={styles.calendar} />
+          <div>
+            {translate('Reading for the day')}
+            <div className={styles.date}>{label}</div>
+          </div>
+        </div>
+      }
+    >
+      {show && (
+        <DayContent
+          key={`${day}:${userId}:${attempt}`}
+          day={day}
+          userId={userId}
+          onRetry={() => {
+            title.current?.focus();
+            setAttempt((value) => value + 1);
+          }}
+        />
+      )}
+    </Modal>
+  );
+}

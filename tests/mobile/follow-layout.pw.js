@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
           finished: { items: [], totalCount: 0 },
           wanted: { items: [], totalCount: 0 },
           userById: {
-            id: 'me',
+            id: route.request().postDataJSON().variables?.userId ?? 'me',
             userName: 'Reader',
             description: '',
             avatarDataBase64: null,
@@ -63,6 +63,19 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/profile');
 });
 
+test('follow lists do not duplicate shelves on a public profile', async ({ page }) => {
+  await page.goto('/profile?userId=other');
+  const shelves = page.getByRole('region', { name: 'Статус чтения' });
+  const dialog = page.getByRole('dialog');
+  await expect(shelves).toBeVisible();
+  for (const name of ['2 подписчика', '2 подписки']) {
+    await page.getByRole('button', { name }).click();
+    await dialog.getByRole('button', { name: 'Закрыть' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(shelves).toHaveCount(1);
+  }
+});
+
 test('follow buttons align for short and long reader names', async ({ page }) => {
   const profileCard = page
     .getByRole('heading', { name: 'Reader', exact: true })
@@ -90,6 +103,32 @@ test('follow buttons align for short and long reader names', async ({ page }) =>
   expect(Math.abs(first.x - second.x)).toBeLessThan(1);
   expect(first.x + first.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width);
   expect(dialogBox.x + dialogBox.width - first.x - first.width).toBeLessThan(40);
+});
+
+test('reloading a post after closing its editor keeps the post in reading mode', async ({
+  page,
+}) => {
+  const post = {
+    type: 'post',
+    id: 'mine',
+    userId: 'me',
+    userName: 'Reader',
+    title: 'Заметки о книге',
+    content: 'Мне понравилась эта книга',
+    createdAt: '2026-12-10T12:00:00Z',
+  };
+  await page.route('**/api/feed/posts/me', (route) => route.fulfill({ json: [post] }));
+  await page.route('**/api/feed/post/mine', (route) => route.fulfill({ json: post }));
+  await page.reload();
+  await page.getByRole('button', { name: 'Действия с постом' }).click();
+  await page.getByRole('menuitem', { name: /Редактировать/ }).click();
+  const editor = page.getByRole('dialog', { name: 'Редактировать пост' });
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(editor).toBeHidden();
+  await page.reload();
+  await expect(page.getByText(post.title, { exact: true }).first()).toBeVisible();
+  await expect(editor).toBeHidden();
 });
 
 test('profile pins fit alongside the overflow and the owner can edit them by keyboard', async ({

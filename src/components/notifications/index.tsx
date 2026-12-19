@@ -21,10 +21,12 @@ import { commonSelectors, userSelectors, useAppSelector } from 'store';
 import { SignalRNotification, signalRUtil } from 'common';
 
 const Notifications: React.FC = () => {
+  const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<GetNotificationsItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const [removing, setRemoving] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
 
@@ -113,6 +115,8 @@ const Notifications: React.FC = () => {
   }, [appInitialized, currentUserId, isAuthenticated, getNotifications, page, attempt]);
 
   const removeNotification = (notificationId: string) => {
+    if (removing.includes(notificationId)) return;
+    setRemoving((ids) => [...ids, notificationId]);
     notificationApi
       .removeNotification(notificationId)
       .then((res) => {
@@ -120,7 +124,8 @@ const Notifications: React.FC = () => {
       })
       .catch(() => {
         /* The API interceptor reports the failure. */
-      });
+      })
+      .finally(() => setRemoving((ids) => ids.filter((id) => id !== notificationId)));
   };
 
   const content = loading ? (
@@ -144,13 +149,14 @@ const Notifications: React.FC = () => {
       <List
         itemLayout="horizontal"
         dataSource={notifications}
-        style={{ width: 360, maxHeight: 420, overflowY: 'auto' }}
+        style={{ width: 360, maxWidth: '100%', maxHeight: 420, overflowY: 'auto' }}
         renderItem={(item) => (
           <List.Item
             actions={[
               <Button
                 key="close"
                 aria-label={translate('Remove notification')}
+                disabled={removing.includes(item.id)}
                 type="text"
                 size="small"
                 icon={<CloseOutlined />}
@@ -161,7 +167,7 @@ const Notifications: React.FC = () => {
             <List.Item.Meta
               avatar={
                 item.fromUser ? (
-                  <Link to={`/profile?userId=${item.fromUser.id}`}>
+                  <Link to={`/profile?userId=${item.fromUser.id}`} onClick={() => setOpen(false)}>
                     <Avatar
                       src={
                         item.fromUser.avatarDataBase64
@@ -178,7 +184,11 @@ const Notifications: React.FC = () => {
               title={<Typography.Text strong>{translate('Reader update')}</Typography.Text>}
               description={
                 notificationLink(item.description) ? (
-                  <Link to={notificationLink(item.description)!} style={{ whiteSpace: 'pre-wrap' }}>
+                  <Link
+                    to={notificationLink(item.description)!}
+                    style={{ whiteSpace: 'pre-wrap' }}
+                    onClick={() => setOpen(false)}
+                  >
                     {translateNotification(item.description)}
                   </Link>
                 ) : (
@@ -193,17 +203,19 @@ const Notifications: React.FC = () => {
       />
     </>
   ) : (
-    <div style={{ width: 320, padding: 12 }}>
+    <div style={{ width: 320, maxWidth: '100%', padding: 12 }}>
       <Empty description={translate('No notifications yet')} />
     </div>
   );
 
   return (
     <Popover
+      open={open}
+      onOpenChange={setOpen}
       trigger="click"
       placement="bottomRight"
       content={content}
-      styles={{ body: { padding: 8 } }}
+      styles={{ root: { maxWidth: 'calc(100vw - 16px)' }, body: { padding: 8 } }}
     >
       <Badge count={totalCount} size="small">
         <Button

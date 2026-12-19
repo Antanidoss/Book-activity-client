@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('query', () => ({
   GET_PROFILE_SHELVES: 'shelves',
+  GET_PROFILE_SHELF_BOOKS: 'personal',
   GET_PROFILE_ACTIVE_BOOKS: 'active',
   GET_WANTED_BOOKS: 'wanted',
 }));
@@ -48,6 +49,99 @@ afterEach(() => {
   cleanup();
   mocks.query.mockReset();
 });
+
+it('mixes custom shelves with statuses, expands after six and opens by id, not position', () => {
+  const custom = Array.from({ length: 4 }, (_, index) => ({
+    id: 's-' + index,
+    name: index === 0 ? 'Read' : 'Shelf ' + index,
+    isPublic: index !== 0,
+    count: index === 0 ? 12 : 0,
+    books: index === 0 ? shelves.wanted.items : [],
+  }));
+  const profileShelves = {
+    shelves: custom,
+    order: ['s-0', 'Want to read', 's-1', 'Reading', 'Finished', 's-2', 's-3'],
+  };
+  mocks.query.mockImplementation((query: string) => ({
+    data:
+      query === 'shelves'
+        ? { ...shelves, profileShelves }
+        : {
+            profileShelfBooks: { ...shelves.wanted, totalCount: 12 },
+            wantedBooks: shelves.wanted,
+          },
+  }));
+  render(
+    <MemoryRouter>
+      <ProfileBooks userId="owner" isOwner />
+    </MemoryRouter>,
+  );
+  expect(screen.getAllByText('Все')).toHaveLength(6);
+  expect(screen.getByText('Read')).toBeTruthy();
+  expect(screen.getByText('12 книг')).toBeTruthy();
+  expect(screen.getByLabelText('Приватная полка')).toBeTruthy();
+  expect(screen.queryByText('Shelf 3')).toBeNull();
+  fireEvent.click(screen.getByText('Показать все полки'));
+  expect(screen.getByText('Shelf 3')).toBeTruthy();
+  fireEvent.click(screen.getByText('Свернуть полки'));
+  expect(screen.queryByText('Shelf 3')).toBeNull();
+  fireEvent.click(screen.getAllByText('Все')[0]);
+  const dialog = screen.getByRole('dialog', { name: 'Read' });
+  expect(within(dialog).getAllByText('Planned').length).toBeGreaterThan(0);
+  fireEvent.click(within(dialog).getByText('Next page'));
+  expect(mocks.query).toHaveBeenLastCalledWith(
+    'personal',
+    expect.objectContaining({
+      variables: { userId: 'owner', shelfId: 's-0', skip: 10, take: 10 },
+    }),
+  );
+  fireEvent.click(screen.getAllByText('Все')[1]);
+  expect(mocks.query).toHaveBeenLastCalledWith(
+    'wanted',
+    expect.objectContaining({
+      variables: { userId: 'owner', skip: 0, take: 10 },
+    }),
+  );
+});
+
+it('shows only published custom shelves on a different profile', () => {
+  const profileShelves = {
+    shelves: [
+      { id: 'a', name: 'Visible', isPublic: true, count: 0, books: [] },
+      { id: 'b', name: 'Hidden', isPublic: false, count: 0, books: [] },
+    ],
+    order: ['Reading', 'Finished', 'Want to read', 'a', 'b'],
+  };
+  mocks.query.mockReturnValue({ data: { ...shelves, profileShelves } });
+  render(
+    <MemoryRouter>
+      <ProfileBooks userId="other" />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('Visible')).toBeTruthy();
+  expect(screen.queryByText('Hidden')).toBeNull();
+  expect(screen.queryByText('Показать все полки')).toBeNull();
+});
+
+it('refreshes both the cards and the open shelf when returning to the tab', () => {
+  const cards = vi.fn().mockResolvedValue({});
+  const list = vi.fn().mockResolvedValue({});
+  mocks.query.mockImplementation((query: string) =>
+    query === 'shelves'
+      ? { data: shelves, refetch: cards }
+      : { data: { activeBooks: shelves.reading }, refetch: list },
+  );
+  render(
+    <MemoryRouter>
+      <ProfileBooks userId="reader" />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getAllByText('Все')[0]);
+  fireEvent(window, new Event('focus'));
+  expect(cards).toHaveBeenCalledOnce();
+  expect(list).toHaveBeenCalledOnce();
+});
+
 it('shows the three book shelves without category navigation', () => {
   mocks.query.mockImplementation((query: string) => ({
     data: query === 'shelves' ? shelves : { activeBooks: shelves.reading },
@@ -67,6 +161,25 @@ it('shows the three book shelves without category navigation', () => {
   const dialog = screen.getByRole('dialog', { name: 'Сейчас читает' });
   expect(within(dialog).getAllByText('In progress').length).toBeGreaterThan(0);
   expect(within(dialog).queryByText('Complete')).toBeNull();
+});
+
+it('opens the same external-only cover on the shelf and in its full list', () => {
+  const book = { id: 'external', title: 'Solaris', imageDataBase64: null, openLibraryCoverId: 345 };
+  const reading = { totalCount: 1, items: [{ book }] };
+  mocks.query.mockImplementation((query: string) => ({
+    data: query === 'shelves' ? { ...shelves, reading } : { activeBooks: reading },
+  }));
+  render(
+    <MemoryRouter>
+      <ProfileBooks userId="reader" />
+    </MemoryRouter>,
+  );
+  const cover = screen.getByRole('img', { name: book.title });
+  expect(cover.getAttribute('src')).toContain('/b/id/345-M.jpg');
+  fireEvent.click(screen.getAllByText('Все')[0]);
+  expect(
+    within(screen.getByRole('dialog')).getByRole('img', { name: book.title }).getAttribute('src'),
+  ).toBe(cover.getAttribute('src'));
 });
 
 it.each(['active', 'wanted'])('returns to the last page when %s books disappear', async (kind) => {

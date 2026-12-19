@@ -1,6 +1,6 @@
 import BookCover from 'components/common/BookCover';
 import React from 'react';
-import { Card, Space, Typography } from 'antd';
+import { Card, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
 import titleStyles from 'components/common/bookTitle.module.css';
@@ -15,15 +15,16 @@ const BookCard: React.FC<{
     imageDataBase64: string | null;
     openLibraryCoverId?: number | null;
   };
+  compact?: boolean;
   children?: React.ReactNode;
-}> = ({ book, children }) => {
+}> = ({ book, children, compact }) => {
   const bookUrl = `${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`;
 
   return (
     <Card
-      className={styles.card}
+      className={compact ? styles.card + ' ' + styles.compact : styles.card}
       cover={
-        book.imageDataBase64 !== null && (
+        Boolean(book.imageDataBase64 || book.openLibraryCoverId) && (
           <Link to={bookUrl} className={styles.coverLink}>
             <BookCover
               className={styles.cover}
@@ -35,14 +36,12 @@ const BookCard: React.FC<{
         )
       }
     >
-      <Space direction="vertical" size={18} style={{ width: '100%' }}>
-        <Link to={bookUrl}>
-          <Title level={4} ellipsis={{ rows: 2 }} className={titleStyles.title}>
-            {book.title}
-          </Title>
-        </Link>
-        {children}
-      </Space>
+      <Link to={bookUrl}>
+        <Title level={4} ellipsis={{ rows: 2 }} className={titleStyles.title}>
+          {book.title}
+        </Title>
+      </Link>
+      {children}
     </Card>
   );
 };

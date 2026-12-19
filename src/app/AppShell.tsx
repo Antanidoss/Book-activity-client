@@ -3,8 +3,10 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
+import { ReadingTimeZoneProvider } from 'components/diary/ReadingTimeZone';
 import Navbar from 'components/navbar';
 import Notifications from 'components/notifications';
+import { TimerButton, TimerProvider } from 'components/readingTimer';
 import { CustomSpin } from 'commonComponents';
 import {
   clearCurrentUser,
@@ -172,11 +174,11 @@ export const AppShell: React.FC = () => {
       </Routes>
     </Suspense>
   );
-  if (matchPath(ROUT_PAGE_NAME.READER, location.pathname)) return routeContent;
-
   const navigation = <Navbar onNavigate={() => setMenuOpen(false)} />;
 
-  return (
+  const content = matchPath(ROUT_PAGE_NAME.READER, location.pathname) ? (
+    routeContent
+  ) : (
     <Layout className={styles.shell}>
       {isDesktop ? (
         <Sider width={280} className={styles.sidebar}>
@@ -216,6 +218,7 @@ export const AppShell: React.FC = () => {
             </div>
           </div>
           <div className={styles.headerActions}>
+            <TimerButton />
             <ThemeButton />
             <Notifications />
           </div>
@@ -225,6 +228,7 @@ export const AppShell: React.FC = () => {
           className={styles.pageContent}
           style={
             matchPath(ROUT_PAGE_NAME.ALL_BOOKS, location.pathname) ||
+            matchPath(ROUT_PAGE_NAME.REQUEST_BOOK, location.pathname) ||
             matchPath(ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS, location.pathname)
               ? { container: 'catalog / inline-size' }
               : undefined
@@ -253,7 +257,9 @@ export const AppShell: React.FC = () => {
                 aria-current={
                   location.pathname === path ||
                   (path === ROUT_PAGE_NAME.ALL_BOOKS &&
-                    location.pathname === ROUT_PAGE_NAME.BOOK_INFO)
+                    [ROUT_PAGE_NAME.BOOK_INFO, ROUT_PAGE_NAME.REQUEST_BOOK].includes(
+                      location.pathname,
+                    ))
                     ? 'page'
                     : undefined
                 }
@@ -266,5 +272,17 @@ export const AppShell: React.FC = () => {
         )}
       </Layout>
     </Layout>
+  );
+
+  // Keep the form mounted until sign-in finishes redirecting to the selected book.
+  const signingIn = [ROUT_PAGE_NAME.USER_LOGIN, ROUT_PAGE_NAME.USER_REGISTRATION].some((path) =>
+    matchPath(path, location.pathname),
+  );
+  if (!authenticated || signingIn) return content;
+
+  return (
+    <TimerProvider key={currentUser?.id}>
+      <ReadingTimeZoneProvider>{content}</ReadingTimeZoneProvider>
+    </TimerProvider>
   );
 };

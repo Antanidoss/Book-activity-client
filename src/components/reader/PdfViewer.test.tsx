@@ -6,6 +6,11 @@ import { afterEach, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ getDocument: vi.fn(), TextLayer: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({
   getDocument: mocks.getDocument,
+  OutputScale: class {
+    sx = 1;
+    sy = 1;
+    limitCanvas() {}
+  },
   TextLayer: mocks.TextLayer,
   GlobalWorkerOptions: {},
 }));
@@ -132,16 +137,13 @@ test('jumps to an entered page and rejects out-of-range values', async () => {
   expect(onPage).toHaveBeenLastCalledWith(7, 10);
 });
 
-test('zooms the page without changing reading position', async () => {
-  let callback!: IntersectionObserverCallback;
+function observePdfPages() {
   vi.stubGlobal(
     'IntersectionObserver',
     class {
-      constructor(cb: IntersectionObserverCallback) {
-        callback = cb;
-      }
+      constructor(private callback: IntersectionObserverCallback) {}
       observe() {
-        callback(
+        this.callback(
           [{ isIntersecting: true } as IntersectionObserverEntry],
           {} as IntersectionObserver,
         );
@@ -149,14 +151,54 @@ test('zooms the page without changing reading position', async () => {
       disconnect() {}
     },
   );
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+    {} as CanvasRenderingContext2D,
+  );
+}
+
+test('ignores late PDF renders and replaces the old page if the requested page fails', async () => {
+  observePdfPages();
+  let finish!: () => void;
+  const slowPage = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const pdf = {
+    numPages: 4,
+    async getPage(number: number) {
+      if (number === 4) throw new Error('Unreadable page');
+
+      return {
+        getViewport: () => ({ width: 200, height: 300, scale: 1, userUnit: 1 }),
+        render: () => ({ promise: number === 2 ? slowPage : Promise.resolve(), cancel() {} }),
+      };
+    },
+  };
+  mocks.getDocument.mockReturnValue({ promise: Promise.resolve(pdf), destroy() {} });
+  await act(async () => {
+    render(
+      <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
+    );
+  });
+  const next = await screen.findByRole('button', { name: 'Вперёд' });
+  const visiblePage = () => screen.getByRole('region').getAttribute('aria-label');
+  await act(async () => next.click());
+  expect(visiblePage()).toBe('Страница 1');
+  await act(async () => next.click());
+  expect(visiblePage()).toBe('Страница 3');
+  await act(async () => finish());
+  expect(visiblePage()).toBe('Страница 3');
+  await act(async () => next.click());
+  expect(visiblePage()).toBe('Страница 4');
+  expect(screen.getByRole('alert').textContent).toBe('Не удалось открыть эту позицию.');
+});
+
+test('zooms the page without changing reading position', async () => {
+  observePdfPages();
   const viewport = vi.fn(({ scale }: { scale: number }) => ({ width: 100, height: 100, scale }));
   const getPage = vi.fn().mockResolvedValue({
     getViewport: viewport,
     render: () => ({ promise: Promise.resolve(), cancel: () => {} }),
   });
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
-    {} as CanvasRenderingContext2D,
-  );
   mocks.getDocument.mockReturnValue({
     promise: Promise.resolve({ numPages: 10, getPage }),
     destroy: () => Promise.resolve(),

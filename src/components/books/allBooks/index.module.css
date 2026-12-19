@@ -1,23 +1,89 @@
-.toolbar,
+.heading,
 .filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
-.toolbar > :first-child {
-  flex: 1 1 240px;
-  min-width: 0;
+
+.heading {
+  justify-content: space-between;
 }
-.filters:empty {
-  display: none;
+
+.filters button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+
+.filters :global(.ant-btn-default) {
+  background: var(--tint);
+  color: var(--accent-strong);
+  border-color: var(--border);
+}
+
+.categories {
+  width: 190px;
+}
+
+.sort {
+  width: 188px;
+}
+
+.rating {
+  width: 256px;
+  padding: 4px 8px;
+}
+
+.ratingHeader,
+.presets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ratingHeader {
+  font-weight: 600;
+}
+
+.presets button {
+  flex: 1;
+}
+
+.range {
+  padding: 4px 6px 10px;
 }
 
 @media (max-width: 767px) {
-  .toolbar :global(.ant-input-affix-wrapper),
-  .toolbar :global(.ant-input-search-button),
-  .toolbar :global(button),
-  .filters :global(button) {
+  .heading button,
+  .filters button,
+  .presets button {
     min-height: 44px;
+  }
+}
+
+.range :global(.ant-slider-track) {
+  background-color: var(--accent);
+}
+
+.range :global(.ant-slider-dot-active) {
+  border-color: var(--accent);
+}
+
+.range :global(.ant-slider-handle)::after {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+@media (min-width: 768px) and (max-width: 899px), (min-width: 992px) and (max-width: 1179px) {
+  .catalogToolbar > :first-child {
+    flex-basis: 100%;
+  }
+
+  .categories,
+  .sort {
+    flex: 1;
   }
 }

@@ -35,8 +35,7 @@ it('searches notes belonging to the selected active book', () => {
     data: { bookNotes: { items: [], totalCount: 0 } },
     loading: false,
   });
-  render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('Посмотреть цитаты'));
+  render(<BookNotes onClose={vi.fn()} activeBookId="book-id" />);
   fireEvent.click(screen.getByText('Поиск'));
   expect(mocks.query.mock.lastCall?.[1].variables).toEqual({
     skip: 0,
@@ -57,10 +56,9 @@ it('links a quote with a saved location to the reader', () => {
   });
   render(
     <MemoryRouter>
-      <BookNotes activeBookId="book-id" />
+      <BookNotes onClose={vi.fn()} activeBookId="book-id" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByText('Посмотреть цитаты'));
   expect(
     screen.getByRole('link', { name: 'Перейти к цитате в книге' }).getAttribute('href'),
   ).toContain('/reader/book-id?quoteFileVersion=v1&quoteLocation=pdf%3A2%3A1%3A4');
@@ -79,8 +77,7 @@ it('uses the same neutral style for previously colored quotes', () => {
     },
     loading: false,
   });
-  render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('Посмотреть цитаты'));
+  render(<BookNotes onClose={vi.fn()} activeBookId="book-id" />);
   const first = screen.getByText('First quote');
   const second = screen.getByText('Second quote');
   expect(first.style.backgroundColor).toBe(second.style.backgroundColor);
@@ -101,8 +98,7 @@ it('offers deletion only for published quotes in the active book', () => {
     },
     loading: false,
   });
-  render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('Посмотреть цитаты'));
+  render(<BookNotes onClose={vi.fn()} activeBookId="book-id" />);
   expect(screen.getByText('Delete q1')).toBeTruthy();
   expect(screen.queryByText('Delete n1')).toBeNull();
 });
@@ -123,8 +119,7 @@ it('returns to the last page if posts disappear in another session', async () =>
       loading: false,
     };
   });
-  render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('Посмотреть цитаты'));
+  render(<BookNotes onClose={vi.fn()} activeBookId="book-id" />);
   fireEvent.click(screen.getByText('Next page'));
   await waitFor(() => expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0));
   expect(screen.getByText('Remaining quote')).toBeTruthy();
@@ -145,8 +140,7 @@ it('returns to page one when the list becomes empty', async () => {
       loading: false,
     };
   });
-  render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('Посмотреть цитаты'));
+  render(<BookNotes onClose={vi.fn()} activeBookId="book-id" />);
   fireEvent.click(screen.getByText('Next page'));
   await waitFor(() => expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0));
   expect(screen.getByText('Пока нет публикаций')).toBeTruthy();
@@ -157,11 +151,10 @@ it('starts on page one when the selected book changes', () => {
     data: { bookNotes: { totalCount: 21, items: [{ id: 'q', note: 'Цитата', isQuote: false }] } },
     loading: false,
   });
-  const { rerender } = render(<BookNotes activeBookId="first" />);
-  fireEvent.click(screen.getByText('Посмотреть цитаты'));
+  const { rerender } = render(<BookNotes onClose={vi.fn()} activeBookId="first" />);
   fireEvent.click(screen.getByText('Next page'));
   expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(20);
-  rerender(<BookNotes activeBookId="second" />);
+  rerender(<BookNotes onClose={vi.fn()} activeBookId="second" />);
   expect(mocks.query.mock.lastCall?.[1].variables.skip).toBe(0);
   expect(mocks.query.mock.lastCall?.[1].variables.activeBookId).toBe('second');
 });
@@ -179,8 +172,7 @@ it('keeps the page and offers retry when loading fails', () => {
           refetch,
         },
   );
-  render(<BookNotes activeBookId="book-id" />);
-  fireEvent.click(screen.getByText('Посмотреть цитаты'));
+  render(<BookNotes onClose={vi.fn()} activeBookId="book-id" />);
   fireEvent.click(screen.getByText('Next page'));
   fireEvent.click(screen.getByText('Повторить'));
   expect(refetch).toHaveBeenCalledOnce();

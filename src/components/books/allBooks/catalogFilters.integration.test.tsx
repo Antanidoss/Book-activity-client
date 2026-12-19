@@ -14,7 +14,7 @@ vi.mock('@apollo/client', async (original) => ({
   useLazyQuery: () => [getBooks],
 }));
 window.matchMedia = vi.fn().mockReturnValue({
-  matches: false,
+  matches: true,
   addListener: vi.fn(),
   removeListener: vi.fn(),
   addEventListener: vi.fn(),
@@ -70,17 +70,21 @@ it('sorts from page one and applies a keyboard-selected rating range to the same
   await expectQuery({ skip: 40, take: 40, sort: 'NEWEST' });
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Сортировка' }));
   fireEvent.click(await screen.findByText('По популярности'));
-  await expectQuery({ skip: 0, sort: 'POPULAR', averageRatingFrom: 1, averageRatingTo: 5 });
+  await expectQuery({ skip: 0, sort: 'POPULAR', ratingRange: { from: 1, to: 5 } });
 
-  fireEvent.click(screen.getByRole('button', { name: /Фильтры книг/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Рейтинг' }));
   const min = await screen.findByRole('slider', { name: 'Минимальный рейтинг' });
   const max = screen.getByRole('slider', { name: 'Максимальный рейтинг' });
   expect(min.getAttribute('aria-valuenow')).toBe('1');
   fireEvent.keyDown(min, { key: 'ArrowRight', keyCode: 39 });
+  fireEvent.keyUp(min, { key: 'ArrowRight', keyCode: 39 });
   fireEvent.keyDown(max, { key: 'ArrowLeft', keyCode: 37 });
-  fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
-  await expectQuery({ sort: 'POPULAR', averageRatingFrom: 2, averageRatingTo: 4 });
+  fireEvent.keyUp(max, { key: 'ArrowLeft', keyCode: 37 });
+
+  await expectQuery({ sort: 'POPULAR', ratingRange: { from: 1.5, to: 4.5 } });
+  fireEvent.click(screen.getByRole('button', { name: '4,5+' }));
+  await expectQuery({ sort: 'POPULAR', ratingRange: { from: 4.5, to: 5 }, search: 'Dune' });
   expect(store.getState().books.allBooksPage.bookFilter.bookTitle).toBe('Dune');
-  fireEvent.click(await screen.findByRole('button', { name: 'Рейтинг: 2–4 ×' }));
-  await expectQuery({ sort: 'POPULAR', averageRatingFrom: 0, averageRatingTo: 5 });
+  fireEvent.click(await screen.findByRole('button', { name: 'Рейтинг: 4,5–5 ×' }));
+  await expectQuery({ sort: 'POPULAR', ratingRange: { from: 0, to: 5 } });
 });

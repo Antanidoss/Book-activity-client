@@ -1,0 +1,42 @@
+.page,
+.workspace {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.workspace {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.menu:global(.ant-menu-inline) {
+  border-inline-end: 0;
+}
+
+.menu :global(.ant-menu-item) {
+  height: auto;
+  min-height: 44px;
+  line-height: 1.4;
+  white-space: normal;
+  padding-block: 10px;
+}
+
+.menu :global(.ant-menu-title-content) {
+  white-space: normal;
+}
+
+.content {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .workspace {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 16px;
+  }
+}

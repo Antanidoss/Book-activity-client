@@ -24,6 +24,35 @@ export const userApi = {
         return { ...r.data, errorMessage: apiErrorKey(r.data) };
       });
   },
+  requestRegistrationCode(email: string) {
+    return instanceAxios.post<void>('/user/email/registration', { email });
+  },
+  requestEmailChange(email: string, password?: string) {
+    return instanceAxios.post<void>('/user/email/change', { email, password });
+  },
+  async confirmEmailChange(email: string, code: string) {
+    const generation = getSessionGeneration();
+    await instanceAxios.post<void>('/user/email/confirm', { email, code });
+    if (generation !== getSessionGeneration()) {
+      recheckSession();
+
+      return false;
+    }
+
+    endSession();
+    notifyOtherTabs();
+
+    return true;
+  },
+  verifyYandexEmail(code?: string) {
+    return instanceAxios.post<void>('/user/email/yandex', { code });
+  },
+  requestPasswordReset(email: string) {
+    return instanceAxios.post<void>('/user/password/forgot', { email });
+  },
+  resetPassword(userId: string, token: string, password: string) {
+    return instanceAxios.post<void>('/user/password/reset', { userId, token, password });
+  },
   getCurrentUser() {
     return instanceAxios
       .get<ResponseType<GetCurrentUser>>('/user/getCurrentUser')
@@ -48,6 +77,7 @@ export const userApi = {
     userName: string,
     email: string,
     password: string,
+    verificationCode: string,
     avatarImage: File | undefined,
     firstName = '',
     lastName = '',
@@ -58,6 +88,7 @@ export const userApi = {
     formData.append('lastName', lastName);
     formData.append('email', email);
     formData.append('password', password);
+    formData.append('verificationCode', verificationCode);
 
     if (avatarImage !== undefined) {
       formData.append('avatarImage', avatarImage);

@@ -31,10 +31,10 @@ const book: GetBooksItem = {
     { author: { firstName: 'Charlotte', surname: 'Brontë' } },
   ],
 };
-const showBook = (overrides: Partial<GetBooksItem> = {}) =>
+const showBook = (overrides: Partial<GetBooksItem> = {}, onAdded = vi.fn()) =>
   render(
     <MemoryRouter>
-      <BookOfList {...book} {...overrides} />
+      <BookOfList book={{ ...book, ...overrides }} onAdded={onAdded} />
     </MemoryRouter>,
   );
 
@@ -93,11 +93,11 @@ it('handles books without ratings', () => {
   expect(screen.queryByLabelText('0.0 из 5')).toBeNull();
 });
 
-it('replaces the add action with membership status after successful addition', () => {
-  showBook();
+it('reports successful addition to the catalogue', () => {
+  const onAdded = vi.fn();
+  showBook({}, onAdded);
   fireEvent.click(screen.getByRole('button', { name: 'Добавить в мои книги' }));
-  expect(screen.getByRole('status').textContent).toContain('В ваших книгах');
-  expect(screen.queryByRole('button')).toBeNull();
+  expect(onAdded).toHaveBeenCalledOnce();
 });
 
 it('shows existing membership without an add action', () => {

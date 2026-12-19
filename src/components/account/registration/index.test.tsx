@@ -3,7 +3,12 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ add: vi.fn(), signIn: vi.fn(), navigate: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  send: vi.fn().mockResolvedValue({}),
+  add: vi.fn(),
+  signIn: vi.fn(),
+  navigate: vi.fn(),
+}));
 vi.mock('components/common/ImageCropModal', () => ({
   default: ({ file, onConfirm }: any) =>
     file ? (
@@ -16,7 +21,7 @@ vi.mock('components/common/ImageCropModal', () => ({
     ) : null,
 }));
 vi.mock('../useSignIn', () => ({ useSignIn: () => mocks.signIn }));
-vi.mock('api', () => ({ userApi: { addUser: mocks.add } }));
+vi.mock('api', () => ({ userApi: { requestRegistrationCode: mocks.send, addUser: mocks.add } }));
 vi.mock('common', () => ({ ROUT_PAGE_NAME: { USER_LOGIN: '/login', ALL_BOOKS: '/books' } }));
 vi.mock('commonComponents', () => ({
   UploadImage: () => null,
@@ -46,9 +51,14 @@ vi.mock('antd', () => {
     ),
     { Item: Box },
   );
-  const Input = Object.assign(() => <input />, { Password: () => <input /> });
-  const Button = ({ children, loading }: { children: React.ReactNode; loading: boolean }) => (
-    <button disabled={loading}>{children}</button>
+  const Input = Object.assign(
+    ({ value, onChange }: any) => <input value={value} onChange={onChange} />,
+    { Password: () => <input /> },
+  );
+  const Button = ({ children, loading, htmlType, onClick }: any) => (
+    <button type={htmlType ?? 'button'} disabled={loading} onClick={onClick}>
+      {children}
+    </button>
   );
 
   const Upload = Object.assign(
@@ -63,6 +73,7 @@ vi.mock('antd', () => {
 
   return {
     Form,
+    Space: Box,
     Input,
     Button,
     Upload,
@@ -73,6 +84,14 @@ vi.mock('antd', () => {
 });
 import Registration from './index';
 
+async function submitWithCode() {
+  fireEvent.submit(screen.getByText('Получить код').closest('form')!);
+  const code = await screen.findByLabelText('Код подтверждения');
+  expect(mocks.add).not.toHaveBeenCalled();
+  fireEvent.change(code, { target: { value: '012345' } });
+  fireEvent.submit(code.closest('form')!);
+}
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -82,7 +101,7 @@ it('opens the return page in a short session after registration', async () => {
   mocks.add.mockResolvedValue({ success: true });
   mocks.signIn.mockResolvedValue(true);
   render(<Registration />);
-  fireEvent.submit(screen.getByText('Зарегистрироваться').closest('form')!);
+  await submitWithCode();
   await vi.waitFor(() =>
     expect(mocks.navigate).toHaveBeenCalledWith('/activity', { replace: true }),
   );
@@ -93,7 +112,7 @@ it('preserves the return page for manual login if automatic sign-in fails', asyn
   mocks.signIn.mockRejectedValueOnce(new Error('offline'));
   mocks.add.mockResolvedValue({ success: true });
   render(<Registration />);
-  fireEvent.submit(screen.getByText('Зарегистрироваться').closest('form')!);
+  await submitWithCode();
   await vi.waitFor(() =>
     expect(mocks.navigate).toHaveBeenCalledWith('/login', {
       replace: true,
@@ -108,7 +127,7 @@ it('keeps the form available when registration fails', async () => {
     errorMessage: 'Что-то пошло не так. Попробуйте ещё раз.',
   });
   render(<Registration />);
-  fireEvent.submit(screen.getByText('Зарегистрироваться').closest('form')!);
+  await submitWithCode();
   await vi.waitFor(() =>
     expect((screen.getByText('Зарегистрироваться') as HTMLButtonElement).disabled).toBe(false),
   );
@@ -128,13 +147,27 @@ it('registers with the confirmed avatar crop', async () => {
     target: { files: [new File(['photo'], 'photo.png', { type: 'image/png' })] },
   });
   fireEvent.click(screen.getByText('Apply crop'));
-  fireEvent.submit(screen.getByText('Зарегистрироваться').closest('form')!);
+  await submitWithCode();
   expect(mocks.add).toHaveBeenCalledWith(
     'Reader',
     'reader@example.com',
     'StrongPassword123!',
+    '012345',
     expect.objectContaining({ name: 'cropped.png' }),
     undefined,
     undefined,
   );
+});
+
+it('keeps the registration details editable and reuses the active code request', async () => {
+  render(<Registration />);
+  fireEvent.submit(screen.getByText('Получить код').closest('form')!);
+  const code = await screen.findByLabelText('Код подтверждения');
+  fireEvent.change(code, { target: { value: '123' } });
+  fireEvent.submit(code.closest('form')!);
+  expect(mocks.add).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Изменить данные'));
+  fireEvent.submit(screen.getByText('Получить код').closest('form')!);
+  await screen.findByLabelText('Код подтверждения');
+  expect(mocks.send).toHaveBeenCalledTimes(1);
 });

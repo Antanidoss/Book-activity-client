@@ -7,8 +7,10 @@ import { ROUT_PAGE_NAME } from 'common';
 import { localReturnTo } from '../localReturnTo';
 import { useSignIn } from '../useSignIn';
 import { userSelectors, useAppSelector } from 'store';
+import { userApi } from 'api';
+import EmailCodeForm from '../EmailCodeForm';
 import ExternalLoginButtons from '../ExternalLoginButtons';
-import { notifyOtherTabs } from '../../../session';
+import { notifyOtherTabs, recheckSession } from '../../../session';
 import { apiErrorKey } from 'api/instanceAxios';
 import { LOGIN_FIELD_NAMES } from './constants';
 
@@ -24,6 +26,7 @@ const Login: React.FC = () => {
   const returnTo = localReturnTo(target);
   const [rememberMe, setRememberMe] = useState(true);
 
+  const [codeSent, setCodeSent] = useState(false);
   const [form] = useForm();
 
   const signIn = useSignIn();
@@ -39,6 +42,59 @@ const Login: React.FC = () => {
     }
   }, [externalSuccess, isAuthenticated, navigate, returnTo]);
 
+  if (errorCode === '1014' && !isAuthenticated) {
+    const back = () => {
+      setCodeSent(false);
+      navigate(ROUT_PAGE_NAME.USER_LOGIN, { replace: true, state: { returnTo } });
+    };
+
+    return (
+      <Card className="page-card" style={{ maxWidth: 560, margin: '40px auto' }}>
+        <Title level={2}>{translate('Confirm your Yandex email')}</Title>
+        {codeSent ? (
+          <EmailCodeForm
+            submitLabel="Create account"
+            backLabel="Back to sign-in"
+            onBack={back}
+            onResend={() => userApi.verifyYandexEmail()}
+            onConfirm={async (code) => {
+              await userApi.verifyYandexEmail(code);
+              notifyOtherTabs();
+              recheckSession();
+            }}
+          />
+        ) : (
+          <>
+            <Paragraph>
+              {translate('We will send a code to the email provided by Yandex ID.')}
+            </Paragraph>
+            <Button
+              type="primary"
+              block
+              loading={loading}
+              onClick={async () => {
+                setLoading(true);
+                try {
+                  await userApi.verifyYandexEmail();
+                  setCodeSent(true);
+                } catch {
+                  // The API interceptor displays localized errors.
+                } finally {
+                  setLoading(false);
+                }
+              }}
+            >
+              {translate('Send code')}
+            </Button>
+            <Button type="link" onClick={back}>
+              {translate('Back to sign-in')}
+            </Button>
+          </>
+        )}
+      </Card>
+    );
+  }
+
   type LoginDataType = {
     email: string;
     password: string;
@@ -50,7 +106,7 @@ const Login: React.FC = () => {
 
     signIn(values.email, values.password, values.rememberMe)
       .then((success) => {
-        if (success) return navigate(returnTo, { replace: true });
+        if (success) return;
 
         setLoading(false);
       })
@@ -98,6 +154,10 @@ const Login: React.FC = () => {
             rules={[{ required: true, message: translate('Please input your password!') }]}
           >
             <Input.Password size="large" />
+          </Form.Item>
+
+          <Form.Item>
+            <Link to={ROUT_PAGE_NAME.FORGOT_PASSWORD}>{translate('Forgot your password?')}</Link>
           </Form.Item>
 
           <Form.Item

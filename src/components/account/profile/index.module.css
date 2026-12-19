@@ -91,7 +91,6 @@
 }
 .shelf {
   min-width: 0;
-  min-height: 210px;
   padding: 18px;
   border-radius: 22px;
   background: var(--tint);
@@ -104,21 +103,59 @@
 }
 .shelfHeader strong {
   font-size: 18px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
-.shelfCovers {
+.allShelfBooks {
+  overflow-wrap: anywhere;
+}
+.shelfMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.shelves .expandShelves {
+  display: block;
+  margin: 16px auto 0;
+}
+.shelfCovers:not(:empty) {
   display: flex;
   justify-content: center;
   align-items: center;
   margin-top: 24px;
 }
-.shelfCovers a + a {
+.shelfCovers a:has(img) + a:has(img) {
   margin-left: -12px;
 }
-.shelfCovers img {
+.shelfCovers a:has(span) + a,
+.shelfCovers a + a:has(span) {
+  margin-left: 4px;
+}
+.shelfCovers a {
+  min-width: 0;
+}
+.shelfCovers img,
+.shelfCovers span {
   width: 65px;
+  max-width: 100%;
   height: 98px;
   object-fit: cover;
   border-radius: 5px;
+}
+.shelfCovers span {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: 6px;
+  font-size: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 .allShelfBooks > div {
   display: flex;

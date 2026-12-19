@@ -48,10 +48,8 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   }
 
   const onClickMenuItem = (info: MenuInfo) => {
-    if (info.key !== location.pathname) {
-      navigate(info.key);
-      onNavigate?.();
-    }
+    if (info.key !== location.pathname) navigate(info.key);
+    onNavigate?.();
   };
 
   const items: MenuProps['items'] = [
@@ -145,7 +143,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         theme="dark"
         mode="inline"
         selectedKeys={[
-          location.pathname === ROUT_PAGE_NAME.BOOK_INFO
+          [ROUT_PAGE_NAME.BOOK_INFO, ROUT_PAGE_NAME.REQUEST_BOOK].includes(location.pathname)
             ? ROUT_PAGE_NAME.ALL_BOOKS
             : location.pathname,
         ]}

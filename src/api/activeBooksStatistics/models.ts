@@ -1,4 +1,5 @@
 export type ActiveBooksStatistic = {
+  today?: string;
   books?: Array<{
     bookId: string;
     bookTitle: string;

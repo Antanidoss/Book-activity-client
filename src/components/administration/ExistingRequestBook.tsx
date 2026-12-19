@@ -66,6 +66,7 @@ export default function ExistingRequestBook({
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <Input.Search
+        disabled={saving}
         aria-label="Найти книгу в каталоге"
         placeholder="Название, автор или ISBN"
         defaultValue={term}
@@ -80,7 +81,11 @@ export default function ExistingRequestBook({
       {!loading && !error && term && data && (
         <>
           {data.books.items.length ? (
-            <Radio.Group value={selected} onChange={(event) => setSelected(event.target.value)}>
+            <Radio.Group
+              disabled={saving}
+              value={selected}
+              onChange={(event) => setSelected(event.target.value)}
+            >
               <Space direction="vertical">
                 {data.books.items.map((book) => (
                   <Radio key={book.id} value={book.id}>
@@ -101,9 +106,15 @@ export default function ExistingRequestBook({
             <Empty description="Книги не найдены" />
           )}
           <Space>
-            {skip > 0 && <Button onClick={() => changePage(skip - 10)}>Назад</Button>}
+            {skip > 0 && (
+              <Button disabled={saving} onClick={() => changePage(skip - 10)}>
+                Назад
+              </Button>
+            )}
             {skip + 10 < data.books.totalCount && (
-              <Button onClick={() => changePage(skip + 10)}>Далее</Button>
+              <Button disabled={saving} onClick={() => changePage(skip + 10)}>
+                Далее
+              </Button>
             )}
           </Space>
           <Button type="primary" disabled={!selected} loading={saving} onClick={save}>

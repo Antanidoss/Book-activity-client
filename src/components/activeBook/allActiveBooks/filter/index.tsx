@@ -1,136 +1,137 @@
+import { SearchOutlined } from '@ant-design/icons';
+import { Grid, Input, Select } from 'antd';
 import { translate } from 'app/language';
-import { Badge, Button, Col, Form, Input, Row, Select, Space, Typography } from 'antd';
-import React, { useState } from 'react';
-import { FilterOutlined } from '@ant-design/icons';
+import { ActiveBookFilterType, isActiveBookDefaultFilter, SortBy } from 'common';
+import MobileBookFilters from 'commonComponents/MobileBookFilters';
+import styles from 'commonComponents/BookFilters.module.css';
+import { useEffect, useState } from 'react';
 import {
+  activeBookSelectors,
   clearActiveBookFilter,
   updateActiveBookFilter,
-  activeBookSelectors,
   useAppDispatch,
   useAppSelector,
 } from 'store';
-import { ActiveBookFilterType, isActiveBookDefaultFilter } from 'common';
-import { CustomDrawer } from 'commonComponents';
-import { ACTIVE_BOOK_FILTER_FIELD_NAMES } from './constants';
 
-const { Search } = Input;
-const { Paragraph, Title } = Typography;
+const sortOptions = [
+  { value: SortBy.CreateDateDescending, label: translate('Creation time descending') },
+  { value: SortBy.CreateDate, label: translate('By ascending time of creation') },
+  { value: SortBy.UpdateDateDescending, label: translate('Descending update time') },
+];
 
-const ActiveBookFilter: React.FC = () => {
+function ShelfControls({
+  filter,
+  update,
+  mobile,
+}: {
+  filter: ActiveBookFilterType;
+  update: (patch: Partial<ActiveBookFilterType>) => void;
+  mobile?: boolean;
+}) {
+  const search = (
+    <Input
+      type="search"
+      size="large"
+      prefix={<SearchOutlined />}
+      aria-label={translate('Book title')}
+      placeholder={translate('Input book title')}
+      allowClear
+      value={filter.bookTitle ?? ''}
+      onChange={(event) => update({ bookTitle: event.target.value })}
+    />
+  );
+  const sort = (
+    <Select
+      aria-label={translate('Sort by')}
+      size="large"
+      className={mobile ? undefined : styles.sort}
+      value={filter.sortBy}
+      options={sortOptions}
+      onChange={(sortBy) => update({ sortBy })}
+      getPopupContainer={(trigger) => trigger.parentElement!}
+    />
+  );
+
+  return mobile ? (
+    <>
+      <div className={styles.field}>
+        {translate('Book title')}
+        {search}
+      </div>
+      <div className={styles.field}>
+        {translate('Sort by')}
+        {sort}
+      </div>
+    </>
+  ) : (
+    <div className={styles.toolbar}>
+      {search}
+      {sort}
+    </div>
+  );
+}
+
+function DesktopShelfFilters() {
   const dispatch = useAppDispatch();
-  const activeBookFilter = useAppSelector(activeBookSelectors.filter);
-  const [open, setOpen] = useState(false);
+  const filter = useAppSelector(activeBookSelectors.filter);
+  const [title, setTitle] = useState(filter.bookTitle ?? '');
+  const bookTitle = title.trim() || undefined;
 
-  const showDrawer = () => {
-    setOpen(true);
-  };
+  useEffect(() => {
+    if (!filter.bookTitle) setTitle('');
+  }, [filter.bookTitle]);
 
-  const onClose = () => {
-    setOpen(false);
-  };
+  useEffect(() => {
+    if (bookTitle === filter.bookTitle) return;
+    const timer = setTimeout(() => {
+      dispatch(updateActiveBookFilter({ ...filter, bookTitle }));
+    }, 300);
 
-  const onFinish = (activeBookFilterModel: ActiveBookFilterType) => {
-    dispatch(updateActiveBookFilter({ ...activeBookFilterModel, withFullRead: true }));
-    onClose();
-  };
-
-  const onClearFilter = () => {
-    dispatch(clearActiveBookFilter());
-    onClose();
-  };
-
-  const sortByOptions = [
-    {
-      value: 0,
-      label: translate('Creation time descending'),
-    },
-    {
-      value: 1,
-      label: translate('By ascending time of creation'),
-    },
-    {
-      value: 2,
-      label: translate('Descending update time'),
-    },
-  ];
+    return () => clearTimeout(timer);
+  }, [bookTitle, filter, dispatch]);
 
   return (
-    <>
-      <Badge dot={!isActiveBookDefaultFilter(activeBookFilter)}>
-        <Button
-          onClick={showDrawer}
-          shape="round"
-          type="primary"
-          size="large"
-          icon={<FilterOutlined />}
-        >
-          {translate('Filter active books')}
-        </Button>
-      </Badge>
-
-      <CustomDrawer
-        open={open}
-        direction="right"
-        onClose={onClose}
-        size={600}
-        title={translate('Active book filters')}
-      >
-        <Form
-          onFinish={onFinish}
-          initialValues={{
-            [ACTIVE_BOOK_FILTER_FIELD_NAMES.BOOK_TITLE]: activeBookFilter.bookTitle,
-            [ACTIVE_BOOK_FILTER_FIELD_NAMES.SORT_BY]: activeBookFilter.sortBy,
-            [ACTIVE_BOOK_FILTER_FIELD_NAMES.WITH_FULL_READ]: activeBookFilter.withFullRead,
-          }}
-        >
-          <Space direction="vertical" size={20} style={{ width: '100%' }}>
-            <div>
-              <Title level={3} style={{ marginTop: 0 }}>
-                {translate('Focus your current reads')}
-              </Title>
-              <Paragraph>{translate('Sort and filter your books by title.')}</Paragraph>
-            </div>
-
-            <Form.Item
-              label={translate('Book title')}
-              name={ACTIVE_BOOK_FILTER_FIELD_NAMES.BOOK_TITLE}
-              style={{ marginBottom: 0 }}
-            >
-              <Search placeholder={translate('Input book title')} />
-            </Form.Item>
-
-            <Form.Item
-              label={translate('Sort by')}
-              name={ACTIVE_BOOK_FILTER_FIELD_NAMES.SORT_BY}
-              style={{ marginBottom: 0 }}
-            >
-              <Select options={sortByOptions} />
-            </Form.Item>
-
-            <Row gutter={12}>
-              <Col xs={12}>
-                <Button type="primary" htmlType="submit" shape="round" block size="large">
-                  {translate('Search')}
-                </Button>
-              </Col>
-              <Col xs={12}>
-                <Button
-                  type="default"
-                  shape="round"
-                  htmlType="button"
-                  onClick={onClearFilter}
-                  block
-                  size="large"
-                >
-                  {translate('Clear')}
-                </Button>
-              </Col>
-            </Row>
-          </Space>
-        </Form>
-      </CustomDrawer>
-    </>
+    <ShelfControls
+      filter={{ ...filter, bookTitle: title }}
+      update={(patch) => {
+        if (patch.bookTitle !== undefined) setTitle(patch.bookTitle);
+        if (patch.sortBy !== undefined || patch.bookTitle === '') {
+          dispatch(
+            updateActiveBookFilter({
+              ...filter,
+              sortBy: patch.sortBy ?? filter.sortBy,
+              bookTitle: patch.bookTitle === '' ? undefined : bookTitle,
+            }),
+          );
+        }
+      }}
+    />
   );
-};
+}
 
-export default ActiveBookFilter;
+export default function ActiveBookFilter() {
+  const dispatch = useAppDispatch();
+  const filter = useAppSelector(activeBookSelectors.filter);
+  const desktop = Grid.useBreakpoint().md;
+
+  if (desktop) return <DesktopShelfFilters />;
+
+  return (
+    <MobileBookFilters
+      title={translate('Filter active books')}
+      active={!isActiveBookDefaultFilter(filter)}
+      value={filter}
+      onApply={(draft) =>
+        dispatch(
+          updateActiveBookFilter({
+            ...draft,
+            bookTitle: draft.bookTitle?.trim() || undefined,
+          }),
+        )
+      }
+      onReset={() => dispatch(clearActiveBookFilter())}
+    >
+      {(draft, update) => <ShelfControls mobile filter={draft} update={update} />}
+    </MobileBookFilters>
+  );
+}

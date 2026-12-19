@@ -127,23 +127,16 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
   );
 };
 
-const BookNotes: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
-  const [open, setOpen] = useState(false);
-
+export default function BookNotes({
+  activeBookId,
+  onClose,
+}: {
+  activeBookId: string;
+  onClose: () => void;
+}) {
   return (
-    <>
-      <Button onClick={() => setOpen(true)}>{translate('View public posts')}</Button>
-      <Modal
-        title={translate('Public posts')}
-        open={open}
-        onCancel={() => setOpen(false)}
-        footer={null}
-        destroyOnHidden
-      >
-        {open && <NotesContent key={activeBookId} activeBookId={activeBookId} />}
-      </Modal>
-    </>
+    <Modal title={translate('Public posts')} open onCancel={onClose} footer={null}>
+      <NotesContent key={activeBookId} activeBookId={activeBookId} />
+    </Modal>
   );
-};
-
-export default BookNotes;
+}

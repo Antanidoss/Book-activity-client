@@ -163,6 +163,9 @@
 }
 
 @media (max-width: 440px) {
+  .header:has([data-reading-timer]) .brandTitle {
+    display: none;
+  }
   .brandMark {
     display: none;
   }

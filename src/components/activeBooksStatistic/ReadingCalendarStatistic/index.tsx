@@ -19,7 +19,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   statistic,
   userId,
 }) => {
-  const now = new Date();
+  const now = statistic.today ? new Date(statistic.today) : new Date();
   const currentYear = now.getUTCFullYear();
   const [year, setYear] = useState(currentYear);
   const [day, setDay] = useState('');
@@ -106,7 +106,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                     const label = `${localDate.toLocaleDateString('ru-RU')}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
 
                     return (
-                      <Tooltip key={week} title={label}>
+                      <Tooltip key={week} title={label} open={day ? false : undefined}>
                         <td
                           className="calendarReading-day"
                           data-date={key}

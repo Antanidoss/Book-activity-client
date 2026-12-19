@@ -69,6 +69,21 @@ export const GET_FOLLOW_USERS = gql`
 
 export const GET_PROFILE_SHELVES = gql`
   query ($userId: UUID!) {
+    profileShelves(userId: $userId) {
+      order
+      shelves {
+        id
+        name
+        isPublic
+        count
+        books {
+          id
+          title
+          imageDataBase64
+          openLibraryCoverId
+        }
+      }
+    }
     reading: activeBooks(userId: $userId, completed: false, skip: 0, take: 3, order: { id: ASC }) {
       totalCount
       items {
@@ -100,6 +115,19 @@ export const GET_PROFILE_SHELVES = gql`
         title
         imageDataBase64
 
+        openLibraryCoverId
+      }
+    }
+  }
+`;
+export const GET_PROFILE_SHELF_BOOKS = gql`
+  query ($userId: UUID!, $shelfId: UUID!, $skip: Int!, $take: Int!) {
+    profileShelfBooks(userId: $userId, shelfId: $shelfId, skip: $skip, take: $take) {
+      totalCount
+      items {
+        id
+        title
+        imageDataBase64
         openLibraryCoverId
       }
     }

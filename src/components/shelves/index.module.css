@@ -1,0 +1,14 @@
+.panel {
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form input {
+  flex: 1 1 180px;
+  min-width: 0;
+}

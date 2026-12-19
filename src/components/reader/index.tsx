@@ -7,11 +7,12 @@ import { readerApi, type ReaderNote, type ReaderState } from './api';
 import PdfViewer from './PdfViewer';
 import EpubJsViewer from './EpubJsViewer';
 import { ToolbarHost } from './ReaderToolbar';
+import { TimerButton } from 'components/readingTimer';
 import './reader.css';
 import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 
 type Location = { position: string; fraction: number };
-type Draft = Location & { fileVersion: string };
+type Draft = Location & { fileVersion: string; readingNumber?: number };
 
 const createDraftStorage = () => {
   const ownedDrafts = new Map<string, string>();
@@ -131,7 +132,13 @@ function ReaderForBook({
   const controls = useRef<(doc: Document) => void>(() => {});
   useEffect(() => {
     let lastWheel = 0;
-    let touch: { x: number; y: number; time: number } | null = null;
+    let touch: {
+      x: number;
+      y: number;
+      time: number;
+      canPanLeft: boolean;
+      canPanRight: boolean;
+    } | null = null;
     const navigate = (direction: 'previous' | 'next') => {
       document
         .querySelector<HTMLButtonElement>('[data-reader-turn="' + direction + '"]:not(:disabled)')
@@ -175,12 +182,22 @@ function ReaderForBook({
     };
 
     const start = (event: TouchEvent) => {
+      const page = (event.target as Element | null)?.closest?.('[data-reader-page]');
       touch =
         event.touches.length === 1 &&
         !interactive(event.target) &&
         (event.currentTarget !== document ||
-          (event.target as Element | null)?.closest?.('.reader-pdf-pages, .reader-epub-pages'))
-          ? { x: event.touches[0].clientX, y: event.touches[0].clientY, time: Date.now() }
+          // The EPUB page can still be sliding when the next gesture starts.
+          (event.target as Element | null)?.closest?.(
+            '.reader-pdf-pages, .reader-epub-pages, .reader-epub-view:not(.reader-epub-scroll)',
+          ))
+          ? {
+              x: event.touches[0].clientX,
+              y: event.touches[0].clientY,
+              time: Date.now(),
+              canPanLeft: !!page && page.scrollLeft > 1,
+              canPanRight: !!page && page.scrollLeft + page.clientWidth < page.scrollWidth - 1,
+            }
           : null;
     };
 
@@ -194,6 +211,7 @@ function ReaderForBook({
         dx = point.clientX - first.x,
         dy = point.clientY - first.y;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        if (dx > 0 ? first.canPanLeft : first.canPanRight) return;
         navigate(dx > 0 ? 'previous' : 'next');
 
         return;
@@ -353,7 +371,7 @@ function ReaderForBook({
   const recoveryRef = useRef(false);
   const draftKey = 'reader-position:' + activeBookId;
   const pending = useRef<Location | null>(null);
-  const saving = useRef(false);
+  const saving = useRef<ReturnType<typeof readerApi.position> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const activeBookRef = useRef(activeBookId);
   activeBookRef.current = activeBookId;
@@ -432,6 +450,13 @@ function ReaderForBook({
             saved.fraction <= 1 &&
             typeof saved.fileVersion === 'string'
           ) {
+            if ((saved.readingNumber ?? 1) !== (next.readingNumber ?? 1)) {
+              draftStorage.remove(draftKey);
+              setStatus('This draft belongs to an earlier reading.');
+
+              return;
+            }
+
             recoveryRef.current = true;
             setRecovery(saved);
             setStatus('An unsaved position was found. Choose which position to use.');
@@ -467,19 +492,14 @@ function ReaderForBook({
   }, [load]);
   const save = useCallback(async () => {
     if (saving.current || !pending.current || !stateRef.current) return;
-    saving.current = true;
     const requestState = stateRef.current;
     const item = pending.current;
     pending.current = null;
     setStatus('');
     let failed = false;
     try {
-      const result = await readerApi.position(
-        activeBookId,
-        requestState,
-        item.position,
-        item.fraction,
-      );
+      saving.current = readerApi.position(activeBookId, requestState, item.position, item.fraction);
+      const result = await saving.current;
       if (
         activeBookRef.current !== activeBookId ||
         stateRef.current?.version !== requestState.version
@@ -503,7 +523,11 @@ function ReaderForBook({
       pending.current = pending.current ?? item;
       if (error.response?.status === 409 && stateRef.current) {
         recoveryRef.current = true;
-        setRecovery({ ...pending.current, fileVersion: stateRef.current.version });
+        setRecovery({
+          ...pending.current,
+          fileVersion: stateRef.current.version,
+          readingNumber: stateRef.current.readingNumber,
+        });
       }
 
       setStatus(
@@ -512,7 +536,7 @@ function ReaderForBook({
           : 'Position not saved. Retry.',
       );
     } finally {
-      saving.current = false;
+      saving.current = null;
       if (
         !failed &&
         pending.current &&
@@ -523,6 +547,19 @@ function ReaderForBook({
         void save();
     }
   }, [activeBookId, draftKey, draftStorage]);
+  const saveBeforeFinish = async () => {
+    if (recoveryRef.current) return false;
+    clearTimeout(timer.current);
+    await save();
+    try {
+      while (saving.current) await saving.current;
+    } catch {
+      return false;
+    }
+
+    return !pending.current && !recoveryRef.current;
+  };
+
   useEffect(() => {
     const flush = () => {
       clearTimeout(timer.current);
@@ -565,7 +602,12 @@ function ReaderForBook({
       pending.current = { position, fraction };
       draftStorage.write(
         draftKey,
-        JSON.stringify({ position, fraction, fileVersion: stateRef.current.version }),
+        JSON.stringify({
+          position,
+          fraction,
+          fileVersion: stateRef.current.version,
+          readingNumber: stateRef.current.readingNumber,
+        }),
       );
       setStatus('');
       clearTimeout(timer.current);
@@ -596,7 +638,13 @@ function ReaderForBook({
       }
 
       try {
-        await refreshNotes();
+        const latest = await refreshNotes();
+        if (editing && noteDraftVersion.current !== submittedVersion) {
+          const saved = latest?.find((note) => note.id === editing.id);
+          // Keep conflict detection if someone changed the note again after this save.
+          if (saved && saved.text === text)
+            setEditing((current) => (current === editing ? saved : current));
+        }
       } catch {
         setStatus('Note saved, but the list could not be refreshed.');
       }
@@ -629,15 +677,18 @@ function ReaderForBook({
             <strong className="reader-filename">{state?.fileName ?? translate('Reader')}</strong>
           </div>
           {(state || noFile) && (
-            <Button
-              className="reader-open-notes"
-              aria-label={translate('View private notes')}
-              aria-expanded={notesOpen}
-              icon={<FileTextOutlined />}
-              onClick={() => setNotesOpen(true)}
-            >
-              <span className="reader-notes-label">{translate('View private notes')}</span>
-            </Button>
+            <div className="reader-actions">
+              {state && <TimerButton activeBookId={activeBookId} beforeFinish={saveBeforeFinish} />}
+              <Button
+                className="reader-open-notes"
+                aria-label={translate('View private notes')}
+                aria-expanded={notesOpen}
+                icon={<FileTextOutlined />}
+                onClick={() => setNotesOpen(true)}
+              >
+                <span className="reader-notes-label">{translate('View private notes')}</span>
+              </Button>
+            </div>
           )}
         </header>
         <div className="reader-toolbar-host" ref={setToolbarHost} />
@@ -667,6 +718,12 @@ function ReaderForBook({
                       const latest = await readerApi.state(activeBookId);
                       if (!latest || latest.version !== recovery.fileVersion) {
                         setStatus('The file was replaced; this position cannot be restored.');
+
+                        return;
+                      }
+
+                      if ((latest.readingNumber ?? 1) !== (recovery.readingNumber ?? 1)) {
+                        setStatus('This draft belongs to an earlier reading.');
 
                         return;
                       }
@@ -770,6 +827,7 @@ function ReaderForBook({
               (state.fileName.toLowerCase().endsWith('.pdf') ? (
                 <PdfViewer
                   key={state.version}
+                  mobile={mobile}
                   data={data}
                   targetPage={targetPage}
                   quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}
@@ -965,6 +1023,13 @@ function ReaderForBook({
                           onOk: async () => {
                             try {
                               await readerApi.deleteNote(activeBookId, note.id, note.version);
+                              if (editingRef.current?.id === note.id) {
+                                noteDraftVersion.current++;
+                                setEditing(null);
+                                setNoteConflict(null);
+                                setText((draft) => (draft === note.text ? '' : draft));
+                              }
+
                               setNotes((previous) =>
                                 previous.filter((item) => item.id !== note.id),
                               );

@@ -8,6 +8,7 @@ import type { DefaultOptionType } from 'antd/es/select';
 import { UploadImage } from 'commonComponents';
 import { bookApi } from 'api';
 import type { BookRequest } from 'api/bookRequests';
+import axios from 'axios';
 import { GetBookInfoItem } from 'query';
 import { useLazyQuery } from '@apollo/client';
 import {
@@ -97,8 +98,14 @@ const AddBook: React.FC<{
         const value = categories[i].value as string;
         if (value.startsWith(newCategoryPrefix)) {
           const category = await bookApi.addCategory(value.slice(newCategoryPrefix.length));
-          categories[i] = { value: category.id, label: category.title };
-          form.setFieldValue('categories', categories);
+          const saved = { value: category.id, label: category.title };
+          categories[i] = saved;
+          const current: DefaultOptionType[] = form.getFieldValue('categories') ?? [];
+          if (current.some((option) => option.value === value))
+            form.setFieldValue(
+              'categories',
+              current.map((option) => (option.value === value ? saved : option)),
+            );
         }
       }
 
@@ -139,8 +146,10 @@ const AddBook: React.FC<{
 
       message.success(translate(book ? 'Book updated' : 'Book added'));
       onSaved?.();
-    } catch {
-      if (!request) message.error(translate('Could not save book. Try again'));
+    } catch (error) {
+      if (!request && (!axios.isAxiosError(error) || error.response?.status !== 400)) {
+        message.error(translate('Could not save book. Try again'));
+      }
     } finally {
       saving.current = false;
       setLoading(false);

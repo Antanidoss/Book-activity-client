@@ -14,7 +14,9 @@ for (const action of ['wanted', 'wanted-retry', 'read']) {
       }),
     );
     await page.route('**/user/external', (route) => route.fulfill({ json: [] }));
+    await page.route('**/user/email/registration', (route) => route.fulfill({ status: 204 }));
     await page.route('**/user/add', (route) => {
+      expect(route.request().postData()).toContain('012345');
       registered = true;
 
       return route.fulfill({ status: 204 });
@@ -71,6 +73,8 @@ for (const action of ['wanted', 'wanted-retry', 'read']) {
     await page.getByLabel('Псевдоним').fill('NewReader');
     await page.locator('input[type=email]').fill('reader@example.test');
     await page.locator('input[type=password]').fill('ReadingAccount123');
+    await page.getByRole('button', { name: 'Получить код' }).click();
+    await page.getByLabel('Код подтверждения').fill('012345');
     await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
     if (action === 'wanted-retry') {
       await expect.poll(() => attempts).toBe(1);

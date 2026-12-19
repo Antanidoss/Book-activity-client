@@ -31,7 +31,13 @@ describe('registration errors', () => {
     instanceAxios.defaults.adapter = (async () => {
       throw { response: { status: 400, data } };
     }) as AxiosAdapter;
-    const result = await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined);
+    const result = await userApi.addUser(
+      'Reader',
+      'reader@example.com',
+      'Password123!',
+      '012345',
+      undefined,
+    );
     expect(result).toEqual({
       success: false,
       errorMessage: 'Something went wrong. Please try again.',
@@ -46,7 +52,13 @@ describe('registration errors', () => {
     instanceAxios.defaults.adapter = (async () => {
       throw { response: { status: 400, data: { errorCode, message: 'private server detail' } } };
     }) as AxiosAdapter;
-    const result = await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined);
+    const result = await userApi.addUser(
+      'Reader',
+      'reader@example.com',
+      'Password123!',
+      '012345',
+      undefined,
+    );
     expect(result).toEqual({ success: false, errorMessage: expected });
   });
 
@@ -59,7 +71,7 @@ describe('registration errors', () => {
       data: { success: true },
     });
     expect(
-      await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined),
+      await userApi.addUser('Reader', 'reader@example.com', 'Password123!', '012345', undefined),
     ).toEqual({ success: true, errorMessage: '' });
   });
 
@@ -69,7 +81,13 @@ describe('registration errors', () => {
         response: { status: 400, data: { errorCode: 99999, message: 'private server detail' } },
       };
     }) as AxiosAdapter;
-    const result = await userApi.addUser('Reader', 'reader@example.com', 'Password123!', undefined);
+    const result = await userApi.addUser(
+      'Reader',
+      'reader@example.com',
+      'Password123!',
+      '012345',
+      undefined,
+    );
     render(createElement(FormErrorMessage, { errorMessage: result.errorMessage }));
     expect(screen.getByText('Что-то пошло не так. Попробуйте ещё раз.')).toBeTruthy();
     expect(screen.queryByText('private server detail')).toBeNull();

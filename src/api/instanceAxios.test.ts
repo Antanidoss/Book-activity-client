@@ -23,14 +23,44 @@ describe('REST errors', () => {
   });
 
   it.each([
+    [4204, 'название полки'],
+    [4205, 'Полка больше недоступна'],
+    [4206, 'не больше 10 личных полок'],
+    [4207, 'Список полок изменился'],
+    [4201, 'цели чтения'],
+    [4202, 'Завершите сеанс'],
+    [4203, 'дату'],
     [4020, 'хотя бы одно поле'],
     [4021, 'Заявка уже обработана'],
     [4022, 'Книга больше недоступна'],
     [4023, 'Проверьте данные книги'],
     [4024, 'Книга уже добавлена'],
+    [4028, 'Введите отзыв'],
+    [4029, 'Отзыв недоступен'],
+    [4031, 'Аккаунт изменился'],
   ] as const)('localizes request error %s', async (errorCode, expected) => {
     const { apiErrorMessage } = await import('./instanceAxios');
     expect(apiErrorMessage({ errorCode })).toContain(expected);
+  });
+
+  it.each([
+    [4026, 'Введите название книги длиной до 100 символов.'],
+    [4027, 'Введите описание книги длиной до 5000 символов.'],
+  ])('localizes catalog field validation code %i', async (errorCode, message) => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode })).toBe(message);
+  });
+
+  it('localizes a stale catalog selection', async () => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode: 4019 })).toBe('Выберите авторов и категории заново.');
+  });
+
+  it('localizes a duplicate catalog title', async () => {
+    const { apiErrorMessage } = await import('./instanceAxios');
+    expect(apiErrorMessage({ errorCode: 4025 })).toBe(
+      'Книга с таким названием уже есть в каталоге.',
+    );
   });
 
   it('maps nickname errors to local messages', async () => {

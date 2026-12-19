@@ -1,5 +1,7 @@
 export type GetCurrentUser = {
   id: string;
+  hasPassword: boolean;
+  isDemo: boolean;
   userName: string;
   email: string;
 
@@ -9,6 +11,7 @@ export type GetCurrentUser = {
 
 export type AuthUser = {
   userId: string;
+  isDemo?: boolean;
   userName: string;
   email: string;
 

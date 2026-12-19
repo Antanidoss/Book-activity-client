@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Button, Input } from 'antd';
 import { Comment as AntComment } from '@ant-design/compatible';
 import {
@@ -47,10 +47,12 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   const [open, setOpen] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentCount, setCommentCount] = useState(item.commentCount ?? 0);
-  const [reply, setReply] = useState<string | undefined>();
+  const [draft, setDraft] = useState({ text: '', reply: '' });
   const [expanded, setExpanded] = useState<string[]>([]);
   const [pendingLikes, setPendingLikes] = useState<string[]>([]);
-  const [text, setText] = useState('');
+  const commentRequest = useRef(0);
+  const loadingComments = useRef(false);
+  const scrolledTo = useRef<string | null>(null);
   const [error, setError] = useState(false);
   const likeUrl =
     item.type === 'post'
@@ -84,45 +86,50 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
     setCommentCount(item.commentCount ?? 0);
   }, [item.id, item.commentCount]);
 
-  const loadComments = async () => {
+  const loadComments = useCallback(async () => {
+    const request = ++commentRequest.current;
+    loadingComments.current = true;
     try {
       const r = await instanceAxios.get<Comment[]>(commentsUrl);
+      if (request !== commentRequest.current) return;
       setComments(r.data);
       setCommentCount(r.data.length);
       setError(false);
     } catch {
-      setError(true);
+      if (request === commentRequest.current) setError(true);
+    } finally {
+      if (request === commentRequest.current) loadingComments.current = false;
     }
-  };
+  }, [commentsUrl]);
 
+  const target =
+    item.type === 'post' &&
+    matchPath('/post/:id', location.pathname)?.params.id?.toLowerCase() === item.id.toLowerCase()
+      ? new URLSearchParams(location.search).get('comment')
+      : null;
   useEffect(() => {
-    const target = new URLSearchParams(location.search).get('comment');
-    if (item.type !== 'post' || location.pathname !== '/post/' + item.id || !target) return;
-    let active = true;
-    setOpen(true);
-    void instanceAxios
-      .get<Comment[]>(commentsUrl)
-      .then((response) => {
-        if (!active) return;
-        setComments(response.data);
-        setCommentCount(response.data.length);
-        setExpanded(response.data.map((comment) => comment.id));
-        setError(false);
-      })
-      .catch(() => {
-        if (active) setError(true);
-      });
+    scrolledTo.current = null;
+    if (target) {
+      setOpen(true);
+      void loadComments();
+    }
 
     return () => {
-      active = false;
+      commentRequest.current += 1;
+      loadingComments.current = false;
     };
-  }, [commentsUrl, item.id, item.type, location.pathname, location.search]);
+  }, [loadComments, target]);
 
   useEffect(() => {
-    const target = new URLSearchParams(location.search).get('comment');
-    if (open && target && comments.some((comment) => comment.id === target))
-      document.getElementById('comment-' + target)?.scrollIntoView?.({ block: 'center' });
-  }, [comments, expanded, open, location.search]);
+    if (!open || !target || scrolledTo.current === target) return;
+    const element = document.getElementById('comment-' + target);
+    if (element) {
+      element.scrollIntoView?.({ block: 'center' });
+      scrolledTo.current = target;
+    } else if (!expanded.includes(target) && comments.some((comment) => comment.id === target)) {
+      setExpanded(comments.map((comment) => comment.id));
+    }
+  }, [comments, expanded, open, target]);
 
   const toggleLike = async () => {
     if (!userId) {
@@ -141,8 +148,8 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
         if (likes.liked) await bookNoteApi.removeLike(item.id);
         else await bookNoteApi.addLike(item.id);
       } else if (item.type === 'review' && item.bookId) {
-        if (likes.liked) await bookOpinionApi.removeLike(item.bookId, item.userId);
-        else await bookOpinionApi.addLike(item.bookId, item.userId);
+        if (likes.liked) await bookOpinionApi.removeLike(item.bookId, item.userId, item.id);
+        else await bookOpinionApi.addLike(item.bookId, item.userId, item.id);
       } else return;
       setLikes((old) => ({
         liked: !old.liked,
@@ -168,17 +175,20 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
       const url = commentsUrl + '/' + comment.id + '/like';
       if (comment.hasLike) await instanceAxios.delete(url);
       else await instanceAxios.post(url);
+      const hasLike = !comment.hasLike;
       setComments((items) =>
         items.map((c) =>
-          c.id === comment.id
+          c.id === comment.id && !!c.hasLike !== hasLike
             ? {
                 ...c,
-                hasLike: !c.hasLike,
-                likesCount: Math.max(0, (c.likesCount ?? 0) + (c.hasLike ? -1 : 1)),
+                hasLike,
+                likesCount: Math.max(0, (c.likesCount ?? 0) + (hasLike ? 1 : -1)),
               }
             : c,
         ),
       );
+      // Replace a pending snapshot that may predate this confirmed reaction.
+      if (loadingComments.current) void loadComments();
     } catch {
       /* API reports the error. */
     } finally {
@@ -209,7 +219,12 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
               />
             }
             content={
-              <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.text}</div>
+              <div
+                id={'comment-' + c.id}
+                style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+              >
+                {c.text}
+              </div>
             }
             actions={[
               <Button
@@ -227,7 +242,9 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
                 type="link"
                 size="small"
                 style={{ padding: 0 }}
-                onClick={() => (userId ? setReply(c.id) : signIn())}
+                onClick={() =>
+                  userId ? setDraft((current) => ({ ...current, reply: c.id })) : signIn()
+                }
               >
                 {'Ответить'}
               </Button>,
@@ -296,15 +313,15 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              if (!text.trim() || busy) return;
+              if (!draft.text.trim() || busy) return;
               setBusy(true);
               try {
+                const { text, reply } = draft;
                 await instanceAxios.post(commentsUrl, { text, parentId: reply || null });
                 setCommentCount((count) => count + 1);
                 if (reply)
                   setExpanded((items) => (items.includes(reply) ? items : [...items, reply]));
-                setText('');
-                setReply(undefined);
+                setDraft((current) => (current === draft ? { text: '', reply: '' } : current));
                 await loadComments();
               } catch {
                 /* API reports the error. */
@@ -313,27 +330,34 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
               }
             }}
           >
-            {reply && (
+            {draft.reply && (
               <div>
                 {'Ответ на комментарий'}{' '}
-                <Button type="link" size="small" onClick={() => setReply(undefined)}>
+                <Button
+                  type="link"
+                  size="small"
+                  onClick={() => setDraft((current) => ({ ...current, reply: '' }))}
+                >
                   {'Отменить'}
                 </Button>
               </div>
             )}
             <Input.TextArea
               aria-label={'Комментарий'}
-              value={text}
+              value={draft.text}
               maxLength={2000}
               onFocus={() => {
                 if (!userId) signIn();
               }}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(event) => {
+                const text = event.target.value;
+                setDraft((current) => ({ ...current, text }));
+              }}
               style={{ display: 'block', width: '100%', marginTop: 10 }}
             />
             <Button
               htmlType="submit"
-              disabled={busy || (!!userId && !text.trim())}
+              disabled={busy || (!!userId && !draft.text.trim())}
               onClick={() => {
                 if (!userId) signIn();
               }}
