@@ -210,7 +210,7 @@ test('zooms the page without changing reading position', async () => {
   await waitFor(() => expect(viewport).toHaveBeenCalled());
   fireEvent.click(zoom);
   await waitFor(() =>
-    expect(viewport).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 1.45 })),
+    expect(viewport).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 1.25 })),
   );
   await waitFor(() => expect(onPage).toHaveBeenLastCalledWith(3, 10));
 });
@@ -459,7 +459,9 @@ test('works when localStorage is unavailable', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Увеличить масштаб' }));
   fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
-  expect(screen.getByText('145%')).toBeTruthy();
+  expect(screen.getByText('120%')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
+  expect(screen.getByText('125%')).toBeTruthy();
 });
 
 test('sizes rotated PDF text using unrotated page dimensions', async () => {
@@ -682,7 +684,7 @@ test('control wheel zooms the PDF and prevents browser zoom', async () => {
     <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
-  await screen.findByText('120%');
+  await screen.findByText('100%');
   const event = new WheelEvent('wheel', {
     ctrlKey: true,
     deltaY: -100,
@@ -691,5 +693,5 @@ test('control wheel zooms the PDF and prevents browser zoom', async () => {
   });
   act(() => window.dispatchEvent(event));
   expect(event.defaultPrevented).toBe(true);
-  expect(screen.getByText('145%')).toBeTruthy();
+  expect(screen.getByText('125%')).toBeTruthy();
 });

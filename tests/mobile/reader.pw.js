@@ -140,6 +140,37 @@ test.describe('desktop reader', () => {
       expect(await checkLayout()).toBeLessThan(initial);
     });
 
+  test('fits a whole PDF page to the available desktop area', async ({ page }) => {
+    await page.setViewportSize({ width: 2000, height: 960 });
+    await page.addInitScript(() => localStorage.setItem('reader-pdf-scale', '1.2'));
+    await openReader(page, 'pdf', false);
+    const canvas = page.locator('.reader-pdf-pages canvas');
+    const reader = page.locator('.reader-document');
+    const checkFit = async () => {
+      const area = await reader.boundingBox();
+      const height = Math.min(area.height - 40, area.width * 1.5);
+      await expect.poll(async () => (await canvas.boundingBox())?.height).toBeCloseTo(height, 0);
+      await expect(canvas).toBeInViewport({ ratio: 1 });
+      expect(await canvas.boundingBox()).toEqual(
+        await page.locator('.reader-pdf-text').boundingBox(),
+      );
+    };
+
+    await expect(page.locator('.reader-pdf-text span').first()).toBeVisible();
+    await checkFit();
+    await page.locator('.reader-hide-panels input').check();
+    await expect(page.locator('.reader-header')).toBeHidden();
+    await checkFit();
+    await page.setViewportSize({ width: 800, height: 1800 });
+    await checkFit();
+    await page.keyboard.press('Control');
+    await page.getByRole('button', { name: 'Настройки чтения' }).click();
+    await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
+    await expect(canvas).toHaveCSS('width', '1000px');
+    await page.reload();
+    await expect(canvas).toHaveCSS('width', '1000px');
+  });
+
   test('keeps the open PDF outline clear of the header actions', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openReader(page, 'pdf', false, { file: pdf(true) });

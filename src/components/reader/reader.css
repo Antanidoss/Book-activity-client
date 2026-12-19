@@ -172,6 +172,9 @@
 .reader-pdf-pages {
   padding: 20px 0;
 }
+.reader-pdf-pages[data-fit-page='true'] {
+  height: 100cqh;
+}
 .reader-pdf-pages [data-reader-page] {
   margin-bottom: 16px;
 }
