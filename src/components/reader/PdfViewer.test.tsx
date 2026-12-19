@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ getDocument: vi.fn(), TextLayer: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({
@@ -15,7 +15,24 @@ vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: {},
 }));
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'worker' }));
-import PdfViewer, { quoteRange } from './PdfViewer';
+import BookViewer from './BookViewer';
+import { pdfFormat, quoteRange } from './PdfDocument';
+
+const pdfProps = {
+  format: pdfFormat,
+  version: 'file',
+  data: new ArrayBuffer(4),
+  initialPosition: 'page:1',
+  targetPosition: null,
+  onLocation: () => {},
+};
+
+beforeEach(() => {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: vi.fn(),
+  });
+});
 
 test('reconstructs a quote spanning PDF text spans and rejects invalid offsets', () => {
   const layer = document.createElement('div');
@@ -23,6 +40,38 @@ test('reconstructs a quote spanning PDF text spans and rejects invalid offsets',
   expect(quoteRange(layer, 3, 9)?.toString()).toBe('lo wor');
   expect(quoteRange(layer, 3, 99)).toBeNull();
   expect(quoteRange(layer, 5, 5)).toBeNull();
+});
+
+test('starts PDF in continuous mode and remembers paginated reading separately', async () => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  mocks.getDocument.mockReturnValue({ promise: Promise.resolve({ numPages: 3 }), destroy() {} });
+  const onLocation = vi.fn();
+  const viewer = <BookViewer {...pdfProps} onLocation={onLocation} />;
+  const first = render(viewer);
+  await screen.findByText(/Страница.*из.*3/);
+  expect(screen.getAllByRole('region')).toHaveLength(3);
+  const position = screen.getByRole('slider', { name: 'Позиция в книге' });
+  fireEvent.keyDown(position, { key: 'End', keyCode: 35 });
+  expect(onLocation).not.toHaveBeenCalled();
+  fireEvent.keyUp(position, { key: 'End', keyCode: 35 });
+  expect(onLocation).toHaveBeenLastCalledWith('page:3', 1);
+  fireEvent.click(screen.getByRole('button', { name: 'Настройки чтения' }));
+  const scroll = screen.getByLabelText('Прокрутка страниц');
+  expect(scroll).toHaveProperty('checked', true);
+  expect(screen.getByLabelText('Анимация перелистывания')).toHaveProperty('disabled', true);
+  fireEvent.click(scroll);
+  expect(localStorage.getItem('reader-scroll')).toBeNull();
+  first.unmount();
+  render(viewer);
+  await screen.findByText(/Страница.*из.*3/);
+  expect(screen.getAllByRole('region')).toHaveLength(1);
+  expect(screen.queryByLabelText('Позиция в книге')).toBeNull();
 });
 
 test('opens the page stored with a PDF quote', async () => {
@@ -37,15 +86,7 @@ test('opens the page stored with a PDF quote', async () => {
     promise: Promise.resolve({ numPages: 10 }),
     destroy: () => Promise.resolve(),
   });
-  render(
-    <PdfViewer
-      data={new ArrayBuffer(1)}
-      initialPage={1}
-      targetPage={null}
-      quoteLocation="pdf:7:2:9"
-      onPage={() => {}}
-    />,
-  );
+  render(<BookViewer {...pdfProps} quoteLocation="pdf:7:2:9" />);
   expect(await screen.findByText(/Страница.*7.*из.*10/)).toBeTruthy();
 });
 
@@ -82,7 +123,7 @@ test('ignores cancellation of the first load in StrictMode', async () => {
   });
   render(
     <StrictMode>
-      <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />
+      <BookViewer {...pdfProps} />
     </StrictMode>,
   );
   expect(await screen.findByText(/Страница.*из.*2/)).toBeTruthy();
@@ -101,16 +142,17 @@ test('navigates again when the same saved note is selected twice', async () => {
     promise: Promise.resolve({ numPages: 3 }),
     destroy: () => Promise.resolve(),
   });
-  const onPage = vi.fn();
-  const data = new ArrayBuffer(4);
+  const onLocation = vi.fn();
   const { rerender } = render(
-    <PdfViewer data={data} initialPage={1} targetPage={{ page: 2 }} onPage={onPage} />,
+    <BookViewer {...pdfProps} targetPosition={{ position: 'page:2' }} onLocation={onLocation} />,
   );
   await screen.findByText(/Страница.*из.*3/);
-  expect(onPage).toHaveBeenCalledTimes(1);
-  expect(onPage).toHaveBeenLastCalledWith(2, 3);
-  rerender(<PdfViewer data={data} initialPage={1} targetPage={{ page: 2 }} onPage={onPage} />);
-  expect(onPage).toHaveBeenCalledTimes(2);
+  expect(onLocation).toHaveBeenCalledTimes(1);
+  expect(onLocation).toHaveBeenLastCalledWith('page:2', 2 / 3);
+  rerender(
+    <BookViewer {...pdfProps} targetPosition={{ position: 'page:2' }} onLocation={onLocation} />,
+  );
+  expect(onLocation).toHaveBeenCalledTimes(2);
 });
 
 test('jumps to an entered page and rejects out-of-range values', async () => {
@@ -125,16 +167,18 @@ test('jumps to an entered page and rejects out-of-range values', async () => {
     promise: Promise.resolve({ numPages: 10 }),
     destroy: () => Promise.resolve(),
   });
-  const onPage = vi.fn();
-  render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
+  const onLocation = vi.fn();
+  render(<BookViewer {...pdfProps} onLocation={onLocation} />);
+  fireEvent.click(await screen.findByText(/Страница.*из.*10/));
   const input = await screen.findByLabelText('Номер страницы');
   fireEvent.change(input, { target: { value: '7' } });
   fireEvent.click(screen.getByRole('button', { name: 'Перейти к странице' }));
-  expect(onPage).toHaveBeenLastCalledWith(7, 10);
+  expect(onLocation).toHaveBeenLastCalledWith('page:7', 7 / 10);
+  fireEvent.click(await screen.findByText(/Страница.*7.*из.*10/));
   fireEvent.change(input, { target: { value: '11' } });
   fireEvent.click(screen.getByRole('button', { name: 'Перейти к странице' }));
   expect(screen.getByRole('alert').textContent).toContain('от 1 до 10');
-  expect(onPage).toHaveBeenLastCalledWith(7, 10);
+  expect(onLocation).toHaveBeenLastCalledWith('page:7', 7 / 10);
 });
 
 function observePdfPages() {
@@ -157,6 +201,7 @@ function observePdfPages() {
 }
 
 test('ignores late PDF renders and replaces the old page if the requested page fails', async () => {
+  localStorage.setItem('reader-scroll', 'false');
   observePdfPages();
   let finish!: () => void;
   const slowPage = new Promise<void>((resolve) => {
@@ -175,9 +220,7 @@ test('ignores late PDF renders and replaces the old page if the requested page f
   };
   mocks.getDocument.mockReturnValue({ promise: Promise.resolve(pdf), destroy() {} });
   await act(async () => {
-    render(
-      <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
-    );
+    render(<BookViewer {...pdfProps} />);
   });
   const next = await screen.findByRole('button', { name: 'Вперёд' });
   const visiblePage = () => screen.getByRole('region').getAttribute('aria-label');
@@ -193,6 +236,7 @@ test('ignores late PDF renders and replaces the old page if the requested page f
 });
 
 test('zooms the page without changing reading position', async () => {
+  localStorage.setItem('reader-scroll', 'false');
   observePdfPages();
   const viewport = vi.fn(({ scale }: { scale: number }) => ({ width: 100, height: 100, scale }));
   const getPage = vi.fn().mockResolvedValue({
@@ -203,8 +247,8 @@ test('zooms the page without changing reading position', async () => {
     promise: Promise.resolve({ numPages: 10, getPage }),
     destroy: () => Promise.resolve(),
   });
-  const onPage = vi.fn();
-  render(<PdfViewer data={new ArrayBuffer(4)} initialPage={3} targetPage={null} onPage={onPage} />);
+  const onLocation = vi.fn();
+  render(<BookViewer {...pdfProps} initialPosition="page:3" onLocation={onLocation} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
   const zoom = await screen.findByRole('button', { name: 'Увеличить масштаб' });
   await waitFor(() => expect(viewport).toHaveBeenCalled());
@@ -212,7 +256,7 @@ test('zooms the page without changing reading position', async () => {
   await waitFor(() =>
     expect(viewport).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 1.25 })),
   );
-  await waitFor(() => expect(onPage).toHaveBeenLastCalledWith(3, 10));
+  await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith('page:3', 3 / 10));
 });
 
 test('opens nested PDF outline destinations without following external links', async () => {
@@ -226,7 +270,13 @@ test('opens nested PDF outline destinations without following external links', a
   const document = {
     numPages: 10,
     getOutline: vi.fn().mockResolvedValue([
-      { title: 'Part', dest: null, items: [{ title: 'Глава', dest: 'chapter', items: [] }] },
+      {
+        title: 'Part',
+        dest: null,
+        items: [
+          { title: 'Глава', dest: 'chapter', items: [{ title: 'Введение', dest: [6], items: [] }] },
+        ],
+      },
       { title: 'External', dest: null, url: 'https://example.invalid', items: [] },
     ]),
     getDestination: vi.fn().mockResolvedValue([{ num: 5, gen: 0 }]),
@@ -236,16 +286,22 @@ test('opens nested PDF outline destinations without following external links', a
     promise: Promise.resolve(document),
     destroy: () => Promise.resolve(),
   });
-  const onPage = vi.fn();
-  render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
+  const onLocation = vi.fn();
+  render(<BookViewer {...pdfProps} onLocation={onLocation} />);
   fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Глава' }));
   fireEvent.click(screen.getByText('External'));
   fireEvent.click(screen.getByText('Part'));
-  expect(document.getDestination).not.toHaveBeenCalled();
-  expect(onPage).not.toHaveBeenCalled();
+  expect(document.getDestination).toHaveBeenCalledTimes(1);
+  expect(document.getDestination).toHaveBeenCalledWith('chapter');
+  expect(onLocation).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Глава', { selector: '.ant-select-item-option-content' }));
-  await waitFor(() => expect(onPage).toHaveBeenLastCalledWith(7, 10));
-  expect(screen.getByText('Содержание')).toBeTruthy();
+  await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith('page:7', 7 / 10));
+  expect(screen.getByText('Глава', { selector: '.ant-select-selection-item' })).toBeTruthy();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Глава' }));
+  fireEvent.click(screen.getByText('Введение', { selector: '.ant-select-item-option-content' }));
+  await waitFor(() =>
+    expect(screen.getByText('Введение', { selector: '.ant-select-selection-item' })).toBeTruthy(),
+  );
 });
 
 test('reports an invalid outline target without changing the page', async () => {
@@ -267,14 +323,14 @@ test('reports an invalid outline target without changing the page', async () => 
     promise: Promise.resolve(pdf),
     destroy: () => Promise.resolve(),
   });
-  const onPage = vi.fn();
-  render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
+  const onLocation = vi.fn();
+  render(<BookViewer {...pdfProps} onLocation={onLocation} />);
   fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Глава' }));
   fireEvent.click(
     screen.getByText('Broken chapter', { selector: '.ant-select-item-option-content' }),
   );
   expect((await screen.findByRole('alert')).textContent).toContain('Не удалось открыть раздел.');
-  expect(onPage).not.toHaveBeenCalled();
+  expect(onLocation).not.toHaveBeenCalled();
 });
 
 test('ignores an old outline lookup after the reader changes page', async () => {
@@ -298,8 +354,8 @@ test('ignores an old outline lookup after the reader changes page', async () => 
     promise: Promise.resolve(pdf),
     destroy: () => Promise.resolve(),
   });
-  const onPage = vi.fn();
-  render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
+  const onLocation = vi.fn();
+  render(<BookViewer {...pdfProps} onLocation={onLocation} />);
   fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Глава' }));
   fireEvent.click(
     screen.getByText('Slow chapter', { selector: '.ant-select-item-option-content' }),
@@ -309,7 +365,7 @@ test('ignores an old outline lookup after the reader changes page', async () => 
     finish([6]);
     await pending;
   });
-  expect(onPage).toHaveBeenLastCalledWith(2, 10);
+  expect(onLocation).toHaveBeenLastCalledWith('page:2', 2 / 10);
 });
 
 test('exposes selectable text on the PDF page', async () => {
@@ -362,9 +418,7 @@ test('exposes selectable text on the PDF page', async () => {
     promise: Promise.resolve(pdf),
     destroy: () => Promise.resolve(),
   });
-  render(
-    <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
-  );
+  render(<BookViewer {...pdfProps} />);
   expect(await screen.findByText('Selectable PDF text')).toBeTruthy();
   expect(mocks.TextLayer).toHaveBeenCalled();
   const rules = Array.from(document.styleSheets).flatMap((sheet) => Array.from(sheet.cssRules));
@@ -422,9 +476,7 @@ test('keeps scanned pages readable when no selectable text exists', async () => 
     promise: Promise.resolve(pdf),
     destroy: () => Promise.resolve(),
   });
-  const { container } = render(
-    <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
-  );
+  const { container } = render(<BookViewer {...pdfProps} />);
   expect(
     await screen.findByText('На этой странице нет доступного для выделения текста.'),
   ).toBeTruthy();
@@ -432,10 +484,6 @@ test('keeps scanned pages readable when no selectable text exists', async () => 
 });
 
 test('works when localStorage is unavailable', async () => {
-  Object.defineProperty(Element.prototype, 'scrollIntoView', {
-    configurable: true,
-    value: vi.fn(),
-  });
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -453,15 +501,13 @@ test('works when localStorage is unavailable', async () => {
     promise: Promise.resolve({ numPages: 2 }),
     destroy: () => Promise.resolve(),
   });
-  render(
-    <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
-  );
+  render(<BookViewer {...pdfProps} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Увеличить масштаб' }));
   fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
-  expect(screen.getByText('120%')).toBeTruthy();
+  expect(screen.getByText('100%')).toBeTruthy();
   fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
-  expect(screen.getByText('125%')).toBeTruthy();
+  expect(screen.getByText('145%')).toBeTruthy();
 });
 
 test('sizes rotated PDF text using unrotated page dimensions', async () => {
@@ -505,9 +551,7 @@ test('sizes rotated PDF text using unrotated page dimensions', async () => {
     promise: Promise.resolve(pdf),
     destroy: () => Promise.resolve(),
   });
-  render(
-    <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
-  );
+  render(<BookViewer {...pdfProps} />);
   await waitFor(() => expect(layer).toBeTruthy());
   expect(layer.style.width).toBe('200px');
   expect(layer.style.height).toBe('300px');
@@ -560,9 +604,7 @@ test('cancels the previous text layer when changing zoom', async () => {
     promise: Promise.resolve(pdf),
     destroy: () => Promise.resolve(),
   });
-  render(
-    <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
-  );
+  render(<BookViewer {...pdfProps} />);
   await waitFor(() => expect(cancellations).toHaveLength(1));
   fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
   fireEvent.click(screen.getByRole('button', { name: 'Увеличить масштаб' }));
@@ -583,10 +625,6 @@ test('keeps the measured height after a PDF page leaves the viewport', async () 
       disconnect() {}
     },
   );
-  Object.defineProperty(Element.prototype, 'scrollIntoView', {
-    configurable: true,
-    value: vi.fn(),
-  });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
     {} as CanvasRenderingContext2D,
   );
@@ -602,9 +640,7 @@ test('keeps the measured height after a PDF page leaves the viewport', async () 
     promise: Promise.resolve(pdf),
     destroy: () => Promise.resolve(),
   });
-  const { container } = render(
-    <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
-  );
+  const { container } = render(<BookViewer {...pdfProps} />);
   await screen.findByText(/Страница.*из.*1/);
   act(() =>
     callbacks[0](
@@ -641,10 +677,6 @@ test('tracks the upper visible PDF page rather than the last observer callback',
       disconnect() {}
     },
   );
-  Object.defineProperty(Element.prototype, 'scrollIntoView', {
-    configurable: true,
-    value: vi.fn(),
-  });
   mocks.getDocument.mockReturnValue({
     promise: Promise.resolve({
       numPages: 2,
@@ -652,8 +684,8 @@ test('tracks the upper visible PDF page rather than the last observer callback',
     }),
     destroy: () => Promise.resolve(),
   });
-  const onPage = vi.fn();
-  render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
+  const onLocation = vi.fn();
+  render(<BookViewer {...pdfProps} onLocation={onLocation} />);
   await screen.findByText(/Страница.*из.*2/);
   const first = screen.getByRole('region', { name: 'Страница 1' });
   const second = screen.getByRole('region', { name: 'Страница 2' });
@@ -665,10 +697,11 @@ test('tracks the upper visible PDF page rather than the last observer callback',
       {} as IntersectionObserver,
     ),
   );
-  await waitFor(() => expect(onPage).toHaveBeenLastCalledWith(1, 2));
+  await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith('page:1', 1 / 2));
 });
 
 test('control wheel zooms the PDF and prevents browser zoom', async () => {
+  localStorage.setItem('reader-scroll', 'false');
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -680,9 +713,7 @@ test('control wheel zooms the PDF and prevents browser zoom', async () => {
     promise: Promise.resolve({ numPages: 2 }),
     destroy: () => Promise.resolve(),
   });
-  render(
-    <PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={() => {}} />,
-  );
+  render(<BookViewer {...pdfProps} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Настройки чтения' }));
   await screen.findByText('100%');
   const event = new WheelEvent('wheel', {
@@ -691,7 +722,10 @@ test('control wheel zooms the PDF and prevents browser zoom', async () => {
     bubbles: true,
     cancelable: true,
   });
-  act(() => window.dispatchEvent(event));
+  act(() => {
+    window.dispatchEvent(event);
+    window.dispatchEvent(event);
+  });
   expect(event.defaultPrevented).toBe(true);
-  expect(screen.getByText('125%')).toBeTruthy();
+  expect(screen.getByText('150%')).toBeTruthy();
 });

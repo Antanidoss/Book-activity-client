@@ -1,7 +1,5 @@
-import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
-import { readSetting, writeSetting } from './readerSettings';
-import { usePageTurnAnimation } from './usePageTurnAnimation';
-import { Button, Checkbox, Input, Select, Spin } from 'antd';
+import { outlineOptions, type DocumentProps, type ReaderFormat } from './BookViewer';
+import { Button, Input, Popover, type InputRef } from 'antd';
 import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -33,22 +31,33 @@ const textLayerStyles = `
 
 type OutlineItem = { title: string; dest: string | unknown[] | null; items: OutlineItem[] };
 
-type OutlineOption = { value: string; label: string; disabled: boolean; dest: OutlineItem['dest'] };
+const outlineOptionsForPdf = (items: OutlineItem[]) =>
+  outlineOptions(items, (item) => ({
+    title: item.title,
+    children: item.items,
+    disabled: !item.dest,
+  }));
 
-function outlineOptions(items: OutlineItem[], prefix = '', depth = 0): OutlineOption[] {
-  return items.flatMap((item, index) => {
-    const value = `${prefix}${index}`;
+async function destinationPage(doc: PDFDocumentProxy, destination: string | unknown[]) {
+  const resolved =
+    typeof destination === 'string' ? await doc.getDestination(destination) : destination;
+  const reference = resolved?.[0];
+  let index: number;
+  if (typeof reference === 'number') index = reference;
+  else if (
+    reference &&
+    typeof reference === 'object' &&
+    'num' in reference &&
+    'gen' in reference &&
+    Number.isInteger(reference.num) &&
+    Number.isInteger(reference.gen)
+  )
+    index = await doc.getPageIndex(reference as Parameters<PDFDocumentProxy['getPageIndex']>[0]);
+  else throw new Error('Invalid destination');
+  if (!Number.isInteger(index) || index < 0 || index >= doc.numPages)
+    throw new Error('Invalid destination');
 
-    return [
-      {
-        value,
-        label: '　'.repeat(depth) + (item.title || translate('Untitled')),
-        disabled: !item.dest,
-        dest: item.dest,
-      },
-      ...outlineOptions(item.items ?? [], `${value}.`, depth + 1),
-    ];
-  });
+  return index + 1;
 }
 
 export function quoteRange(element: HTMLElement, start: number, end: number): Range | null {
@@ -76,12 +85,6 @@ export function quoteRange(element: HTMLElement, start: number, end: number): Ra
   }
 
   return null;
-}
-
-function readScale(key: string) {
-  const saved = Number(readSetting(key));
-
-  return saved >= 0.5 && saved <= 3 ? saved : undefined;
 }
 
 function PdfPage({
@@ -250,9 +253,9 @@ function PdfPage({
           });
         })
         .catch(() => {
-          if (cancelled || !onRendered) return;
+          if (cancelled) return;
           setRenderError(true);
-          onRendered(number);
+          onRendered?.(number);
         });
 
     return () => {
@@ -323,21 +326,70 @@ function PdfPage({
   );
 }
 
-export default function PdfViewer({
+export const pdfFormat: ReaderFormat = {
+  name: 'pdf',
+  Document: PdfDocument,
+  defaultScroll: true,
+  scrollLabel: 'Scroll through pages',
+  size: (mobile, scroll) => ({
+    key: !mobile && !scroll ? 'reader-pdf-page-scale' : 'reader-pdf-scale',
+    defaultValue: scroll && !mobile ? 1.2 : 1,
+    min: 0.5,
+    max: 3,
+    step: 0.25,
+    label: 'Zoom',
+    percent: true,
+  }),
+};
+
+function PdfDocument({
   data,
   mobile = false,
-  initialPage,
-  targetPage,
+  initialPosition,
+  targetPosition,
   quoteLocation,
-  onPage,
-}: {
-  data: ArrayBuffer;
-  mobile?: boolean;
-  initialPage: number;
-  targetPage: { page: number } | null;
-  quoteLocation?: string | null;
-  onPage: (page: number, total: number) => void;
-}) {
+  onLocation,
+  onSelection,
+  onSelectionClear,
+  scroll,
+  size: scale,
+  animation: { prepare, play },
+  children,
+}: DocumentProps) {
+  const selectPdf = () => {
+    const selected = window.getSelection();
+    if (!selected || !selected.rangeCount || !selected.toString().trim()) {
+      onSelectionClear?.();
+
+      return;
+    }
+
+    const range = selected.getRangeAt(0);
+    const element = (node: Node | undefined) =>
+      node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
+    const layer = element(range.startContainer)?.closest('.reader-pdf-text');
+    const page = layer?.closest<HTMLElement>('[data-reader-page]');
+    const endLayer = element(range.endContainer)?.closest('.reader-pdf-text');
+    const endPage = endLayer?.closest<HTMLElement>('[data-reader-page]');
+    let location: string | undefined;
+    if (layer && page && endLayer && endPage) {
+      const prefix = range.cloneRange();
+      prefix.selectNodeContents(layer);
+      prefix.setEnd(range.startContainer, range.startOffset);
+      const start = prefix.toString().length;
+      const suffix = range.cloneRange();
+      suffix.selectNodeContents(endLayer);
+      suffix.setEnd(range.endContainer, range.endOffset);
+      const end = suffix.toString().length;
+      location =
+        page === endPage
+          ? `pdf:${page.dataset.readerPage}:${start}:${end}`
+          : `pdf:${page.dataset.readerPage}:${start}:${endPage.dataset.readerPage}:${end}`;
+    }
+
+    onSelection?.(selected.toString(), range.getBoundingClientRect(), location);
+  };
+
   const match = /^pdf:(\d+):(\d+):(\d+)(?::(\d+))?$/.exec(quoteLocation ?? '');
   const quote = match
     ? {
@@ -347,52 +399,30 @@ export default function PdfViewer({
         end: Number(match[4] ?? match[3]),
       }
     : null;
-  initialPage =
-    quote && quote.page > 0 && Number.isSafeInteger(quote.page) ? quote.page : initialPage;
+  const initialPage =
+    quote && quote.page > 0 && Number.isSafeInteger(quote.page)
+      ? quote.page
+      : Math.max(1, Number(initialPosition?.replace('page:', '')) || 1);
+  const onPage = React.useCallback(
+    (page: number, total: number) => onLocation('page:' + page, page / total),
+    [onLocation],
+  );
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [error, setError] = useState(false);
   const [page, setPage] = useState(initialPage);
   const [renderedPage, setRenderedPage] = useState<number>();
   const [pageInput, setPageInput] = useState(String(initialPage));
   const [pageError, setPageError] = useState(false);
-  const [outline, setOutline] = useState<OutlineItem[]>([]);
+  const pageField = useRef<InputRef>(null);
+  const [pageOpen, setPageOpen] = useState(false);
+  const [outline, setOutline] = useState<ReturnType<typeof outlineOptionsForPdf>>([]);
+  const [chapterPages, setChapterPages] = useState<number[]>([]);
+  const [chosenChapter, setChosenChapter] = useState<{ value: string; page: number }>();
   const [outlineError, setOutlineError] = useState(false);
   const outlineRequest = useRef(0);
-  const [scroll, setScroll] = useState(() => readSetting('reader-scroll') === 'true');
   const fitPage = !mobile && !scroll;
-  const scaleKey = fitPage ? 'reader-pdf-page-scale' : 'reader-pdf-scale';
-  const defaultScale = scroll && !mobile ? 1.2 : 1;
-  const [scales, setScales] = useState(() => ({
-    'reader-pdf-page-scale': readScale('reader-pdf-page-scale'),
-    'reader-pdf-scale': readScale('reader-pdf-scale'),
-  }));
-  const scale = scales[scaleKey] ?? defaultScale;
-  const zoom = React.useCallback(
-    (delta: number) => {
-      setScales((current) => {
-        const next = (current[scaleKey] ?? defaultScale) + delta;
-        const value = Math.round(Math.max(0.5, Math.min(3, next)) * 100) / 100;
-        writeSetting(scaleKey, String(value));
-
-        return { ...current, [scaleKey]: value };
-      });
-    },
-    [scaleKey, defaultScale],
-  );
-  useEffect(() => {
-    const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey || !event.deltaY) return;
-      event.preventDefault();
-      zoom(event.deltaY < 0 ? 0.25 : -0.25);
-    };
-
-    window.addEventListener('wheel', wheel, { passive: false });
-
-    return () => window.removeEventListener('wheel', wheel);
-  }, [zoom]);
   const pageRef = useRef(page);
   pageRef.current = page;
-  const { prepare, play, setting } = usePageTurnAnimation(scroll);
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
   useEffect(() => {
@@ -424,11 +454,23 @@ export default function PdfViewer({
     let live = true;
     const requests = outlineRequest;
     setOutline([]);
+    setChapterPages([]);
+    setChosenChapter(undefined);
     if (doc && typeof doc.getOutline === 'function') {
       doc
         .getOutline()
-        .then((items) => {
-          if (live) setOutline((items ?? []) as OutlineItem[]);
+        .then(async (items) => {
+          if (!live) return;
+          const options = outlineOptionsForPdf(items ?? []);
+          setOutline(options);
+          // Resolve in the background without flooding PDF.js with concurrent requests.
+          const pages: number[] = [];
+          for (const { item } of options) {
+            if (!live) return;
+            pages.push(item.dest ? await destinationPage(doc, item.dest).catch(() => 0) : 0);
+          }
+
+          if (live) setChapterPages(pages);
         })
         .catch(() => {
           if (live) setOutline([]);
@@ -489,6 +531,7 @@ export default function PdfViewer({
         candidates.sort((a, b) => a.rect.top - b.rect.top)[0];
       if (top) {
         const selected = Number(top.element.dataset.readerPage);
+        if (selected !== pageRef.current) outlineRequest.current++;
         setPage(selected);
         onPage(selected, doc.numPages);
       }
@@ -529,27 +572,21 @@ export default function PdfViewer({
         ?.scrollIntoView();
   }, [doc, scroll]);
   useEffect(() => {
-    if (doc && targetPage != null) {
+    if (doc && targetPosition?.position.startsWith('page:')) {
+      const target = Number(targetPosition.position.slice(5));
+      if (!Number.isSafeInteger(target)) return;
       outlineRequest.current++;
-      const next = Math.max(1, Math.min(doc.numPages, targetPage.page));
+      const next = Math.max(1, Math.min(doc.numPages, target));
       setPage(next);
       onPage(next, doc.numPages);
       if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView();
     }
-  }, [doc, targetPage, onPage]);
+  }, [doc, targetPosition, onPage]);
   if (error || !doc)
-    return (
-      <ReaderOverlayContent>
-        <div className="reader-status" role={error ? 'alert' : 'status'}>
-          {error ? (
-            translate('Could not open this PDF.')
-          ) : (
-            <Spin aria-label={translate('Loading…')} />
-          )}
-        </div>
-      </ReaderOverlayContent>
-    );
+    return children({ opened: false, status: error ? 'Could not open this PDF.' : undefined });
+
   const go = (n: number) => {
+    setOutlineError(false);
     outlineRequest.current++;
     const next = Math.max(1, Math.min(doc.numPages, n));
     if (next !== page) prepare(next > page ? 'next' : 'previous');
@@ -558,34 +595,27 @@ export default function PdfViewer({
     if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView();
   };
 
-  const navigateOutline = async (destination: string | unknown[]) => {
+  const navigateOutline = async (value: string) => {
+    const index = Number(value);
+    const destination = outline[index]?.item.dest;
+    if (!destination) return;
     const request = ++outlineRequest.current;
     setOutlineError(false);
     try {
-      const resolved =
-        typeof destination === 'string' ? await doc.getDestination(destination) : destination;
-      const reference = resolved?.[0];
-      let index: number;
-      if (typeof reference === 'number') index = reference;
-      else if (
-        reference &&
-        typeof reference === 'object' &&
-        'num' in reference &&
-        'gen' in reference &&
-        Number.isInteger(reference.num) &&
-        Number.isInteger(reference.gen)
-      )
-        index = await doc.getPageIndex(
-          reference as Parameters<PDFDocumentProxy['getPageIndex']>[0],
-        );
-      else throw new Error('Invalid destination');
-      if (!Number.isInteger(index) || index < 0 || index >= doc.numPages)
-        throw new Error('Invalid destination');
-      if (request === outlineRequest.current) go(index + 1);
+      const target = chapterPages[index] || (await destinationPage(doc, destination));
+      if (request === outlineRequest.current) {
+        setChosenChapter({ value, page: target });
+        go(target);
+      }
     } catch {
       if (request === outlineRequest.current) setOutlineError(true);
     }
   };
+
+  let current = -1;
+  chapterPages.forEach((start, index) => {
+    if (start && start <= page && start >= (chapterPages[current] ?? 0)) current = index;
+  });
 
   // Keep the painted page in place until PDF.js finishes the requested one.
   const pages = scroll
@@ -594,136 +624,115 @@ export default function PdfViewer({
       ? [renderedPage, page]
       : [page];
 
-  return (
-    <section className="reader-pdf">
-      <style>{textLayerStyles}</style>
-      <ReaderToolbar
-        scroll={scroll}
-        settings={
-          <>
-            <Checkbox
-              checked={scroll}
-              onChange={(e) => {
-                setRenderedPage(undefined);
-                setScroll(e.target.checked);
-                writeSetting('reader-scroll', String(e.target.checked));
-              }}
-            >
-              {translate('Scroll through pages')}
-            </Checkbox>
-            {setting}
-            <div className="reader-zoom">
-              <Button
-                aria-label={translate('Zoom out')}
-                disabled={scale <= 0.5}
-                onClick={() => zoom(-0.25)}
-              >
-                −
-              </Button>{' '}
-              <span>{Math.round(scale * 100)}%</span>{' '}
-              <Button
-                aria-label={translate('Zoom in')}
-                disabled={scale >= 3}
-                onClick={() => zoom(0.25)}
-              >
-                +
-              </Button>
-            </div>
-          </>
+  return children({
+    opened: true,
+    status: outlineError ? 'Could not open this section.' : undefined,
+    turn: (direction) => go(page + (direction === 'next' ? 1 : -1)),
+    first: page <= 1,
+    last: page >= doc.numPages,
+    onScrollChange: () => setRenderedPage(undefined),
+    chapters: outline,
+    chapter:
+      chosenChapter && (chosenChapter.page === page || chosenChapter.page === chapterPages[current])
+        ? chosenChapter.value
+        : outline[current]?.value,
+    onChapter: navigateOutline,
+    navigation: (
+      <Popover
+        trigger="click"
+        open={pageOpen}
+        afterOpenChange={(open) => {
+          if (open) pageField.current?.focus({ preventScroll: true });
+        }}
+        onOpenChange={setPageOpen}
+        content={
+          <form
+            className="reader-page-form"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = Number(pageInput);
+              if (
+                !pageInput.trim() ||
+                !Number.isInteger(value) ||
+                value < 1 ||
+                value > doc.numPages
+              ) {
+                setPageError(true);
+
+                return;
+              }
+
+              setPageError(false);
+              go(value);
+              setPageOpen(false);
+            }}
+          >
+            <label>
+              {translate('Page number')}{' '}
+              <Input
+                ref={pageField}
+                type="number"
+                min={1}
+                max={doc.numPages}
+                step={1}
+                value={pageInput}
+                aria-invalid={pageError}
+                onChange={(event) => {
+                  setPageInput(event.target.value);
+                  setPageError(false);
+                }}
+              />
+            </label>
+            <Button htmlType="submit">{translate('Go to page')}</Button>
+            {pageError && (
+              <span role="alert">
+                {translate('Enter a page between 1 and')} {doc.numPages}.
+              </span>
+            )}
+          </form>
         }
       >
-        <div>
-          <Button data-reader-turn="previous" onClick={() => go(page - 1)} disabled={page <= 1}>
-            {translate('Previous')}
-          </Button>{' '}
-          <span>
-            {translate('Page')} {page} {translate('of')} {doc.numPages}
-          </span>{' '}
-          <Button
-            data-reader-turn="next"
-            onClick={() => go(page + 1)}
-            disabled={page >= doc.numPages}
-          >
-            {translate('Next')}
-          </Button>
-        </div>
-        <form
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = Number(pageInput);
-            if (
-              !pageInput.trim() ||
-              !Number.isInteger(value) ||
-              value < 1 ||
-              value > doc.numPages
-            ) {
-              setPageError(true);
-
-              return;
-            }
-
-            setPageError(false);
-            go(value);
-          }}
+        <Button aria-expanded={pageOpen}>
+          {translate('Page')} {page} {translate('of')} {doc.numPages}
+        </Button>
+      </Popover>
+    ),
+    progress: {
+      min: 1,
+      max: doc.numPages,
+      step: 1,
+      value: page,
+      format: (value) => translate('Page') + ' ' + value,
+      onChange: go,
+    },
+    content: (
+      <>
+        <style>{textLayerStyles}</style>
+        <div
+          ref={reader}
+          onMouseUp={selectPdf}
+          onKeyUp={selectPdf}
+          onTouchEnd={selectPdf}
+          className="reader-pdf-pages"
+          data-fit-page={fitPage}
         >
-          <label>
-            {translate('Page number')}{' '}
-            <Input
-              type="number"
-              min={1}
-              max={doc.numPages}
-              step={1}
-              value={pageInput}
-              aria-invalid={pageError}
-              onChange={(event) => {
-                setPageInput(event.target.value);
-                setPageError(false);
-              }}
+          {pages.map((number) => (
+            <PdfPage
+              key={number}
+              document={doc}
+              number={number}
+              hidden={!scroll && renderedPage !== undefined && number !== renderedPage}
+              onRendered={scroll ? undefined : pageRendered}
+              scale={scale}
+              fitWidth={mobile || fitPage ? readerSize.width : 0}
+              fitHeight={fitPage ? readerSize.height : 0}
+              onVisible={scheduleVisible}
+              quote={quote}
             />
-          </label>
-          <Button htmlType="submit">{translate('Go to page')}</Button>
-          {pageError && (
-            <span role="alert">
-              {translate('Enter a page between 1 and')} {doc.numPages}.
-            </span>
-          )}
-        </form>
-
-        {outline.length > 0 && (
-          <Select
-            aria-label={translate('Chapter')}
-            placeholder={translate('Contents')}
-            value={null}
-            options={outlineOptions(outline)}
-            popupClassName="reader-pdf-outline-popup"
-            popupMatchSelectWidth={false}
-            dropdownAlign={{ overflow: { adjustX: true, shiftX: true } }}
-            dropdownStyle={{ width: 'min(36rem, calc(100vw - 24px))' }}
-            virtual={false}
-            onChange={(_, option) => {
-              if (!Array.isArray(option) && option?.dest) void navigateOutline(option.dest);
-            }}
-          />
-        )}
-        {outlineError && <p role="alert">{translate('Could not open this section.')}</p>}
-      </ReaderToolbar>
-      <div ref={reader} className="reader-pdf-pages" data-fit-page={fitPage}>
-        {pages.map((number) => (
-          <PdfPage
-            key={number}
-            document={doc}
-            number={number}
-            hidden={!scroll && renderedPage !== undefined && number !== renderedPage}
-            onRendered={scroll ? undefined : pageRendered}
-            scale={scale}
-            fitWidth={mobile || fitPage ? readerSize.width : 0}
-            fitHeight={fitPage ? readerSize.height : 0}
-            onVisible={scheduleVisible}
-            quote={quote}
-          />
-        ))}
-      </div>
-    </section>
-  );
+          ))}
+        </div>
+      </>
+    ),
+  });
 }

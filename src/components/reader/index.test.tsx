@@ -22,14 +22,22 @@ const mocks = vi.hoisted(() => ({
   deleteNote: vi.fn(),
 }));
 vi.mock('./api', () => ({ readerApi: mocks }));
-vi.mock('./EpubJsViewer', () => ({
-  default: ({ onLocation }: { onLocation: (p: string, f: number) => void }) => (
-    <button onClick={() => onLocation('epub:1:3', 0.4)}>Read EPUB passage</button>
-  ),
-}));
-vi.mock('./PdfViewer', () => ({
-  default: function MockPdfViewer({ onPage }: { onPage: (p: number, t: number) => void }) {
+vi.mock('./EpubDocument', () => ({ epubFormat: { name: 'epub' } }));
+vi.mock('./PdfDocument', () => ({ pdfFormat: { name: 'pdf' } }));
+vi.mock('./BookViewer', () => ({
+  default: function MockBookViewer({
+    format,
+    onLocation,
+    onSelection,
+  }: {
+    format: { name: string };
+    onLocation: (position: string, fraction: number) => void;
+    onSelection: (text: string, rect: DOMRect) => void;
+  }) {
     const [scroll, setScroll] = React.useState(false);
+    if (format.name === 'epub')
+      return <button onClick={() => onLocation('epub:1:3', 0.4)}>Read EPUB passage</button>;
+    const onPage = (page: number, total: number) => onLocation('page:' + page, page / total);
 
     return (
       <>
@@ -45,7 +53,16 @@ vi.mock('./PdfViewer', () => ({
             Next
           </button>
         </div>
-        <div className="reader-pdf-pages">Selectable passage</div>
+        <div
+          className="reader-view"
+          onMouseUp={() => {
+            const selection = window.getSelection();
+            if (selection?.rangeCount)
+              onSelection(selection.toString(), selection.getRangeAt(0).getBoundingClientRect());
+          }}
+        >
+          Selectable passage
+        </div>
         <button onClick={() => onPage(5, 10)}>Read page five</button>
         <button onClick={() => onPage(2, 10)}>Return to page two</button>
       </>

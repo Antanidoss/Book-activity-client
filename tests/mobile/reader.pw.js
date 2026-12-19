@@ -77,7 +77,7 @@ async function openReader(page, format, scroll, options = {}) {
   await page.addInitScript((scroll) => {
     localStorage.setItem('language', 'ru');
     localStorage.setItem('reader-navigation-help', 'seen');
-    localStorage.setItem('reader-scroll', String(scroll));
+    if (scroll !== undefined) localStorage.setItem('reader-scroll', String(scroll));
   }, scroll);
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({
@@ -172,16 +172,42 @@ test.describe('desktop reader', () => {
   });
 
   test('keeps the open PDF outline clear of the header actions', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize({ width: 1200, height: 800 });
     await openReader(page, 'pdf', false, { file: pdf(true) });
-    await page.locator('.reader-viewer-toolbar .ant-select-selector').click();
+    const toolbar = page.locator('.reader-viewer-toolbar');
+    await expect(toolbar).toContainText('Introduction');
     const actions = await page.locator('.reader-actions').boundingBox();
-    const popup = await page.locator('.reader-pdf-outline-popup').boundingBox();
+    const controls = await toolbar.boundingBox();
+    const hide = await page.locator('.reader-hide-panels').boundingBox();
+    expect(hide.x + hide.width).toBeLessThanOrEqual(controls.x);
+    expect(controls.x + controls.width).toBeLessThanOrEqual(actions.x);
+    await toolbar.locator('.ant-select-selector').click();
+    const popup = await page.locator('.reader-outline-popup').boundingBox();
     expect(popup.y >= actions.y + actions.height || popup.x + popup.width <= actions.x).toBe(true);
   });
 
+  test('uses the same position control and follows nested chapters in a scrolling PDF', async ({
+    page,
+  }) => {
+    await openReader(page, 'pdf', undefined, { file: pdf(true) });
+    const chapter = page.locator('.reader-viewer-toolbar .ant-select-selection-item');
+    await expect(chapter).toContainText('Introduction');
+    const slider = page.getByRole('slider', { name: 'Позиция в книге' });
+    await expect(slider).toBeInViewport();
+    await slider.press('End');
+    await expect(chapter).toContainText('ExampleProject');
+    await expect(slider).toHaveAttribute('aria-valuenow', '2');
+    await expect(slider).toBeInViewport();
+    await page.getByRole('button', { name: 'Страница 2 из 2' }).click();
+    await expect(page.getByLabel('Номер страницы')).toBeFocused();
+    await page.getByLabel('Номер страницы').fill('1');
+    await page.getByRole('button', { name: 'Перейти к странице' }).click();
+    await expect(chapter).toContainText('Introduction');
+    await expect(slider).toHaveAttribute('aria-valuenow', '1');
+  });
+
   test('restores the saved PDF page below the toolbar', async ({ page }) => {
-    await openReader(page, 'pdf', true, { position: 'page:2' });
+    await openReader(page, 'pdf', undefined, { position: 'page:2' });
     const last = page.locator('[data-reader-page="2"] canvas');
     await expect(last).toHaveCSS('height', '720px');
     const panel = await page.locator('.reader-overlay').boundingBox();
@@ -341,7 +367,18 @@ test.describe('mobile PDF', () => {
     }
 
     await section.tap();
+    await expect(contents).toContainText('ExampleProject');
     await expect(page.locator('.reader-viewer-toolbar')).toContainText('Страница 2 из 2');
+  });
+
+  test('seeks on the progress rail without opening the toolbar', async ({ page }) => {
+    await openReader(page, 'pdf');
+    const rail = page.locator('.reader-progress .ant-slider-rail');
+    await expect(rail).toBeVisible();
+    const box = await rail.boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.85);
+    await expect(page.locator('.reader-viewer-toolbar')).toContainText('Страница 2 из 2');
+    await expect(page.locator('.reader-header')).toBeHidden();
   });
 
   test('fits pages at 100% and leaves only the page gap when scrolling', async ({ page }) => {
@@ -387,7 +424,7 @@ test.describe('mobile PDF', () => {
   });
 
   test('restores a short final page at the top when reopening the book', async ({ page }) => {
-    await openReader(page, 'pdf', true, { position: 'page:2' });
+    await openReader(page, 'pdf', undefined, { position: 'page:2' });
     const last = page.locator('.reader-pdf-pages canvas').last();
     await expect(last).toHaveCSS('height', '585px');
     await expect.poll(async () => (await last.boundingBox()).y).toBeCloseTo(0, 0);

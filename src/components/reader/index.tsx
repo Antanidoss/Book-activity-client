@@ -4,8 +4,9 @@ import { Button, Card, Checkbox, Input, Modal, Space, Spin, message } from 'antd
 import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
-import PdfViewer from './PdfViewer';
-import EpubJsViewer from './EpubJsViewer';
+import BookViewer from './BookViewer';
+import { pdfFormat } from './PdfDocument';
+import { epubFormat } from './EpubDocument';
 import { ToolbarHost } from './ReaderToolbar';
 import { TimerButton } from 'components/readingTimer';
 import './reader.css';
@@ -147,7 +148,7 @@ function ReaderForBook({
 
     const interactive = (target: EventTarget | null) =>
       !!(target as Element | null)?.closest?.(
-        'button, input, textarea, select, a, [role="slider"], [role="option"], [role="listbox"], [contenteditable], .reader-overlay, [role="dialog"], .reader-help',
+        'button, input, textarea, select, a, [role="slider"], .reader-progress, [role="option"], [role="listbox"], [contenteditable], .reader-overlay, [role="dialog"], .reader-help',
       );
     const key = (event: KeyboardEvent) => {
       if (document.querySelector('.reader-help')) return;
@@ -188,9 +189,7 @@ function ReaderForBook({
         !interactive(event.target) &&
         (event.currentTarget !== document ||
           // The EPUB page can still be sliding when the next gesture starts.
-          (event.target as Element | null)?.closest?.(
-            '.reader-pdf-pages, .reader-epub-pages, .reader-epub-view:not(.reader-epub-scroll)',
-          ))
+          (event.target as Element | null)?.closest?.('.reader-view'))
           ? {
               x: event.touches[0].clientX,
               y: event.touches[0].clientY,
@@ -291,40 +290,6 @@ function ReaderForBook({
     setSelectionMenu(false);
   };
 
-  const selectPdf = () => {
-    const selected = window.getSelection();
-    if (!selected || !selected.rangeCount || !selected.toString().trim()) {
-      setSelection(null);
-
-      return;
-    }
-
-    const range = selected.getRangeAt(0);
-    const element = (node: Node | undefined) =>
-      node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
-    const layer = element(range.startContainer)?.closest('.reader-pdf-text');
-    const page = layer?.closest<HTMLElement>('[data-reader-page]');
-    const endLayer = element(range.endContainer)?.closest('.reader-pdf-text');
-    const endPage = endLayer?.closest<HTMLElement>('[data-reader-page]');
-    let location: string | undefined;
-    if (layer && page && endLayer && endPage) {
-      const prefix = range.cloneRange();
-      prefix.selectNodeContents(layer);
-      prefix.setEnd(range.startContainer, range.startOffset);
-      const start = prefix.toString().length;
-      const suffix = range.cloneRange();
-      suffix.selectNodeContents(endLayer);
-      suffix.setEnd(range.endContainer, range.endOffset);
-      const end = suffix.toString().length;
-      location =
-        page === endPage
-          ? `pdf:${page.dataset.readerPage}:${start}:${end}`
-          : `pdf:${page.dataset.readerPage}:${start}:${endPage.dataset.readerPage}:${end}`;
-    }
-
-    showSelection(selected.toString(), range.getBoundingClientRect(), location);
-  };
-
   const [state, setState] = useState<ReaderState | null>(null);
   const stateRef = useRef<ReaderState | null>(null);
   const [data, setData] = useState<ArrayBuffer>();
@@ -364,7 +329,6 @@ function ReaderForBook({
     setSelection(null);
   }, [current]);
   const [targetPosition, setTargetPosition] = useState<{ position: string } | null>(null);
-  const [targetPage, setTargetPage] = useState<{ page: number } | null>(null);
   const [status, setStatus] = useState('Loading…');
   const [noFile, setNoFile] = useState(false);
   const [recovery, setRecovery] = useState<Draft | null>(null);
@@ -619,10 +583,6 @@ function ReaderForBook({
     },
     [save, draftKey, draftStorage],
   );
-  const onPage = useCallback(
-    (page: number, total: number) => onLocation('page:' + page, page / total),
-    [onLocation],
-  );
   const saveNote = async () => {
     if (!text.trim() || noteSavingRef.current) return;
     noteSavingRef.current = true;
@@ -736,8 +696,6 @@ function ReaderForBook({
                         fraction: recovery.fraction,
                       };
                       setTargetPosition({ position: recovery.position });
-                      if (recovery.position.startsWith('page:'))
-                        setTargetPage({ page: Number(recovery.position.slice(5)) });
                       void save();
                     } catch {
                       setStatus('Could not resolve the conflict. Try again.');
@@ -809,45 +767,24 @@ function ReaderForBook({
       )}
 
       <div className="reader-content">
-        <div
-          className="reader-document"
-          onMouseUp={(event) => {
-            if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf();
-          }}
-          onKeyUp={(event) => {
-            if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf();
-          }}
-          onTouchEnd={(event) => {
-            if ((event.target as Element).closest('.reader-pdf-pages')) selectPdf();
-          }}
-        >
+        <div className="reader-document">
           <ToolbarHost.Provider value={toolbarHost}>
-            {state &&
-              data &&
-              (state.fileName.toLowerCase().endsWith('.pdf') ? (
-                <PdfViewer
-                  key={state.version}
-                  mobile={mobile}
-                  data={data}
-                  targetPage={targetPage}
-                  quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}
-                  initialPage={Math.max(1, Number(state.position?.replace('page:', '')) || 1)}
-                  onPage={onPage}
-                />
-              ) : (
-                <EpubJsViewer
-                  key={state.version}
-                  version={state.version}
-                  data={data}
-                  initialPosition={state.position}
-                  quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}
-                  targetPosition={targetPosition}
-                  onLocation={onLocation}
-                  onSelection={showSelection}
-                  onSelectionClear={() => setSelection(null)}
-                  onDocument={(doc) => controls.current(doc)}
-                />
-              ))}
+            {state && data && (
+              <BookViewer
+                format={state.fileName.toLowerCase().endsWith('.pdf') ? pdfFormat : epubFormat}
+                mobile={mobile}
+                key={state.version}
+                version={state.version}
+                data={data}
+                initialPosition={state.position}
+                quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}
+                targetPosition={targetPosition}
+                onLocation={onLocation}
+                onSelection={showSelection}
+                onSelectionClear={() => setSelection(null)}
+                onDocument={(doc) => controls.current(doc)}
+              />
+            )}
           </ToolbarHost.Provider>
         </div>
         <div

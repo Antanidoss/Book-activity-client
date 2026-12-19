@@ -53,23 +53,24 @@ vi.mock('epubjs', () => ({
     }),
   }),
 }));
-import EpubJsViewer from './EpubJsViewer';
+import BookViewer from './BookViewer';
+import { epubFormat } from './EpubDocument';
+
+const epubProps = {
+  format: epubFormat,
+  version: 'file',
+  data: new ArrayBuffer(1),
+  initialPosition: null,
+  targetPosition: null,
+  onLocation: vi.fn(),
+};
 
 test('opens and highlights the stored EPUB range', async () => {
   mocks.validate.mockResolvedValue(undefined);
   mocks.generate.mockResolvedValue(undefined);
   mocks.display.mockResolvedValue(undefined);
   const location = 'epubcfi(/6/2!/4/2,/1:1,/1:5)';
-  render(
-    <EpubJsViewer
-      data={new ArrayBuffer(1)}
-      version="file"
-      initialPosition={null}
-      targetPosition={null}
-      quoteLocation={location}
-      onLocation={vi.fn()}
-    />,
-  );
+  render(<BookViewer {...epubProps} quoteLocation={location} />);
   await waitFor(() => expect(mocks.display).toHaveBeenCalledWith(location));
   expect(mocks.highlight).toHaveBeenCalledWith(
     location,
@@ -87,21 +88,14 @@ test('shows and navigates the position across the whole EPUB in scroll mode', as
   mocks.display.mockResolvedValue(undefined);
   mocks.cfiFromPercentage.mockReturnValue('epubcfi(/6/8!/4/2)');
   const onLocation = vi.fn();
-  render(
-    <EpubJsViewer
-      data={new ArrayBuffer(1)}
-      version="file"
-      initialPosition={null}
-      targetPosition={null}
-      onLocation={onLocation}
-    />,
-  );
+  render(<BookViewer {...epubProps} onLocation={onLocation} />);
   const progress = await screen.findByLabelText('Позиция в книге');
   await waitFor(() => expect(progress.getAttribute('aria-disabled')).toBe('false'));
   const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
   act(() => relocated({ start: { cfi: 'epubcfi(/6/4!/4/2)' } }));
   expect(progress.getAttribute('aria-valuenow')).toBe('50');
   fireEvent.keyDown(progress, { key: 'PageUp', keyCode: 33 });
+  fireEvent.keyUp(progress, { key: 'PageUp', keyCode: 33 });
   await waitFor(() => expect(mocks.cfiFromPercentage).toHaveBeenCalledWith(0.502));
   await waitFor(() => expect(mocks.display).toHaveBeenCalledWith('epubcfi(/6/8!/4/2)'));
 });
@@ -120,15 +114,9 @@ test('keeps a requested note position while the book is still opening', async ()
     }),
   );
   mocks.display.mockResolvedValue(undefined);
-  const props = {
-    data: new ArrayBuffer(1),
-    version: 'file',
-    initialPosition: null,
-    onLocation: vi.fn(),
-  };
-  const view = render(<EpubJsViewer {...props} targetPosition={null} />);
+  const view = render(<BookViewer {...epubProps} />);
   await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
-  view.rerender(<EpubJsViewer {...props} targetPosition={{ position: 'epubcfi(/6/2!/4/2)' }} />);
+  view.rerender(<BookViewer {...epubProps} targetPosition={{ position: 'epubcfi(/6/2!/4/2)' }} />);
   await act(async () => {
     finish();
   });
@@ -145,19 +133,13 @@ test('converts a saved old paragraph to CFI and preserves settings', async () =>
     document: { getElementById: () => marker },
     cfiFromElement: () => 'epubcfi(/6/2!/4/2)',
   });
-  render(
-    <EpubJsViewer
-      data={new ArrayBuffer(1)}
-      version="file"
-      initialPosition="epub:0:2"
-      targetPosition={null}
-      onLocation={vi.fn()}
-    />,
-  );
+  render(<BookViewer {...epubProps} initialPosition="epub:0:2" onLocation={vi.fn()} />);
   await waitFor(() => expect(mocks.display).toHaveBeenCalledWith('epubcfi(/6/2!/4/2)'));
   fireEvent.click(screen.getByRole('button', { name: 'Настройки чтения' }));
   fireEvent.click(screen.getByLabelText('Прокрутка глав'));
   expect(mocks.flow).toHaveBeenCalledWith('scrolled-continuous');
+  expect(localStorage.getItem('reader-epub-scroll')).toBe('true');
+  expect(localStorage.getItem('reader-scroll')).toBeNull();
 });
 test('does not overwrite a saved position when its old anchor cannot be found', async () => {
   mocks.validate.mockResolvedValue(undefined);
@@ -165,15 +147,7 @@ test('does not overwrite a saved position when its old anchor cannot be found', 
   mocks.display.mockResolvedValue(undefined);
   mocks.get.mockReturnValue(null);
   const onLocation = vi.fn();
-  render(
-    <EpubJsViewer
-      data={new ArrayBuffer(1)}
-      version="file"
-      initialPosition="epub:8:2"
-      targetPosition={null}
-      onLocation={onLocation}
-    />,
-  );
+  render(<BookViewer {...epubProps} initialPosition="epub:8:2" onLocation={onLocation} />);
   await screen.findByText(/Не удалось восстановить позицию/);
   const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
   act(() => relocated({ start: { cfi: 'epubcfi(/6/2!/4/2)' } }));
@@ -187,15 +161,7 @@ test('control wheel adjusts EPUB text size and prevents browser zoom', async () 
   mocks.validate.mockResolvedValue(undefined);
   mocks.generate.mockResolvedValue(undefined);
   mocks.display.mockResolvedValue(undefined);
-  render(
-    <EpubJsViewer
-      data={new ArrayBuffer(1)}
-      version="file"
-      initialPosition={null}
-      targetPosition={null}
-      onLocation={vi.fn()}
-    />,
-  );
+  render(<BookViewer {...epubProps} />);
   await waitFor(() => expect(mocks.font).toHaveBeenCalled());
   const event = new WheelEvent('wheel', {
     ctrlKey: true,
@@ -213,15 +179,7 @@ test('control wheel inside an EPUB chapter changes its text size', async () => {
   mocks.validate.mockResolvedValue(undefined);
   mocks.generate.mockResolvedValue(undefined);
   mocks.display.mockResolvedValue(undefined);
-  render(
-    <EpubJsViewer
-      data={new ArrayBuffer(1)}
-      version="file"
-      initialPosition={null}
-      targetPosition={null}
-      onLocation={vi.fn()}
-    />,
-  );
+  render(<BookViewer {...epubProps} />);
   await waitFor(() => expect(mocks.renditionContent).toHaveBeenCalled());
   const chapter = document.implementation.createHTMLDocument();
   mocks.renditionContent.mock.calls[0][0]({ document: chapter });
@@ -237,16 +195,7 @@ test('dismisses selection when pressing inside an EPUB chapter', async () => {
   mocks.generate.mockResolvedValue(undefined);
   mocks.display.mockResolvedValue(undefined);
   const onSelectionClear = vi.fn();
-  render(
-    <EpubJsViewer
-      data={new ArrayBuffer(1)}
-      version="file"
-      initialPosition={null}
-      targetPosition={null}
-      onLocation={vi.fn()}
-      onSelectionClear={onSelectionClear}
-    />,
-  );
+  render(<BookViewer {...epubProps} onSelectionClear={onSelectionClear} />);
   await waitFor(() => expect(mocks.renditionContent).toHaveBeenCalledTimes(2));
   const chapter = document.implementation.createHTMLDocument();
   mocks.renditionContent.mock.calls[1][0]({ document: chapter });
@@ -262,15 +211,7 @@ test('updates the chapter selector as the reading location changes', async () =>
   mocks.validate.mockResolvedValue(undefined);
   mocks.generate.mockResolvedValue(undefined);
   mocks.display.mockResolvedValue(undefined);
-  render(
-    <EpubJsViewer
-      data={new ArrayBuffer(1)}
-      version="file"
-      initialPosition={null}
-      targetPosition={null}
-      onLocation={vi.fn()}
-    />,
-  );
+  render(<BookViewer {...epubProps} />);
   await waitFor(() => expect(mocks.report).toHaveBeenCalled());
   const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
   act(() => relocated({ start: { cfi: 'epubcfi(/6/4!/4/2)', href: 'two.xhtml' } }));
