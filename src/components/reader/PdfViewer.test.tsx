@@ -196,12 +196,14 @@ test('opens nested PDF outline destinations without following external links', a
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
-  fireEvent.click(await screen.findByText('Содержание'));
-  fireEvent.click(screen.getByRole('button', { name: 'Глава' }));
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Глава' }));
+  fireEvent.click(screen.getByText('External'));
+  fireEvent.click(screen.getByText('Part'));
+  expect(document.getDestination).not.toHaveBeenCalled();
+  expect(onPage).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Глава', { selector: '.ant-select-item-option-content' }));
   await waitFor(() => expect(onPage).toHaveBeenLastCalledWith(7, 10));
-  expect((screen.getByRole('button', { name: 'External' }) as HTMLButtonElement).disabled).toBe(
-    true,
-  );
+  expect(screen.getByText('Содержание')).toBeTruthy();
 });
 
 test('reports an invalid outline target without changing the page', async () => {
@@ -225,8 +227,10 @@ test('reports an invalid outline target without changing the page', async () => 
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
-  fireEvent.click(await screen.findByText('Содержание'));
-  fireEvent.click(screen.getByRole('button', { name: 'Broken chapter' }));
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Глава' }));
+  fireEvent.click(
+    screen.getByText('Broken chapter', { selector: '.ant-select-item-option-content' }),
+  );
   expect((await screen.findByRole('alert')).textContent).toContain('Не удалось открыть раздел.');
   expect(onPage).not.toHaveBeenCalled();
 });
@@ -254,8 +258,10 @@ test('ignores an old outline lookup after the reader changes page', async () => 
   });
   const onPage = vi.fn();
   render(<PdfViewer data={new ArrayBuffer(4)} initialPage={1} targetPage={null} onPage={onPage} />);
-  fireEvent.click(await screen.findByText('Содержание'));
-  fireEvent.click(screen.getByRole('button', { name: 'Slow chapter' }));
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Глава' }));
+  fireEvent.click(
+    screen.getByText('Slow chapter', { selector: '.ant-select-item-option-content' }),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Вперёд' }));
   await act(async () => {
     finish([6]);

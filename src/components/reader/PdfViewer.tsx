@@ -1,5 +1,5 @@
 import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
-import { Button, Checkbox, Input, Spin } from 'antd';
+import { Button, Checkbox, Input, Select, Spin } from 'antd';
 import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
@@ -40,30 +40,22 @@ function writeSetting(key: string, value: string) {
 
 type OutlineItem = { title: string; dest: string | unknown[] | null; items: OutlineItem[] };
 
-function OutlineItems({
-  items,
-  onNavigate,
-}: {
-  items: OutlineItem[];
-  onNavigate: (destination: string | unknown[]) => void;
-}) {
-  return (
-    <ul>
-      {items.map((item, index) => (
-        <li key={index}>
-          <Button
-            disabled={!item.dest}
-            onClick={() => {
-              if (item.dest) onNavigate(item.dest);
-            }}
-          >
-            {item.title || translate('Untitled')}
-          </Button>
-          {item.items?.length > 0 && <OutlineItems items={item.items} onNavigate={onNavigate} />}
-        </li>
-      ))}
-    </ul>
-  );
+type OutlineOption = { value: string; label: string; disabled: boolean; dest: OutlineItem['dest'] };
+
+function outlineOptions(items: OutlineItem[], prefix = '', depth = 0): OutlineOption[] {
+  return items.flatMap((item, index) => {
+    const value = `${prefix}${index}`;
+
+    return [
+      {
+        value,
+        label: '　'.repeat(depth) + (item.title || translate('Untitled')),
+        disabled: !item.dest,
+        dest: item.dest,
+      },
+      ...outlineOptions(item.items ?? [], `${value}.`, depth + 1),
+    ];
+  });
 }
 
 export function quoteRange(element: HTMLElement, start: number, end: number): Range | null {
@@ -591,12 +583,17 @@ export default function PdfViewer({
         </form>
 
         {outline.length > 0 && (
-          <details>
-            <summary>{translate('Contents')}</summary>
-            <OutlineItems items={outline} onNavigate={navigateOutline} />
-            {outlineError && <p role="alert">{translate('Could not open this section.')}</p>}
-          </details>
+          <Select
+            aria-label={translate('Chapter')}
+            placeholder={translate('Contents')}
+            value={null}
+            options={outlineOptions(outline)}
+            onChange={(_, option) => {
+              if (!Array.isArray(option) && option?.dest) void navigateOutline(option.dest);
+            }}
+          />
         )}
+        {outlineError && <p role="alert">{translate('Could not open this section.')}</p>}
       </ReaderToolbar>
       <div className="reader-pdf-pages">
         {scroll ? (
