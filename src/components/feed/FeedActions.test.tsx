@@ -256,6 +256,7 @@ it('keeps a comment reaction unchanged when the request fails', async () => {
 });
 
 it('opens the discussion and reveals a deeply nested comment from a notification link', async () => {
+  const target = '73743629-79bd-4b72-b790-9c9bdd4aa214';
   api.get.mockImplementation((url: string) =>
     Promise.resolve({
       data: url.endsWith('/like')
@@ -263,12 +264,12 @@ it('opens the discussion and reveals a deeply nested comment from a notification
         : [
             { id: 'c1', userId: 'u', userName: 'A', text: 'Root' },
             { id: 'c2', parentId: 'c1', userId: 'u', userName: 'A', text: 'Child' },
-            { id: 'c3', parentId: 'c2', userId: 'u', userName: 'A', text: 'Target reply' },
+            { id: target, parentId: 'c2', userId: 'u', userName: 'A', text: 'Target reply' },
           ],
     }),
   );
   render(
-    <MemoryRouter initialEntries={['/post/p1?comment=c3']}>
+    <MemoryRouter initialEntries={['/post/p1?comment=' + target]}>
       <FeedActions item={{ type: 'post', id: 'p1', userId: 'u' }} userId="me" />
     </MemoryRouter>,
   );

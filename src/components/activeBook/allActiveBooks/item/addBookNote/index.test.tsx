@@ -9,8 +9,7 @@ const mocks = vi.hoisted(() => ({
   validate: vi.fn().mockResolvedValue({ note: 'My note' }),
   currentNote: vi.fn().mockReturnValue('My note'),
 }));
-vi.mock('api', () => ({ bookNoteApi: { addBookNote: mocks.add }, ocrApi: {} }));
-vi.mock('commonComponents', () => ({ UploadImage: () => null }));
+vi.mock('api', () => ({ bookNoteApi: { addBookNote: mocks.add } }));
 vi.mock('antd/es/input/TextArea', () => ({ default: () => <textarea defaultValue="My note" /> }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
