@@ -8,7 +8,7 @@ import BookViewer from './BookViewer';
 import { pdfFormat } from './PdfDocument';
 import { epubFormat } from './EpubDocument';
 import { ToolbarHost } from './ReaderToolbar';
-import { TimerButton } from 'components/readingTimer';
+import { ReaderActivity, type ReaderActivityState, TimerButton } from 'components/readingTimer';
 import './reader.css';
 import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 
@@ -126,6 +126,7 @@ function ReaderForBook({
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const [progressHost, setProgressHost] = useState<HTMLDivElement | null>(null);
   const controls = useRef<(doc: Document) => void>(() => {});
+  const activity = useRef<ReaderActivityState>({});
   useEffect(() => {
     let lastWheel = 0;
     let touch: {
@@ -232,7 +233,10 @@ function ReaderForBook({
       touch = null;
     };
 
+    const input = () => activity.current.input?.();
+    const inputEvents = ['keydown', 'pointerdown', 'touchstart', 'wheel', 'scroll'];
     const attach = (doc: Document) => {
+      inputEvents.forEach((event) => doc.addEventListener(event, input, true));
       doc.addEventListener('keydown', key);
       doc.addEventListener('wheel', wheel, { passive: false });
       doc.addEventListener('touchstart', start, { passive: true });
@@ -241,6 +245,7 @@ function ReaderForBook({
     };
 
     const detach = (doc: Document) => {
+      inputEvents.forEach((event) => doc.removeEventListener(event, input, true));
       doc.removeEventListener('keydown', key);
       doc.removeEventListener('wheel', wheel);
       doc.removeEventListener('touchstart', start);
@@ -341,7 +346,7 @@ function ReaderForBook({
   const [remotePosition, setRemotePosition] = useState<ReaderState | null>(null);
   const recoveryRef = useRef(false);
   const draftKey = 'reader-position:' + activeBookId;
-  const pending = useRef<Location | null>(null);
+  const pending = useRef<(Location & { sessionId?: string }) | null>(null);
   const saving = useRef<ReturnType<typeof readerApi.position> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const activeBookRef = useRef(activeBookId);
@@ -470,7 +475,12 @@ function ReaderForBook({
     setStatus('');
     let failed = false;
     try {
-      saving.current = readerApi.position(activeBookId, requestState, item.position, item.fraction);
+      saving.current = readerApi.position(
+        activeBookId,
+        { ...requestState, sessionId: item.sessionId },
+        item.position,
+        item.fraction,
+      );
       const result = await saving.current;
       if (
         activeBookRef.current !== activeBookId ||
@@ -621,7 +631,7 @@ function ReaderForBook({
         return;
       }
 
-      pending.current = { position, fraction };
+      pending.current = { position, fraction, sessionId: activity.current.sessionId };
       draftStorage.write(
         draftKey,
         JSON.stringify({
@@ -863,7 +873,16 @@ function ReaderForBook({
                 onSelection={showSelection}
                 onSelectionClear={() => setSelection(null)}
                 onDocument={(doc) => controls.current(doc)}
-              />
+              >
+                {!help && !recovery && !remotePosition && (
+                  <ReaderActivity
+                    activeBookId={activeBookId}
+                    fileVersion={state.version}
+                    readingNumber={state.readingNumber ?? 1}
+                    activity={activity}
+                  />
+                )}
+              </BookViewer>
             )}
           </ToolbarHost.Provider>
         </div>

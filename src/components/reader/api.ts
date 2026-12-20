@@ -75,15 +75,25 @@ export const readerApi = {
   },
   deleteFile: async (id: string, version: string) =>
     instanceAxios.delete(base(id) + '/file', { params: { version } }),
-  position: async (id: string, state: ReaderState, position: string, fraction: number) =>
+  position: async (
+    id: string,
+    state: ReaderState & { sessionId?: string },
+    position: string,
+    fraction: number,
+  ) =>
     (
-      await instanceAxios.put<{ positionVersion: string }>(`${base(id)}/position`, {
-        fileVersion: state.version,
-        positionVersion: state.positionVersion,
-        position,
-        fraction,
-        page: position.startsWith('page:') ? Number(position.slice(5)) : undefined,
-      })
+      await instanceAxios.put<{ positionVersion: string }>(
+        `${base(id)}/position`,
+        {
+          fileVersion: state.version,
+          sessionId: state.sessionId,
+          positionVersion: state.positionVersion,
+          position,
+          fraction,
+          page: position.startsWith('page:') ? Number(position.slice(5)) : undefined,
+        },
+        state.sessionId ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : undefined,
+      )
     ).data,
   notes: async (id: string) => (await instanceAxios.get<ReaderNote[]>(`${base(id)}/notes`)).data,
   addNote: async (id: string, text: string, version: string | null, position: string | null) =>

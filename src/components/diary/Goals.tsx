@@ -163,7 +163,9 @@ function GoalEditor({
             </div>
           );
         })}
-        <span>{translate('Start the timer and finish your session to count minutes.')}</span>
+        <span>
+          {translate('The reader counts minutes automatically. For paper books, use the timer.')}
+        </span>
         <span>
           {translate('Days start at local midnight. The week runs from Monday to Sunday.')}
         </span>

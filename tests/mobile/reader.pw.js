@@ -74,6 +74,9 @@ async function fits(locator, width) {
 
 async function openReader(page, format, scroll, options = {}) {
   await page.route('**/api/reader/timer', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/reader/timer/activity/book?*', (route) =>
+    route.fulfill({ status: 204 }),
+  );
   const file = format === 'epub' ? await book() : pdf();
   await page.addInitScript((scroll) => {
     localStorage.setItem('language', 'ru');
@@ -131,19 +134,40 @@ test.describe('desktop reader', () => {
     await page.locator('.reader-hide-panels input').check();
     await expect(area).toHaveCSS('height', '800px');
     await page.keyboard.press('Control');
-    const timer = page.getByRole('button', { name: 'Запустить таймер чтения' });
-    await expect(timer).toBeVisible();
-    const { width, height, y } = await timer.boundingBox();
-    expect(await settings.boundingBox()).toMatchObject({ width, height, y });
-    const icon = await timer.locator('svg').boundingBox();
-    expect(await settings.locator('svg').boundingBox()).toMatchObject({
-      width: icon.width,
-      height: icon.height,
-    });
+    await expect(settings).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Запустить таймер чтения' })).toHaveCount(0);
     await page.reload();
     await expect(area.locator('iframe').first()).toBeVisible();
     await expect(area).toHaveCSS('width', '1440px');
   });
+
+  for (const format of ['pdf', 'epub'])
+    test(`automatically records ${format} reading time`, async ({ page }) => {
+      const reports = [];
+      const positions = [];
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.pathname === '/api/reader/book/position' && request.method() === 'PUT')
+          positions.push(request.postDataJSON());
+        if (url.pathname === '/api/reader/timer/activity/book')
+          reports.push(Object.fromEntries(url.searchParams));
+      });
+      const start = Date.now();
+      await page.clock.setFixedTime(start);
+      await openReader(page, format);
+      await expect.poll(() => reports.length).toBe(1);
+      expect(reports[0]).toMatchObject({ fileVersion: 'v1', readingNumber: '1', seconds: '0' });
+      await expect(page.locator('[data-opened="true"]')).toBeVisible();
+      if (format === 'pdf') await page.locator('[data-reader-turn="next"]').click();
+      await page.clock.setFixedTime(start + 35000);
+      await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      await expect.poll(() => reports.at(-1)?.seconds).toBe('35');
+      expect(reports.at(-1).sessionId).toBe(reports[0].sessionId);
+      if (format === 'pdf')
+        await expect
+          .poll(() => positions)
+          .toContainEqual(expect.objectContaining({ page: 2, sessionId: reports[0].sessionId }));
+    });
 
   for (const scroll of [false, true])
     test(`fits PDF to the selected margins (scroll: ${scroll})`, async ({ page }) => {

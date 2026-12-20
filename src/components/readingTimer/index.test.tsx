@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { message } from 'antd';
 import { translate } from 'app/language';
 import { afterEach, expect, it, vi } from 'vitest';
-import { TimerButton, TimerProvider } from './index';
+import { ReaderActivity, type ReaderActivityState, TimerButton, TimerProvider } from './index';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('api', () => ({ instanceAxios: api }));
@@ -23,6 +23,7 @@ const session = {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   message.destroy();
   vi.restoreAllMocks();
   vi.resetAllMocks();
@@ -63,29 +64,90 @@ it('restores one timer, pauses across tabs and finishes with the original page v
   expect(screen.getByRole('button', { name: translate('Start reading timer') })).toBeTruthy();
 });
 
-it('starts a digital timer and sends no page when the reader has saved its position', async () => {
+it('saves visible time, stops when idle and resumes on input without a manual start', async () => {
+  vi.useFakeTimers();
+  let hidden = false;
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+  api.get.mockResolvedValue({ data: null });
+  api.post.mockResolvedValue({ status: 204 });
+  const activity: { current: ReaderActivityState } = { current: {} };
+  const view = render(
+    <TimerProvider>
+      <TimerButton activeBookId="book" beforeFinish={vi.fn()} />
+      <ReaderActivity activeBookId="book" fileVersion="pdf" readingNumber={2} activity={activity} />
+    </TimerProvider>,
+  );
+  await act(async () => {});
+  expect(screen.queryByRole('button')).toBeNull();
+  const times = () => api.post.mock.calls.map(([, , options]) => options.params.seconds);
+  expect(times()).toEqual([0]);
+  await vi.advanceTimersByTimeAsync(35000);
+  hidden = true;
+  fireEvent(document, new Event('visibilitychange'));
+  fireEvent(window, new Event('pagehide'));
+  await vi.advanceTimersByTimeAsync(120000);
+  expect(times()).toEqual([0, 30, 35]);
+  expect(api.post).toHaveBeenLastCalledWith(
+    '/api/reader/timer/activity/book',
+    null,
+    expect.objectContaining({
+      params: {
+        fileVersion: 'pdf',
+        readingNumber: 2,
+        sessionId: api.post.mock.calls[0][2].params.sessionId,
+        seconds: 35,
+      },
+      fetchOptions: { keepalive: true },
+    }),
+  );
+  hidden = false;
+  fireEvent(document, new Event('visibilitychange'));
+  await vi.advanceTimersByTimeAsync(360000);
+  expect(times().at(-1)).toBe(300);
+  activity.current.input?.();
+  await vi.advanceTimersByTimeAsync(9000);
+  fireEvent(window, new Event('pagehide'));
+  activity.current.input?.();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(times().slice(-2)).toEqual([0, 9]);
+  fireEvent(window, new Event('pageshow'));
+  await vi.advanceTimersByTimeAsync(4000);
+  view.unmount();
+  expect(times().slice(-2)).toEqual([0, 4]);
+  expect(api.post.mock.calls.at(-1)?.[2].params.sessionId).not.toBe(
+    api.post.mock.calls[0][2].params.sessionId,
+  );
+});
+
+it('keeps an existing digital timer and sends no page when the reader has saved its position', async () => {
   const digital = { ...session, paperPageCount: null };
   const flush = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-  api.get.mockResolvedValue({ status: 204, data: '' });
+  api.get.mockResolvedValue({ data: digital });
   api.post.mockResolvedValue({ data: digital });
   vi.spyOn(message, 'warning');
   render(
     <TimerProvider>
       <TimerButton activeBookId="book" beforeFinish={flush} />
+      <ReaderActivity
+        activeBookId="book"
+        fileVersion="epub"
+        readingNumber={1}
+        activity={{ current: {} }}
+      />
     </TimerProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: translate('Start reading timer') }));
   fireEvent.click(await screen.findByText('01:05'));
   const finish = await screen.findByText(translate('Finish session'));
   expect(screen.queryByLabelText(translate('Current page'))).toBeNull();
   fireEvent.click(finish);
   await waitFor(() => expect(message.warning).toHaveBeenCalledOnce());
-  expect(api.post).toHaveBeenCalledOnce();
+  expect(api.post).not.toHaveBeenCalled();
   fireEvent.click(finish);
-  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
-  expect(api.post).toHaveBeenLastCalledWith('/api/reader/timer/session/finish', null, {
-    params: { version: 1 },
-  });
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith('/api/reader/timer/session/finish', null, {
+      params: { version: 1 },
+    }),
+  );
 });
 
 it('retains a failed finish and requires confirmation before applying it to a changed page', async () => {

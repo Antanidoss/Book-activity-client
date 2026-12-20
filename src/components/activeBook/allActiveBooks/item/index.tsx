@@ -225,7 +225,7 @@ const ActiveBookForList: React.FC<{
               {translate('Add book file')}
             </Button>
           ) : null}
-          {fraction < 1 && <TimerButton activeBookId={id} />}
+          {total != null && fraction < 1 && <TimerButton activeBookId={id} />}
           <Dropdown menu={{ items: actionItems }} trigger={['click']}>
             <Button aria-label={translate('More book actions')} icon={<EllipsisOutlined />} />
           </Dropdown>

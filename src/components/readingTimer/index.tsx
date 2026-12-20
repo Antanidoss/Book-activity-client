@@ -9,6 +9,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type MutableRefObject,
   type ReactNode,
 } from 'react';
 
@@ -127,6 +128,107 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   );
 }
 
+const idleMs = 5 * 60_000;
+
+export type ReaderActivityState = { input?: () => void; sessionId?: string };
+
+export function ReaderActivity({
+  activeBookId,
+  fileVersion,
+  readingNumber,
+  activity,
+}: {
+  activeBookId: string;
+  fileVersion: string;
+  readingNumber: number;
+  activity: MutableRefObject<ReaderActivityState>;
+}) {
+  const enabled = useContext(Timer)?.session === null;
+  useEffect(() => {
+    if (!enabled) return;
+    const state = activity.current;
+    let started: number;
+    let lastInput: number;
+    let interval: number;
+    let idle: number;
+
+    const save = (closing: boolean) => {
+      const elapsed = Math.min(Date.now(), lastInput + idleMs) - started;
+      const seconds = Math.max(0, Math.floor(elapsed / 1000));
+      if (closing && !seconds) return;
+      void instanceAxios
+        .post(base + '/activity/' + encodeURIComponent(activeBookId), null, {
+          params: { fileVersion, readingNumber, sessionId: state.sessionId, seconds },
+          adapter: 'fetch',
+          fetchOptions: { keepalive: true },
+          validateStatus: (status) => status === 204 || status === 409,
+        })
+        .then(({ status }) => {
+          if (closing && status === 204) {
+            window.dispatchEvent(new Event('reading-updated'));
+            localStorage.setItem(changed, 'finish:' + crypto.randomUUID());
+          }
+        })
+        .catch(() => {
+          // The next checkpoint sends the cumulative time again.
+        });
+    };
+
+    const pause = () => {
+      if (!state.sessionId) return;
+      window.clearInterval(interval);
+      window.clearTimeout(idle);
+      save(true);
+      state.sessionId = undefined;
+    };
+
+    const resume = () => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (state.sessionId && now - lastInput >= idleMs) pause();
+      lastInput = now;
+      window.clearTimeout(idle);
+      idle = window.setTimeout(pause, idleMs);
+      if (state.sessionId) return;
+      state.sessionId = crypto.randomUUID();
+      started = now;
+      save(false);
+      interval = window.setInterval(() => save(false), 30_000);
+    };
+
+    const visibility = (event: Event) => {
+      if (event.type === 'pagehide' || document.hidden) {
+        state.input = undefined;
+        pause();
+
+        return;
+      }
+
+      state.input = resume;
+      resume();
+    };
+
+    state.input = resume;
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', visibility);
+    window.addEventListener('pageshow', visibility);
+    queueMicrotask(() => {
+      if (state.input === resume) resume();
+    });
+
+    return () => {
+      state.input = undefined;
+
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', visibility);
+      window.removeEventListener('pageshow', visibility);
+      pause();
+    };
+  }, [enabled, activeBookId, fileVersion, readingNumber, activity]);
+
+  return null;
+}
+
 type ButtonProps = {
   activeBookId?: string;
   beforeFinish?: () => Promise<boolean>;
@@ -138,7 +240,7 @@ export function TimerButton({ activeBookId, beforeFinish }: ButtonProps) {
   const { session, busy, update } = timer;
 
   if (!session) {
-    if (!activeBookId) return null;
+    if (!activeBookId || beforeFinish) return null;
     const label = translate('Start reading timer');
 
     return (
