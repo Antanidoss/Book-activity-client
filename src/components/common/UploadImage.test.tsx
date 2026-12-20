@@ -34,10 +34,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
-it('keeps rejected files out of the form and OCR callback', () => {
-  const onChange = vi.fn();
-  render(<UploadImage fieldName="image" onChange={onChange} />);
+it('keeps rejected files out of the cover form', () => {
+  render(<UploadImage fieldName="image" />);
   fireEvent.click(screen.getByText('Choose invalid file'));
   expect(mocks.accepted).not.toHaveBeenCalled();
-  expect(onChange).not.toHaveBeenCalled();
 });
