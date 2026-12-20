@@ -13,7 +13,6 @@
 }
 .reader-overlay .reader-header,
 .reader-overlay .reader-viewer-toolbar,
-.reader-overlay .reader-settings-button,
 .reader-overlay .reader-status {
   pointer-events: auto;
 }
@@ -181,12 +180,13 @@
 }
 .reader-pdf-pages {
   grid-area: 1 / 1;
-  padding: 20px 0;
+  padding-block: calc(4px * var(--margins));
 }
 .reader-pdf-pages[data-fit-page='true'] {
   height: 100cqh;
+  padding-inline: calc(max(0, var(--margins) - 5) * 3%);
 }
-.reader-pdf-pages [data-reader-page] {
+.reader-pdf-pages [data-reader-page]:not(:last-child) {
   margin-bottom: 16px;
 }
 /* Allow the final page to reach the top so it can become the saved reading position. */
@@ -198,22 +198,33 @@
   box-shadow: 0 8px 24px rgba(16, 37, 66, 0.16);
 }
 .reader-epub-pages {
-  max-width: 900px;
-  height: calc(100dvh - 32px);
-  margin: 16px auto;
+  height: calc(100dvh - 2 * var(--page-gap));
+  margin-block: var(--page-gap);
   padding: 0;
   color: var(--text);
   background: var(--surface);
   box-shadow: 0 8px 24px rgba(16, 37, 66, 0.16);
 }
 .reader-epub .reader-view {
-  display: flex;
-  max-width: 940px;
+  --page-gap: calc(3.2px * var(--margins));
+  --standard-width: min(90%, 900px);
+  /* The middle stop keeps the original desktop column. */
+  width: calc(
+    var(--standard-width) + (100% - var(--standard-width)) * max(0, 5 - var(--margins)) / 5 -
+      var(--standard-width) * max(0, var(--margins) - 5) * 0.06
+  );
+  position: relative;
+  display: flow-root;
   margin: auto;
 }
-.reader-epub .reader-view .reader-epub-pages {
-  flex: 1;
-  min-width: 0;
+.reader-view[data-borderless='true'] .reader-epub-pages,
+.reader-view[data-borderless='true'] canvas {
+  box-shadow: none;
+}
+.reader-epub .reader-progress {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 .reader-progress {
   writing-mode: vertical-lr;
@@ -249,7 +260,9 @@
     container-type: size;
     overflow-y: auto;
   }
-  .reader-epub-pages,
+  .reader-epub-pages {
+    height: calc(100cqh - 2 * var(--page-gap));
+  }
   .reader-progress {
     height: calc(100cqh - 32px);
   }
@@ -258,13 +271,12 @@
   }
 }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  .reader-pdf-pages {
+    padding-inline: calc(var(--margins) * 1.5%);
+  }
   .reader-header {
     gap: 10px;
     padding-inline: 12px;
-  }
-  .reader-epub-pages {
-    margin: 0;
-    height: 100dvh;
   }
 }
 
@@ -414,6 +426,20 @@
   display: grid;
   gap: 16px;
 }
+.reader-font-choice,
+.reader-setting-label,
+.reader-range-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.reader-font-choice .ant-select {
+  width: min(68%, 190px);
+}
+.reader-range-labels {
+  color: var(--muted);
+  font-size: 12px;
+}
 .reader-zoom .ant-slider {
   flex: 1;
 }
@@ -421,21 +447,6 @@
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.reader-overlay:has(.reader-settings-button) .reader-header {
-  padding-right: calc(64px + env(safe-area-inset-right));
-}
-.reader-settings-button.ant-btn {
-  position: fixed;
-  top: max(10px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right));
-  z-index: 1;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-}
-.reader-panels-hidden .reader-settings-button {
-  display: none;
 }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   .reader-actions .ant-btn:has(.ant-btn-icon:only-child),
@@ -457,6 +468,7 @@
   }
   .reader-header {
     flex-wrap: wrap;
+    padding-right: max(12px, env(safe-area-inset-right));
     padding-block: max(10px, env(safe-area-inset-top)) 10px;
   }
   .reader-filename {
@@ -465,6 +477,7 @@
   .reader-viewer-toolbar .ant-select {
     max-width: 100%;
   }
+  .reader-font-choice .ant-select .ant-select-selector input[role='combobox'],
   .reader-viewer-toolbar .ant-select .ant-select-selector input[role='combobox'] {
     font-size: 16px;
   }
@@ -476,10 +489,7 @@
   touch-action: pan-y pinch-zoom;
 }
 
-.reader-settings-button .anticon {
-  font-size: 14px;
-}
-
+.reader-font-choice .ant-select-selection-item,
 .reader-viewer-toolbar .ant-select-selection-item {
   pointer-events: none;
 }

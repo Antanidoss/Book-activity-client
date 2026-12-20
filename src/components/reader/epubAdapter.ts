@@ -127,7 +127,7 @@ export function addLegacyMarkers(doc: Document, chapter: number, token: string):
 
 const csp =
   "default-src 'none'; img-src blob: data:; style-src 'unsafe-inline' blob: data:; font-src blob: data:; media-src blob: data:; script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-export function protectChapter(output: string): string {
+export function protectChapter(output: string, readerStyles?: string): string {
   const normalized = output.replace(
     /^(<html\s+xmlns="http:\/\/www\.w3\.org\/1999\/xhtml")\s+xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"/,
     '$1',
@@ -156,6 +156,13 @@ export function protectChapter(output: string): string {
   meta.setAttribute('http-equiv', 'Content-Security-Policy');
   meta.setAttribute('content', csp);
   head.prepend(meta);
+  if (readerStyles) {
+    // EPUB.js measures the chapter before its content hooks run.
+    const style = doc.createElementNS('http://www.w3.org/1999/xhtml', 'style');
+    style.setAttribute('data-reader-typography', '');
+    style.textContent = readerStyles;
+    head.append(style);
+  }
 
   return new XMLSerializer()
     .serializeToString(doc)

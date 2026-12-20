@@ -11,9 +11,12 @@ test('reader navigation shares the header row on wide screens without overlappin
       <header class="reader-header">
         <div class="reader-header-left"><a href="#">My books</a><span class="reader-hide-panels">Hide panels</span>
         <strong class="reader-filename">A very long book filename that should be truncated.epub</strong></div>
-        <button class="reader-open-notes">View private notes</button>
+        <div class="reader-actions">
+          <button class="reader-open-notes">View private notes</button>
+          <button class="reader-settings-button ant-btn">Settings</button>
+        </div>
       </header>
-      <div class="reader-toolbar-host"><button class="reader-settings-button ant-btn">Settings</button>
+      <div class="reader-toolbar-host">
       <div class="reader-viewer-toolbar"><button>Previous</button><select><option>Chapter</option></select><button>Next</button></div></div>
     </div>
   `);

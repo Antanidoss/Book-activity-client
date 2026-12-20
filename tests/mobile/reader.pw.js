@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import JSZip from 'jszip';
 
-async function book(repeats = 50) {
+async function book(repeats = 50, paragraphStyle = '') {
   const zip = new JSZip();
   zip.file('mimetype', 'application/epub+zip');
   zip.file(
@@ -18,7 +18,7 @@ async function book(repeats = 50) {
   );
   zip.file(
     'OEBPS/a.xhtml',
-    '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body><p>' +
+    `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body><p style="${paragraphStyle}">` +
       'Текст книги для проверки отображения на мобильном экране. '.repeat(repeats) +
       '</p></body></html>',
   );
@@ -30,12 +30,12 @@ async function book(repeats = 50) {
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-function pdf(withOutline = false) {
+function pdf(withOutline = false, width = 400) {
   const content = 'BT /F1 20 Tf 40 520 Td (A selected passage in this book) Tj ET';
   const objects = [
     `<< /Type /Catalog /Pages 2 0 R ${withOutline ? '/Outlines 8 0 R' : ''} >>`,
     '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} 600] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`,
     `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
@@ -73,6 +73,7 @@ async function fits(locator, width) {
 }
 
 async function openReader(page, format, scroll, options = {}) {
+  await page.route('**/api/reader/timer', (route) => route.fulfill({ status: 204 }));
   const file = format === 'epub' ? await book() : pdf();
   await page.addInitScript((scroll) => {
     localStorage.setItem('language', 'ru');
@@ -111,6 +112,68 @@ async function openReader(page, format, scroll, options = {}) {
 test.describe('desktop reader', () => {
   test.use({ isMobile: false, hasTouch: false, viewport: { width: 1440, height: 800 } });
 
+  test('resizes the EPUB reading area and remembers borderless reading', async ({ page }) => {
+    await openReader(page, 'epub', false);
+    const area = page.locator('.reader-epub-pages');
+    await expect(area.locator('iframe').first()).toBeVisible();
+    const initial = await area.boundingBox();
+    const settings = page.getByRole('button', { name: 'Настройки чтения' });
+    await settings.click();
+    const margins = page.getByRole('slider', { name: 'Поля' });
+    await expect(margins).toBeVisible();
+    await margins.press('End');
+    await expect.poll(async () => (await area.boundingBox()).width).toBeLessThan(initial.width);
+    await margins.press('Home');
+    await expect(area).toHaveCSS('box-shadow', 'none');
+    await page.getByRole('button', { name: 'Закрыть' }).click();
+    await page.locator('.reader-hide-panels input').check();
+    await expect(area).toHaveCSS('height', '800px');
+    await page.keyboard.press('Control');
+    const timer = page.getByRole('button', { name: 'Запустить таймер чтения' });
+    await expect(timer).toBeVisible();
+    const { width, height, y } = await timer.boundingBox();
+    expect(await settings.boundingBox()).toMatchObject({ width, height, y });
+    const icon = await timer.locator('svg').boundingBox();
+    expect(await settings.locator('svg').boundingBox()).toMatchObject({
+      width: icon.width,
+      height: icon.height,
+    });
+    await page.reload();
+    await expect(area.locator('iframe').first()).toBeVisible();
+    await expect(area).toHaveCSS('width', '1440px');
+  });
+
+  for (const scroll of [false, true])
+    test(`fits PDF to the selected margins (scroll: ${scroll})`, async ({ page }) => {
+      await openReader(page, 'pdf', scroll);
+      const canvas = page.locator('.reader-pdf-pages canvas').first();
+      await expect(canvas).toBeVisible();
+      await page.getByRole('button', { name: 'Настройки чтения' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('combobox', { name: 'Шрифт' })).toHaveCount(0);
+      await expect(dialog.getByRole('slider', { name: 'Высота строк' })).toHaveCount(0);
+      const margins = dialog.getByRole('slider', { name: 'Поля' });
+      await margins.press('Home');
+      const area = await page.locator('.reader-document').boundingBox();
+      const dimension = scroll ? 'width' : 'height';
+      await expect
+        .poll(async () => (await canvas.boundingBox())[dimension])
+        .toBeCloseTo(area[dimension], 0);
+      expect(await canvas.boundingBox()).toEqual(
+        await page.locator('.reader-pdf-text').first().boundingBox(),
+      );
+      if (!scroll)
+        expect(
+          await page
+            .locator('.reader-document')
+            .evaluate((el) => el.scrollHeight - el.clientHeight),
+        ).toBe(0);
+      await margins.press('End');
+      await expect
+        .poll(async () => (await canvas.boundingBox())[dimension])
+        .toBeLessThan(area[dimension]);
+    });
+
   for (const scroll of [false, true])
     test(`fits EPUB below the toolbar when panels change (scroll: ${scroll})`, async ({ page }) => {
       await openReader(page, 'epub', scroll, { file: await book(200) });
@@ -139,6 +202,27 @@ test.describe('desktop reader', () => {
       await page.setViewportSize({ width: 960, height: 800 });
       expect(await checkLayout()).toBeLessThan(initial);
     });
+
+  test('uses the full text width in borderless scrolling EPUBs', async ({ page }) => {
+    await openReader(page, 'epub', true);
+    const body = page.frameLocator('.reader-epub-pages iframe').first().locator('body');
+    await expect(body).toBeVisible();
+    await page.getByRole('button', { name: 'Настройки чтения' }).click();
+    await page.getByRole('slider', { name: 'Поля' }).press('Home');
+    await expect(body).toHaveCSS('padding-left', '12px');
+  });
+
+  test('increasing margins shrinks a wide PDF page', async ({ page }) => {
+    await openReader(page, 'pdf', true, { file: pdf(false, 1600) });
+    const canvas = page.locator('.reader-pdf-pages canvas').first();
+    await expect(canvas).toBeVisible();
+    await page.getByRole('button', { name: 'Настройки чтения' }).click();
+    const margins = page.getByRole('slider', { name: 'Поля' });
+    await margins.press('Home');
+    await expect(canvas).toHaveCSS('width', '1440px');
+    await margins.press('ArrowRight');
+    await expect.poll(async () => (await canvas.boundingBox()).width).toBeLessThan(1440);
+  });
 
   test('fits a whole PDF page to the available desktop area', async ({ page }) => {
     await page.setViewportSize({ width: 2000, height: 960 });
@@ -295,6 +379,61 @@ for (const scroll of [true, false])
     await settings.tap();
     await expect(page.getByRole('dialog', { name: 'Настройки чтения' })).toBeVisible();
   });
+
+test('applies EPUB typography to styled text and restores the book defaults', async ({ page }) => {
+  await openReader(page, 'epub', false, {
+    file: book(100, 'font-family:monospace;line-height:24px'),
+  });
+  const text = page.frameLocator('.reader-epub-pages iframe').first().locator('p');
+  await expect(text).toHaveCSS('font-family', 'monospace');
+  const settings = page.getByRole('button', { name: 'Настройки чтения' });
+  const font = page.getByRole('combobox', { name: 'Шрифт' });
+  const height = page.getByRole('slider', { name: 'Высота строк' });
+  const openSettings = async () => {
+    await page.touchscreen.tap(160, 350);
+    await settings.tap();
+    await expect(font).toBeVisible();
+    await font.tap();
+  };
+
+  await openSettings();
+  await page.locator('.ant-select-item-option').getByText('Georgia').tap();
+  await height.press('End');
+  await expect(text).toHaveCSS('font-family', /Georgia/);
+  await expect(text).toHaveCSS('line-height', '32px');
+  await page.reload();
+  await expect(text).toHaveCSS('font-family', /Georgia/);
+  await expect(text).toHaveCSS('line-height', '32px');
+  await openSettings();
+  await page.locator('.ant-select-item-option').getByText('Как в книге').tap();
+  await height.press('Home');
+  await expect(text).toHaveCSS('font-family', 'monospace');
+  await expect(text).toHaveCSS('line-height', '24px');
+});
+
+test('keeps the current EPUB passage visible when changing line height', async ({ page }) => {
+  await openReader(page, 'epub', true, { file: book(400) });
+  const chapter = page.frameLocator('.reader-epub-pages iframe').first().locator('p');
+  await expect(chapter).toBeVisible();
+  const container = page.locator('.epub-container');
+  await page.locator('.reader-progress .ant-slider-rail').click();
+  await expect(page.getByRole('slider', { name: 'Позиция в книге' })).not.toHaveAttribute(
+    'aria-valuenow',
+    '0',
+  );
+  await page.touchscreen.tap(160, 350);
+  await page.getByRole('button', { name: 'Настройки чтения' }).tap();
+  const position = () => container.evaluate((el) => el.scrollTop / el.scrollHeight);
+  const initial = await position();
+  const height = await container.evaluate((el) => el.scrollHeight);
+  expect(initial).toBeGreaterThan(0.4);
+  await page.getByRole('slider', { name: 'Высота строк' }).press('End');
+  await expect(chapter).toHaveCSS('line-height', '32px');
+  await expect
+    .poll(() => container.evaluate((el) => el.scrollHeight))
+    .toBeGreaterThan(height * 1.5);
+  await expect.poll(position).toBeCloseTo(initial, 1);
+});
 
 test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -562,7 +701,7 @@ for (const format of ['epub', 'pdf'])
       await expect(
         format === 'pdf'
           ? dialog.getByRole('button', { name: 'Увеличить' })
-          : dialog.getByRole('slider'),
+          : dialog.getByRole('slider', { name: 'Размер текста' }),
       ).toBeVisible();
       await dialog.getByRole('button', { name: 'Закрыть' }).tap();
       await expect(dialog).toBeHidden();

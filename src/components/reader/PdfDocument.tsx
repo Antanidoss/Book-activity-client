@@ -87,12 +87,15 @@ export function quoteRange(element: HTMLElement, start: number, end: number): Ra
   return null;
 }
 
+const desktopScrollScale = 1.2;
+
 function PdfPage({
   document,
   number,
   scale,
   fitWidth,
   fitHeight,
+  scrollMargins,
   onVisible,
   onRendered,
   hidden = false,
@@ -103,6 +106,7 @@ function PdfPage({
   scale: number;
   fitWidth: number;
   fitHeight: number;
+  scrollMargins?: number;
   onVisible: (page: number) => void;
   onRendered?: (page: number) => void;
   hidden?: boolean;
@@ -163,7 +167,17 @@ function PdfPage({
           let pageScale = scale;
           if (fitWidth) {
             const { width, height } = page.getViewport({ scale: 1 });
-            pageScale *= Math.min(fitWidth / width, fitHeight ? fitHeight / height : Infinity);
+            if (scrollMargins === undefined) {
+              pageScale *= Math.min(fitWidth / width, fitHeight ? fitHeight / height : Infinity);
+            } else {
+              // Keep the original desktop zoom at the midpoint when the page fits.
+              const full = fitWidth / (width * desktopScrollScale);
+              const standard = Math.min(1, full * 0.9);
+              pageScale *=
+                scrollMargins < 5
+                  ? full + ((standard - full) * scrollMargins) / 5
+                  : standard * (1 - (scrollMargins - 5) * 0.06);
+            }
           }
 
           const viewport = page.getViewport({ scale: pageScale });
@@ -276,6 +290,7 @@ function PdfPage({
     scale,
     fitWidth,
     fitHeight,
+    scrollMargins,
     shouldRender,
     quotePage,
     quoteStart,
@@ -333,7 +348,7 @@ export const pdfFormat: ReaderFormat = {
   scrollLabel: 'Scroll through pages',
   size: (mobile, scroll) => ({
     key: !mobile && !scroll ? 'reader-pdf-page-scale' : 'reader-pdf-scale',
-    defaultValue: scroll && !mobile ? 1.2 : 1,
+    defaultValue: scroll && !mobile ? desktopScrollScale : 1,
     min: 0.5,
     max: 3,
     step: 0.25,
@@ -353,6 +368,7 @@ function PdfDocument({
   onSelectionClear,
   scroll,
   size: scale,
+  margins,
   animation: { prepare, play },
   children,
 }: DocumentProps) {
@@ -493,10 +509,10 @@ function PdfDocument({
   const [readerSize, setReaderSize] = useState({ width: 0, height: 0 });
   React.useLayoutEffect(() => {
     const element = reader.current;
-    if (!element || (!mobile && scroll) || typeof ResizeObserver === 'undefined') return;
+    if (!element || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([{ contentRect }]) => {
       const width = contentRect.width;
-      const height = mobile ? 0 : contentRect.height;
+      const height = fitPage ? contentRect.height : 0;
       setReaderSize((size) =>
         size.width === width && size.height === height ? size : { width, height },
       );
@@ -504,7 +520,7 @@ function PdfDocument({
     observer.observe(element);
 
     return () => observer.disconnect();
-  }, [doc, mobile, scroll]);
+  }, [doc, fitPage]);
   const visible = React.useCallback(
     (n: number) => {
       if (!doc) return;
@@ -725,8 +741,9 @@ function PdfDocument({
               hidden={!scroll && renderedPage !== undefined && number !== renderedPage}
               onRendered={scroll ? undefined : pageRendered}
               scale={scale}
-              fitWidth={mobile || fitPage ? readerSize.width : 0}
+              fitWidth={readerSize.width}
               fitHeight={fitPage ? readerSize.height : 0}
+              scrollMargins={!mobile && scroll ? margins : undefined}
               onVisible={scheduleVisible}
               quote={quote}
             />

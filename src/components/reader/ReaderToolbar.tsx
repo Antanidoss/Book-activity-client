@@ -4,10 +4,13 @@ import { translate } from 'app/language';
 import React, { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-export const ToolbarHost = createContext<HTMLDivElement | null>(null);
+export const ToolbarHost = createContext<{
+  toolbar: HTMLDivElement | null;
+  actions: HTMLDivElement | null;
+}>({ toolbar: null, actions: null });
 
 export function ReaderOverlayContent({ children }: { children: ReactNode }) {
-  const host = useContext(ToolbarHost);
+  const { toolbar: host } = useContext(ToolbarHost);
 
   return host ? createPortal(children, host) : <>{children}</>;
 }
@@ -23,22 +26,33 @@ export function ReaderToolbar({
 }) {
   const [open, setOpen] = useState(false);
   const label = translate('Reader settings');
+  const { actions } = useContext(ToolbarHost);
+  const button = (
+    <Button
+      className="reader-settings-button"
+      icon={<SettingOutlined />}
+      aria-label={label}
+      title={label}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={() => setOpen(true)}
+    />
+  );
 
   return (
     <ReaderOverlayContent>
-      <Button
-        className="reader-settings-button"
-        icon={<SettingOutlined />}
-        aria-label={label}
-        title={label}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-      />
+      {actions ? createPortal(button, actions) : button}
       <div className="reader-viewer-toolbar" data-scroll={scroll}>
         {children}
       </div>
-      <Modal title={label} open={open} onCancel={() => setOpen(false)} footer={null} width={360}>
+      <Modal
+        title={label}
+        open={open}
+        onCancel={() => setOpen(false)}
+        footer={null}
+        width={380}
+        centered
+      >
         <div className="reader-settings">{settings}</div>
       </Modal>
     </ReaderOverlayContent>

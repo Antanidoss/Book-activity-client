@@ -27,6 +27,7 @@ type ViewerState = {
   first?: boolean;
   last?: boolean;
   navigation?: ReactNode;
+  settings?: ReactNode;
   chapters?: Chapter[];
   chapter?: string;
   onChapter?: (value: string) => void;
@@ -43,6 +44,7 @@ type ViewerState = {
 
 export type DocumentProps = BookProps & {
   scroll: boolean;
+  margins: number;
   size: number;
   onWheel: (event: WheelEvent) => void;
   animation: ReturnType<typeof usePageTurnAnimation>;
@@ -131,6 +133,13 @@ export default function BookViewer({ format, ...props }: BookProps & { format: R
     return saved === 'true' || (saved !== 'false' && format.defaultScroll);
   });
   const animation = usePageTurnAnimation(scroll);
+  const marginKey = 'reader-' + format.name + '-margins';
+  const [savedMargins, setMargins] = useState(() => {
+    const saved = Number(readSetting(marginKey, '-1'));
+
+    return Number.isInteger(saved) && saved >= 0 && saved <= 10 ? saved : undefined;
+  });
+  const margins = savedMargins ?? (props.mobile ? 0 : 5);
   const { Document } = format;
   const { key, defaultValue, min, max, step, label, percent } = format.size(!!props.mobile, scroll);
   const [sizes, setSizes] = useState<Record<string, number>>({});
@@ -172,7 +181,14 @@ export default function BookViewer({ format, ...props }: BookProps & { format: R
   );
 
   return (
-    <Document {...props} scroll={scroll} size={size} animation={animation} onWheel={onWheel}>
+    <Document
+      {...props}
+      scroll={scroll}
+      margins={margins}
+      size={size}
+      animation={animation}
+      onWheel={onWheel}
+    >
       {({
         opened,
         status,
@@ -181,6 +197,7 @@ export default function BookViewer({ format, ...props }: BookProps & { format: R
         first,
         last,
         navigation,
+        settings,
         chapters,
         chapter,
         onChapter,
@@ -204,6 +221,7 @@ export default function BookViewer({ format, ...props }: BookProps & { format: R
                     {translate(format.scrollLabel)}
                   </Checkbox>
                   {animation.setting}
+                  {settings}
                   <div className="reader-font-size">
                     <span>{sizeLabel}</span>
                     {percent ? (
@@ -228,6 +246,22 @@ export default function BookViewer({ format, ...props }: BookProps & { format: R
                     ) : (
                       sizeSlider
                     )}
+                  </div>
+                  <div>
+                    <span>{translate('Margins')}</span>
+                    <Slider
+                      ariaLabelForHandle={translate('Margins')}
+                      max={10}
+                      value={margins}
+                      onChange={(value) => {
+                        setMargins(value);
+                        writeSetting(marginKey, String(value));
+                      }}
+                    />
+                    <div className="reader-range-labels">
+                      <span>{translate('No margins')}</span>
+                      <span>{translate('Wide')}</span>
+                    </div>
                   </div>
                 </>
               }
@@ -271,7 +305,12 @@ export default function BookViewer({ format, ...props }: BookProps & { format: R
               </div>
             </ReaderOverlayContent>
           )}
-          <div className="reader-view" data-scroll={scroll}>
+          <div
+            className="reader-view"
+            data-scroll={scroll}
+            data-borderless={margins === 0}
+            style={{ '--margins': margins } as React.CSSProperties}
+          >
             {content}
             {scroll && progress && progress.max > progress.min && (
               <PositionSlider progress={progress} disabled={!opened} />

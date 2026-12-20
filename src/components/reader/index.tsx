@@ -130,6 +130,7 @@ function ReaderForBook({
     }
   });
   const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const controls = useRef<(doc: Document) => void>(() => {});
   useEffect(() => {
     let lastWheel = 0;
@@ -637,7 +638,7 @@ function ReaderForBook({
             <strong className="reader-filename">{state?.fileName ?? translate('Reader')}</strong>
           </div>
           {(state || noFile) && (
-            <div className="reader-actions">
+            <div className="reader-actions" ref={setActionsHost}>
               {state && <TimerButton activeBookId={activeBookId} beforeFinish={saveBeforeFinish} />}
               <Button
                 className="reader-open-notes"
@@ -768,7 +769,7 @@ function ReaderForBook({
 
       <div className="reader-content">
         <div className="reader-document">
-          <ToolbarHost.Provider value={toolbarHost}>
+          <ToolbarHost.Provider value={{ toolbar: toolbarHost, actions: actionsHost }}>
             {state && data && (
               <BookViewer
                 format={state.fileName.toLowerCase().endsWith('.pdf') ? pdfFormat : epubFormat}

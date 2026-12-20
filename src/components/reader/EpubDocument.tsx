@@ -1,6 +1,8 @@
 import { outlineOptions, type DocumentProps, type ReaderFormat } from './BookViewer';
 import { useAppearance } from 'app/appearance';
 import { translate } from 'app/language';
+import { Select, Slider } from 'antd';
+import { readSetting, writeSetting } from './readerSettings';
 import React, { useEffect, useRef, useState } from 'react';
 import ePub, { type Book, type Rendition, type Location, type NavItem } from 'epubjs';
 import type Section from 'epubjs/types/section';
@@ -34,6 +36,14 @@ export const epubFormat: ReaderFormat = {
   }),
 };
 
+const fonts = [
+  { name: 'Arial', family: 'Arial, sans-serif' },
+  { name: 'Verdana', family: 'Verdana, sans-serif' },
+  { name: 'Helvetica', family: 'Helvetica, Arial, sans-serif' },
+  { name: 'Times New Roman', family: '"Times New Roman", serif' },
+  { name: 'Georgia', family: 'Georgia, serif' },
+];
+
 function EpubDocument({
   scroll,
   size: font,
@@ -55,6 +65,22 @@ function EpubDocument({
   const chapterThemeRef = useRef(chapterTheme);
   chapterThemeRef.current = chapterTheme;
   const host = useRef<HTMLDivElement>(null);
+  const [fontName, setFontName] = useState(() => readSetting('reader-font-family'));
+  const family = fonts.find(({ name }) => name === fontName)?.family;
+  const [lineHeight, setLineHeight] = useState(() => {
+    const saved = Number(readSetting('reader-line-height'));
+
+    return saved >= 1.1 && saved <= 2 ? saved : 1;
+  });
+  const original = translate('As in the book');
+  const heightLabel = (value: number) => (value === 1 ? original : value.toLocaleString('ru'));
+  const rules = `body, body :is(p, span, div, section, article, blockquote, li, td, th, h1, h2, h3, h4, h5, h6, em, strong, a) {
+    ${family ? 'font-family: ' + family + ' !important;' : ''}
+    ${lineHeight > 1 ? 'line-height: ' + lineHeight + ' !important;' : ''}
+  }`;
+  const rulesRef = useRef(rules);
+  // Leave room for the position slider without EPUB.js's width-dependent inset.
+  rulesRef.current = scroll ? 'body { padding-inline: 12px 32px !important; }' + rules : rules;
   const bookRef = useRef<Book>();
   const renditionRef = useRef<Rendition>();
   useEffect(() => {
@@ -82,8 +108,26 @@ function EpubDocument({
   const fontRef = useRef(font);
   fontRef.current = font;
   useEffect(() => {
-    renditionRef.current?.themes.fontSize(`${Math.round((font / 18) * 100)}%`);
-  }, [font]);
+    const rendition = renditionRef.current;
+    if (!rendition) return;
+    const anchor = rendition.location?.start?.cfi;
+    rendition.themes.fontSize(`${Math.round((font / 18) * 100)}%`);
+    host.current?.querySelectorAll('iframe').forEach((frame) => {
+      const style = frame.contentDocument?.head.querySelector('style[data-reader-typography]');
+      if (style) style.textContent = rulesRef.current;
+    });
+    if (!anchor || !ready.current) return;
+
+    // EPUB.js measures the new text layout before it can return to the same passage.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (renditionRef.current !== rendition) return;
+        void rendition.display(anchor).catch(() => setStatus('Could not open this position.'));
+      });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [font, rules]);
   const token = version.replace(/[^a-z0-9]/gi, '');
   const go = async (book: Book, rendition: Rendition, position: string) => {
     const old = /^epub:(\d+):(\d+)$/.exec(position);
@@ -138,7 +182,7 @@ function EpubDocument({
         );
         book.spine.hooks.serialize.register((_output: string, section: Section) => {
           try {
-            section.output = protectChapter(section.output);
+            section.output = protectChapter(section.output, rulesRef.current);
           } catch {
             section.output = blocked();
           }
@@ -149,14 +193,16 @@ function EpubDocument({
         bookRef.current = book;
         const items = outline(book.navigation?.toc ?? []);
         setToc(items);
-        rendition = book.renderTo(host.current, {
+        const layout = {
           width: '100%',
           height: '100%',
+          gap: 24,
           manager: 'continuous',
           flow: scrollRef.current ? 'scrolled-continuous' : 'paginated',
           spread: 'none',
           allowScriptedContent: false,
-        });
+        };
+        rendition = book.renderTo(host.current, layout);
         rendition.hooks.content.register((contents: { document: Document }) =>
           contents.document.addEventListener('wheel', onWheel, { passive: false }),
         );
@@ -340,6 +386,48 @@ function EpubDocument({
     opened,
     status,
     turn: turnPage,
+    settings: (
+      <>
+        <div className="reader-font-choice">
+          <span>{translate('Font')}</span>
+          <Select
+            aria-label={translate('Font')}
+            value={family ? fontName : ''}
+            virtual={false}
+            options={[
+              { value: '', label: original },
+              ...fonts.map(({ name, family }) => ({
+                value: name,
+                label: <span style={{ fontFamily: family }}>{name}</span>,
+              })),
+            ]}
+            onChange={(value) => {
+              setFontName(value);
+              writeSetting('reader-font-family', value);
+            }}
+          />
+        </div>
+        <div>
+          <div className="reader-setting-label">
+            <span>{translate('Line height')}</span>
+            <span>{heightLabel(lineHeight)}</span>
+          </div>
+          <Slider
+            ariaLabelForHandle={translate('Line height')}
+            ariaValueTextFormatterForHandle={heightLabel}
+            min={1}
+            max={2}
+            step={0.1}
+            value={lineHeight}
+            tooltip={{ open: false }}
+            onChange={(value) => {
+              setLineHeight(value);
+              writeSetting('reader-line-height', String(value));
+            }}
+          />
+        </div>
+      </>
+    ),
     chapters: toc,
     chapter,
     onChapter: (href) => {
