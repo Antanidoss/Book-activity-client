@@ -5,33 +5,6 @@
   color: #f8f3eb;
 }
 
-.hero {
-  padding: 14px 14px 22px;
-}
-
-.eyebrow {
-  margin: 0 0 10px;
-  color: rgba(248, 243, 235, 0.68);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.title {
-  margin: 0;
-  font-size: 1.6rem;
-  font-weight: 800;
-  line-height: 1.1;
-  color: #fffdf8;
-}
-
-.description {
-  margin: 10px 0 0;
-  color: rgba(248, 243, 235, 0.74);
-  line-height: 1.5;
-}
-
 .profileCard {
   display: flex;
   align-items: center;
@@ -91,13 +64,6 @@
 .menu :global(.ant-menu-item-selected) {
   background: var(--selected-nav) !important;
   color: #fffdf8 !important;
-}
-
-.footer {
-  padding: 16px 14px 4px;
-  color: rgba(248, 243, 235, 0.58);
-  font-size: 0.82rem;
-  line-height: 1.5;
 }
 
 .profileLink {

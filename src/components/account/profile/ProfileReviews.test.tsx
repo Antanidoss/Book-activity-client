@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import React from 'react';
 import { ConfigProvider } from 'antd';
 import { useQuery } from '@apollo/client';
 import { MockedProvider } from '@apollo/client/testing';

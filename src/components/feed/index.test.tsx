@@ -17,7 +17,6 @@ vi.mock('components/common/ImageCropModal', () => ({
     ) : null,
 }));
 // @vitest-environment jsdom
-import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Avatar, Button, Empty, Modal, Pagination, Space } from 'antd';
 import { UserOutlined } from '@ant-design/icons';

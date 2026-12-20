@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Space, Tooltip, Typography } from 'antd';
 import { translate } from 'app/language';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';

@@ -1,5 +1,5 @@
 import { translate } from 'app/language';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Form, Select, Spin } from 'antd';
 import type { Rule } from 'antd/es/form';
 import type { DefaultOptionType } from 'antd/es/select';

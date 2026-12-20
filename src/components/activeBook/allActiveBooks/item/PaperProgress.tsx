@@ -2,7 +2,7 @@ import { Input, Modal } from 'antd';
 import { isAxiosError } from 'axios';
 import { translate } from 'app/language';
 import { readerApi } from 'components/reader/api';
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 type Props = {
   id: string;

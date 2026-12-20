@@ -1,6 +1,6 @@
 import { Checkbox } from 'antd';
 import { translate } from 'app/language';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { readSetting, writeSetting } from './readerSettings';
 
 const key = 'reader-page-turn-animation';

@@ -1,5 +1,5 @@
 import BookCover from 'components/common/BookCover';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Modal, Pagination, Spin } from 'antd';
 import { GlobalOutlined, LockOutlined } from '@ant-design/icons';

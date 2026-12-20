@@ -1,5 +1,5 @@
 import { ThemeButton } from 'app/appearance';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Checkbox, Form, Input, Spin, Typography } from 'antd';
 import { userApi } from 'api';
 import { ROLE_NAME } from 'common';

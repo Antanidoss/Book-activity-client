@@ -7,7 +7,7 @@ import { ROUT_PAGE_NAME } from 'common';
 import DeleteQuote from 'components/common/DeleteQuote';
 import BookMention from 'components/common/BookMention';
 import { quoteStyle } from 'components/common/quoteStyle';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLoginRedirect } from 'app/useLoginRedirect';
 import { Link } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
