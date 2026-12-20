@@ -92,7 +92,9 @@ async function openReader(page, format, scroll, options = {}) {
       return route.fulfill({
         json: {
           version: 'v1',
-          fileName: `Очень длинное название книги.${format}`,
+          fileName: `1156-sprosi-mamu.${format}`,
+          bookTitle:
+            'Спроси маму. Как общаться с клиентами и подтвердить правоту своей бизнес-идеи',
           position: options.position ?? null,
           positionVersion: 'v1',
         },
@@ -928,6 +930,9 @@ for (const format of ['epub', 'pdf'])
       await expect(page.locator('.reader-settings-button')).toBeHidden();
       await content.tap({ position: { x: Math.floor(width / 2), y: 100 } });
       await expect(page.locator('.reader-header')).toBeVisible();
+      await expect(page.locator('.reader-header strong')).toHaveText(
+        'Спроси маму. Как общаться с клиентами и подтвердить правоту своей бизнес-идеи',
+      );
       await fits(page.locator('.reader-header'), width);
       for (const control of await page
         .locator(

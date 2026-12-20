@@ -56,7 +56,7 @@
     width: clamp(9rem, calc(100vw - 66rem), 14rem);
   }
 }
-.reader-filename {
+.reader-book-title {
   flex: 1;
   overflow: hidden;
   white-space: nowrap;
@@ -113,7 +113,7 @@
     min-width: 0;
     gap: 20px;
   }
-  .reader-filename {
+  .reader-book-title {
     min-width: 0;
   }
   .reader-actions,
@@ -471,7 +471,7 @@
     padding-right: max(12px, env(safe-area-inset-right));
     padding-block: max(10px, env(safe-area-inset-top)) 10px;
   }
-  .reader-filename {
+  .reader-book-title {
     min-width: 0;
   }
   .reader-viewer-toolbar .ant-select {

@@ -635,7 +635,9 @@ function ReaderForBook({
             >
               {translate('Hide panels (Ctrl to show)')}
             </Checkbox>
-            <strong className="reader-filename">{state?.fileName ?? translate('Reader')}</strong>
+            <strong className="reader-book-title" title={state?.bookTitle}>
+              {state?.bookTitle?.trim() || translate('Reader')}
+            </strong>
           </div>
           {(state || noFile) && (
             <div className="reader-actions" ref={setActionsHost}>

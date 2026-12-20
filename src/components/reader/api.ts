@@ -3,6 +3,7 @@ import { instanceAxios } from 'api';
 export type ReaderState = {
   version: string;
   fileName: string;
+  bookTitle?: string;
   position: string | null;
   positionVersion: string;
   progressRestorePending?: boolean;

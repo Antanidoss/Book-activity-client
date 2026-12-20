@@ -102,6 +102,13 @@ function open() {
   );
 }
 
+test('keeps the generic header when an older server omits the book title', async () => {
+  open();
+  await screen.findByText('Read page five');
+  expect(screen.getByText('Читалка')).toBeTruthy();
+  expect(screen.queryByText('book.pdf')).toBeNull();
+});
+
 test('finishing the reader timer waits for the last page to be saved', async () => {
   let resolve!: (result: { positionVersion: string }) => void;
   mocks.position.mockReturnValueOnce(
