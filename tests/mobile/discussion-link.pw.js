@@ -22,11 +22,14 @@ for (const suffix of ['', '/']) {
         },
       }),
     );
-    await page.route(`**/api/feed/posts/${postId}/comments`, (route) =>
+    await page.route(`**/api/feed/posts/${postId}/comments?**`, (route) =>
       route.fulfill({
-        json: [
-          { id: commentId, userId: 'reader', userName: 'Reader', text: 'I took the same train.' },
-        ],
+        json: {
+          items: [
+            { id: commentId, userId: 'reader', userName: 'Reader', text: 'I took the same train.' },
+          ],
+          totalCount: 1,
+        },
       }),
     );
     await page.goto(`/post/${postId}${suffix}?comment=${commentId}`);

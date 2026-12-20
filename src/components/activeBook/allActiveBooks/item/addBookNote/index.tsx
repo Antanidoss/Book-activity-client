@@ -3,7 +3,6 @@ import React, { ReactNode, useRef, useState } from 'react';
 import { Button, Form, Modal, Typography, message } from 'antd';
 import TextArea from 'antd/es/input/TextArea';
 import { bookNoteApi } from 'api';
-import { ADD_BOOK_NOTE_FIELD_NAMES } from './constants';
 
 const { Paragraph } = Typography;
 
@@ -104,10 +103,7 @@ const AddBookNote: React.FC<{
               ? translate('This quote will be visible to other users.')
               : translate('Add book note')}
           </Paragraph>
-          <Form.Item
-            label={publicQuote ? translate('Quote') : translate('Note')}
-            name={ADD_BOOK_NOTE_FIELD_NAMES.NOTE}
-          >
+          <Form.Item label={publicQuote ? translate('Quote') : translate('Note')} name="note">
             <TextArea
               readOnly={publicQuote}
               style={{

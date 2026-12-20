@@ -23,7 +23,7 @@ afterEach(() => {
 describe('registration errors', () => {
   it.each([
     { errorCode: 99999, message: 'private server detail' },
-    { errorCode: '4001', message: 'private server detail' },
+    { errorCode: '1001', message: 'private server detail' },
     'private server detail',
     null,
   ])('shows a safe localized fallback for an unknown response: %s', async (data) => {
@@ -45,8 +45,8 @@ describe('registration errors', () => {
   });
 
   it.each([
-    [4001, 'Select a non-empty image.'],
-    [4002, 'Enter note text from 1 to 3000 characters.'],
+    [1001, 'An account with this email already exists.'],
+    [1005, 'This nickname is already taken.'],
   ])('uses the localized client message for numeric code %s', async (errorCode, expected) => {
     document.documentElement.lang = 'ru';
     instanceAxios.defaults.adapter = (async () => {

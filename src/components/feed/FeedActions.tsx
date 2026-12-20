@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Button, Input } from 'antd';
 import { Comment as AntComment } from '@ant-design/compatible';
@@ -33,6 +33,8 @@ type Comment = {
   likesCount?: number;
   hasLike?: boolean;
 };
+type CommentPage = { items: Comment[]; totalCount: number; focused?: Comment | null };
+type PageRequest = { skip: number; focus?: string };
 
 export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   const navigate = useNavigate();
@@ -46,12 +48,14 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   const [likeAttempt, setLikeAttempt] = useState(0);
   const [open, setOpen] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
+  const [nextSkip, setNextSkip] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [commentCount, setCommentCount] = useState(item.commentCount ?? 0);
   const [draft, setDraft] = useState({ text: '', reply: '' });
-  const [expanded, setExpanded] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [pendingLikes, setPendingLikes] = useState<string[]>([]);
   const commentRequest = useRef(0);
-  const loadingComments = useRef(false);
+  const loadingComments = useRef<PageRequest | null>(null);
   const scrolledTo = useRef<string | null>(null);
   const [error, setError] = useState(false);
   const likeUrl =
@@ -86,38 +90,66 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
     setCommentCount(item.commentCount ?? 0);
   }, [item.id, item.commentCount]);
 
-  const loadComments = useCallback(async () => {
-    const request = ++commentRequest.current;
-    loadingComments.current = true;
-    try {
-      const r = await instanceAxios.get<Comment[]>(commentsUrl);
-      if (request !== commentRequest.current) return;
-      setComments(r.data);
-      setCommentCount(r.data.length);
-      setError(false);
-    } catch {
-      if (request === commentRequest.current) setError(true);
-    } finally {
-      if (request === commentRequest.current) loadingComments.current = false;
-    }
-  }, [commentsUrl]);
+  const loadComments = useCallback(
+    async (params: PageRequest) => {
+      const request = ++commentRequest.current;
+      loadingComments.current = params;
+      setLoading(true);
+      try {
+        const { data } = await instanceAxios.get<CommentPage | Comment[]>(commentsUrl, { params });
+        if (request !== commentRequest.current) return;
+        const { items, focused, totalCount }: CommentPage = Array.isArray(data)
+          ? { items: data, totalCount: data.length }
+          : data;
+        const skip = Array.isArray(data) ? 0 : params.skip;
+        setComments((previous) => {
+          // A linked or newly posted reply can arrive before its page.
+          const page = [...previous.slice(0, skip), ...items];
+          const ids = new Set(page.map((comment) => comment.id));
+          if (focused) ids.add(focused.id);
+          const extras = skip ? previous.slice(skip).filter((comment) => !ids.has(comment.id)) : [];
 
-  const target =
+          return focused ? [...page, ...extras, focused] : [...page, ...extras];
+        });
+        setNextSkip(skip + items.length);
+        setCommentCount(totalCount);
+        setError(false);
+      } catch {
+        if (request === commentRequest.current) setError(true);
+      } finally {
+        if (request === commentRequest.current) {
+          loadingComments.current = null;
+          setLoading(false);
+        }
+      }
+    },
+    [commentsUrl],
+  );
+
+  const commentId =
     item.type === 'post' &&
     matchPath('/post/:id', location.pathname)?.params.id?.toLowerCase() === item.id.toLowerCase()
-      ? new URLSearchParams(location.search).get('comment')
+      ? new URLSearchParams(location.search).get('comment')?.toLowerCase()
       : null;
+  const target =
+    commentId && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(commentId) ? commentId : null;
+
+  useEffect(() => {
+    setLoading(false);
+
+    return () => {
+      commentRequest.current += 1;
+      loadingComments.current = null;
+    };
+  }, [commentsUrl]);
+
   useEffect(() => {
     scrolledTo.current = null;
     if (target) {
       setOpen(true);
-      void loadComments();
+      setExpanded({});
+      void loadComments({ skip: 0, focus: target });
     }
-
-    return () => {
-      commentRequest.current += 1;
-      loadingComments.current = false;
-    };
   }, [loadComments, target]);
 
   useEffect(() => {
@@ -126,8 +158,6 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
     if (element) {
       element.scrollIntoView?.({ block: 'center' });
       scrolledTo.current = target;
-    } else if (!expanded.includes(target) && comments.some((comment) => comment.id === target)) {
-      setExpanded(comments.map((comment) => comment.id));
     }
   }, [comments, expanded, open, target]);
 
@@ -188,7 +218,7 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
         ),
       );
       // Replace a pending snapshot that may predate this confirmed reaction.
-      if (loadingComments.current) void loadComments();
+      if (loadingComments.current) void loadComments(loadingComments.current);
     } catch {
       /* API reports the error. */
     } finally {
@@ -196,82 +226,95 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
     }
   };
 
-  const renderComments = (parentId?: string, depth = 0): React.ReactNode =>
-    comments
-      .filter((c) => (c.parentId || undefined) === parentId)
-      .map((c) => {
-        const children = comments.filter((child) => child.parentId === c.id);
-        const isExpanded = depth === 0 || expanded.includes(c.id);
+  const { avatars, replies, targetParents } = useMemo(() => {
+    const avatars = new Map<string, string>();
+    const replies = new Map<string | undefined, Comment[]>();
+    const parents = new Map(comments.map((comment) => [comment.id, comment.parentId]));
+    for (const comment of comments) {
+      if (comment.avatarDataBase64)
+        avatars.set(comment.userId, 'data:image/png;base64,' + comment.avatarDataBase64);
 
-        return (
-          <AntComment
-            key={c.id}
-            author={<Link to={'/profile?userId=' + c.userId}>{c.userName}</Link>}
-            datetime={
-              c.createdAt && (
-                <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString('ru-RU')}</time>
-              )
-            }
-            avatar={
-              <Avatar
-                src={c.avatarDataBase64 ? 'data:image/png;base64,' + c.avatarDataBase64 : undefined}
-                icon={<UserOutlined />}
-              />
-            }
-            content={
-              <div
-                id={'comment-' + c.id}
-                style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-              >
-                {c.text}
-              </div>
-            }
-            actions={[
-              <Button
-                key="like"
-                size="small"
-                aria-label={c.hasLike ? 'Убрать лайк с комментария' : 'Лайк комментарию'}
-                aria-pressed={!!c.hasLike}
-                disabled={pendingLikes.includes(c.id)}
-                onClick={() => void toggleCommentLike(c)}
-              >
-                {c.hasLike ? <LikeTwoTone /> : <LikeOutlined />} {c.likesCount ?? 0}
-              </Button>,
-              <Button
-                key="reply"
-                type="link"
-                size="small"
-                style={{ padding: 0 }}
-                onClick={() =>
-                  userId ? setDraft((current) => ({ ...current, reply: c.id })) : signIn()
-                }
-              >
-                {'Ответить'}
-              </Button>,
-              ...(depth > 0 && children.length
-                ? [
-                    <Button
-                      key="expand"
-                      type="link"
-                      size="small"
-                      style={{ padding: 0 }}
-                      aria-expanded={isExpanded}
-                      onClick={() =>
-                        setExpanded((items) =>
-                          isExpanded ? items.filter((id) => id !== c.id) : [...items, c.id],
-                        )
-                      }
-                    >
-                      {isExpanded ? 'Свернуть ответы' : 'Показать ответы (' + children.length + ')'}
-                    </Button>,
-                  ]
-                : []),
-            ]}
-          >
-            {isExpanded && children.length > 0 ? renderComments(c.id, depth + 1) : null}
-          </AntComment>
-        );
-      });
+      const parent =
+        comment.parentId && parents.has(comment.parentId) ? comment.parentId : undefined;
+      if (!replies.has(parent)) replies.set(parent, []);
+      replies.get(parent)!.push(comment);
+    }
+
+    const targetParents = new Set<string>();
+    let ancestor = target && parents.get(target);
+    while (ancestor && !targetParents.has(ancestor)) {
+      targetParents.add(ancestor);
+      ancestor = parents.get(ancestor);
+    }
+
+    return { avatars, replies, targetParents };
+  }, [comments, target]);
+
+  const renderComments = (parentId?: string, depth = 0): React.ReactNode =>
+    replies.get(parentId)?.map((c) => {
+      const children = replies.get(c.id) ?? [];
+      const isExpanded = depth === 0 || (expanded[c.id] ?? targetParents.has(c.id));
+
+      return (
+        <AntComment
+          key={c.id}
+          author={<Link to={'/profile?userId=' + c.userId}>{c.userName}</Link>}
+          datetime={
+            c.createdAt && (
+              <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString('ru-RU')}</time>
+            )
+          }
+          avatar={<Avatar src={avatars.get(c.userId)} icon={<UserOutlined />} />}
+          content={
+            <div
+              id={'comment-' + c.id}
+              style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+            >
+              {c.text}
+            </div>
+          }
+          actions={[
+            <Button
+              key="like"
+              size="small"
+              aria-label={c.hasLike ? 'Убрать лайк с комментария' : 'Лайк комментарию'}
+              aria-pressed={!!c.hasLike}
+              disabled={pendingLikes.includes(c.id)}
+              onClick={() => void toggleCommentLike(c)}
+            >
+              {c.hasLike ? <LikeTwoTone /> : <LikeOutlined />} {c.likesCount ?? 0}
+            </Button>,
+            <Button
+              key="reply"
+              type="link"
+              size="small"
+              style={{ padding: 0 }}
+              onClick={() =>
+                userId ? setDraft((current) => ({ ...current, reply: c.id })) : signIn()
+              }
+            >
+              {'Ответить'}
+            </Button>,
+            ...(depth > 0 && children.length
+              ? [
+                  <Button
+                    key="expand"
+                    type="link"
+                    size="small"
+                    style={{ padding: 0 }}
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpanded((items) => ({ ...items, [c.id]: !isExpanded }))}
+                  >
+                    {isExpanded ? 'Свернуть ответы' : 'Показать ответы (' + children.length + ')'}
+                  </Button>,
+                ]
+              : []),
+          ]}
+        >
+          {isExpanded && children.length > 0 ? renderComments(c.id, depth + 1) : null}
+        </AntComment>
+      );
+    });
 
   return (
     <div className="feed-actions">
@@ -294,7 +337,7 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
           aria-expanded={open}
           icon={<CommentOutlined />}
           onClick={() => {
-            if (!open) void loadComments();
+            if (!open) void loadComments({ skip: 0, focus: target ?? undefined });
             setOpen(!open);
           }}
         >
@@ -310,6 +353,15 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
         <div className="feed-comments">
           {error && <div role="alert">{'Не удалось загрузить комментарии'}</div>}
           {renderComments()}
+          {comments.length < commentCount && (
+            <Button
+              type="link"
+              disabled={loading || busy}
+              onClick={() => void loadComments({ skip: nextSkip })}
+            >
+              {'Показать ещё комментарии'}
+            </Button>
+          )}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -317,12 +369,14 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
               setBusy(true);
               try {
                 const { text, reply } = draft;
-                await instanceAxios.post(commentsUrl, { text, parentId: reply || null });
+                const response = await instanceAxios.post<{ id: string }>(commentsUrl, {
+                  text,
+                  parentId: reply || null,
+                });
                 setCommentCount((count) => count + 1);
-                if (reply)
-                  setExpanded((items) => (items.includes(reply) ? items : [...items, reply]));
+                if (reply) setExpanded((items) => ({ ...items, [reply]: true }));
                 setDraft((current) => (current === draft ? { text: '', reply: '' } : current));
-                await loadComments();
+                await loadComments({ skip: nextSkip, focus: response?.data?.id });
               } catch {
                 /* API reports the error. */
               } finally {

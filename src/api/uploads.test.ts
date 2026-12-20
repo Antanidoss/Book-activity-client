@@ -1,8 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { AxiosAdapter } from 'axios';
-import type { RcFile } from 'antd/es/upload';
 import { instanceAxios } from './instanceAxios';
-import { ocrApi } from './ocr';
 import { bookApi } from './books';
 
 vi.mock('antd', () => ({ message: { error: vi.fn() } }));
@@ -12,7 +10,7 @@ afterEach(() => {
   delete instanceAxios.defaults.headers.post['Content-Type'];
 });
 
-it.each(['ocr', 'book'])('keeps JSON requests working after %s upload', async (upload) => {
+it('keeps JSON requests working after a book upload', async () => {
   const requests: { contentType: unknown; data: unknown }[] = [];
   const adapter: AxiosAdapter = async (config) => {
     requests.push({ contentType: config.headers.getContentType(), data: config.data });
@@ -21,23 +19,13 @@ it.each(['ocr', 'book'])('keeps JSON requests working after %s upload', async (u
   };
 
   instanceAxios.defaults.adapter = adapter;
-  const image = Object.assign(new File(['image'], 'cover.png', { type: 'image/png' }), {
-    uid: 'image',
-  }) as RcFile;
-  if (upload === 'ocr') {
-    await ocrApi.getTextOnImage({
-      file: { uid: 'image', name: image.name, originFileObj: image },
-      fileList: [],
-    });
-  } else {
-    await bookApi.addBook({
-      title: 'Book',
-      description: 'Description',
-      image,
-      authorIds: ['author'],
-      categoryIds: ['category'],
-    });
-  }
+  await bookApi.addBook({
+    title: 'Book',
+    description: 'Description',
+    image: new File(['image'], 'cover.png', { type: 'image/png' }),
+    authorIds: ['author'],
+    categoryIds: ['category'],
+  });
 
   await instanceAxios.post('/activeBook/add', {
     bookId: 'book',

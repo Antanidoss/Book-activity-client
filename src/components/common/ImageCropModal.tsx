@@ -76,7 +76,7 @@ export default function ImageCropModal({
             );
           } else {
             onConfirm(
-              await cropImage(image.current, crop, circle ? 512 : 1200, circle ? 512 : 675),
+              await cropImage(image.current, crop, circle ? 256 : 1200, circle ? 256 : 675),
             );
           }
         } catch {

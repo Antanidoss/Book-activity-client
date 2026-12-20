@@ -5,6 +5,5 @@ export * from './bookNotes';
 export * from './bookOpinions';
 export * from './books';
 export * from './notifications';
-export * from './ocr';
 export * from './users';
 export * from './instanceAxios';

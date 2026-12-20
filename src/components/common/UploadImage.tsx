@@ -47,7 +47,6 @@ export const UploadImage: React.FC<PropsType> = (props) => {
         setLoading(false);
         setImageUrl(url as string);
       }, info.file.originFileObj);
-      props.onChange?.(info);
     }
   };
 
@@ -79,7 +78,7 @@ export const UploadImage: React.FC<PropsType> = (props) => {
           }, 0);
         }}
       >
-        {imageUrl && (props.showUploadImage === undefined || props.showUploadImage) ? (
+        {imageUrl ? (
           <img src={imageUrl} style={{ width: '100%' }} alt={translate('Uploaded preview')} />
         ) : (
           uploadButton
@@ -91,12 +90,10 @@ export const UploadImage: React.FC<PropsType> = (props) => {
 
 export type PropsType = {
   uploadListType?: UploadListType;
-  showUploadImage?: boolean;
   fieldName: string;
   fieldLabel?: string;
   rules?: Rule[];
   wrapperCol?: ColProps;
   uploadButtonTitle?: string;
   style?: React.CSSProperties;
-  onChange?: (info: UploadChangeParam<UploadFile>) => void;
 };

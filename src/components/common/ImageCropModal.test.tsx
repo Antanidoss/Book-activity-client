@@ -50,7 +50,7 @@ it('shows a circular selection and saves the selected avatar area', async () => 
   await waitFor(() =>
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ type: 'image/png' })),
   );
-  expect(draw).toHaveBeenCalledWith(image, 250, 0, 500, 500, 0, 0, 512, 512);
+  expect(draw).toHaveBeenCalledWith(image, 250, 0, 500, 500, 0, 0, 256, 256);
 });
 
 it('allows cancelling without saving', () => {

@@ -23,6 +23,7 @@ describe('REST errors', () => {
   });
 
   it.each([
+    [1016, 'PNG или JPEG'],
     [4204, 'название полки'],
     [4205, 'Полка больше недоступна'],
     [4206, 'не больше 10 личных полок'],
@@ -114,20 +115,16 @@ describe('REST errors', () => {
       'Неверная почта или пароль.',
     );
   });
-  it('localizes a missing OCR image and ignores server text for unknown errors', async () => {
+  it('ignores server text for unknown errors', async () => {
     vi.stubGlobal('document', { documentElement: { lang: 'ru' } });
     const { instanceAxios } = await import('./instanceAxios');
-    const missing: AxiosAdapter = async () => {
-      throw { response: { status: 400, data: { errorCode: 4001 } } };
-    };
-
-    await expect(instanceAxios.post('/ocr/get', null, { adapter: missing })).rejects.toBeDefined();
-    expect(showError).toHaveBeenLastCalledWith('Выберите непустое изображение.');
     const unknown: AxiosAdapter = async () => {
       throw { response: { status: 400, data: { errorCode: 99999, message: 'untrusted' } } };
     };
 
-    await expect(instanceAxios.post('/ocr/get', null, { adapter: unknown })).rejects.toBeDefined();
+    await expect(
+      instanceAxios.post('/bookNote/add', null, { adapter: unknown }),
+    ).rejects.toBeDefined();
     expect(showError).toHaveBeenLastCalledWith('Что-то пошло не так. Попробуйте ещё раз.');
     vi.unstubAllGlobals();
   });
