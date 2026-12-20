@@ -11,6 +11,7 @@ vi.mock('api/instanceAxios', () => ({ instanceAxios: api }));
 const post = { type: 'post', id: 'p1', userId: 'author' };
 const comment = { id: 'c1', userId: 'me', userName: 'Reader', text: 'First comment' };
 const commentsUrl = '/api/feed/posts/p1/comments';
+const target = '73743629-79bd-4b72-b790-9c9bdd4aa214';
 
 function openPost(path = '/post/p1') {
   return render(
@@ -34,6 +35,83 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('pages replies, keeps the full count and reuses an author avatar', async () => {
+  const reply = { ...comment, id: 'reply', parentId: comment.id, text: 'Reply' };
+  api.get
+    .mockResolvedValueOnce({
+      data: { items: [{ ...comment, avatarDataBase64: 'AQID' }, reply], totalCount: 3 },
+    })
+    .mockResolvedValueOnce({
+      data: { items: [{ ...reply, id: 'last', text: 'Last' }], totalCount: 3 },
+    });
+  render(
+    <MemoryRouter>
+      <FeedActions item={post} />
+    </MemoryRouter>,
+  );
+  const toggle = screen.getByRole('button', { name: 'Комментарии' });
+  fireEvent.click(toggle);
+  await screen.findByText('Reply');
+  expect(toggle.textContent).toBe('3');
+  expect(document.querySelectorAll('.ant-comment-avatar img')).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Показать ещё комментарии' }));
+  await screen.findByText('Last');
+  expect(api.get).toHaveBeenLastCalledWith(commentsUrl, { params: { skip: 2 } });
+  expect(screen.getByText(comment.text)).toBeTruthy();
+  expect(screen.queryByText('Показать ещё комментарии')).toBeNull();
+});
+
+it('shows a notification target beyond the first page without downloading intervening comments', async () => {
+  const focused = { ...comment, id: target, text: 'Late reply', parentId: 'unloaded' };
+  api.get.mockImplementation(async (url: string) => ({
+    data: url === commentsUrl ? { items: [comment], focused, totalCount: 500 } : { count: 0 },
+  }));
+  openPost('/post/p1?comment=' + target);
+  await screen.findByText(focused.text);
+  expect(api.get).toHaveBeenCalledWith(commentsUrl, { params: { skip: 0, focus: target } });
+  expect(api.get.mock.calls.filter(([url]) => url === commentsUrl)).toHaveLength(1);
+  const parent = { ...comment, id: 'unloaded', parentId: comment.id, text: 'Parent' };
+  api.get.mockResolvedValueOnce({ data: { items: [parent, focused], totalCount: 3 } });
+  fireEvent.click(screen.getByRole('button', { name: 'Показать ещё комментарии' }));
+  await screen.findByText('Parent');
+  expect(screen.getAllByText(focused.text)).toHaveLength(1);
+  expect(screen.getByText(focused.text).closest('.ant-comment-nested')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Свернуть ответы' }));
+  expect(screen.queryByText(focused.text)).toBeNull();
+});
+
+it('ignores malformed notification ids when opening the discussion', async () => {
+  api.get.mockResolvedValue({ data: { items: [comment], totalCount: 1 } });
+  openPost('/post/p1?comment=abc');
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
+  await screen.findByText(comment.text);
+  expect(api.get).toHaveBeenCalledWith(commentsUrl, { params: { skip: 0 } });
+});
+
+it('keeps loaded comments and displays a posted reply beyond the next page', async () => {
+  const reply = { ...comment, id: target, text: 'My reply', parentId: comment.id };
+  api.get.mockImplementation(async (url: string) => ({
+    data: url === commentsUrl ? { items: [comment], totalCount: 50 } : { count: 0 },
+  }));
+  openPost();
+  const toggle = screen.getByRole('button', { name: 'Комментарии' });
+  fireEvent.click(toggle);
+  fireEvent.click(await screen.findByRole('button', { name: 'Ответить' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
+    target: { value: reply.text },
+  });
+  api.post.mockResolvedValue({ data: { id: target } });
+  api.get.mockResolvedValueOnce({
+    data: { items: [{ ...comment, id: 'second', text: 'Second' }], focused: reply, totalCount: 51 },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+  const rendered = await screen.findByText(reply.text, { selector: 'div' });
+  expect(rendered.closest('.ant-comment-nested')).toBeTruthy();
+  expect(api.get).toHaveBeenLastCalledWith(commentsUrl, { params: { skip: 1, focus: target } });
+  expect(screen.getByText(comment.text)).toBeTruthy();
+  expect(toggle.textContent).toBe('51');
 });
 
 it('preserves the next comment typed while the previous one is being sent', async () => {
@@ -94,13 +172,13 @@ it('scrolls the comment named by a notification link into view', async () => {
     },
   });
   try {
-    const reply = { ...comment, id: 'reply', parentId: comment.id, text: 'Target reply' };
+    const reply = { ...comment, id: target, parentId: comment.id, text: 'Target reply' };
     api.get.mockImplementation(async (url: string) => ({
       data: url === commentsUrl ? [comment, reply] : { count: 0, liked: false },
     }));
-    openPost('/post/p1?comment=reply');
-    const target = await screen.findByText(reply.text);
-    expect(scrolled.some((element) => element.contains(target))).toBe(true);
+    openPost('/post/p1?comment=' + target);
+    const element = await screen.findByText(reply.text);
+    expect(scrolled.some((item) => item.contains(element))).toBe(true);
   } finally {
     if (previous) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', previous);
     else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');

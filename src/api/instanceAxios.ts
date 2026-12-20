@@ -28,6 +28,7 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 1013) return 'Sign out and sign in again with your provider to change your email.';
   if (code === 1014) return 'Confirm your Yandex email';
   if (code === 1015) return 'Enter a different email address.';
+  if (code === 1016) return 'Choose a valid PNG or JPEG avatar up to 5 MB and 2048 × 2048 pixels.';
   if (code === 4002) return 'Enter note text from 1 to 3000 characters.';
   if (code === 4003) return 'Invalid email or password.';
   if (code === 4004) return 'Enter an author first name and surname, each up to 50 characters.';
