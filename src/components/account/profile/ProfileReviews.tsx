@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { DownOutlined } from '@ant-design/icons';
 import { Button, List, Rate, Typography, message } from 'antd';

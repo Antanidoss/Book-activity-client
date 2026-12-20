@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import React from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { formatFollowCount, LanguageProvider } from './language';

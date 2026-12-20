@@ -9,14 +9,12 @@ vi.mock('components/common/ImageCropModal', () => ({
 }));
 // @vitest-environment jsdom
 vi.mock('components/common/Quotes', () => ({ default: () => null }));
-import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   profile: vi.fn(),
-  notes: vi.fn(),
   subscribe: vi.fn(),
   unsubscribe: vi.fn(),
   update: vi.fn(),
@@ -25,9 +23,9 @@ const mocks = vi.hoisted(() => ({
   logout: vi.fn(),
 }));
 vi.mock('@apollo/client', () => ({
-  useLazyQuery: (query: string) => [query === 'profile' ? mocks.profile : mocks.notes],
+  useLazyQuery: () => [mocks.profile],
 }));
-vi.mock('query', () => ({ GET_USER_PROFILE: 'profile', GET_LAST_BOOK_NOTES: 'notes' }));
+vi.mock('query', () => ({ GET_USER_PROFILE: 'profile' }));
 vi.mock('store', () => ({
   userSelectors: { curUser: 'user', isAuthenticated: 'auth' },
   useAppSelector: (key: string) => (key === 'user' ? { id: 'me' } : true),
@@ -232,7 +230,6 @@ it('updates subscription state and follower count after successful writes only',
       },
     },
   });
-  mocks.notes.mockResolvedValue({ data: { bookNotes: { items: [] } } });
   mocks.subscribe.mockResolvedValue({ status: 200 });
   mocks.unsubscribe
     .mockRejectedValueOnce(new Error('offline'))
@@ -273,7 +270,6 @@ it('shows owner controls and uploads a new avatar without changing text', async 
       },
     },
   });
-  mocks.notes.mockResolvedValue({ data: { bookNotes: { items: [] } } });
   mocks.update.mockResolvedValue({ status: 200 });
   const view = render(
     <MemoryRouter initialEntries={['/profile']}>
@@ -365,7 +361,6 @@ it('does not send avatar data after the session changes during file reading', as
       },
     },
   });
-  mocks.notes.mockResolvedValue({ data: { bookNotes: { items: [] } } });
   let pendingReader!: FileReader;
   vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader) {
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- Capture the FileReader controlled by this test.
@@ -401,7 +396,6 @@ it('does not apply an upload response after the session changes', async () => {
       },
     },
   });
-  mocks.notes.mockResolvedValue({ data: { bookNotes: { items: [] } } });
   let finish!: (result: { status: number }) => void;
   mocks.update.mockReturnValue(
     new Promise((resolve) => {

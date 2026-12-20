@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLazyQuery } from '@apollo/client';
 import { Input, Select, Space, Typography } from 'antd';
 import { translate } from 'app/language';

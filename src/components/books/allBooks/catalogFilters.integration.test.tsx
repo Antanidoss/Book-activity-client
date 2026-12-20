@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import React from 'react';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';

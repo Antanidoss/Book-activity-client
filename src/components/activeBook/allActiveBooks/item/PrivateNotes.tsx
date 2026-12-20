@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Empty, Modal, Spin, Typography } from 'antd';
 import { translate } from 'app/language';
 import { readerApi, type ReaderNote } from 'components/reader/api';

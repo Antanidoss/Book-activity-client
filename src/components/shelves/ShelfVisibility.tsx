@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import { useId } from 'react';
 import { Flex, Switch, Tag, Typography } from 'antd';
 import { translate } from 'app/language';
 
