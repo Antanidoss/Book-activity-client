@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Checkbox, Select, Slider, Spin } from 'antd';
 import { translate } from 'app/language';
-import { ReaderOverlayContent, ReaderToolbar } from './ReaderToolbar';
+import { createPortal } from 'react-dom';
+import { ReaderOverlayContent, ReaderToolbar, ToolbarHost } from './ReaderToolbar';
 import { readSetting, writeSetting } from './readerSettings';
 import { usePageTurnAnimation } from './usePageTurnAnimation';
 
@@ -101,28 +102,36 @@ function PositionSlider({
   disabled: boolean;
 }) {
   const [preview, setPreview] = useState<number>();
+  const { progress: host } = React.useContext(ToolbarHost);
 
   // Scrolling the document during a drag would change the slider's touch coordinates.
-  return (
-    <Slider
-      vertical
-      reverse
-      className="reader-progress"
-      min={progress.min}
-      max={progress.max}
-      step={progress.step}
-      ariaLabelForHandle={translate('Book position')}
-      ariaValueTextFormatterForHandle={progress.format}
-      tooltip={{ formatter: (value) => progress.format(value ?? progress.value) }}
-      value={preview ?? progress.value}
-      disabled={disabled}
-      onChange={setPreview}
-      onChangeComplete={(value) => {
-        setPreview(undefined);
-        if (value !== progress.value) progress.onChange(value);
-      }}
-    />
+  const control = (
+    <>
+      <Slider
+        className="reader-progress"
+        min={progress.min}
+        max={progress.max}
+        step={progress.step}
+        ariaLabelForHandle={translate('Book position')}
+        ariaValueTextFormatterForHandle={progress.format}
+        tooltip={{ formatter: (value) => progress.format(value ?? progress.value) }}
+        value={preview ?? progress.value}
+        disabled={disabled}
+        onChange={setPreview}
+        onChangeComplete={(value) => {
+          setPreview(undefined);
+          if (value !== progress.value) progress.onChange(value);
+        }}
+      />
+      <span
+        style={{ minWidth: `${progress.format(progress.max).length + 1}ch`, textAlign: 'right' }}
+      >
+        {progress.format(preview ?? progress.value)}
+      </span>
+    </>
   );
+
+  return host ? createPortal(control, host) : control;
 }
 
 export default function BookViewer({ format, ...props }: BookProps & { format: ReaderFormat }) {
@@ -312,7 +321,7 @@ export default function BookViewer({ format, ...props }: BookProps & { format: R
             style={{ '--margins': margins } as React.CSSProperties}
           >
             {content}
-            {scroll && progress && progress.max > progress.min && (
+            {progress && progress.max > progress.min && (
               <PositionSlider progress={progress} disabled={!opened} />
             )}
           </div>

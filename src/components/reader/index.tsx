@@ -15,6 +15,10 @@ import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 type Location = { position: string; fraction: number };
 type Draft = Location & { fileVersion: string; readingNumber?: number };
 
+const isMobileReader = () =>
+  window.innerWidth <= 700 ||
+  !!window.matchMedia?.('(pointer: coarse) and (max-height: 500px)').matches;
+
 const createDraftStorage = () => {
   const ownedDrafts = new Map<string, string>();
 
@@ -103,25 +107,14 @@ function ReaderForBook({
   const draftStorage = useMemo(createDraftStorage, []);
   const [notesOpen, setNotesOpen] = useState(false);
   const selectionSaving = useRef(false);
-  const [mobile, setMobile] = useState(
-    () =>
-      window.innerWidth <= 700 ||
-      !!window.matchMedia?.('(pointer: coarse) and (max-height: 500px)').matches,
-  );
+  const [mobile, setMobile] = useState(isMobileReader);
   useEffect(() => {
-    const resize = () =>
-      setMobile(
-        window.innerWidth <= 700 ||
-          !!window.matchMedia?.('(pointer: coarse) and (max-height: 500px)').matches,
-      );
+    const resize = () => setMobile(isMobileReader());
     window.addEventListener('resize', resize);
 
     return () => window.removeEventListener('resize', resize);
   }, []);
-  const [panelsVisible, setPanelsVisible] = useState(
-    () =>
-      !window.matchMedia?.('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches,
-  );
+  const [panelsVisible, setPanelsVisible] = useState(!mobile);
   const [help, setHelp] = useState(() => {
     try {
       return localStorage.getItem('reader-navigation-help') !== 'seen';
@@ -131,6 +124,7 @@ function ReaderForBook({
   });
   const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
+  const [progressHost, setProgressHost] = useState<HTMLDivElement | null>(null);
   const controls = useRef<(doc: Document) => void>(() => {});
   useEffect(() => {
     let lastWheel = 0;
@@ -149,7 +143,7 @@ function ReaderForBook({
 
     const interactive = (target: EventTarget | null) =>
       !!(target as Element | null)?.closest?.(
-        'button, input, textarea, select, a, [role="slider"], .reader-progress, [role="option"], [role="listbox"], [contenteditable], .reader-overlay, [role="dialog"], .reader-help',
+        'button, input, textarea, select, a, [role="slider"], .reader-progress, .reader-position-bar, [role="option"], [role="listbox"], [contenteditable], .reader-overlay, [role="dialog"], .reader-help',
       );
     const key = (event: KeyboardEvent) => {
       if (document.querySelector('.reader-help')) return;
@@ -210,7 +204,7 @@ function ReaderForBook({
       const point = event.changedTouches[0],
         dx = point.clientX - first.x,
         dy = point.clientY - first.y;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         if (dx > 0 ? first.canPanLeft : first.canPanRight) return;
         navigate(dx > 0 ? 'previous' : 'next');
 
@@ -220,6 +214,17 @@ function ReaderForBook({
       if (Math.abs(dx) > 15 || Math.abs(dy) > 15 || Date.now() - first.time > 500) return;
       // Suppress the synthetic click on controls revealed under the finger.
       if (event.cancelable) event.preventDefault();
+      if (isMobileReader() && !first.canPanLeft && !first.canPanRight) {
+        // Paginated EPUB frames can span many screen widths.
+        const left = doc.defaultView?.frameElement?.getBoundingClientRect().left ?? 0;
+        const fraction = (left + first.x) / window.innerWidth;
+        if (fraction < 1 / 3 || fraction > 2 / 3) {
+          navigate(fraction < 1 / 3 ? 'previous' : 'next');
+
+          return;
+        }
+      }
+
       setPanelsVisible((value) => !value);
     };
 
@@ -333,6 +338,7 @@ function ReaderForBook({
   const [status, setStatus] = useState('Loading…');
   const [noFile, setNoFile] = useState(false);
   const [recovery, setRecovery] = useState<Draft | null>(null);
+  const [remotePosition, setRemotePosition] = useState<ReaderState | null>(null);
   const recoveryRef = useRef(false);
   const draftKey = 'reader-position:' + activeBookId;
   const pending = useRef<Location | null>(null);
@@ -388,6 +394,7 @@ function ReaderForBook({
       const bytes = await readerApi.file(activeBookId, next.version);
       if (denied || request !== loadRequest.current) return;
       stateRef.current = next;
+      setTargetPosition(null);
       setState(next);
       setData(bytes);
       setCurrent(
@@ -526,18 +533,68 @@ function ReaderForBook({
   };
 
   useEffect(() => {
+    let check = 0;
     const flush = () => {
+      check++;
       clearTimeout(timer.current);
       if (!recoveryRef.current) void save();
     };
 
+    const busy = () => recoveryRef.current || pending.current || saving.current;
+    const resume = async () => {
+      const request = ++check;
+      // The browser may have suspended the response to the save on hide.
+      if (saving.current) await saving.current.catch(() => {});
+      const previous = stateRef.current;
+      if (request !== check || !previous || busy() || document.hidden) return;
+      const latest = await readerApi.state(activeBookId).catch(() => null);
+      if (
+        request !== check ||
+        busy() ||
+        previous !== stateRef.current ||
+        !latest?.position ||
+        latest.version !== previous.version ||
+        (latest.readingNumber ?? 1) !== (previous.readingNumber ?? 1) ||
+        latest.positionVersion === previous.positionVersion
+      )
+        return;
+
+      if (latest.position === previous.position) {
+        stateRef.current = latest;
+
+        return;
+      }
+
+      recoveryRef.current = true;
+      setRemotePosition(latest);
+    };
+
+    const visibility = () => (document.hidden ? flush() : void resume());
+    const show = (event: PageTransitionEvent) => {
+      if (event.persisted) void resume();
+    };
+
+    document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', flush);
+    window.addEventListener('pageshow', show);
 
     return () => {
+      document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('pagehide', flush);
+      window.removeEventListener('pageshow', show);
       flush();
     };
-  }, [save]);
+  }, [activeBookId, save]);
+
+  const choosePosition = (jump: boolean) => {
+    if (!remotePosition?.position) return;
+    // Acknowledge the version either way. Staying must not write back until the next turn.
+    stateRef.current = jump ? remotePosition : { ...remotePosition, position: current };
+    recoveryRef.current = false;
+    setRemotePosition(null);
+    if (jump) setTargetPosition({ position: remotePosition.position });
+  };
+
   useEffect(() => {
     const retry = () => {
       if (!recoveryRef.current) void save();
@@ -624,6 +681,24 @@ function ReaderForBook({
 
   return (
     <main className={panelsVisible ? 'reader-page' : 'reader-page reader-panels-hidden'}>
+      {remotePosition && (
+        <Modal
+          open
+          title={translate('Reading position changed')}
+          okText={translate('Jump to saved position')}
+          cancelText={translate('Stay here')}
+          onOk={() => choosePosition(true)}
+          onCancel={() => choosePosition(false)}
+          centered
+        >
+          {translate('Go to the position saved on another device?')}
+          {remotePosition.position?.startsWith('page:') && (
+            <div>
+              {translate('Page')} {remotePosition.position.slice(5)}
+            </div>
+          )}
+        </Modal>
+      )}
       <div className="reader-overlay">
         <header className="reader-header">
           <div className="reader-header-left">
@@ -739,7 +814,7 @@ function ReaderForBook({
             {mobile && (
               <p>
                 {translate(
-                  'Tap the text to show or hide controls. Swipe left or right to turn a page. Hold a word to select it.',
+                  'Tap the center to show or hide controls. Tap the edges or swipe to turn pages. Hold a word to select it.',
                 )}
               </p>
             )}
@@ -771,7 +846,9 @@ function ReaderForBook({
 
       <div className="reader-content">
         <div className="reader-document">
-          <ToolbarHost.Provider value={{ toolbar: toolbarHost, actions: actionsHost }}>
+          <ToolbarHost.Provider
+            value={{ toolbar: toolbarHost, actions: actionsHost, progress: progressHost }}
+          >
             {state && data && (
               <BookViewer
                 format={state.fileName.toLowerCase().endsWith('.pdf') ? pdfFormat : epubFormat}
@@ -999,6 +1076,7 @@ function ReaderForBook({
           )}
         </Modal>
       </div>
+      <div className="reader-position-bar" ref={setProgressHost} />
     </main>
   );
 }

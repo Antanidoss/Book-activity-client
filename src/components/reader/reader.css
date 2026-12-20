@@ -17,6 +17,7 @@
   pointer-events: auto;
 }
 .reader-header,
+.reader-position-bar,
 .reader-viewer-toolbar {
   background: color-mix(in srgb, var(--nav) 84%, transparent);
   backdrop-filter: blur(6px);
@@ -166,20 +167,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.reader-pdf .reader-view {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-.reader-pdf .reader-progress {
-  grid-area: 1 / 1;
-  justify-self: end;
-  align-self: start;
-  position: sticky;
-  top: 16px;
-  z-index: 1;
-}
 .reader-pdf-pages {
-  grid-area: 1 / 1;
   padding-block: calc(4px * var(--margins));
 }
 .reader-pdf-pages[data-fit-page='true'] {
@@ -221,18 +209,28 @@
 .reader-view[data-borderless='true'] canvas {
   box-shadow: none;
 }
-.reader-epub .reader-progress {
-  position: absolute;
-  top: 0;
-  right: 0;
+.reader-position-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 max(20px, env(safe-area-inset-right)) env(safe-area-inset-bottom)
+    max(20px, env(safe-area-inset-left));
+  min-height: 48px;
+  color: #fffdf8;
+  font-variant-numeric: tabular-nums;
 }
-.reader-progress {
-  writing-mode: vertical-lr;
-  direction: ltr;
-  height: calc(100dvh - 32px);
-  margin: 16px 8px;
+.reader-position-bar .reader-progress {
+  flex: 1;
+  margin: 16px 6px;
 }
-.reader-progress:focus-visible {
+.reader-position-bar .ant-slider-rail {
+  background: rgba(255, 255, 255, 0.4);
+}
+.reader-position-bar:empty,
+.reader-panels-hidden .reader-position-bar {
+  display: none;
+}
+.reader-progress [role='slider']:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -245,7 +243,7 @@
 @media not ((max-width: 700px) or ((pointer: coarse) and (max-height: 500px))) {
   .reader-page {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     height: 100dvh;
     min-height: 0;
   }
@@ -263,14 +261,16 @@
   .reader-epub-pages {
     height: calc(100cqh - 2 * var(--page-gap));
   }
-  .reader-progress {
-    height: calc(100cqh - 32px);
-  }
   .reader-pdf-pages [data-reader-page]:last-child:not(:only-child) {
     min-height: 100cqh;
   }
 }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  .reader-position-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+  }
   .reader-pdf-pages {
     padding-inline: calc(var(--margins) * 1.5%);
   }

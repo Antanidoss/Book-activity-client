@@ -7,7 +7,8 @@ import { createPortal } from 'react-dom';
 export const ToolbarHost = createContext<{
   toolbar: HTMLDivElement | null;
   actions: HTMLDivElement | null;
-}>({ toolbar: null, actions: null });
+  progress: HTMLDivElement | null;
+}>({ toolbar: null, actions: null, progress: null });
 
 export function ReaderOverlayContent({ children }: { children: ReactNode }) {
   const { toolbar: host } = useContext(ToolbarHost);

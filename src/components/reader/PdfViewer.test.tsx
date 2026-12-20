@@ -71,7 +71,10 @@ test('starts PDF in continuous mode and remembers paginated reading separately',
   render(viewer);
   await screen.findByText(/Страница.*из.*3/);
   expect(screen.getAllByRole('region')).toHaveLength(1);
-  expect(screen.queryByLabelText('Позиция в книге')).toBeNull();
+  const paginated = screen.getByRole('slider', { name: 'Позиция в книге' });
+  fireEvent.keyDown(paginated, { key: 'ArrowRight', keyCode: 39 });
+  fireEvent.keyUp(paginated, { key: 'ArrowRight', keyCode: 39 });
+  expect(onLocation).toHaveBeenLastCalledWith('page:2', 2 / 3);
 });
 
 test('opens the page stored with a PDF quote', async () => {

@@ -27,10 +27,12 @@ vi.mock('./PdfDocument', () => ({ pdfFormat: { name: 'pdf' } }));
 vi.mock('./BookViewer', () => ({
   default: function MockBookViewer({
     format,
+    targetPosition,
     onLocation,
     onSelection,
   }: {
     format: { name: string };
+    targetPosition: { position: string } | null;
     onLocation: (position: string, fraction: number) => void;
     onSelection: (text: string, rect: DOMRect) => void;
   }) {
@@ -41,6 +43,7 @@ vi.mock('./BookViewer', () => ({
 
     return (
       <>
+        {targetPosition && <span>{targetPosition.position}</span>}
         <div className="reader-viewer-toolbar" data-scroll={scroll}>
           <label>
             <input type="checkbox" checked={scroll} onChange={(e) => setScroll(e.target.checked)} />{' '}
@@ -246,6 +249,126 @@ test('flushes a pending position when the page is hidden for navigation', async 
   );
 });
 
+const otherDevice = {
+  version: 'file-v1',
+  fileName: 'book.pdf',
+  position: 'page:22',
+  positionVersion: 'position-pc',
+};
+
+const resume = () => fireEvent(document, new Event('visibilitychange'));
+
+test('offers the other device’s position on resume and jumps only after confirmation', async () => {
+  open();
+  await screen.findByText('Selectable passage');
+  mocks.state.mockResolvedValue(otherDevice);
+  resume();
+  const jump = await screen.findByRole('button', { name: 'Перейти' });
+  expect(screen.queryByText('page:22')).toBeNull();
+  fireEvent.click(jump);
+  expect(await screen.findByText('page:22')).toBeTruthy();
+  expect(mocks.file).toHaveBeenCalledOnce();
+  expect(mocks.position).not.toHaveBeenCalled();
+});
+
+test('staying keeps the local page without overwriting the other device until navigation', async () => {
+  open();
+  await screen.findByText('Selectable passage');
+  mocks.state.mockResolvedValue(otherDevice);
+  resume();
+  fireEvent.click(await screen.findByRole('button', { name: 'Остаться здесь' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Перейти' })).toBeNull());
+  await act(async () => {
+    resume();
+  });
+  expect(screen.queryByText('page:22')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Перейти' })).toBeNull();
+  expect(mocks.position).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Next'));
+  fireEvent(window, new Event('pagehide'));
+  await waitFor(() =>
+    expect(mocks.position).toHaveBeenCalledWith(
+      'book-id',
+      expect.objectContaining({ positionVersion: 'position-pc' }),
+      'page:3',
+      0.3,
+    ),
+  );
+});
+
+test('checks for a newer position after a suspended save completes on resume', async () => {
+  let finish!: (result: { positionVersion: string }) => void;
+  mocks.position.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  open();
+  fireEvent.click(await screen.findByText('Next'));
+  fireEvent(window, new Event('pagehide'));
+  mocks.state.mockResolvedValue(otherDevice);
+  resume();
+  expect(mocks.state).toHaveBeenCalledOnce();
+  await act(async () => finish({ positionVersion: 'phone' }));
+  expect(await screen.findByRole('button', { name: 'Перейти' })).toBeTruthy();
+});
+
+test('ignores a late resume result if reading continued during the request', async () => {
+  open();
+  const next = await screen.findByText('Next');
+  let finish!: (value: typeof otherDevice) => void;
+  mocks.state.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  resume();
+  fireEvent.click(next);
+  await act(async () => finish(otherDevice));
+  expect(screen.queryByRole('button', { name: 'Перейти' })).toBeNull();
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+});
+
+test('ignores unavailable, replaced and restarted books on resume', async () => {
+  open();
+  await screen.findByText('Selectable passage');
+  mocks.state
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ ...otherDevice, version: 'file-v2' })
+    .mockResolvedValueOnce({ ...otherDevice, readingNumber: 2 });
+  for (let i = 0; i < 4; i++) {
+    await act(async () => {
+      resume();
+    });
+    expect(screen.queryByRole('button', { name: 'Перейти' })).toBeNull();
+  }
+
+  expect(mocks.state).toHaveBeenCalledTimes(5);
+  expect(mocks.position).not.toHaveBeenCalled();
+});
+
+test('hiding the reader saves immediately and resuming does not replace a failed save', async () => {
+  mocks.position.mockRejectedValue(new Error('offline'));
+  open();
+  fireEvent.click(await screen.findByText('Next'));
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  try {
+    await act(async () => {
+      resume();
+    });
+    expect(mocks.position).toHaveBeenCalledOnce();
+    hidden.mockReturnValue(false);
+    await act(async () => {
+      resume();
+    });
+    expect(mocks.state).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+  } finally {
+    hidden.mockRestore();
+  }
+});
+
 test('recovers a position after its tab closes while offline', async () => {
   mocks.position.mockRejectedValue(new Error('offline'));
   const reader = open();
@@ -335,7 +458,7 @@ test('horizontal swipes pan an enlarged PDF without turning the page', async () 
   expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
 });
 
-test('taps anywhere toggle controls without turning a page, while swipes navigate', async () => {
+test('on wide screens taps toggle controls and swipes navigate', async () => {
   open();
   const page = await screen.findByText('Selectable passage');
   const gesture = (from: number, to: number) => {
@@ -348,7 +471,7 @@ test('taps anywhere toggle controls without turning a page, while swipes navigat
   gesture(100, 100);
   expect(document.querySelector('.reader-panels-hidden')).toBeNull();
   expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
-  gesture(700, 100);
+  gesture(700, 660);
   expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
   gesture(512, 512);
   expect(document.querySelector('.reader-panels-hidden')).toBeTruthy();
@@ -892,7 +1015,7 @@ test('shows device-specific reader instructions', async () => {
   expect(
     await screen.findByText('Перелистывайте страницы стрелками ← и → или колёсиком мыши.'),
   ).toBeTruthy();
-  expect(screen.queryByText(/Коснитесь текста, чтобы показать или скрыть панель/)).toBeNull();
+  expect(screen.queryByText(/Коснитесь центра экрана/)).toBeNull();
 });
 
 test('shows mobile instructions on a narrow screen', async () => {
@@ -900,9 +1023,7 @@ test('shows mobile instructions on a narrow screen', async () => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   try {
     open();
-    expect(
-      await screen.findByText(/Коснитесь текста, чтобы показать или скрыть панель/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/Коснитесь центра экрана/)).toBeTruthy();
     expect(
       screen.queryByText('Перелистывайте страницы стрелками ← и → или колёсиком мыши.'),
     ).toBeNull();
