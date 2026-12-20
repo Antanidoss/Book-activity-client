@@ -26,11 +26,13 @@ vi.mock('./EpubDocument', () => ({ epubFormat: { name: 'epub' } }));
 vi.mock('./PdfDocument', () => ({ pdfFormat: { name: 'pdf' } }));
 vi.mock('./BookViewer', () => ({
   default: function MockBookViewer({
+    children,
     format,
     targetPosition,
     onLocation,
     onSelection,
   }: {
+    children: React.ReactNode;
     format: { name: string };
     targetPosition: { position: string } | null;
     onLocation: (position: string, fraction: number) => void;
@@ -38,11 +40,17 @@ vi.mock('./BookViewer', () => ({
   }) {
     const [scroll, setScroll] = React.useState(false);
     if (format.name === 'epub')
-      return <button onClick={() => onLocation('epub:1:3', 0.4)}>Read EPUB passage</button>;
+      return (
+        <>
+          {children}
+          <button onClick={() => onLocation('epub:1:3', 0.4)}>Read EPUB passage</button>
+        </>
+      );
     const onPage = (page: number, total: number) => onLocation('page:' + page, page / total);
 
     return (
       <>
+        {children}
         {targetPosition && <span>{targetPosition.position}</span>}
         <div className="reader-viewer-toolbar" data-scroll={scroll}>
           <label>
@@ -111,6 +119,58 @@ test('keeps the generic header when an older server omits the book title', async
   expect(screen.getByText('Читалка')).toBeTruthy();
   expect(screen.queryByText('book.pdf')).toBeNull();
 });
+
+test.each(['pdf', 'epub'])(
+  'starts timing %s only after the introduction closes',
+  async (format) => {
+    mocks.state.mockResolvedValue({
+      version: 'file-v1',
+      fileName: 'book.' + format,
+      readingNumber: 3,
+    });
+    const load = vi.spyOn(instanceAxios, 'get').mockResolvedValue({ data: null });
+    const save = vi.spyOn(instanceAxios, 'post').mockResolvedValue({ status: 204 });
+    try {
+      render(
+        <TimerProvider>
+          <MemoryRouter initialEntries={['/reader/book-id']}>
+            <Routes>
+              <Route path="/reader/:activeBookId" element={<Reader />} />
+            </Routes>
+          </MemoryRouter>
+        </TimerProvider>,
+      );
+      const start = await screen.findByRole('button', { name: 'Начать чтение' });
+      expect(save).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: translate('Start reading timer') })).toBeNull();
+      await act(async () => {
+        fireEvent.click(start);
+      });
+      expect(save).toHaveBeenCalledWith(
+        '/api/reader/timer/activity/book-id',
+        null,
+        expect.objectContaining({
+          params: {
+            fileVersion: 'file-v1',
+            readingNumber: 3,
+            seconds: 0,
+            sessionId: expect.any(String),
+          },
+        }),
+      );
+      fireEvent.click(screen.getByText(format === 'pdf' ? 'Read page five' : 'Read EPUB passage'));
+      fireEvent(window, new Event('pagehide'));
+      expect(mocks.position.mock.calls[0][1]).toMatchObject({ sessionId: expect.any(String) });
+      expect(save.mock.calls[0][2]).toMatchObject({
+        params: { sessionId: mocks.position.mock.calls[0][1].sessionId },
+      });
+    } finally {
+      cleanup();
+      load.mockRestore();
+      save.mockRestore();
+    }
+  },
+);
 
 test('finishing the reader timer waits for the last page to be saved', async () => {
   let resolve!: (result: { positionVersion: string }) => void;

@@ -134,7 +134,11 @@ function PositionSlider({
   return host ? createPortal(control, host) : control;
 }
 
-export default function BookViewer({ format, ...props }: BookProps & { format: ReaderFormat }) {
+export default function BookViewer({
+  format,
+  children,
+  ...props
+}: BookProps & { format: ReaderFormat; children?: ReactNode }) {
   const scrollKey = 'reader-' + format.name + '-scroll';
   const [scroll, setScroll] = useState(() => {
     const saved = readSetting(scrollKey, readSetting('reader-scroll'));
@@ -214,6 +218,7 @@ export default function BookViewer({ format, ...props }: BookProps & { format: R
         onScrollChange,
       }) => (
         <section className={'reader-' + format.name} data-opened={opened}>
+          {opened && children}
           {turn && (
             <ReaderToolbar
               scroll={scroll}
