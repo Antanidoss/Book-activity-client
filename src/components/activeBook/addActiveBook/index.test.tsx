@@ -47,6 +47,10 @@ function open() {
   return done;
 }
 
+function toggleShelves() {
+  fireEvent.click(screen.getByRole('button', { name: /Выбрать полки/ }));
+}
+
 test('keeps existing shelves and adds selections including an inline creation across format changes', async () => {
   shelves.get.mockResolvedValueOnce({
     data: [
@@ -58,12 +62,18 @@ test('keeps existing shelves and adds selections including an inline creation ac
   const updated = vi.fn();
   window.addEventListener('shelves-updated', updated, { once: true });
   open();
+  expect(shelves.get).not.toHaveBeenCalled();
+  toggleShelves();
   const existing = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Summer' });
   expect(shelves.get).toHaveBeenCalledWith('/shelves?bookId=book-id');
   expect(existing.checked).toBe(true);
   expect(existing.disabled).toBe(true);
   fireEvent.click(screen.getByRole('checkbox', { name: 'Winter ' + translate('Public shelf') }));
+  expect(screen.queryByLabelText('Название полки')).toBeNull();
+  expect(screen.queryByRole('switch')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Новая полка' }));
   const name = screen.getByLabelText('Название полки');
+  expect(document.activeElement).toBe(name);
   const create = screen.getByRole<HTMLButtonElement>('button', { name: 'Создать полку' });
   fireEvent.change(name, { target: { value: '   ' } });
   expect(create.disabled).toBe(true);
@@ -76,10 +86,21 @@ test('keeps existing shelves and adds selections including an inline creation ac
     name: 'Spring ' + translate('Public shelf'),
   });
   expect(created.checked).toBe(true);
-  expect(visibility.getAttribute('aria-checked')).toBe('false');
+  expect(screen.queryByLabelText('Название полки')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Новая полка' }));
+  expect(
+    screen
+      .getByRole('switch', { name: translate('Show shelf on my profile') })
+      .getAttribute('aria-checked'),
+  ).toBe('false');
+  toggleShelves();
+  expect(
+    screen.getByRole('button', { name: 'Выбрать полки (2)' }).getAttribute('aria-expanded'),
+  ).toBe('false');
+  expect(screen.queryByRole('checkbox')).toBeNull();
   expect(shelves.post).toHaveBeenCalledWith('/shelves', { name: 'Spring', isPublic: true });
   expect(updated).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Прочитана' }));
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   await screen.findByText('Книга добавлена как прочитанная.');
   expect(mocks.completed).toHaveBeenCalledWith('book-id', ['new', 'created']);
@@ -91,11 +112,13 @@ test('requires a new selection when a shelf became public in another tab', async
     .mockResolvedValueOnce({ data: [shelf] })
     .mockResolvedValueOnce({ data: [{ ...shelf, isPublic: true }] });
   open();
+  toggleShelves();
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Summer' }));
+  toggleShelves();
   fireEvent(window, new Event('focus'));
   await screen.findByText(translate('Some shelves changed. Check your selection.'));
   expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /Summer/ }).checked).toBe(false);
-  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Прочитана' }));
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   await screen.findByText('Книга добавлена как прочитанная.');
   expect(mocks.completed).toHaveBeenCalledWith('book-id', []);
@@ -104,8 +127,9 @@ test('requires a new selection when a shelf became public in another tab', async
 test('allows adding a book when loading shelves fails', async () => {
   shelves.get.mockRejectedValueOnce(new Error('offline'));
   open();
+  toggleShelves();
   await screen.findByText('Не удалось загрузить полки.');
-  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Прочитана' }));
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   await screen.findByText('Книга добавлена как прочитанная.');
   expect(mocks.completed).toHaveBeenCalledWith('book-id', []);
@@ -114,6 +138,7 @@ test('allows adding a book when loading shelves fails', async () => {
 test('keeps the shelf name when creation reaches the server limit', async () => {
   shelves.post.mockRejectedValueOnce({ response: { data: { errorCode: 4206 } } });
   open();
+  toggleShelves();
   const name = await screen.findByLabelText<HTMLInputElement>('Название полки');
   fireEvent.change(name, { target: { value: 'Autumn' } });
   fireEvent.click(screen.getByRole('button', { name: 'Создать полку' }));
@@ -150,7 +175,7 @@ test('keeps the displayed book file consistent with the file being uploaded', as
   await screen.findByText(file.name);
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('book-id', file, []));
-  const picker = screen.getByRole('button', { name: 'Файл книги' }) as HTMLButtonElement;
+  const picker = screen.getByRole('button', { name: 'Выбрать файл' }) as HTMLButtonElement;
   const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
   if (!picker.disabled && !input.disabled) {
     fireEvent.change(input, { target: { files: [new File(['second'], 'second.epub')] } });
@@ -169,6 +194,7 @@ test('keeps the selected shelf when retrying a failed upload', async () => {
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({ activeBookId: 'active-id' });
   open();
+  toggleShelves();
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Winter' }));
   const file = new File(['pdf'], 'book.pdf');
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
@@ -205,15 +231,19 @@ test('shows the file upload flow in Russian', async () => {
     </LanguageProvider>,
   );
   fireEvent.click(screen.getByText('Добавить в мои книги'));
-  expect(screen.getByText(/Загрузите файл PDF или EPUB/)).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Файл книги' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Файл' })).toHaveProperty('checked', true);
+  expect(screen.getByRole('button', { name: 'Выбрать полки' }).getAttribute('aria-expanded')).toBe(
+    'false',
+  );
+  expect(screen.getByText('PDF, EPUB до 50 МБ')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Выбрать файл' })).toBeTruthy();
   localStorage.removeItem('language');
   document.documentElement.lang = 'ru';
 });
 
 test('adds an already read book without a file', async () => {
   open();
-  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Прочитана' }));
   expect(document.querySelector('input[type="file"]')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   expect(await screen.findByText('Книга добавлена как прочитанная.')).toBeTruthy();
@@ -226,7 +256,7 @@ test('retries adding a read book after an error', async () => {
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({ activeBookId: 'active-id' });
   open();
-  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Прочитана' }));
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   expect(await screen.findByText('Не удалось добавить книгу. Попробуйте ещё раз.')).toBeTruthy();
   await waitFor(() =>
@@ -249,7 +279,8 @@ test('validates paper pages and adds a print book without uploading a file', asy
   });
   mocks.paper.mockResolvedValue({ activeBookId: 'paper-id' });
   open();
-  fireEvent.click(screen.getByRole('radio', { name: 'Читаю на бумаге' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'На бумаге' }));
+  toggleShelves();
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Shelf 9' }));
   expect(screen.queryByRole('button', { name: 'Создать полку' })).toBeNull();
   expect(document.querySelector('input[type="file"]')).toBeNull();

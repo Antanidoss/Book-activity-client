@@ -62,7 +62,17 @@ test('adds a paper book and resumes its saved page from My books', async ({ page
   await page.goto('/book?bookId=book');
   await page.getByRole('button', { name: 'Добавить в мои книги' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('radio', { name: 'Читаю на бумаге' }).check();
+  await expect(dialog.getByRole('button', { name: 'Выбрать полки' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(dialog.getByRole('radio', { name: 'Файл' })).toBeChecked();
+  for (const label of ['Файл', 'На бумаге', 'Прочитана']) {
+    const option = dialog.getByText(label, { exact: true });
+    expect(await option.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+
+  await dialog.getByText('На бумаге', { exact: true }).click();
   await dialog.getByLabel('Всего страниц').fill('200');
   await dialog.getByLabel('Текущая страница').fill('20');
   await dialog.getByRole('button', { name: 'Добавить книгу' }).click();

@@ -85,7 +85,7 @@ for (const action of ['wanted', 'wanted-retry', 'read']) {
     if (wantsBook) {
       await expect(page.getByRole('button', { name: 'Убрать из «Буду читать»' })).toBeVisible();
     } else {
-      await expect(page.getByRole('radio', { name: 'Читаю на бумаге' })).toBeChecked();
+      await expect(page.getByRole('radio', { name: 'На бумаге' })).toBeChecked();
       await expect(page.getByLabel('Всего страниц')).toBeVisible();
     }
 
