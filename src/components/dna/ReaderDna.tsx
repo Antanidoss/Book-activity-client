@@ -28,6 +28,7 @@ type Preferences = {
 type Reader = Preferences & {
   completed: number;
   favorites: number;
+  inProgress?: number;
   sections?: (Preferences & { group: Group })[];
 };
 
@@ -141,7 +142,7 @@ function Portrait({ reader }: { reader: Reader }) {
   }, [hash]);
 
   const [explain, setExplain] = useState(false);
-  const { completed, favorites, sections } = reader;
+  const { completed, favorites, inProgress = 0, sections } = reader;
   const groups: (Preferences & { group?: Group })[] = sections?.filter(({ group }) =>
     isGroup(group),
   ) ?? [reader];
@@ -161,7 +162,9 @@ function Portrait({ reader }: { reader: Reader }) {
         </Button>
       </div>
       <p className={styles.hint} id="dna-explanation" hidden={!explain}>
-        Всего прочитано книг — {completed}. Учитываем только книги с вашей оценкой от 4 до 5 звёзд.
+        Всего прочитано книг — {completed}. Учитываем книги с вашей оценкой от 4 до 5 звёзд. Начатые
+        книги учитываются с весом 50%, после завершения — 100%. Повторное чтение сохраняет полный
+        вес. Вес влияет на порядок черт, сходство и рекомендации. Каждую книгу считаем один раз.
         Черта засчитывается, если вы отметили её в своих впечатлениях или ИИ оценил её выраженность
         по описанию книги на 4 или 5 из 5. Книги без данных об этой черте в её подсчёт не входят.
         Личные заметки остаются приватными.
@@ -170,6 +173,10 @@ function Portrait({ reader }: { reader: Reader }) {
         <ReadOutlined aria-hidden />
         {formatBookCount(favorites)} с вашей оценкой 4–5 <StarFilled aria-label="звёзд" />
       </div>
+
+      {inProgress > 0 && (
+        <p className={styles.muted}>В процессе чтения — {inProgress}. Учитываем с весом 50%.</p>
+      )}
 
       {groups.map((section, index) => (
         <PreferencesSection
@@ -207,8 +214,12 @@ function PreferencesSection({
       : [
           'Первые наблюдения',
           !favorites
-            ? 'Прочитайте книгу и поставьте ей 4 или 5 звёзд, чтобы начать собирать читательский портрет.'
-            : 'Пока мало данных для портрета. В разделе «Мои книги» отметьте, что понравилось в прочитанных книгах с оценкой 4–5.',
+            ? 'Поставьте от 4 до 5 звёзд книге, которую читаете или уже прочитали.'
+            : top
+              ? 'Для определения типа читателя ведущая черта должна встречаться хотя бы в двух любимых книгах этого направления.'
+              : favorites === 1
+                ? 'Оценка учтена. Пока недостаточно данных о чертах книги. После прочтения можно добавить свои впечатления в разделе «Мои книги».'
+                : 'Оценки учтены. Пока недостаточно данных о чертах книг. В разделе «Мои книги» можно добавить впечатления о прочитанном.',
         ];
 
   return (
