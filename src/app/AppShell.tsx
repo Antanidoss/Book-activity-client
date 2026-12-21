@@ -1,4 +1,5 @@
 import { ThemeButton } from 'app/appearance';
+import { getTourStatus, setTourStatus } from './libraryTour';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
@@ -96,6 +97,10 @@ export const AppShell: React.FC = () => {
       .then((res) => {
         if (!active || generation !== getSessionGeneration()) return;
         if (res.success && res.result) {
+          if (res.result.registrationSession && !getTourStatus(res.result.id)) {
+            setTourStatus(res.result.id, 'pending');
+          }
+
           dispatch(setCurrentUser(res.result));
 
           return;
@@ -253,6 +258,7 @@ export const AppShell: React.FC = () => {
             ].map(({ path, label, icon }) => (
               <Link
                 key={path}
+                data-tour-nav={path}
                 to={path}
                 aria-current={
                   location.pathname === path ||

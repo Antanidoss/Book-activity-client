@@ -8,6 +8,7 @@ import { FrownOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
 import { GetBooks, GetBooksItem, GET_BOOKS } from 'query';
 import BookFilter from './filter';
+import LibraryTour from './LibraryTour';
 import {
   updateBookTotalCount,
   updateBookPageNumber,
@@ -133,7 +134,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         </Button>
       </div>
 
-      <div className={controls.toolbar + ' ' + styles.catalogToolbar}>
+      <div data-tour="search" className={controls.toolbar + ' ' + styles.catalogToolbar}>
         <Input.Search
           size="large"
           aria-label={translate('Search books by title, author, or ISBN')}
@@ -149,6 +150,9 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         <BookFilter />
       </div>
       {children}
+      {!children && !loading && !error && (
+        <LibraryTour canAdd={!!books?.some((book) => !book.isActiveBook)} />
+      )}
       {hasFilters && (
         <div className={styles.filters}>
           {bookFilter.author && (

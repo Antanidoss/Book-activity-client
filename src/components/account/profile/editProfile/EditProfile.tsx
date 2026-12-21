@@ -32,6 +32,7 @@ const EditProfile: React.FC<{
   onEditCategories: (categories: Category[]) => void;
   onClose: () => void;
   onSignOut?: () => void;
+  onTour?: () => void;
   signingOut?: boolean;
 }> = ({
   userName,
@@ -43,6 +44,7 @@ const EditProfile: React.FC<{
   onEditCategories,
   onClose,
   onSignOut,
+  onTour,
   signingOut,
 }) => {
   const [loading, setLoading] = useState(false);
@@ -108,6 +110,11 @@ const EditProfile: React.FC<{
       <Typography.Title level={2}>
         {translate(onSignOut ? 'Profile settings' : 'Edit profile')}
       </Typography.Title>
+      {onTour && (
+        <Button onClick={onTour} disabled={loading || signingOut} style={{ marginBottom: 16 }}>
+          Пройти знакомство с сайтом
+        </Button>
+      )}
       <Form
         disabled={loading || signingOut}
         onFinish={save}

@@ -1,5 +1,6 @@
 export type GetCurrentUser = {
   id: string;
+  registrationSession?: boolean;
   hasPassword: boolean;
   isDemo: boolean;
   userName: string;
