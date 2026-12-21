@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
@@ -21,6 +21,7 @@ vi.mock('./BookNotes', () => ({ default: () => <div role="dialog">Quotes</div> }
 vi.mock('../../../bookOpinion/addBookOpinion', () => ({ default: () => null }));
 vi.mock('../../../bookOpinion/bookOpinionView', () => ({ default: () => null }));
 import ActiveBookForList from './index';
+import { instanceAxios } from 'api/instanceAxios';
 
 afterEach(cleanup);
 
@@ -57,6 +58,7 @@ test('shows percentage without page controls for an EPUB with no page count', ()
       <ActiveBookForList activeBook={book} refreshBooks={() => {}} />
     </MemoryRouter>,
   );
+  expect(screen.queryByRole('button', { name: 'Мои впечатления' })).toBeNull();
   expect(screen.getAllByText('35%')).toHaveLength(1);
   expect(screen.queryByText('35% read')).toBeNull();
   expect(screen.queryByText('Обновить прогресс')).toBeNull();
@@ -117,6 +119,28 @@ test('keeps secondary actions in the menu and opens quotes on demand', async () 
   fireEvent.click(screen.getByRole('menuitem', { name: 'Посмотреть цитаты' }));
   expect(await screen.findByText('Quotes')).toBeTruthy();
 });
+
+test.each([200, null])(
+  'opens feedback for a completed book with page count %s',
+  async (paperPageCount) => {
+    const get = vi
+      .spyOn(instanceAxios, 'get')
+      .mockResolvedValue({ data: { completed: true, feedback: null, match: null, traits: [] } });
+    onTestFinished(() => get.mockRestore());
+    render(
+      <MemoryRouter>
+        <ActiveBookForList
+          activeBook={{ ...book, paperPageCount, readingFraction: 1 }}
+          refreshBooks={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(get).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Мои впечатления' }));
+    expect(await screen.findByText('Что вам запомнилось?')).toBeTruthy();
+    expect(get).toHaveBeenCalledWith('/api/dna/books/b');
+  },
+);
 
 function openEditor() {
   expect(screen.queryByRole('spinbutton')).toBeNull();
@@ -276,7 +300,10 @@ test('discards a pending deadline when another tab starts a new reading', async 
         entry={{
           number,
           activeBookId: book.id,
-          history: [],
+          history:
+            number > 1
+              ? [{ number: 1, started: '2026-12-10', finished: '2026-12-16', seconds: 0 }]
+              : [],
           deadline: null,
           forecast: null,
           dailyFraction: null,
@@ -292,5 +319,6 @@ test('discards a pending deadline when another tab starts a new reading', async 
     target: { value: '2026-12-31' },
   });
   rerender(view(2));
+  expect(screen.getByRole('button', { name: 'Мои впечатления' })).toBeTruthy();
   expect(screen.queryByRole('dialog')).toBeNull();
 });

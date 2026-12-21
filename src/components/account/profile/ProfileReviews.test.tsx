@@ -144,6 +144,7 @@ it('loads remaining reviews when the last visible one is deleted', async () => {
 });
 
 it('keeps an unsuccessful edit open, saves the retry and continues from the offset after deletion', async () => {
+  const changed = vi.fn();
   api.edit.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ status: 200 });
   api.remove.mockResolvedValue({ status: 200 });
   render(
@@ -154,7 +155,7 @@ it('keeps an unsuccessful edit open, saves the retry and continues from the offs
         <ConfigProvider theme={{ token: { motion: false } }}>
           <OpenBookStatistics bookId="b5" />
           <OpenBookStatistics bookId="b4" />
-          <ProfileReviews userId="me" />
+          <ProfileReviews userId="me" onChanged={changed} />
         </ConfigProvider>
       </MockedProvider>
     </MemoryRouter>,
@@ -171,6 +172,7 @@ it('keeps an unsuccessful edit open, saves the retry and continues from the offs
   fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(api.edit).toHaveBeenCalledWith('r5', 4.5, 'Новый текст'));
   expect(screen.getByDisplayValue('Новый текст')).toBeTruthy();
+  expect(changed).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Сохранить'));
   expect(await screen.findByText('Новый текст', { selector: 'p' })).toBeTruthy();
   fireEvent.click(screen.getAllByRole('button', { name: menu })[1]);
@@ -180,6 +182,7 @@ it('keeps an unsuccessful edit open, saves the retry and continues from the offs
   fireEvent.click(within(confirm).getByRole('button', { name: 'Удалить' }));
   await waitFor(() => expect(screen.queryByText('Отзыв 4')).toBeNull());
   expect(api.remove).toHaveBeenCalledWith('r4');
+  expect(changed).toHaveBeenCalledTimes(2);
   expect(await screen.findByText('b4 — нет отзыва')).toBeTruthy();
   expect(screen.getByText('b5 — Новый текст')).toBeTruthy();
   fireEvent.click(screen.getByText('Загрузить ещё'));

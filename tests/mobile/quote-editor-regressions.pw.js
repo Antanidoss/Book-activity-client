@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { mockBookDna } from './dna.js';
 
 test.beforeEach(async ({ page }) => {
+  await mockBookDna(page);
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
   );

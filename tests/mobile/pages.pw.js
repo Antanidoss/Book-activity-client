@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { mockReaderDna } from './dna.js';
 
 const pages = [
   ['/books', 'Перейти в библиотеку'],
@@ -13,6 +14,7 @@ const pages = [
 
 for (const [path, heading] of pages) {
   test(`${path} remains usable on mobile`, async ({ page }) => {
+    await mockReaderDna(page);
     await page.route('**/user/getCurrentUser', (route) =>
       route.fulfill({
         json: {

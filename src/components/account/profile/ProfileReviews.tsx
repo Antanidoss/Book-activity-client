@@ -16,7 +16,13 @@ import { userSelectors, useAppSelector } from 'store';
 
 const pageSize = 4;
 
-export default function ProfileReviews({ userId }: { userId: string }) {
+export default function ProfileReviews({
+  userId,
+  onChanged,
+}: {
+  userId: string;
+  onChanged?: () => void;
+}) {
   const isOwner = useAppSelector(userSelectors.userId) === userId;
   const [loadingMore, setLoadingMore] = useState(false);
   const { client, data, loading, error, refetch, fetchMore, updateQuery } = useQuery<{
@@ -91,6 +97,7 @@ export default function ProfileReviews({ userId }: { userId: string }) {
         },
       };
     });
+    onChanged?.();
     if (loadRemaining) void refetch();
   }
 

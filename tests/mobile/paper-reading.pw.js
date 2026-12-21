@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { mockBookDna } from './dna.js';
 
 test('adds a paper book and resumes its saved page from My books', async ({ page }) => {
   let currentPage = null;
@@ -15,6 +16,7 @@ test('adds a paper book and resumes its saved page from My books', async ({ page
     hasOpinion: false,
   };
 
+  await mockBookDna(page);
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({
       json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
