@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import books, { updateBookFilter, updateBookPageNumber } from 'store/books/slice';
 import AllBooks from './index';
+import users from 'store/users/slice';
 
 const { getBooks } = vi.hoisted(() => ({ getBooks: vi.fn() }));
 vi.mock('@apollo/client', async (original) => ({
@@ -22,7 +23,7 @@ window.matchMedia = vi.fn().mockReturnValue({
 afterEach(cleanup);
 
 it('submits an ISBN from the catalogue search and returns to page one', async () => {
-  const store = configureStore({ reducer: { books } });
+  const store = configureStore({ reducer: { books, users } });
   store.dispatch(updateBookPageNumber(2));
   getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 80 } } });
   render(
@@ -43,7 +44,7 @@ it('submits an ISBN from the catalogue search and returns to page one', async ()
 });
 
 it('sorts from page one and applies a keyboard-selected rating range to the same search', async () => {
-  const store = configureStore({ reducer: { books } });
+  const store = configureStore({ reducer: { books, users } });
   store.dispatch(
     updateBookFilter({
       categories: [],

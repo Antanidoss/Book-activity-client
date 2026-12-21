@@ -38,6 +38,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   ): MenuItem {
     return {
       key,
+      'data-tour-nav': key,
       icon,
       onClick,
       style,

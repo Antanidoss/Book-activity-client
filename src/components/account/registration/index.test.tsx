@@ -105,7 +105,12 @@ it('opens the return page in a short session after registration', async () => {
   await vi.waitFor(() =>
     expect(mocks.navigate).toHaveBeenCalledWith('/activity', { replace: true }),
   );
-  expect(mocks.signIn).toHaveBeenCalledWith('reader@example.com', 'StrongPassword123!', false);
+  expect(mocks.signIn).toHaveBeenCalledWith(
+    'reader@example.com',
+    'StrongPassword123!',
+    false,
+    'Reader',
+  );
 });
 
 it('preserves the return page for manual login if automatic sign-in fails', async () => {
@@ -116,7 +121,7 @@ it('preserves the return page for manual login if automatic sign-in fails', asyn
   await vi.waitFor(() =>
     expect(mocks.navigate).toHaveBeenCalledWith('/login', {
       replace: true,
-      state: { returnTo: '/activity', registered: true },
+      state: { returnTo: '/activity', registered: 'Reader' },
     }),
   );
 });

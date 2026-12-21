@@ -104,7 +104,7 @@ const Login: React.FC = () => {
   const onFinish = (values: LoginDataType) => {
     setLoading(true);
 
-    signIn(values.email, values.password, values.rememberMe)
+    signIn(values.email, values.password, values.rememberMe, location.state?.registered)
       .then((success) => {
         if (success) return;
 

@@ -31,6 +31,7 @@ vi.mock('store', () => ({
 vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./filter', () => ({ default: () => <div>Book filter</div> }));
+vi.mock('./LibraryTour', () => ({ default: () => null }));
 vi.mock('./pagination', () => ({ default: () => null }));
 vi.mock('./item', () => ({
   default: ({ book }: { book: { id: string } }) => <div>Book {book.id}</div>,
