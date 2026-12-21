@@ -160,6 +160,14 @@ export default function ProfileAchievements({
     };
   }, [userId, attempt, zone]);
 
+  useEffect(() => {
+    if (!isOwner) return;
+    const refresh = () => setAttempt((n) => n + 1);
+    window.addEventListener('reading-updated', refresh);
+
+    return () => window.removeEventListener('reading-updated', refresh);
+  }, [isOwner]);
+
   const earnedIds = new Set(data?.earnedIds);
   const featured = (data?.featuredIds ?? [])
     .flatMap((id) => {

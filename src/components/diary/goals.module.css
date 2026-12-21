@@ -1,4 +1,5 @@
 .diary,
+.history,
 .editor {
   display: grid;
   gap: 12px;
@@ -63,6 +64,7 @@
 }
 
 .goal > span,
+.forecast,
 .hint,
 .stats dt,
 .editor > span {
@@ -126,12 +128,76 @@
   margin: 16px 0;
 }
 
+.actions,
+.months {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.months {
+  justify-content: space-between;
+  text-align: center;
+}
+
+.months > div {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.months strong {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.history ul {
+  max-height: 36vh;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.history li {
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+
+.forecast {
+  margin-top: 4px;
+}
+
+.editor .row {
+  flex-wrap: nowrap;
+}
+
 .editor input[type='number'] {
   width: 96px;
+  flex: none;
 }
 
 .error {
   color: var(--danger);
+}
+
+@container (max-width: 315px) {
+  .actions > button:last-child {
+    padding-inline: 10px;
+  }
+
+  .actions > button:last-child :global(.ant-btn-icon) {
+    display: none;
+  }
+}
+
+@container (max-width: 420px) {
+  .actions .historyButton {
+    padding: 0;
+    width: 32px;
+  }
+
+  .historyLabel {
+    display: none;
+  }
 }
 
 @container (max-width: 403px) {
@@ -158,6 +224,10 @@
 }
 
 @media (max-width: 480px) {
+  .editor input[type='number'] {
+    width: 72px;
+  }
+
   .goals,
   .achievements,
   .row,

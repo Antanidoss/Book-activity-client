@@ -78,22 +78,37 @@ it('lets a new owner discover locked goals without editing an empty collection',
   expect(dialog().getByText('Пока нет полученных значков.')).toBeTruthy();
 });
 
-it('separates locked streaks from the streak badge an owner can feature', async () => {
-  const streak = catalogue.find(({ id }) => id === 'streak-3')!;
-  const next = catalogue.find(({ id }) => id === 'streak-7')!;
-  const earnedIds = [streak.id];
+it('refreshes owner badges after a timer finishes in the open profile', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: { earnedIds: [], featuredIds: [] } })
+    .mockResolvedValueOnce({
+      data: { earnedIds: ['daily-goal-7'], featuredIds: ['daily-goal-7'] },
+    });
+  render(<ProfileAchievements userId="owner" isOwner />);
+  await screen.findByRole('button', { name: 'Открыть коллекцию достижений' });
+  fireEvent(window, new Event('reading-updated'));
+  expect(await screen.findByRole('button', { name: 'Первые шаги' })).toBeTruthy();
+});
+
+it.each([
+  ['streak-3', 'streak-7'],
+  ['daily-goal-7', 'daily-goal-30'],
+])('lets the owner feature %s while %s is still locked', async (earned, locked) => {
+  const badge = catalogue.find(({ id }) => id === earned)!;
+  const next = catalogue.find(({ id }) => id === locked)!;
+  const earnedIds = [badge.id];
   api.get.mockResolvedValue({ data: { earnedIds, featuredIds: [] } });
   api.put.mockResolvedValue({ data: { earnedIds, featuredIds: earnedIds } });
   render(<ProfileAchievements userId="owner" isOwner />);
   fireEvent.click(await screen.findByRole('button', { name: 'Другие достижения (+1)' }));
   click(`Не получено · ${catalogue.length - 1}`);
   expect(dialog().getByText(next.description)).toBeTruthy();
-  expect(dialog().queryByText(streak.title)).toBeNull();
+  expect(dialog().queryByText(badge.title)).toBeNull();
   click('Выбрать значки для профиля');
   expect(dialog().queryByText(next.title)).toBeNull();
-  fireEvent.click(select(streak));
+  fireEvent.click(select(badge));
   click('Сохранить');
-  await screen.findByRole('button', { name: streak.title });
+  await screen.findByRole('button', { name: badge.title });
   expect(api.put).toHaveBeenCalledWith('/api/achievements/featured', { ids: earnedIds });
 });
 

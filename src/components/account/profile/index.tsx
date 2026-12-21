@@ -355,7 +355,7 @@ const Profile: React.FC = () => {
 
           {profile && (
             <ProfileAchievements
-              key={`${profile.id}:${profile.id === currentUser?.id}`}
+              key={`${profile.id}:${profile.id === currentUser?.id}:${statisticsAttempt}`}
               userId={profile.id}
               isOwner={profile.id === currentUser?.id}
             />

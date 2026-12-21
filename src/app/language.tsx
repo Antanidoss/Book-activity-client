@@ -31,8 +31,19 @@ const readingUnits = {
 
 export const formatBookCount = (count: number) => formatCount(count, readingUnits.books);
 
+export const formatGoalCount = (count: number, unit: keyof typeof readingUnits) =>
+  formatCount(count, readingUnits[unit]);
+
+export function formatMonthlyBooks(books: number) {
+  const average = books / 12;
+
+  return Number.isInteger(average)
+    ? formatBookCount(average)
+    : `${average.toLocaleString('ru', { maximumFractionDigits: 2 })} книги`;
+}
+
 export const formatGoalRemaining = (count: number, unit: keyof typeof readingUnits) =>
-  `Ещё ${formatCount(count, readingUnits[unit])}`;
+  `Ещё ${formatGoalCount(count, unit)}`;
 
 export const translate = (text: string, key = text): string =>
   (translations as Record<string, string>)[key] ?? text;
