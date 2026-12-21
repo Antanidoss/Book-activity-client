@@ -97,6 +97,44 @@ it('separates traits, examples and recommendations by group, ignoring the aggreg
   );
 });
 
+it('counts a started book once and explains its half weight before the first completion', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      completed: 0,
+      favorites: 1,
+      inProgress: 1,
+      traits: [],
+      sections: [
+        {
+          group: 'business',
+          traits: [
+            { key: 'methods', count: 1, total: 1, examples: [{ ...book, title: 'Спроси маму' }] },
+          ],
+          recommendation: null,
+        },
+      ],
+    },
+  });
+  render(<ReaderDna />, { wrapper: MemoryRouter });
+  expect(await screen.findByText('Спроси маму')).toBeTruthy();
+  expect(screen.getByText('1 книга с вашей оценкой 4–5')).toBeTruthy();
+  expect(screen.getByText(/В процессе чтения — 1/)).toBeTruthy();
+  expect(screen.queryByText(/Прочитайте книгу/)).toBeNull();
+  click('Как это работает?');
+  expect(screen.getByText(/учитываются с весом 50%/).hidden).toBe(false);
+  expect(screen.getByText(/после завершения — 100%/)).toBeTruthy();
+  expect(button('Методы 1 из 1')).toBeTruthy();
+});
+
+it('acknowledges the rating while no traits are available', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: { completed: 0, favorites: 1, inProgress: 1, traits: [], sections: [] },
+  });
+  render(<ReaderDna />, { wrapper: MemoryRouter });
+  expect(await screen.findByText(/Оценка учтена/)).toBeTruthy();
+  expect(screen.queryByText(/Прочитайте книгу/)).toBeNull();
+});
+
 it('keeps earlier profile examples without presenting a global reader type', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
