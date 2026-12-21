@@ -1,5 +1,46 @@
+import type { Book } from 'epubjs';
 import JSZip from 'jszip';
+import zipUtils from 'jszip/lib/utils.js';
 import { sanitizeMarkup, sanitizeStylesheet } from './epubSanitize';
+
+// WebKit can take a full frame per JSZip message. Yield between short batches instead.
+let batchStart = performance.now();
+zipUtils.delay = (callback, args, context) => {
+  const run = () => callback.apply(context, args);
+  if (performance.now() - batchStart < 8) queueMicrotask(run);
+  else
+    setTimeout(() => {
+      batchStart = performance.now();
+      run();
+    }, 0);
+};
+
+export async function generateLocations(book: Book) {
+  // Use EPUB.js's parser without its extra animation frame and timer per chapter.
+  const { locations, spine } = book;
+  if (typeof locations['parse'] !== 'function') {
+    await locations.generate(1600);
+
+    return;
+  }
+
+  const load = book.load.bind(book);
+  const positions: string[] = [];
+  for (let index = 0; ; index++) {
+    const section = spine.get(index);
+    if (!section) break;
+    if (!section.linear) continue;
+    const contents = await section.load(load);
+    if (!book.spine) return;
+    try {
+      for (const cfi of locations['parse'](contents, section.cfiBase, 1600)) positions.push(cfi);
+    } finally {
+      section.unload();
+    }
+  }
+
+  locations.load(JSON.stringify(positions));
+}
 
 // EPUB.js unpacks resources itself, so reject archives whose expanded size is unsafe first.
 export async function validateArchive(data: ArrayBuffer): Promise<ArrayBuffer> {

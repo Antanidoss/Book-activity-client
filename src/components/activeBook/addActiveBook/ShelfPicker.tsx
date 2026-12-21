@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DownOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { Button, Checkbox, Flex, Input, Spin, Typography } from 'antd';
 import { apiErrorMessage, instanceAxios } from 'api';
 import { translate } from 'app/language';
@@ -16,6 +17,9 @@ const shelfLimit = 10;
 
 export default function ShelfPicker({ bookId, value, onChange, busy, onCreating }: Props) {
   const [shelves, setShelves] = useState<Shelf[] | null>();
+  const [expanded, setExpanded] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const requested = expanded || shelves !== undefined;
   const [name, setName] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [error, setError] = useState('');
@@ -34,6 +38,7 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
   }, [busy, shelves, value, onCreating]);
 
   useEffect(() => {
+    if (!requested) return;
     let active = true;
 
     async function load() {
@@ -51,6 +56,7 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
           ),
         );
         if (valid.length !== selection.length) {
+          setExpanded(true);
           onChange(valid.map((shelf) => shelf.id));
           setError(translate('Some shelves changed. Check your selection.'));
         }
@@ -64,7 +70,7 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
     return () => {
       active = false;
     };
-  }, [bookId, selection, onChange, onCreating]);
+  }, [bookId, selection, onChange, onCreating, requested]);
 
   async function create() {
     const trimmed = name.trim();
@@ -79,6 +85,7 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
       onChange([...value, data.id]);
       setName('');
       setIsPublic(false);
+      setShowCreate(false);
       window.dispatchEvent(new Event('shelves-updated'));
     } catch (reason) {
       setError(apiErrorMessage((reason as { response?: { data?: unknown } })?.response?.data));
@@ -87,61 +94,91 @@ export default function ShelfPicker({ bookId, value, onChange, busy, onCreating 
     }
   }
 
-  if (shelves === null)
+  function renderOptions() {
+    if (shelves === null)
+      return (
+        <div role="alert">
+          {translate('Could not load shelves.')}{' '}
+          <Button disabled={busy} onClick={() => setSelection([])}>
+            {translate('Try again')}
+          </Button>
+        </div>
+      );
+    if (!shelves) return <Spin size="small" />;
+
     return (
-      <div role="alert">
-        {translate('Could not load shelves.')}{' '}
-        <Button disabled={busy} onClick={() => setSelection([])}>
-          {translate('Try again')}
-        </Button>
-      </div>
+      <>
+        <Flex wrap gap="small" style={{ overflowWrap: 'anywhere' }}>
+          {shelves.map(({ id, name, containsBook, isPublic }) => (
+            <Checkbox
+              key={id}
+              checked={containsBook || value.includes(id)}
+              disabled={busy || containsBook}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked ? [...value, id] : value.filter((item) => item !== id),
+                )
+              }
+            >
+              <ShelfLabel name={name} isPublic={isPublic} />
+            </Checkbox>
+          ))}
+        </Flex>
+        {shelves.length >= shelfLimit ? (
+          <Typography.Text type="secondary">
+            {translate('You can create up to 10 personal shelves.')}
+          </Typography.Text>
+        ) : shelves.length > 0 && !showCreate ? (
+          <Button
+            type="dashed"
+            disabled={busy}
+            icon={<PlusOutlined aria-hidden />}
+            onClick={() => setShowCreate(true)}
+          >
+            {translate('New shelf')}
+          </Button>
+        ) : (
+          <Flex wrap gap="small">
+            <Input
+              style={{ flex: '1 1 150px' }}
+              autoFocus={showCreate}
+              aria-label={translate('Shelf name')}
+              placeholder={translate('Shelf name')}
+              maxLength={100}
+              value={name}
+              disabled={busy}
+              onChange={(event) => setName(event.target.value)}
+              onPressEnter={() => void create()}
+            />
+            <Button disabled={busy || !name.trim()} onClick={() => void create()}>
+              {translate('Create shelf')}
+            </Button>
+            <ShelfVisibility checked={isPublic} disabled={busy} onChange={setIsPublic} />
+          </Flex>
+        )}
+        {error && (
+          <Typography.Text role="alert" type="danger">
+            {error}
+          </Typography.Text>
+        )}
+      </>
     );
-  if (!shelves) return <Spin size="small" />;
+  }
 
   return (
-    <Flex vertical gap="small" style={{ marginTop: 16 }}>
-      <Typography.Text strong>{translate('Personal shelves (optional)')}</Typography.Text>
-      <Flex wrap gap="small" style={{ overflowWrap: 'anywhere' }}>
-        {shelves.map(({ id, name, containsBook, isPublic }) => (
-          <Checkbox
-            key={id}
-            checked={containsBook || value.includes(id)}
-            disabled={busy || containsBook}
-            onChange={(event) =>
-              onChange(event.target.checked ? [...value, id] : value.filter((item) => item !== id))
-            }
-          >
-            <ShelfLabel name={name} isPublic={isPublic} />
-          </Checkbox>
-        ))}
-      </Flex>
-      {shelves.length >= shelfLimit ? (
-        <Typography.Text type="secondary">
-          {translate('You can create up to 10 personal shelves.')}
-        </Typography.Text>
-      ) : (
-        <Flex wrap gap="small">
-          <Input
-            style={{ flex: '1 1 150px' }}
-            aria-label={translate('Shelf name')}
-            placeholder={translate('Shelf name')}
-            maxLength={100}
-            value={name}
-            disabled={busy}
-            onChange={(event) => setName(event.target.value)}
-            onPressEnter={() => void create()}
-          />
-          <Button disabled={busy || !name.trim()} onClick={() => void create()}>
-            {translate('Create shelf')}
-          </Button>
-          <ShelfVisibility checked={isPublic} disabled={busy} onChange={setIsPublic} />
-        </Flex>
-      )}
-      {error && (
-        <Typography.Text role="alert" type="danger">
-          {error}
-        </Typography.Text>
-      )}
+    <Flex vertical gap="small">
+      <Button
+        type="text"
+        style={{ alignSelf: 'flex-start', paddingInline: 0 }}
+        icon={expanded ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}
+        aria-expanded={expanded}
+        disabled={busy}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {translate('Choose shelves')}
+        {value.length > 0 && ` (${value.length})`}
+      </Button>
+      {expanded && renderOptions()}
     </Flex>
   );
 }

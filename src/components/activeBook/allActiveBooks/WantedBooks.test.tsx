@@ -184,7 +184,7 @@ it('moves a wanted book to read using the existing add-book dialog', async () =>
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Начал читать' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Прочитана' }));
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   expect(await screen.findByText('Книга добавлена как прочитанная.')).toBeTruthy();
   expect(mocks.completed).toHaveBeenCalledWith('book', []);
@@ -203,7 +203,7 @@ it('keeps the bookmark if adding the book fails or is cancelled', async () => {
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Начал читать' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'Уже прочитана' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Прочитана' }));
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   expect(await screen.findByText('Не удалось добавить книгу. Попробуйте ещё раз.')).toBeTruthy();
   fireEvent.click(screen.getByText('Отмена'));

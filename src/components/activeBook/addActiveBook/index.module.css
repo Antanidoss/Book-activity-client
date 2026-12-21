@@ -1,0 +1,8 @@
+.format :global(.ant-segmented-item) {
+  flex: auto;
+}
+
+.format :global(.ant-segmented-item-label) {
+  padding-inline: 4px;
+  line-height: 36px;
+}
