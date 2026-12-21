@@ -49,10 +49,12 @@ function Question<T extends string>({
 
 function Survey({
   url,
+  viewerId,
   feedback,
   onClose,
 }: {
   url: string;
+  viewerId: string;
   feedback: Feedback | null;
   onClose: () => void;
 }) {
@@ -70,9 +72,17 @@ function Survey({
     setError('');
     setSaving(true);
     try {
-      await instanceAxios.put(url + '/feedback', answers);
+      await instanceAxios.put(url + '/feedback', answers, {
+        headers: { 'X-Expected-User-Id': viewerId },
+      });
       setSaved(true);
     } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 403) {
+        setError('Аккаунт изменился. Обновите страницу перед сохранением.');
+
+        return;
+      }
+
       const data = isAxiosError(error) ? error.response?.data : undefined;
       setError(
         data?.errorCode === 400
@@ -190,9 +200,9 @@ export default function ReadingFeedback({
           <h2>{book.title}</h2>
         </div>
         <DnaData<BookAnalysis> url={url}>
-          {({ completed, feedback }) =>
+          {({ completed, feedback, viewerId }) =>
             completed ? (
-              <Survey url={url} feedback={feedback} onClose={onClose} />
+              <Survey url={url} viewerId={viewerId} feedback={feedback} onClose={onClose} />
             ) : (
               <p role="alert">Оставить впечатления можно после завершения чтения.</p>
             )

@@ -24,9 +24,11 @@ export type Feedback = {
 };
 
 export type BookAnalysis = {
+  viewerId: string;
   completed: boolean;
   feedback: Feedback | null;
   match: number | null;
+  sharedTraits: Trait[];
   traits: { key: Trait; score: number; reason: string }[];
 };
 

@@ -51,6 +51,7 @@ const Profile: React.FC = () => {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [statisticsFailed, setStatisticsFailed] = useState(false);
+  const [dnaVersion, setDnaVersion] = useState(0);
   const [statisticsAttempt, setStatisticsAttempt] = useState(0);
   const [activeBooksStatistic, setActiveBooksStatistic] = useState<ActiveBooksStatistic>();
   const [userProfile, setUserProfile] = useState<GetUserProfile>();
@@ -412,7 +413,7 @@ const Profile: React.FC = () => {
       </div>
 
       {profile && currentUser?.id === profile.id && userId === profile.id && !isSettings && (
-        <ReaderDna key={profile.id} />
+        <ReaderDna key={`${profile.id}:${dnaVersion}`} />
       )}
       {profile && currentUser?.id === profile.id && (
         <Card className={`page-card ${styles.notesCard}`}>
@@ -434,7 +435,11 @@ const Profile: React.FC = () => {
 
       {profile && (
         <Card className={`page-card ${styles.notesCard}`}>
-          <ProfileReviews key={profile.id} userId={profile.id} />
+          <ProfileReviews
+            key={profile.id}
+            userId={profile.id}
+            onChanged={() => setDnaVersion((n) => n + 1)}
+          />
         </Card>
       )}
 

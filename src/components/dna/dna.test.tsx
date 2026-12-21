@@ -21,7 +21,7 @@ const book = {
   grade: 4.5,
   match: null,
 };
-const analysis = { completed: true, feedback: null, match: null, traits: [] };
+const analysis = { viewerId: 'reader', completed: true, feedback: null, match: null, traits: [] };
 const button = (name: string) => screen.getByRole('button', { name });
 const click = (name: string) => fireEvent.click(button(name));
 
@@ -89,6 +89,7 @@ it.each([0, 71, null])(
       data: {
         ...analysis,
         match,
+        sharedTraits: match === 71 ? ['characters', 'humor'] : [],
         traits: [{ key: 'history', score: 3, reason: 'Действие происходит в XVIII веке.' }],
       },
     });
@@ -98,6 +99,7 @@ it.each([0, 71, null])(
     expect(screen.getByText('Действие происходит в XVIII веке.')).toBeTruthy();
     expect(screen.queryByText(/\d+%/)?.textContent).toBe(match == null ? undefined : match + '%');
     expect(!!screen.queryByText(/не предсказывает/)).toBe(match != null);
+    expect(!!screen.queryByText(/сложные герои и юмор/)).toBe(match === 71);
   },
 );
 
@@ -158,11 +160,15 @@ it('preloads feedback, keeps edits after a validation error and allows saving pa
   expect(button('Размеренно').getAttribute('aria-pressed')).toBe('true');
   click('Сохранить ответы');
   await screen.findByText('Юмор · Герои · Размеренно');
-  expect(put).toHaveBeenLastCalledWith('/api/dna/books/novel/feedback', {
-    liked: ['humor', 'characters'],
-    pace: 'steady',
-    mood: null,
-  });
+  expect(put).toHaveBeenLastCalledWith(
+    '/api/dna/books/novel/feedback',
+    {
+      liked: ['humor', 'characters'],
+      pace: 'steady',
+      mood: null,
+    },
+    { headers: { 'X-Expected-User-Id': 'reader' } },
+  );
   click('Изменить ответы');
   click('Юмор');
   click('Герои');
@@ -170,11 +176,15 @@ it('preloads feedback, keeps edits after a validation error and allows saving pa
   click('Светлое');
   click('Сохранить ответы');
   await waitFor(() =>
-    expect(put).toHaveBeenLastCalledWith('/api/dna/books/novel/feedback', {
-      liked: [],
-      pace: null,
-      mood: 'light',
-    }),
+    expect(put).toHaveBeenLastCalledWith(
+      '/api/dna/books/novel/feedback',
+      {
+        liked: [],
+        pace: null,
+        mood: 'light',
+      },
+      { headers: { 'X-Expected-User-Id': 'reader' } },
+    ),
   );
 });
 

@@ -12,7 +12,7 @@ export default function BookDna({ bookId }: { bookId: string }) {
         <Link to={ROUT_PAGE_NAME.USER_PROFILE + '#reader-dna'}>К ДНК читателя</Link>
       </div>
       <DnaData<BookAnalysis> url={bookDnaUrl(bookId)}>
-        {({ match, traits: features }) =>
+        {({ match, traits: features, sharedTraits = [] }) =>
           features.length === 0 ? (
             <p className={styles.muted}>Для этой книги пока нет анализа.</p>
           ) : (
@@ -30,8 +30,12 @@ export default function BookDna({ bookId }: { bookId: string }) {
                   <div>
                     <h3>Совпадение с вашим вкусом</h3>
                     <p>
-                      Совпадение показывает сходство с вашими любимыми книгами. Оно не
-                      предсказывает, какую оценку вы поставите.
+                      {sharedTraits.length > 0
+                        ? `В этой книге и ваших любимых книгах есть ${sharedTraits
+                            .map((key) => traits[key].toLowerCase())
+                            .join(' и ')}. `
+                        : 'Совпадение показывает сходство с вашими любимыми книгами. '}
+                      Процент совпадения не предсказывает, какую оценку вы поставите.
                     </p>
                   </div>
                 </div>
