@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { instanceAxios } from 'api/instanceAxios';
@@ -21,44 +21,75 @@ const book = {
   grade: 4.5,
   match: null,
 };
-const analysis = { viewerId: 'reader', completed: true, feedback: null, match: null, traits: [] };
+const analysis = {
+  groups: ['fiction'],
+  viewerId: 'reader',
+  completed: true,
+  feedback: null,
+  match: null,
+  traits: [],
+};
 const button = (name: string) => screen.getByRole('button', { name });
 const click = (name: string) => fireEvent.click(button(name));
 
-it('uses the strongest trait, switches examples and links to the recommended book', async () => {
+const features = (...keys: string[]) =>
+  keys.map((key) => ({ key, score: 4, reason: 'По описанию.' }));
+
+it('separates traits, examples and recommendations by group, ignoring the aggregate portrait', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       completed: 9,
       favorites: 6,
-      traits: [
-        { key: 'characters', count: 4, total: 5, examples: [book] },
+      traits: [{ key: 'style', count: 6, total: 6, examples: [] }],
+      recommendation: { ...book, title: 'Общий совет' },
+      sections: [
         {
-          key: 'humor',
-          count: 2,
-          total: 2,
-          examples: [{ ...book, id: 'second', title: 'Вторая книга', grade: 5 }],
+          group: 'fiction',
+          traits: [
+            { key: 'characters', count: 4, total: 5, examples: [book] },
+            {
+              key: 'humor',
+              count: 2,
+              total: 2,
+              examples: [{ ...book, id: 'second', title: 'Вторая книга', grade: 5 }],
+            },
+          ],
+          recommendation: {
+            ...book,
+            id: 'recommendation',
+            title: 'Новая книга',
+            match: 83,
+            grade: null,
+          },
+        },
+        {
+          group: 'business',
+          traits: [{ key: 'strategy', count: 3, total: 4, examples: [{ ...book, title: 'План' }] }],
+          recommendation: { ...book, id: 'business', title: 'Переговоры', match: 81, grade: null },
         },
       ],
-      recommendation: {
-        ...book,
-        id: 'recommendation',
-        title: 'Новая книга',
-        match: 83,
-        grade: null,
-      },
     },
   });
   render(<ReaderDna />, { wrapper: MemoryRouter });
   expect(await screen.findByText('Исследователь характеров')).toBeTruthy();
+  expect(screen.queryByText('Ценитель слова')).toBeNull();
+  expect(screen.queryByText('Общий совет')).toBeNull();
+  const business = within(screen.getByRole('region', { name: 'Бизнес и саморазвитие' }));
+  expect(business.getByText('Переговоры').closest('a')?.getAttribute('href')).toBe(
+    '/book?bookId=business',
+  );
+  expect(business.queryByText('Новая книга')).toBeNull();
   expect(screen.getByText('6 книг с вашей оценкой 4–5')).toBeTruthy();
   expect(button('Сложные герои 4 из 5').getAttribute('aria-pressed')).toBe('true');
-  expect(screen.getByText('4,5')).toBeTruthy();
+  const fiction = within(screen.getByRole('region', { name: 'Художественная литература' }));
+  expect(fiction.getByText('4,5')).toBeTruthy();
   expect(screen.getByText('Книга').closest('a')?.getAttribute('href')).toBe('/book?bookId=novel');
   click('Как это работает?');
   expect(button('Как это работает?').getAttribute('aria-expanded')).toBe('true');
   expect(screen.getByText(/Всего прочитано книг — 9/).hidden).toBe(false);
   click('Юмор 2 из 2');
   expect(screen.queryByText('Книга')).toBeNull();
+  expect(business.getByText('План')).toBeTruthy();
   expect(screen.getByText('Вторая книга')).toBeTruthy();
   expect(screen.getByText('Исследователь характеров')).toBeTruthy();
   expect(screen.getByText(/83%/).closest('a')?.getAttribute('href')).toBe(
@@ -66,12 +97,35 @@ it('uses the strongest trait, switches examples and links to the recommended boo
   );
 });
 
+it('keeps earlier profile examples without presenting a global reader type', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      completed: 3,
+      favorites: 2,
+      traits: [{ key: 'style', count: 2, total: 2, examples: [book] }],
+      recommendation: null,
+    },
+  });
+  render(<ReaderDna />, { wrapper: MemoryRouter });
+  expect(await screen.findByText('Книга')).toBeTruthy();
+  expect(screen.queryByText('Ценитель слова')).toBeNull();
+});
+
 it.each([0, 1])('does not infer a reader type from %i favorites', async (favorites) => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       completed: 1,
       favorites,
-      traits: favorites ? [{ key: 'style', count: 1, total: 1, examples: [book] }] : [],
+      traits: [],
+      sections: favorites
+        ? [
+            {
+              group: 'fiction',
+              traits: [{ key: 'style', count: 1, total: 1, examples: [book] }],
+              recommendation: null,
+            },
+          ]
+        : [],
       recommendation: null,
     },
   });
@@ -90,11 +144,16 @@ it.each([0, 71, null])(
         ...analysis,
         match,
         sharedTraits: match === 71 ? ['characters', 'humor'] : [],
-        traits: [{ key: 'history', score: 3, reason: 'Действие происходит в XVIII веке.' }],
+        traits: [
+          ...features('characters', 'humor'),
+          { key: 'history', score: 3, reason: 'Действие происходит в XVIII веке.' },
+        ],
       },
     });
     render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
     expect(await screen.findByText('Исторический фон')).toBeTruthy();
+    expect(screen.getByText('Художественная литература')).toBeTruthy();
+    expect(screen.getByText('Что вас ждёт без спойлеров')).toBeTruthy();
     expect(screen.getByRole('img', { name: '3 из 5' })).toBeTruthy();
     expect(screen.getByText('Действие происходит в XVIII веке.')).toBeTruthy();
     expect(screen.queryByText(/\d+%/)?.textContent).toBe(match == null ? undefined : match + '%');
@@ -102,6 +161,53 @@ it.each([0, 71, null])(
     expect(!!screen.queryByText(/сложные герои и юмор/)).toBe(match === 71);
   },
 );
+
+it.each([
+  {
+    groups: ['science'],
+    traits: [...features('depth', 'clarity'), { key: 'research', score: 6, reason: 'Ошибка' }],
+  },
+  {
+    groups: ['business'],
+    traits: [...features('practice', 'cases'), { key: 'steps', score: 2, reason: 'Слабо.' }],
+  },
+  { groups: undefined, traits: features('characters', 'history', 'style') },
+  { groups: [], traits: features('characters', 'history', 'style') },
+  { groups: ['science'], traits: features('clarity', 'depth', 'depth', 'unknown', 'history') },
+])('hides the entire panel without three distinct supported traits for $groups', async (data) => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({ data: { ...analysis, match: 90, ...data } });
+  const { container } = render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
+  await waitFor(() => expect(container.childElementCount).toBe(0));
+});
+
+it('shows at most five relevant traits across book types and a nonfiction heading', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      ...analysis,
+      groups: ['business', 'science'],
+      match: 74,
+      sharedTraits: ['practice', 'humor', 'unknown'],
+      traits: features(
+        'characters',
+        'practice',
+        'clarity',
+        'research',
+        'methods',
+        'psychology',
+        'steps',
+      ),
+    },
+  });
+  render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
+  expect(await screen.findByText('Практическое применение')).toBeTruthy();
+  expect(screen.getByText('Психология общения')).toBeTruthy();
+  expect(screen.getByText('Ясность изложения')).toBeTruthy();
+  expect(screen.getByText(/Бизнес и саморазвитие/)).toBeTruthy();
+  expect(screen.getByText(/Научно-популярная литература/)).toBeTruthy();
+  expect(screen.getByText(/любимых книгах есть практическое применение\./)).toBeTruthy();
+  expect(screen.queryByText(/спойлер|Сложные герои|Пошаговые инструкции/)).toBeNull();
+  expect(screen.getAllByRole('img', { name: '4 из 5' })).toHaveLength(5);
+});
 
 it('retries failed analysis without showing diagnostic text or inventing a percentage', async () => {
   const get = vi
@@ -111,7 +217,8 @@ it('retries failed analysis without showing diagnostic text or inventing a perce
   render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
   expect((await screen.findByRole('alert')).textContent).not.toContain('diagnostics');
   click('Повторить');
-  expect(await screen.findByText('Для этой книги пока нет анализа.')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  expect(screen.queryByText('ДНК книги')).toBeNull();
   expect(screen.queryByText(/%/)).toBeNull();
   expect(get).toHaveBeenCalledTimes(2);
 });
@@ -124,11 +231,65 @@ function survey(data: object = analysis) {
   return close;
 }
 
+it('offers both groups and preserves earlier feedback after reclassification', async () => {
+  const put = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  survey({
+    ...analysis,
+    groups: ['business', 'science'],
+    feedback: { liked: ['humor'], pace: null, mood: null },
+  });
+  await screen.findByText('Юмор');
+  expect(button('Юмор').getAttribute('aria-pressed')).toBe('true');
+  expect(screen.queryByText('Герои')).toBeNull();
+  expect(screen.queryByText(/сюжет/)).toBeNull();
+  expect(screen.getByText('Какой у книги темп?')).toBeTruthy();
+  click('Пошаговые инструкции');
+  click('Доказательность');
+  click('Сохранить ответы');
+  await screen.findByText('Изменить ответы');
+  expect(put).toHaveBeenCalledWith(
+    '/api/dna/books/novel/feedback',
+    { liked: ['humor', 'steps', 'evidence'], pace: null, mood: null },
+    { headers: { 'X-Expected-User-Id': 'reader' } },
+  );
+});
+
+it('lets readers combine book types without analysis and edit earlier answers', async () => {
+  const put = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  survey({
+    ...analysis,
+    groups: [],
+    feedback: { liked: ['turningPoints'], pace: 'fast', mood: null },
+  });
+  await screen.findByText('Переломные моменты');
+  expect(button('Биографии и мемуары').getAttribute('aria-pressed')).toBe('true');
+  expect(screen.queryByText('Герои')).toBeNull();
+  click('История и философия');
+  click('Аргументы');
+  click('Техническая и учебная литература');
+  click('Упражнения');
+  click('Сохранить ответы');
+  await screen.findByText('Изменить ответы');
+  expect(put).toHaveBeenCalledWith(
+    '/api/dna/books/novel/feedback',
+    { liked: ['turningPoints', 'arguments', 'exercises'], pace: 'fast', mood: null },
+    { headers: { 'X-Expected-User-Id': 'reader' } },
+  );
+});
+
+it('keeps feedback compatible with servers that only accept the original traits', async () => {
+  survey({ ...analysis, groups: undefined });
+  expect(await screen.findByText('Герои')).toBeTruthy();
+  expect(screen.queryByText('К каким типам относится книга?')).toBeNull();
+  expect(screen.queryByText('Методы')).toBeNull();
+});
+
 it('skips feedback without saving or submitting an empty answer', async () => {
   const put = vi.spyOn(instanceAxios, 'put');
-  const close = survey();
+  const close = survey({ ...analysis, groups: [] });
   await screen.findByText('Сохранить ответы');
   expect(button('Сохранить ответы')).toHaveProperty('disabled', true);
+  click('Художественная литература');
   click('Герои');
   click('Герои');
   expect(button('Сохранить ответы')).toHaveProperty('disabled', true);
