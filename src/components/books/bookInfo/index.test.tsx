@@ -86,7 +86,17 @@ afterEach(() => {
 
 const setup = () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
-    data: { match: null, traits: [], feedback: null, completed: false },
+    data: {
+      match: null,
+      groups: ['fiction'],
+      traits: ['style', 'humor', 'characters'].map((key) => ({
+        key,
+        score: 4,
+        reason: 'Описание',
+      })),
+      feedback: null,
+      completed: false,
+    },
   });
   const client = new ApolloClient({
     cache: new InMemoryCache(),
@@ -143,7 +153,7 @@ it.each([true, false])(
       expect(screen.queryByText('ДНК книги')).toBeNull();
     } else {
       expect(await screen.findByText('ДНК книги')).toBeTruthy();
-      expect(instanceAxios.get).toHaveBeenCalledWith('/api/dna/books/First');
+      expect(instanceAxios.get).toHaveBeenCalledWith('/api/dna/books/First?adaptive=true');
     }
 
     expect(!!screen.queryByRole('button', { name: translate('Choose shelves') })).toBe(!guest);
