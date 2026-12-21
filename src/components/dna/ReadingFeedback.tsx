@@ -7,7 +7,17 @@ import BookCover from 'components/common/BookCover';
 import type { ProfileBook } from 'query/users/models';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { bookDnaUrl, DnaData, traits, type BookAnalysis, type Feedback } from './DnaData';
+import {
+  bookDnaUrl,
+  DnaData,
+  groupNames,
+  groupTraits,
+  isGroup,
+  traits,
+  type BookAnalysis,
+  type Feedback,
+  type Group,
+} from './DnaData';
 import styles from './dna.module.css';
 
 const likedOptions = { ...traits, characters: 'Герои', emotion: 'Эмоции' };
@@ -17,12 +27,14 @@ const moodOptions = { light: 'Светлое', sad: 'Грустное', anxious:
 function Question<T extends string>({
   title,
   options,
+  choices = Object.keys(options) as T[],
   selected,
   toggle,
   disabled,
 }: {
   title: string;
   options: Record<T, string>;
+  choices?: T[];
   selected: T[] | T | null;
   toggle: (key: T) => void;
   disabled: boolean;
@@ -31,7 +43,7 @@ function Question<T extends string>({
     <div className={styles.question} role="group" aria-label={title}>
       <h3>{title}</h3>
       <div className={styles.options}>
-        {(Object.keys(options) as T[]).map((key) => (
+        {choices.map((key) => (
           <Button
             key={key}
             shape="round"
@@ -50,22 +62,47 @@ function Question<T extends string>({
 function Survey({
   url,
   viewerId,
+  groups,
   feedback,
   onClose,
 }: {
   url: string;
   viewerId: string;
+  groups: Group[];
   feedback: Feedback | null;
   onClose: () => void;
 }) {
   const [answers, setAnswers] = useState<Feedback>(
     feedback ?? { liked: [], pace: null, mood: null },
   );
+  const [selectedGroups, setSelectedGroups] = useState<Group[]>(() =>
+    groups.length
+      ? groups
+      : Object.keys(groupNames)
+          .filter(isGroup)
+          .filter((group) => groupTraits[group].some((trait) => feedback?.liked.includes(trait))),
+  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const { liked, pace, mood } = answers;
   const empty = !liked.length && !pace && !mood;
+
+  const choices = selectedGroups.flatMap((group) => groupTraits[group]);
+  if (groups.length && feedback) {
+    for (const key of feedback.liked) {
+      if (Object.hasOwn(traits, key) && !choices.includes(key)) choices.push(key);
+    }
+  }
+
+  function toggleGroup(group: Group) {
+    if (selectedGroups.includes(group)) {
+      setSelectedGroups(selectedGroups.filter((item) => item !== group));
+      setAnswers({ ...answers, liked: liked.filter((key) => !groupTraits[group].includes(key)) });
+    } else {
+      setSelectedGroups([...selectedGroups, group]);
+    }
+  }
 
   async function save() {
     if (empty || saving) return;
@@ -127,20 +164,32 @@ function Survey({
         Можно пропустить любой вопрос. Для портрета учитываем понравившиеся черты книг с вашей
         оценкой 4–5.
       </p>
+      {!groups.length && (
+        <Question
+          title="К каким типам относится книга?"
+          options={groupNames}
+          selected={selectedGroups}
+          disabled={saving}
+          toggle={toggleGroup}
+        />
+      )}
+      {choices.length > 0 && (
+        <Question
+          title="Что понравилось больше всего?"
+          choices={choices}
+          options={likedOptions}
+          selected={liked}
+          disabled={saving}
+          toggle={(key) =>
+            setAnswers({
+              ...answers,
+              liked: liked.includes(key) ? liked.filter((k) => k !== key) : [...liked, key],
+            })
+          }
+        />
+      )}
       <Question
-        title="Что понравилось больше всего?"
-        options={likedOptions}
-        selected={liked}
-        disabled={saving}
-        toggle={(key) =>
-          setAnswers({
-            ...answers,
-            liked: liked.includes(key) ? liked.filter((k) => k !== key) : [...liked, key],
-          })
-        }
-      />
-      <Question
-        title="Как развивался сюжет?"
+        title="Какой у книги темп?"
         options={paceOptions}
         selected={pace}
         disabled={saving}
@@ -200,9 +249,15 @@ export default function ReadingFeedback({
           <h2>{book.title}</h2>
         </div>
         <DnaData<BookAnalysis> url={url}>
-          {({ completed, feedback, viewerId }) =>
+          {({ completed, feedback, viewerId, groups = ['fiction'] }) =>
             completed ? (
-              <Survey url={url} viewerId={viewerId} feedback={feedback} onClose={onClose} />
+              <Survey
+                groups={groups.filter(isGroup)}
+                url={url}
+                viewerId={viewerId}
+                feedback={feedback}
+                onClose={onClose}
+              />
             ) : (
               <p role="alert">Оставить впечатления можно после завершения чтения.</p>
             )

@@ -13,9 +13,63 @@ export const traits = {
   humor: 'Юмор',
   atmosphere: 'Атмосфера',
   style: 'Стиль автора',
+  practice: 'Практическое применение',
+  cases: 'Разбор кейсов',
+  methods: 'Методы',
+  strategy: 'Стратегия',
+  psychology: 'Психология общения',
+  steps: 'Пошаговые инструкции',
+  depth: 'Глубина разбора',
+  clarity: 'Ясность изложения',
+  research: 'Исследования',
+  discoveries: 'Открытия',
+  evidence: 'Доказательность',
+  journey: 'Жизненный путь',
+  personality: 'Личность героя',
+  turningPoints: 'Переломные моменты',
+  era: 'Эпоха',
+  ideas: 'Идеи',
+  arguments: 'Аргументы',
+  context: 'Контекст',
+  perspectives: 'Разные точки зрения',
+  examples: 'Примеры',
+  exercises: 'Упражнения',
+  implementation: 'Реализация на практике',
+  prerequisites: 'Необходимые знания',
 };
 
 export type Trait = keyof typeof traits;
+
+export const groupNames = {
+  fiction: 'Художественная литература',
+  business: 'Бизнес и саморазвитие',
+  science: 'Научно-популярная литература',
+  biography: 'Биографии и мемуары',
+  humanities: 'История и философия',
+  technology: 'Техническая и учебная литература',
+};
+
+export type Group = keyof typeof groupNames;
+
+export const groupTraits: Record<Group, Trait[]> = {
+  fiction: [
+    'characters',
+    'emotion',
+    'choices',
+    'tension',
+    'history',
+    'humor',
+    'atmosphere',
+    'style',
+  ],
+  business: ['practice', 'cases', 'methods', 'strategy', 'psychology', 'steps'],
+  science: ['depth', 'clarity', 'research', 'discoveries', 'evidence'],
+  biography: ['journey', 'personality', 'turningPoints', 'era'],
+  humanities: ['ideas', 'arguments', 'context', 'perspectives'],
+  technology: ['examples', 'exercises', 'implementation', 'prerequisites'],
+};
+
+export const isGroup = (key: string): key is Group => Object.hasOwn(groupNames, key);
 
 export type Feedback = {
   liked: Trait[];
@@ -25,6 +79,7 @@ export type Feedback = {
 
 export type BookAnalysis = {
   viewerId: string;
+  groups?: string[];
   completed: boolean;
   feedback: Feedback | null;
   match: number | null;
