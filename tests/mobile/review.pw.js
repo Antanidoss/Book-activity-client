@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await mockBookDna(page);
 });
 
-test('a reader can retry a failed review without losing the draft', async ({ page }) => {
+test('a reader can retry a failed review without losing the draft', async ({ page, isMobile }) => {
   let saved = false;
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({
@@ -53,11 +53,20 @@ test('a reader can retry a failed review without losing the draft', async ({ pag
   await page.goto('/book?bookId=book');
   await page.getByRole('button', { name: 'Добавить отзыв' }).last().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByPlaceholder('Описание').fill('A thoughtful review');
+  const description = dialog.getByPlaceholder('Описание');
+  await expect(description).toHaveCSS('font-size', isMobile ? '16px' : '14px');
+  if (isMobile) {
+    const scale = await page.evaluate(() => visualViewport.scale);
+    await description.tap();
+    await expect(description).toBeFocused();
+    expect(await page.evaluate(() => visualViewport.scale)).toBe(scale);
+  }
+
+  await description.fill('A thoughtful review');
   await dialog.locator('.ant-rate-star').nth(3).click();
   await dialog.getByRole('button', { name: 'Сохранить' }).click();
   await expect(page.getByText('Не удалось добавить отзыв. Попробуйте ещё раз.')).toBeVisible();
-  await expect(dialog.getByPlaceholder('Описание')).toHaveValue('A thoughtful review');
+  await expect(description).toHaveValue('A thoughtful review');
   await expect(dialog.getByRole('button', { name: 'Сохранить' })).not.toHaveClass(
     /ant-btn-loading/,
   );
