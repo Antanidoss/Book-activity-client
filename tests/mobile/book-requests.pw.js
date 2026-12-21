@@ -3,6 +3,7 @@ import { selectAdminSection } from './admin-navigation';
 
 test('a reader requests a missing book and an administrator completes the catalog form', async ({
   page,
+  isMobile,
 }) => {
   let admin = false;
   let submitted;
@@ -55,6 +56,7 @@ test('a reader requests a missing book and an administrator completes the catalo
   await page.goto('/books');
   const trigger = page.getByRole('button', { name: 'Нет моей книги' });
   const search = page.getByRole('searchbox', { name: 'Поиск книг по названию, автору или ISBN' });
+  if (isMobile) await expect(search).toHaveCSS('font-size', '16px');
   await search.fill('Солярис');
   const dialog = page.getByRole('dialog', { name: 'Заявка на добавление книги' });
   await trigger.click();
@@ -81,6 +83,7 @@ test('a reader requests a missing book and an administrator completes the catalo
   await expect(panel.getByLabel('Название', { exact: true })).toHaveValue('Солярис');
   await panel.getByLabel('Описание').fill('Роман о первом контакте.');
   const authors = panel.getByRole('combobox', { name: /Авторы/ });
+  if (isMobile) await expect(authors).toHaveCSS('font-size', '16px');
   await authors.click();
   await authors.fill('Лем');
   await page.locator('.ant-select-item-option').getByText('Станислав Лем').click();
