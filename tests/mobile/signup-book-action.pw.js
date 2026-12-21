@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mockBookDna } from './dna.js';
 
 for (const action of ['wanted', 'wanted-retry', 'read']) {
   test(`registration resumes the selected ${action} action on the same book`, async ({ page }) => {
@@ -8,6 +9,7 @@ for (const action of ['wanted', 'wanted-retry', 'read']) {
     let attempts = 0;
     const wantsBook = action !== 'read';
     const reader = { userName: 'NewReader', roles: [], avatarImage: null };
+    await mockBookDna(page);
     await page.route('**/user/getCurrentUser', (route) =>
       route.fulfill({
         json: { success: true, result: signedIn ? { ...reader, id: 'user' } : null },

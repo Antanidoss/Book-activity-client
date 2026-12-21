@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { mockReaderDna } from './dna.js';
 
 test('profile shows six ordered shelves, expands and pages through a personal shelf', async ({
   page,
@@ -20,6 +21,7 @@ test('profile shows six ordered shelves, expands and pages through a personal sh
     books: i ? [] : books.slice(0, 3),
   }));
   const order = ['s0', 'Finished', 's1', 'Reading', 's2', 'Want to read', 's3'];
+  await mockReaderDna(page);
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: user } }),
   );

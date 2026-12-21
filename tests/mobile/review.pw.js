@@ -1,4 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { mockBookDna } from './dna.js';
+
+test.beforeEach(async ({ page }) => {
+  await mockBookDna(page);
+});
 
 test('a reader can retry a failed review without losing the draft', async ({ page }) => {
   let saved = false;

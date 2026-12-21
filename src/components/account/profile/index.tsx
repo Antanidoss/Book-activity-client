@@ -21,6 +21,7 @@ import EditProfile from './editProfile/EditProfile';
 import FollowUsers from './FollowUsers';
 import FavoriteCategories from './FavoriteCategories';
 import ProfileReviews from './ProfileReviews';
+import ReaderDna from 'components/dna/ReaderDna';
 import DiaryPanel from 'components/diary/DiaryPanel';
 import ProfileBooks from './ProfileBooks';
 import ProfileAchievements from './ProfileAchievements';
@@ -410,6 +411,9 @@ const Profile: React.FC = () => {
         )}
       </div>
 
+      {profile && currentUser?.id === profile.id && userId === profile.id && !isSettings && (
+        <ReaderDna key={profile.id} />
+      )}
       {profile && currentUser?.id === profile.id && (
         <Card className={`page-card ${styles.notesCard}`}>
           <DiaryPanel
