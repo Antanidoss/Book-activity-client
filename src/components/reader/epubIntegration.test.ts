@@ -2,7 +2,15 @@
 import { expect, test, vi } from 'vitest';
 import JSZip from 'jszip';
 import ePub from 'epubjs';
-import { addLegacyMarkers, protectChapter, validateArchive } from './epubAdapter';
+import {
+  addLegacyMarkers,
+  generateLocations,
+  protectChapter,
+  validateArchive,
+} from './epubAdapter';
+
+// EPUB.js captures requestAnimationFrame when the module loads.
+const frame = vi.hoisted(() => vi.spyOn(window, 'requestAnimationFrame'));
 
 test.each(['a.xhtml', 'a.html'])(
   'opens EPUB chapter %s and maps a legacy paragraph to a resolvable CFI',
@@ -45,8 +53,13 @@ test.each(['a.xhtml', 'a.html'])(
       book.spine.hooks.content.register((doc: Document, section: { index: number }) =>
         addLegacyMarkers(doc, section.index, 'file'),
       );
-      (book.locations as unknown as { pause: number }).pause = 1;
-      await book.locations.generate(1600);
+      const expected = await book.locations.generate(1600);
+      book.locations.load('[]');
+      frame.mockClear();
+      await generateLocations(book);
+      expect(JSON.parse(book.locations.save())).toEqual(expected);
+      expect(book.locations.cfiFromPercentage(0)).toMatch(/^epubcfi\(/);
+      expect(frame).not.toHaveBeenCalled();
       const section = book.spine.get(0);
       await section.load(book.load.bind(book));
       const marker = section.document.getElementById('reader-file-0-2');

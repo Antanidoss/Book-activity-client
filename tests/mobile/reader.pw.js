@@ -334,6 +334,34 @@ test.describe('desktop reader', () => {
   });
 });
 
+test('restores the last chapter of a 120-chapter EPUB on opening', async ({ page }) => {
+  const archive = await JSZip.loadAsync(await book(110));
+  const chapter = await archive.file('OEBPS/a.xhtml').async('string');
+  let opf = await archive.file('OEBPS/book.opf').async('string');
+  for (let i = 2; i < 120; i++) {
+    archive.file(`OEBPS/c${i}.xhtml`, chapter.replace('<p ', `<p id="c${i}" `));
+    opf = opf
+      .replace(
+        '</manifest>',
+        `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/></manifest>`,
+      )
+      .replace('</spine>', `<itemref idref="c${i}"/></spine>`);
+  }
+
+  archive.file('OEBPS/book.opf', opf);
+  await openReader(page, 'epub', false, {
+    file: archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
+    position: 'epub:119:0',
+  });
+  await expect(
+    page.frameLocator('.reader-epub-pages iframe').last().locator('#c119'),
+  ).toBeVisible();
+  await expect(page.locator('.reader-progress [role="slider"]')).toHaveAttribute(
+    'aria-valuenow',
+    /^99/,
+  );
+});
+
 test('centers the reader spinner in the viewport while downloading a book', async ({ page }) => {
   let release;
   const file = new Promise((resolve) => {
