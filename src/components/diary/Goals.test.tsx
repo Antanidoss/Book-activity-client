@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { message } from 'antd';
 import { afterEach, expect, it, vi } from 'vitest';
 import { type Diary, getDiary, saveGoals } from './api';
@@ -153,7 +153,7 @@ it('shows precise progress and celebrates a newly crossed target only once', () 
     screen.getByRole('progressbar', { name: 'Минут в день' }).getAttribute('aria-valuenow'),
   ).toBe('80');
   expect(screen.getByText(/Ещё 1 минута/)).toBeTruthy();
-  expect(screen.getByText(/Следующий рубеж · 3 дня/)).toBeTruthy();
+  expect(screen.getByText(/Читать 3 дня подряд/)).toBeTruthy();
   expect(screen.getByText(/Рекорд · 7 дней/)).toBeTruthy();
   expect(success).not.toHaveBeenCalled();
   rerender(<Goals diary={{ ...reading, minutes: 6, streak: 3 }} refresh={refresh} />);
@@ -177,6 +177,10 @@ it('advances the milestone and celebrates a full year without inventing another 
   rerender(<Goals diary={{ ...diary, streak: 365, record: 365 }} refresh={refresh} />);
   expect(screen.getByText('Целый год чтения подряд!')).toBeTruthy();
   expect(screen.queryByText(/Следующий рубеж/)).toBeNull();
+  rerender(
+    <Goals diary={{ ...diary, streak: 366, record: 366, readToday: false }} refresh={refresh} />,
+  );
+  expect(screen.getByText(/Отметьте прогресс сегодня/)).toBeTruthy();
 });
 
 it('encourages a restart and avoids an impossible weekly target on Sunday', () => {
@@ -210,13 +214,18 @@ it('shows private lifetime counts, average time and speed only in profile mode',
   expect(screen.getAllByText('—')).toHaveLength(2);
 });
 
-it('connects small steps to the next badge and celebrates a milestone without pressure', () => {
+it('keeps streak badges separate from goals even before a goal is set', () => {
   const { rerender } = render(
     <Goals diary={{ ...diary, streak: 2, record: 2 }} refresh={refresh} />,
   );
-  expect(screen.getByText(/До рубежа «Первая искра» ещё 1 день/)).toBeTruthy();
+  const personal = within(screen.getByRole('region', { name: 'Мои цели' }));
+  const streak = within(screen.getByRole('region', { name: 'Достижения за серию' }));
+  expect(personal.getByRole('button', { name: 'Выбрать цель' })).toBeTruthy();
+  expect(personal.queryByText(/Первая искра/)).toBeNull();
+  expect(streak.getByText('Значок «Первая искра»')).toBeTruthy();
+  expect(streak.getByText('Читать 3 дня подряд. Ещё 1 день.')).toBeTruthy();
   rerender(<Goals diary={{ ...diary, streak: 3, record: 3 }} refresh={refresh} />);
-  expect(screen.getByText(/Вы достигли рубежа «Первая искра»/)).toBeTruthy();
+  expect(streak.getByText('Вы достигли рубежа «Первая искра»!')).toBeTruthy();
   rerender(
     <Goals diary={{ ...diary, streak: 0, record: 0, readToday: false }} refresh={refresh} />,
   );

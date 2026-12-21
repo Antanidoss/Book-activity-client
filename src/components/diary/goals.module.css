@@ -1,4 +1,4 @@
-.goals,
+.diary,
 .editor {
   display: grid;
   gap: 12px;
@@ -9,11 +9,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-.goals {
+.diary {
   container-type: inline-size;
+  gap: 16px;
 }
 
-.goals h3 {
+.goals,
+.achievements {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.diary h3 {
   margin: 0;
   font-size: 18px;
 }
@@ -97,6 +105,7 @@
   color: var(--accent-strong);
 }
 
+.achievements,
 .stats {
   border-top: 1px solid var(--border);
   padding-top: 12px;
@@ -150,6 +159,7 @@
 
 @media (max-width: 480px) {
   .goals,
+  .achievements,
   .row,
   .streak {
     gap: 8px;

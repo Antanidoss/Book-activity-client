@@ -144,6 +144,9 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   if (isMobile) expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(titleBox.x);
   else expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(titleBox.y);
 
+  const achievements = page.getByRole('region', { name: 'Достижения за серию' });
+  await expect(achievements.getByText('Значок «Первая искра»')).toBeVisible();
+  await noOverflow();
   await click('Выбрать цель');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('combobox')).toHaveCount(0);
@@ -173,7 +176,9 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   await click('Завершить сеанс');
   const panel = page.getByRole('region', { name: 'Мои цели' });
   await expect(panel.getByText('Цель выполнена!')).toBeVisible();
-  await expect(panel.getByText(/Серия чтения · 3 дня/)).toBeVisible();
+  await expect(panel.getByText(/Первая искра/)).toHaveCount(0);
+  await expect(achievements.getByText(/3 дня подряд/)).toBeVisible();
+  await expect(achievements.getByText('Вы достигли рубежа «Первая искра»!')).toBeVisible();
   await click('Другие действия с книгой');
   await page.getByRole('menuitem', { name: 'Перечитать' }).click();
   await click('Начать заново');
