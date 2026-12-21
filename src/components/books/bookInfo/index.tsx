@@ -1,3 +1,4 @@
+import BookDna from 'components/dna/BookDna';
 import BookCover from 'components/common/BookCover';
 import { translate } from 'app/language';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -310,6 +311,7 @@ const BookInfo: React.FC = () => {
           </div>
         </div>
       </Card>
+      {user && <BookDna key={`${user.id}:${bookInfo.id}`} bookId={bookInfo.id} />}
       <div className={styles.ad}>
         <YandexAd blockId="R-A-20647493-3" />
       </div>

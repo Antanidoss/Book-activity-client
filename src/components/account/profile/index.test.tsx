@@ -15,6 +15,9 @@ import { MemoryRouter, useNavigate } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   profile: vi.fn(),
+  dna: vi.fn(async () => ({
+    data: { completed: 0, favorites: 0, traits: [], recommendation: null },
+  })),
   subscribe: vi.fn(),
   unsubscribe: vi.fn(),
   update: vi.fn(),
@@ -34,6 +37,7 @@ vi.mock('store', () => ({
 }));
 vi.mock('components/diary/DiaryPanel', () => ({ default: () => null }));
 vi.mock('components/shelves', () => ({ ShelfButton: () => null }));
+vi.mock('api/instanceAxios', () => ({ instanceAxios: { get: mocks.dna } }));
 vi.mock('api', () => ({
   activeBooksStatisticApi: { getActiveBooksStatistic: async () => ({ data: {} }) },
   userApi: {
@@ -209,6 +213,7 @@ it('shows a public reader profile when reading statistics are unavailable', asyn
     </MemoryRouter>,
   );
   expect(await screen.findByText('Reader')).toBeTruthy();
+  expect(mocks.dna).not.toHaveBeenCalled();
   expect(screen.getByText('Подписаться')).toBeTruthy();
   expect(await screen.findByText('Не удалось загрузить статистику.')).toBeTruthy();
   fireEvent.click(screen.getByText('Повторить'));
@@ -283,6 +288,8 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   );
   expect(screen.queryByText('О себе')).toBeNull();
   expect(screen.getByText('Редактировать профиль')).toBeTruthy();
+  expect(await screen.findByText('ДНК читателя')).toBeTruthy();
+  expect(mocks.dna).toHaveBeenCalledWith('/api/dna');
   const achievements = screen.getByRole('region', { name: 'Achievements for me' });
   expect(achievements.textContent).toBe('Manage badges');
   expect(

@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { mockReaderDna } from './dna.js';
 import catalogue from '../../src/data/achievements.json' with { type: 'json' };
 
 test.beforeEach(async ({ page }) => {
+  await mockReaderDna(page);
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
   );

@@ -81,9 +81,13 @@ afterEach(() => {
   cleanup();
   mocks.added = false;
   mocks.guest = false;
+  vi.restoreAllMocks();
 });
 
 const setup = () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: { match: null, traits: [], feedback: null, completed: false },
+  });
   const client = new ApolloClient({
     cache: new InMemoryCache(),
     link: new ApolloLink(
@@ -134,6 +138,14 @@ it.each([true, false])(
     mocks.guest = guest;
     setup();
     await screen.findByText('First');
+    if (guest) {
+      expect(instanceAxios.get).not.toHaveBeenCalled();
+      expect(screen.queryByText('ДНК книги')).toBeNull();
+    } else {
+      expect(await screen.findByText('ДНК книги')).toBeTruthy();
+      expect(instanceAxios.get).toHaveBeenCalledWith('/api/dna/books/First');
+    }
+
     expect(!!screen.queryByRole('button', { name: translate('Choose shelves') })).toBe(!guest);
   },
 );

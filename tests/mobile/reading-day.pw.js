@@ -1,4 +1,5 @@
 import { devices, expect, test } from '@playwright/test';
+import { mockReaderDna } from './dna.js';
 
 test.use({
   userAgent: async ({ isMobile }, use) => {
@@ -19,6 +20,7 @@ test('reading day shows covers, handles long titles and returns focus to the cal
     { bookId: 'b', bookTitle: 'Пятьдесят оттенков свободы', progress: 83.6 },
   ];
   await page.emulateMedia({ colorScheme: isMobile ? 'light' : 'dark' });
+  await mockReaderDna(page);
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: reader } }),
   );

@@ -1,3 +1,4 @@
+import ReadingFeedback from 'components/dna/ReadingFeedback';
 import BookDiary, { type DiaryDialog } from 'components/diary/BookDiary';
 import type { DiaryEntry } from 'components/diary/api';
 import { TimerButton } from 'components/readingTimer';
@@ -41,7 +42,13 @@ const ActiveBookForList: React.FC<{
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [dialog, setDialog] = useState<
-    { kind: DiaryDialog; number: number } | 'notes' | 'quotes' | 'shelves' | 'page' | 'review'
+    | { kind: DiaryDialog; number: number }
+    | 'notes'
+    | 'quotes'
+    | 'shelves'
+    | 'page'
+    | 'review'
+    | 'feedback'
   >();
   const close = () => setDialog(undefined);
   const fileCheck = useRef(0);
@@ -229,6 +236,11 @@ const ActiveBookForList: React.FC<{
           <Dropdown menu={{ items: actionItems }} trigger={['click']}>
             <Button aria-label={translate('More book actions')} icon={<EllipsisOutlined />} />
           </Dropdown>
+          {(fraction >= 1 || entry?.history.some((period) => period.finished)) && (
+            <Button block onClick={() => setDialog('feedback')}>
+              Мои впечатления
+            </Button>
+          )}
         </div>
         {fileError && (
           <div role="alert">
@@ -276,6 +288,7 @@ const ActiveBookForList: React.FC<{
           />
         )}
       </BookCard>
+      {dialog === 'feedback' && <ReadingFeedback book={book} onClose={close} />}
       {dialog === 'notes' && <PrivateNotes activeBookId={id} open onClose={close} />}
       {dialog === 'review' &&
         (book.hasOpinion ? (
