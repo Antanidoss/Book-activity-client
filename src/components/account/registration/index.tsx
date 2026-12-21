@@ -84,14 +84,16 @@ const Registration: React.FC = () => {
       if (version !== requestVersion.current) return;
       if (!result.success) return;
 
-      const signedIn = await signIn(values.email, values.password, false).catch(() => false);
+      const signedIn = await signIn(values.email, values.password, false, values.userName).catch(
+        () => false,
+      );
       if (version !== requestVersion.current) return;
       if (signedIn) {
         navigate(returnTo, { replace: true });
       } else {
         navigate(ROUT_PAGE_NAME.USER_LOGIN, {
           replace: true,
-          state: { returnTo, registered: true },
+          state: { returnTo, registered: values.userName },
         });
       }
     } catch {

@@ -62,7 +62,7 @@ const BookOfList: React.FC<{ book: GetBooksItem; onAdded: () => void }> = ({ boo
         )}
       </div>
 
-      <div className={styles.footer}>
+      <div className={styles.footer} data-tour={book.isActiveBook ? undefined : 'add'}>
         {book.isActiveBook ? (
           <Text type="secondary" role="status" className={styles.membership}>
             <CheckOutlined aria-hidden="true" />

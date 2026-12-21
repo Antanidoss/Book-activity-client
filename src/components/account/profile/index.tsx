@@ -3,6 +3,7 @@ import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
+import { setTourStatus } from 'app/libraryTour';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
 import Quotes from 'components/common/Quotes';
 import { ProfilePosts } from 'components/feed';
@@ -243,6 +244,14 @@ const Profile: React.FC = () => {
           if (isSettings) navigate(ROUT_PAGE_NAME.USER_PROFILE);
         }}
         signingOut={signingOut}
+        onTour={
+          isSettings
+            ? () => {
+                setTourStatus(profile.id, 'pending');
+                navigate(ROUT_PAGE_NAME.ALL_BOOKS);
+              }
+            : undefined
+        }
         onSignOut={
           isSettings
             ? async () => {

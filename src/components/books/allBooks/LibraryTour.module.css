@@ -1,0 +1,205 @@
+body:has(.dialog[open]) {
+  overflow: hidden;
+}
+.dialog {
+  position: fixed;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  overflow: hidden;
+  color: var(--text);
+}
+.dialog::backdrop {
+  background: transparent;
+}
+.spot {
+  position: absolute;
+  box-shadow: 0 0 0 150vmax rgba(7, 20, 42, 0.65);
+  outline: 2px solid #ffdc83;
+  border-radius: 12px;
+}
+.dialog:has(.spot[hidden]) {
+  background: rgba(7, 20, 42, 0.65);
+}
+.arrow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #ffe091;
+  stroke-width: 3.5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 2px #17203355);
+}
+.card {
+  position: absolute;
+  background: var(--surface);
+  width: min(354px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  border-radius: 21px;
+  padding: 21px 22px;
+  box-shadow: 0 15px 48px #05173145;
+}
+.counter {
+  background: var(--tint);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 18px;
+  padding: 4px 10px;
+  display: inline-block;
+}
+.book {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  width: 60px;
+  height: 50px;
+  border-radius: 50%;
+  font-size: 36px;
+  color: var(--accent-strong);
+  transform: rotate(-11deg);
+}
+.book span + span {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  font-size: 26px;
+  background: #ffdf8f;
+  border-radius: 50%;
+  color: #102542;
+}
+.book:before {
+  content: '✦';
+  position: absolute;
+  font-size: 20px;
+  color: #ffb428;
+  top: -7px;
+  left: 0;
+}
+.card h2 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+  margin: 17px 0 8px;
+  text-wrap: balance;
+}
+.card p {
+  font-size: 15px;
+  line-height: 1.48;
+  margin: 0 0 18px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.actions button {
+  height: 40px;
+  padding-inline: 10px;
+  border-radius: 11px;
+}
+.actions button:last-child {
+  background: #1c64db;
+  color: white;
+  padding-inline: 15px;
+}
+.actions button:last-child:hover {
+  background: #174ea6 !important;
+}
+.actions > *:first-child {
+  margin-right: auto;
+}
+.dots {
+  display: flex;
+  gap: 5px;
+}
+.dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 5px;
+  background: var(--control-border);
+}
+.dots i:first-child {
+  width: 21px;
+  background: var(--accent);
+}
+@media (max-width: 390px) {
+  .card {
+    padding: 16px;
+  }
+  .card h2 {
+    font-size: 19px;
+  }
+  .card p {
+    font-size: 14px;
+  }
+  .book {
+    transform: scale(0.8) rotate(-11deg);
+    transform-origin: top right;
+    right: 14px;
+  }
+  .actions {
+    gap: 2px;
+  }
+  .actions button {
+    padding-inline: 6px;
+    font-size: 13px;
+    height: 44px;
+  }
+  .actions button:last-child {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 510px) {
+  .card {
+    width: min(480px, calc(100% - 24px));
+    padding: 12px 16px;
+  }
+  .counter {
+    padding: 2px 8px;
+  }
+  .book {
+    display: none;
+  }
+  .card h2 {
+    display: inline;
+    margin-left: 10px;
+    font-size: 18px;
+  }
+  .card p {
+    margin: 6px 0;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .actions button {
+    height: 36px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    animation: appear 0.18s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.3;
+      transform: translateY(5px);
+    }
+  }
+}
