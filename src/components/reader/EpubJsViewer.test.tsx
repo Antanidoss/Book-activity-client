@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   toc: [] as any[],
 }));
 vi.mock('./epubAdapter', () => ({
+  generateLocations: mocks.generate,
   validateArchive: mocks.validate,
   addLegacyMarkers: vi.fn(),
   protectChapter: (value: string) => value,
@@ -34,7 +35,6 @@ vi.mock('epubjs', () => ({
       hooks: { content: { register: mocks.content }, serialize: { register: mocks.serialize } },
     },
     locations: {
-      generate: mocks.generate,
       percentageFromCfi: () => 0.5,
       cfiFromPercentage: mocks.cfiFromPercentage,
     },

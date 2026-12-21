@@ -1,11 +1,13 @@
 import { translate } from 'app/language';
 import { bookActionReturnTo, takeBookAction } from 'components/books/bookActionReturn';
 import React, { useEffect, useState } from 'react';
-import { Alert, Button, Input, Modal, Radio, Space, Upload } from 'antd';
+import { UploadOutlined } from '@ant-design/icons';
+import { Alert, Button, Flex, Input, Modal, Segmented, Typography, Upload } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
 import { readerApi } from 'components/reader/api';
 import ShelfPicker from './ShelfPicker';
+import styles from './index.module.css';
 
 const AddActiveBook: React.FC<{
   bookId: string;
@@ -168,25 +170,26 @@ const AddActiveBook: React.FC<{
             )}
           </>
         ) : (
-          <>
-            <Radio.Group
+          <Flex vertical gap="middle">
+            <Segmented<typeof mode>
+              className={styles.format}
+              shape="round"
               aria-label={translate('Reading format')}
               value={mode}
               disabled={busy}
-              onChange={(event) => {
-                setMode(event.target.value);
+              options={[
+                { value: 'file', label: translate('File') },
+                { value: 'paper', label: translate('On paper') },
+                { value: 'completed', label: translate('Completed') },
+              ]}
+              onChange={(value) => {
+                setMode(value);
                 setError('');
                 setUploadResult(null);
               }}
-            >
-              <Space wrap>
-                <Radio value="file">PDF / EPUB</Radio>
-                <Radio value="paper">{translate('Reading on paper')}</Radio>
-                <Radio value="completed">{translate('Already read')}</Radio>
-              </Space>
-            </Radio.Group>
+            />
             {mode === 'paper' && (
-              <Space direction="vertical" style={{ display: 'flex', marginTop: 16 }}>
+              <Flex vertical gap="small">
                 <label>
                   {translate('Total number pages')}
                   <Input
@@ -210,14 +213,10 @@ const AddActiveBook: React.FC<{
                     onChange={(event) => setCurrentPage(event.target.value)}
                   />
                 </label>
-              </Space>
-            )}
-            {mode === 'completed' && (
-              <p>{translate('The book will be marked as finished without uploading a file.')}</p>
+              </Flex>
             )}
             {mode === 'file' && (
-              <>
-                <p>{translate('Upload a PDF or EPUB file up to 50 MB.')}</p>
+              <Flex align="center" gap="small" wrap>
                 <Upload
                   accept=".pdf,.epub"
                   disabled={busy}
@@ -229,10 +228,14 @@ const AddActiveBook: React.FC<{
                     return false;
                   }}
                 >
-                  <Button disabled={busy}>{translate('Book file')}</Button>
+                  <Button icon={<UploadOutlined aria-hidden />} disabled={busy}>
+                    {translate('Choose file')}
+                  </Button>
                 </Upload>
-                {file && <p>{file.name}</p>}
-              </>
+                <Typography.Text type="secondary" style={{ overflowWrap: 'anywhere' }}>
+                  {file ? file.name : translate('PDF, EPUB up to 50 MB')}
+                </Typography.Text>
+              </Flex>
             )}
             {open && (
               <ShelfPicker
@@ -244,7 +247,7 @@ const AddActiveBook: React.FC<{
               />
             )}
             {error && <Alert type="error" showIcon message={error} />}
-          </>
+          </Flex>
         )}
       </Modal>
     </>
