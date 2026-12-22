@@ -10,6 +10,8 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   DnaData,
   DnaTitle,
+  DnaScale,
+  scoredScales,
   groupNames,
   groupTraits,
   isGroup,
@@ -25,15 +27,20 @@ type Preferences = {
   traits: { key: Trait; count: number; total: number; examples: Book[] }[];
 };
 
+type ReaderAxis = { key: string; score: number; total: number; examples: Book[] };
+
 type Reader = Preferences & {
   completed: number;
   favorites: number;
   inProgress?: number;
   interests?: string[];
-  sections?: (Preferences & { group: Group })[];
+  sections?: (Preferences & {
+    group: Group;
+    axes?: ReaderAxis[];
+  })[];
 };
 
-const portraits: Record<Trait, [string, string]> = {
+const portraits: Partial<Record<Trait, [string, string]>> = {
   characters: [
     'Исследователь характеров',
     'Вас увлекают герои, которых трудно понять с первых страниц.',
@@ -57,50 +64,6 @@ const portraits: Record<Trait, [string, string]> = {
     'Вам нравится погружаться в мир книги и чувствовать его настроение.',
   ],
   style: ['Ценитель слова', 'Вам особенно интересна авторская манера рассказывать историю.'],
-  practice: ['Практик', 'Вы цените советы, которые можно сразу применить в работе или в жизни.'],
-  cases: ['Аналитик', 'Вам интересно разбирать реальные ситуации и решения других людей.'],
-  methods: ['Исследователь методов', 'Вам нравится знакомиться с разными способами решения задач.'],
-  strategy: ['Стратег', 'Вас интересует, как выбрать направление и продумать действия наперёд.'],
-  psychology: ['Знаток общения', 'Вы любите разбираться в том, как люди понимают друг друга.'],
-  steps: ['Ценитель инструкций', 'Вам близки книги, которые ведут от первого шага до результата.'],
-  depth: ['Вдумчивый читатель', 'Вам нравится углубляться в тему и разбираться в деталях.'],
-  clarity: ['Ценитель ясности', 'Вы цените авторов, которые понятно объясняют сложные явления.'],
-  research: [
-    'Исследователь',
-    'Вам интересно, как учёные ставят эксперименты и проверяют гипотезы.',
-  ],
-  discoveries: ['Первооткрыватель', 'Вас увлекают открытия, которые меняют представление о мире.'],
-  evidence: ['Скептик', 'Для вас важно, какими данными автор подкрепляет выводы.'],
-  journey: [
-    'Исследователь судеб',
-    'Вас увлекает путь человека от первых увлечений до главных достижений.',
-  ],
-  personality: [
-    'Знаток характеров',
-    'Вам интересно, что движет человеком и как формируется его характер.',
-  ],
-  turningPoints: [
-    'Исследователь перемен',
-    'Вас привлекают моменты, которые меняют ход жизни человека.',
-  ],
-  era: ['Знаток эпох', 'Вам нравится узнавать эпоху через судьбы людей.'],
-  ideas: ['Искатель идей', 'Вас привлекают идеи, которые помогают по-новому взглянуть на мир.'],
-  arguments: [
-    'Ценитель аргументов',
-    'Вам интересно проследить, как автор обосновывает свою позицию.',
-  ],
-  context: [
-    'Исследователь связей',
-    'Вам важно понимать, как обстоятельства влияют на события и идеи.',
-  ],
-  perspectives: ['Любитель дискуссий', 'Вам нравится сравнивать разные взгляды на один вопрос.'],
-  examples: ['Ценитель примеров', 'Вы предпочитаете разбираться в новом на конкретных примерах.'],
-  exercises: ['Любитель задач', 'Вам нравится закреплять знания с помощью упражнений.'],
-  implementation: ['Создатель', 'Вас интересует, как воплотить идею в работающем проекте.'],
-  prerequisites: [
-    'Ценитель основ',
-    'Вы цените книги, которые объясняют, что нужно знать для освоения темы.',
-  ],
 };
 
 function BookLink({ book }: { book: Book }) {
@@ -133,10 +96,18 @@ function Portrait({ reader }: { reader: Reader }) {
 
   const [explain, setExplain] = useState(false);
   const { completed, favorites, inProgress = 0, sections } = reader;
-  const groups: (Preferences & { group?: Group })[] = sections?.filter(({ group }) =>
-    isGroup(group),
-  ) ?? [reader];
-  if (!groups.length) groups.push({ traits: [] });
+  const groups = sections
+    ?.filter(({ group }) => isGroup(group))
+    .map(({ group, traits, axes }) => ({
+      group,
+      traits,
+      scales: scoredScales(
+        [group],
+        axes,
+        ({ total, examples }) => Number.isInteger(total) && total > 0 && Array.isArray(examples),
+      ),
+    }))
+    .filter(({ group, scales }) => group === 'fiction' || scales.length);
 
   return (
     <Card className={`page-card ${styles.panel}`} id="reader-dna">
@@ -155,10 +126,11 @@ function Portrait({ reader }: { reader: Reader }) {
         Всего прочитано книг — {completed}. Учитываем книги с вашей оценкой от 4 до 5 звёзд. Начатые
         книги учитываются с весом 50%, после завершения — 100%. Повторное чтение сохраняет полный
         вес. Каждую книгу считаем один раз. По меткам этих книг определяем ваши интересы. Вес книги
-        влияет на порядок интересов и черт и на расчёт сходства в карточке книги. Черта
-        засчитывается, если вы отметили её в своих впечатлениях или по описанию книги она получила 4
-        или 5 баллов из 5. Книги без данных об этой черте в её подсчёт не входят. Личные заметки
-        остаются приватными.
+        влияет на порядок интересов и черт, на среднее значение каждой шкалы и на сходство в
+        карточке книги. Для каждой шкалы и черты учитываем только книги с данными о ней. Средний
+        сегмент означает баланс. Художественная черта засчитывается, если вы отметили её в своих
+        впечатлениях или по описанию книги она получила 4 или 5 баллов из 5. Число книг показываем
+        без поправки на вес. Личные заметки остаются приватными.
       </p>
       <div className={styles.by}>
         <ReadOutlined aria-hidden />
@@ -176,39 +148,84 @@ function Portrait({ reader }: { reader: Reader }) {
         </section>
       )}
 
-      {groups.map((section, index) => (
-        <PreferencesSection
-          key={section.group ?? 'overview'}
-          section={section}
-          first={index === 0}
-          favorites={favorites}
-        />
-      ))}
+      {groups?.length ? (
+        groups.map((section) =>
+          section.group === 'fiction' ? (
+            <PreferencesSection key={section.group} section={section} favorites={favorites} />
+          ) : (
+            <PresentationSection
+              key={section.group}
+              group={section.group}
+              scales={section.scales}
+            />
+          ),
+        )
+      ) : (
+        <PreferencesSection section={sections ? { traits: [] } : reader} favorites={favorites} />
+      )}
     </Card>
+  );
+}
+
+function PresentationSection({
+  group,
+  scales,
+}: {
+  group: Group;
+  scales: ReturnType<typeof scoredScales<ReaderAxis>>;
+}) {
+  const [selected, setSelected] = useState(0);
+  const axis = scales[selected];
+
+  return (
+    <section className={styles.section} aria-label={groupNames[group]}>
+      <h3 className={styles.eyebrow}>{groupNames[group]}</h3>
+      <p className={styles.muted}>
+        Средние значения по любимым книгам. Выберите шкалу, чтобы увидеть примеры.
+      </p>
+      <div className={styles.traits}>
+        <div>
+          {scales.map(({ key, left, right, score }, index) => (
+            <button
+              type="button"
+              key={key}
+              className={styles.pick}
+              aria-pressed={selected === index}
+              onClick={() => setSelected(index)}
+            >
+              <DnaScale left={left} right={right} score={score} />
+            </button>
+          ))}
+        </div>
+        <div className={styles.evidence} aria-live="polite">
+          <h3>
+            {axis.left} — {axis.right}
+          </h3>
+          <p className={styles.muted}>В расчёте — {formatBookCount(axis.total)}.</p>
+          {axis.examples.map((book) => (
+            <BookLink key={book.id} book={book} />
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
 function PreferencesSection({
   section,
-  first,
   favorites,
 }: {
   section: Preferences & { group?: Group };
-  first: boolean;
   favorites: number;
 }) {
   const [selected, setSelected] = useState(0);
   const { group } = section;
-  const items = section.traits.filter(({ key }) =>
-    group ? groupTraits[group].includes(key) : Object.hasOwn(traits, key),
-  );
+  const items = section.traits.filter(({ key }) => groupTraits.fiction.includes(key));
   const top = items[0];
   const trait = items[selected];
   const [title, description] =
     top?.count > 1
-      ? group
-        ? portraits[top.key]
-        : ['Что объединяет любимые книги']
+      ? (group && portraits[top.key]) || ['Что объединяет любимые книги']
       : [
           'Первые наблюдения',
           !favorites
@@ -216,8 +233,8 @@ function PreferencesSection({
             : top
               ? 'Для определения типа читателя ведущая черта должна встречаться хотя бы в двух любимых книгах этого направления.'
               : favorites === 1
-                ? 'Оценка учтена. Пока недостаточно данных о чертах книги. После прочтения можно добавить свои впечатления в разделе «Мои книги».'
-                : 'Оценки учтены. Пока недостаточно данных о чертах книг. В разделе «Мои книги» можно добавить впечатления о прочитанном.',
+                ? 'Оценка учтена. Пока недостаточно данных о книге. После прочтения можно добавить свои впечатления в разделе «Мои книги».'
+                : 'Оценки учтены. Пока недостаточно данных о книгах. В разделе «Мои книги» можно добавить впечатления о прочитанном.',
         ];
 
   return (
@@ -228,7 +245,7 @@ function PreferencesSection({
           <h3>{title}</h3>
           {description && <p>{description}</p>}
         </div>
-        {first && <img src={illustration} className={styles.art} alt="" />}
+        <img src={illustration} className={styles.art} alt="" />
       </div>
       {trait && (
         <>

@@ -51,7 +51,9 @@ const BookInfo: React.FC = () => {
     fetchPolicy: 'network-only',
     context: { silent: true },
   });
-  const tags = data?.bookTags;
+  const tags = data?.bookTags
+    ?.filter((tag) => tag !== 'Прикладная' && tag !== 'Для начинающих')
+    .slice(0, 11);
 
   const [getBookInfo] = useLazyQuery<GetBookInfo>(GET_BOOK_INFO, {
     fetchPolicy: 'network-only',
@@ -230,9 +232,11 @@ const BookInfo: React.FC = () => {
               </Space>
 
               {!!tags?.length && (
-                <section>
-                  <Text strong>Темы и жанры</Text>
-                  <TopicTags tags={tags.slice(0, 7)} />
+                <section aria-labelledby="book-tags">
+                  <Text id="book-tags" strong>
+                    Метки
+                  </Text>
+                  <TopicTags tags={tags} />
                 </section>
               )}
 

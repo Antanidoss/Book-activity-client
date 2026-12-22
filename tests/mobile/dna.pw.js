@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-async function mockCatalog(page, book) {
+async function mockCatalog(page, book, bookTags = []) {
   const user = { id: '00000000-0000-0000-0000-000000000001', userName: 'Reader', roles: [] };
   const empty = { items: [], totalCount: 0 };
   await page.route(
@@ -18,7 +18,7 @@ async function mockCatalog(page, book) {
           userById: { ...user, subscribersCount: 0, subscriptionsCount: 0, favoriteCategories: [] },
           notifications: empty,
           books: empty,
-          bookTags: [],
+          bookTags,
           activeBooks: {
             totalCount: 1,
             items: [{ id: 'active', paperPageCount: 100, readingFraction: 1, book }],
@@ -30,9 +30,9 @@ async function mockCatalog(page, book) {
           bookOpinions: empty,
           bookById: [
             {
-              ...book,
               bookAuthors: [],
               bookCategories: [],
+              ...book,
               bookOpinionsCount: 0,
               isActiveBook: false,
               averageRating: 4,
@@ -98,7 +98,8 @@ test('reader opens a favorite example and sees shared traits on the book page', 
         sections: [
           {
             group: 'business',
-            traits: [{ key: 'psychology', count: 2, total: 2, examples: [] }],
+            traits: [],
+            axes: [{ key: 'application', score: 4, total: 1, examples: [] }],
           },
           {
             group: 'fiction',
@@ -139,7 +140,7 @@ test('reader opens a favorite example and sees shared traits on the book page', 
   await expect(
     profile
       .getByRole('region', { name: 'Бизнес и саморазвитие' })
-      .getByRole('button', { name: /Психология общения/ }),
+      .getByRole('button', { name: /Теория — Практика/ }),
   ).toBeVisible();
   await profile.getByRole('button', { name: /Юмор/ }).click();
   await expect(profile.getByText('Вторая жизнь Уве')).toBeVisible();
@@ -153,19 +154,45 @@ test('reader opens a favorite example and sees shared traits on the book page', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('style similarity stays on the book page even when the profile has no traits', async ({
-  page,
-}) => {
-  const book = { id: 'guide', title: 'Переговоры', authors: 'Автор', description: 'О диалогах' };
-  await mockCatalog(page, book);
+test('reader switches scales, opens a favorite and follows its format tag', async ({ page }) => {
+  const book = {
+    id: 'guide',
+    title: 'Переговоры без споров',
+    authors: 'Анна Орлова',
+    bookAuthors: [{ author: { id: 'anna', firstName: 'Анна', surname: 'Орлова' } }],
+    bookCategories: [{ category: { id: 'business', title: 'Бизнес и саморазвитие' } }],
+    description: 'Как вести деловые переговоры, задавать вопросы и находить общий язык.',
+  };
+  const first = { id: 'first', title: 'Искусство диалога', authors: 'Иван Власов', grade: 5 };
+  const example = { ...book, grade: 4.5 };
+  await mockCatalog(page, book, [
+    'Переговоры',
+    'Деловое общение',
+    'Психология',
+    'Примеры диалогов',
+    'Для работы',
+    'Чек-листы',
+  ]);
   await page.route('**/api/dna', (route) =>
     route.fulfill({
       json: {
-        completed: 2,
-        favorites: 2,
+        completed: 5,
+        favorites: 4,
+        interests: ['Переговоры', 'Деловое общение', 'Психология'],
         traits: [],
-        sections: [],
-        styleRecommendation: { ...book, match: 76 },
+        sections: [
+          {
+            group: 'business',
+            traits: [],
+            axes: [
+              { key: 'application', score: 2, total: 3, examples: [first] },
+              { key: 'difficulty', score: 2, total: 2, examples: [first] },
+              { key: 'guidance', score: 3, total: 3, examples: [first] },
+              { key: 'illustration', score: 5, total: 2, examples: [example, first] },
+              { key: 'focus', score: 4, total: 1, examples: [first] },
+            ],
+          },
+        ],
       },
     }),
   );
@@ -187,11 +214,23 @@ test('style similarity stays on the book page even when the profile has no trait
   );
   await page.goto('/profile');
   const profile = page.locator('#reader-dna');
-  await expect(profile.getByText('Первые наблюдения')).toBeVisible();
-  await expect(profile.getByRole('link')).toHaveCount(0);
-  await page.goto('/book?bookId=guide');
+  const axis = profile.getByRole('button', { name: 'Рассуждения — Примеры, 5 из 5' });
+  await expect(axis).toHaveAttribute('aria-pressed', 'false');
+  await expectSegments(axis.getByRole('img'), [5]);
+  const favorite = profile.getByRole('link', { name: /Переговоры без споров/ });
+  await expect(favorite).toHaveCount(0);
+  await axis.press('Enter');
+  await expect(axis).toHaveAttribute('aria-pressed', 'true');
+  await expect(favorite).toContainText('4,5');
+  await expect(profile.getByText(/В расчёте — 2 книги/)).toBeVisible();
+  expect(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await favorite.click();
   await expect(page.getByText('По подаче — 76%')).toBeVisible();
-  await expect(page.getByText('Примеры диалогов')).toBeVisible();
+  await expect(page.getByText('По чертам — 67%')).toBeVisible();
+  const tags = page.getByRole('region', { name: 'Метки' });
+  await expect(tags.getByRole('link')).toHaveCount(6);
+  await expect(page.getByText('Примеры диалогов')).toHaveCount(1);
+  await expect(page.getByText(/Прикладная|Для начинающих/)).toHaveCount(0);
   for (const label of ['Теория', 'Практика', 'Концепции', 'Инструкции', 'Рассуждения', 'Примеры']) {
     await expect(page.getByText(label, { exact: true })).toBeVisible();
   }
@@ -201,9 +240,12 @@ test('style similarity stays on the book page even when the profile has no trait
     await expectSegments(track, [score]);
   }
 
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.emulateMedia({ forcedColors: 'active' });
   await expectSegments(page.getByRole('img', { name: /Теория.*Практика/ }), [1]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await tags.getByRole('link', { name: 'Примеры диалогов' }).click();
+  await expect(page.getByRole('button', { name: 'Убрать метку «Примеры диалогов»' })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('tag')).toBe('Примеры диалогов');
 });
 
 test('a reader can rate a single scale with the keyboard', async ({ page }) => {
@@ -234,13 +276,17 @@ test('a reader can rate a single scale with the keyboard', async ({ page }) => {
   await expect(dialog.getByText('Изменить ответы')).toBeVisible();
 });
 
-test('marketing shows communication and methods without a fictional plot', async ({ page }) => {
-  await mockCatalog(page, {
-    id: 'marketing',
-    title: 'Интервью с клиентами',
-    authors: 'Автор',
-    description: 'Как задавать вопросы покупателям и проверять бизнес-идеи.',
-  });
+test('legacy nonfiction without scales keeps public tags but hides its DNA', async ({ page }) => {
+  await mockCatalog(
+    page,
+    {
+      id: 'marketing',
+      title: 'Интервью с клиентами',
+      authors: 'Автор',
+      description: 'Как задавать вопросы покупателям и проверять бизнес-идеи.',
+    },
+    ['Интервью', 'Чек-листы'],
+  );
   await page.route('**/api/dna/books/marketing?adaptive=true', (route) =>
     route.fulfill({
       json: {
@@ -254,9 +300,12 @@ test('marketing shows communication and methods without a fictional plot', async
       },
     }),
   );
+  const loaded = page.waitForResponse('**/api/dna/books/marketing?adaptive=true');
   await page.goto('/book?bookId=marketing');
-  await expect(page.getByText('Психология общения', { exact: true })).toBeVisible();
-  await expect(page.getByText('Особенности книги')).toBeVisible();
-  await expect(page.getByText(/Сложные герои|Напряжённый сюжет|без спойлеров/)).toHaveCount(0);
+  await loaded;
+  await expect(page.getByRole('link', { name: 'Чек-листы' })).toBeVisible();
+  await expect(
+    page.getByText(/ДНК книги|Психология общения|Практическое применение|Методы/),
+  ).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

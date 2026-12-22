@@ -69,7 +69,7 @@ vi.mock('antd', () => {
     ),
     Typography: {
       Title: ({ children, level }: any) => React.createElement(`h${level}`, null, children),
-      Text: Box,
+      Text: ({ id, children }: any) => <span id={id}>{children}</span>,
       Paragraph: Box,
     },
   };
@@ -153,17 +153,29 @@ const setup = (tags: string[] | null = []) => {
   );
 };
 
-it('links up to seven public topics for guests and drops them when the book changes', async () => {
+it('links all public topics and formats for guests and drops them when the book changes', async () => {
   mocks.guest = true;
-  setup(['Наука & техника', 'История', 'Роман', 'Космос', 'Время', 'Память', 'Море', 'Остров']);
-  const link = await screen.findByRole('link', { name: 'Наука & техника' });
-  expect(screen.getByText('Темы и жанры')).toBeTruthy();
+  const tags = [
+    'Наука & техника',
+    'История',
+    'Роман',
+    'Космос',
+    'Время',
+    'Память',
+    'Море',
+    'Примеры диалогов',
+    'Для работы',
+    'Разбор кейсов',
+    'Чек-листы',
+  ];
+  setup(['Прикладная', 'Для начинающих', ...tags, 'Лишняя']);
+  const section = await screen.findByRole('region', { name: 'Метки' });
   expect(screen.queryByText(/ИИ/)).toBeNull();
-  const url = new URL(link.getAttribute('href')!, 'https://example.org');
-  expect(url.pathname).toBe('/books');
-  expect(url.searchParams.get('tag')).toBe('Наука & техника');
-  expect(screen.getByRole('link', { name: 'Море' })).toBeTruthy();
-  expect(screen.queryByText('Остров')).toBeNull();
+  expect(screen.queryByText(/Прикладная|Для начинающих|Лишняя/)).toBeNull();
+  const links = section.querySelectorAll('a');
+  expect(
+    [...links].map(({ pathname, search }) => [pathname, new URLSearchParams(search).get('tag')]),
+  ).toEqual(tags.map((tag) => ['/books', tag]));
   expect(instanceAxios.get).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Next book'));
   await screen.findByText('Second');
@@ -173,7 +185,7 @@ it('links up to seven public topics for guests and drops them when the book chan
 it('still shows the book if the public tags query fails', async () => {
   setup(null);
   expect(await screen.findByText('A book description')).toBeTruthy();
-  expect(screen.queryByText(/Темы и жанры/)).toBeNull();
+  expect(screen.queryByText(/Метки/)).toBeNull();
 });
 
 it.each([true, false])(

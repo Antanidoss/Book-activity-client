@@ -81,10 +81,49 @@ const scales = [
 
 export type Ratings = Partial<Record<(typeof scales)[number]['key'], number>>;
 
-export function readingScales(groups: Group[], axes: BookAnalysis['axes']) {
+export function readingScales(groups: Group[], axes: unknown[] | null | undefined) {
   if (!Array.isArray(axes) || !groups.some((group) => group !== 'fiction')) return [];
 
   return scales.filter(({ key }) => key !== 'focus' || groups.includes('business'));
+}
+
+export function scoredScales<T extends { key: string; score: number }>(
+  groups: Group[],
+  axes: T[] | null | undefined,
+  supported: (axis: T) => boolean,
+) {
+  return readingScales(groups, axes).flatMap(({ key, left, right }) => {
+    const axis = axes?.find(
+      (item) =>
+        item?.key === key &&
+        Number.isInteger(item.score) &&
+        item.score >= 1 &&
+        item.score <= 5 &&
+        supported(item),
+    );
+
+    return axis ? [{ ...axis, left, right }] : [];
+  });
+}
+
+export function DnaScale({ left, right, score }: { left: string; right?: string; score: number }) {
+  const label = right ? `${left} — ${right}` : left;
+
+  return (
+    <span className={styles.measure}>
+      <span className={styles.summary} aria-hidden="true">
+        <span>{left}</span>
+        {right && <span>{right}</span>}
+      </span>
+      <span className={styles.scale} role="img" aria-label={`${label}, ${score} из 5`}>
+        {[1, 2, 3, 4, 5].map((n) => {
+          const active = right ? n === score : n <= score;
+
+          return <span key={n} className={active ? styles.on : undefined} />;
+        })}
+      </span>
+    </span>
+  );
 }
 
 export type Feedback = {
@@ -102,7 +141,6 @@ export type BookAnalysis = {
   match: number | null;
   styleMatch?: number | null;
   axes?: { key: string; score: number; source: 'ai' | 'readers' }[] | null;
-  formats?: string[];
   sharedTraits: Trait[];
   traits: { key: Trait; score: number; reason: string }[];
 };
