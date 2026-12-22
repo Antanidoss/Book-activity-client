@@ -68,6 +68,17 @@ test('reader interests open a filtered catalogue without any DNA traits', async 
   await expect(page.getByRole('button', { name: /История науки/ })).toBeVisible();
 });
 
+async function expectSegments(scale, active) {
+  const segments = scale.locator(':scope > span');
+  await expect(segments).toHaveCount(5);
+  const colors = await segments.evaluateAll((items) =>
+    items.map((item) => getComputedStyle(item).backgroundColor),
+  );
+  const filled = colors[active[0] - 1];
+  expect(new Set(colors).size).toBe(2);
+  expect(colors.flatMap((color, i) => (color === filled ? [i + 1] : []))).toEqual(active);
+}
+
 test('reader opens a recommendation and sees their shared traits on the book page', async ({
   page,
 }) => {
@@ -137,13 +148,16 @@ test('reader opens a recommendation and sees their shared traits on the book pag
   await expect(profile.getByText('Рассказ')).toBeVisible();
   expect(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.getByRole('link', { name: /Вам может понравиться/ }).click();
-  await expect(page.getByText('75%', { exact: true })).toBeVisible();
+  await expect(page.getByText('По чертам — 75%')).toBeVisible();
+  await expectSegments(page.getByRole('img', { name: 'Сложные герои, 4 из 5' }), [1, 2, 3, 4]);
   await expect(page.getByText(/любимых книгах есть сложные герои/)).toBeVisible();
   await expect(page.getByText('За суровым характером скрывается доброта.')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('a style recommendation opens the book with one marker per scale', async ({ page }) => {
+test('a style recommendation opens the book with one highlighted segment per scale', async ({
+  page,
+}) => {
   const book = { id: 'guide', title: 'Переговоры', authors: 'Автор', description: 'О диалогах' };
   await mockCatalog(page, book);
   await page.route('**/api/dna', (route) =>
@@ -182,15 +196,11 @@ test('a style recommendation opens the book with one marker per scale', async ({
 
   for (const score of [1, 3, 5]) {
     const track = page.getByRole('img', { name: new RegExp(score + ' из 5') });
-    const position = await track.evaluate((el) => {
-      const track = el.getBoundingClientRect();
-      const marker = el.querySelector(':scope > :only-child').getBoundingClientRect();
-
-      return (marker.left + marker.width / 2 - track.left) / track.width;
-    });
-    expect(position).toBeCloseTo((score - 1) / 4, 2);
+    await expectSegments(track, [score]);
   }
 
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expectSegments(page.getByRole('img', { name: /Теория.*Практика/ }), [1]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

@@ -230,9 +230,12 @@ it.each([0, 71, null])(
     expect(screen.getByText('Художественная литература')).toBeTruthy();
     expect(screen.getByText('Что вас ждёт без спойлеров')).toBeTruthy();
     expect(screen.getByText('По описанию книги')).toBeTruthy();
-    expect(screen.getByRole('img', { name: '3 из 5' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Исторический фон, 3 из 5' }).children).toHaveLength(5);
     expect(screen.getByText('Действие происходит в XVIII веке.')).toBeTruthy();
-    expect(screen.queryByText(/\d+%/)?.textContent).toBe(match == null ? undefined : match + '%');
+    expect(screen.queryByText(/По чертам/)?.textContent).toBe(
+      match == null ? undefined : `По чертам — ${match}%`,
+    );
+    expect(!!screen.queryByText('Сходство с любимыми книгами')).toBe(match != null);
     expect(!!screen.queryByText(/не предсказывает/)).toBe(match != null);
     expect(screen.queryByText(/недостаточно данных для сравнения/)).toBeNull();
     expect(!!screen.queryByText(/сложные герои и юмор/)).toBe(match === 71);
@@ -283,7 +286,7 @@ it('shows at most five relevant traits across book types and a nonfiction headin
   expect(screen.getByText(/Научно-популярная литература/)).toBeTruthy();
   expect(screen.getByText(/любимых книгах есть практическое применение\./)).toBeTruthy();
   expect(screen.queryByText(/спойлер|Сложные герои|Пошаговые инструкции/)).toBeNull();
-  expect(screen.getAllByRole('img', { name: '4 из 5' })).toHaveLength(5);
+  expect(screen.getAllByRole('img', { name: /4 из 5/ })).toHaveLength(5);
 });
 
 it('shows distinct supported axes including low scores and midpoint without any traits', async () => {
@@ -311,7 +314,8 @@ it('shows distinct supported axes including low scores and midpoint without any 
   await screen.findByText('ДНК книги');
   expect(screen.getAllByRole('img', { name: /из 5/ })).toHaveLength(3);
   expect(screen.getByRole('img', { name: /Теория.*Практика.*1 из 5/ })).toBeTruthy();
-  expect(screen.getByRole('img', { name: /Простое.*Сложное.*2 из 5/ })).toBeTruthy();
+  expect(screen.getByRole('img', { name: /Простое.*Сложное.*2 из 5/ }).children).toHaveLength(5);
+  expect(screen.getByRole('heading', { name: 'Подача материала' })).toBeTruthy();
   expect(screen.getByRole('img', { name: /Концепции.*Инструкции.*3 из 5/ })).toBeTruthy();
   expect(screen.getByText('По описанию книги')).toBeTruthy();
   expect(screen.getByText(/От 3 читателей/)).toBeTruthy();
@@ -332,7 +336,7 @@ it('keeps existing nonfiction traits when neither scales nor formats have eviden
   });
   render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
   expect(await screen.findByText('Ясность изложения')).toBeTruthy();
-  expect(screen.getByText('80%')).toBeTruthy();
+  expect(screen.getByText('По чертам — 80%')).toBeTruthy();
 });
 
 it('shows only known format chips when axes are empty, replacing generic nonfiction features', async () => {
