@@ -138,7 +138,7 @@ test.each([200, null])(
     expect(get).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Мои впечатления' }));
     expect(await screen.findByText('Что вам запомнилось?')).toBeTruthy();
-    expect(get).toHaveBeenCalledWith('/api/dna/books/b');
+    expect(get).toHaveBeenCalledWith('/api/dna/books/b?adaptive=true');
   },
 );
 

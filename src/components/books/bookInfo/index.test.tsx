@@ -84,7 +84,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const setup = () => {
+const setup = (tags: string[] | null = []) => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       match: null,
@@ -103,6 +103,17 @@ const setup = () => {
     link: new ApolloLink(
       (operation) =>
         new Observable((observer) => {
+          if (operation.operationName === 'BookTags') {
+            if (tags === null) observer.error(new Error('Unsupported field'));
+            else
+              observer.next({
+                data: { bookTags: operation.variables.bookId === 'First' ? tags : [] },
+              });
+            observer.complete();
+
+            return;
+          }
+
           observer.next({
             data: {
               bookById: [
@@ -141,6 +152,29 @@ const setup = () => {
     </ApolloProvider>,
   );
 };
+
+it('links up to seven public topics for guests and drops them when the book changes', async () => {
+  mocks.guest = true;
+  setup(['Наука & техника', 'История', 'Роман', 'Космос', 'Время', 'Память', 'Море', 'Остров']);
+  const link = await screen.findByRole('link', { name: 'Наука & техника' });
+  expect(screen.getByText('Темы и жанры')).toBeTruthy();
+  expect(screen.queryByText(/ИИ/)).toBeNull();
+  const url = new URL(link.getAttribute('href')!, 'https://example.org');
+  expect(url.pathname).toBe('/books');
+  expect(url.searchParams.get('tag')).toBe('Наука & техника');
+  expect(screen.getByRole('link', { name: 'Море' })).toBeTruthy();
+  expect(screen.queryByText('Остров')).toBeNull();
+  expect(instanceAxios.get).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Next book'));
+  await screen.findByText('Second');
+  expect(screen.queryByText('Наука & техника')).toBeNull();
+});
+
+it('still shows the book if the public tags query fails', async () => {
+  setup(null);
+  expect(await screen.findByText('A book description')).toBeTruthy();
+  expect(screen.queryByText(/Темы и жанры/)).toBeNull();
+});
 
 it.each([true, false])(
   'offers private shelves only to signed-in readers (guest %s)',
