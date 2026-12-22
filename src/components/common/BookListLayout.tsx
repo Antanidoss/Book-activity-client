@@ -17,7 +17,7 @@ const adBlocks = {
   ],
   active: ['R-A-20647493-2', 'R-A-20647493-12'],
 };
-const mobileMinBooks = [1, 3, 21, 31];
+const mobileThresholds = { picks: [3], catalog: [16], active: [1, 3] };
 
 export default function BookListLayout({
   list,
@@ -26,7 +26,7 @@ export default function BookListLayout({
   list: BookList;
   children: ReactNode;
 }) {
-  const bookCount = Children.count(children);
+  const itemCount = Children.count(children);
   const blocks = adBlocks[list === 'picks' ? 'catalog' : list];
   const shelfRef = useRef<HTMLDivElement>(null);
   const adsRef = useRef<HTMLDivElement>(null);
@@ -39,6 +39,7 @@ export default function BookListLayout({
       ? 1
       : null,
   );
+  const compact = sidebarCount === null && list !== 'active';
 
   useLayoutEffect(() => {
     const shelf = shelfRef.current;
@@ -49,6 +50,14 @@ export default function BookListLayout({
     const measure = () => {
       if (getComputedStyle(shelf).display === 'contents') {
         setSidebarCount(null);
+
+        return;
+      }
+
+      if (compact) {
+        // Mount the sidebar before measuring so the compact banner cannot set its row height.
+        setSidebarCount(1);
+        if (unfilled.length) setUnfilled([]);
 
         return;
       }
@@ -85,16 +94,10 @@ export default function BookListLayout({
     observer.observe(ads);
 
     return () => observer.disconnect();
-  }, [bookCount, blocks, unfilled]);
+  }, [itemCount, blocks, unfilled, compact]);
 
-  const mobileCount =
-    list === 'picks'
-      ? Math.min(4, Math.max(0, bookCount - 1))
-      : mobileMinBooks.filter((minimum) => bookCount >= minimum).length;
-  const slots =
-    sidebarCount === null
-      ? blocks.slice(0, mobileCount)
-      : blocks.slice(0, bookCount ? sidebarCount : 0);
+  const mobileCount = mobileThresholds[list].filter((minimum) => itemCount >= minimum).length;
+  const slots = blocks.slice(0, itemCount ? (sidebarCount ?? mobileCount) : 0);
 
   return (
     <div className={`${styles.layout} ${styles[list]}`}>
@@ -103,7 +106,11 @@ export default function BookListLayout({
       </div>
       <div ref={adsRef} className={styles.ads}>
         {slots.map((blockId) => (
-          <YandexAd key={blockId} blockId={blockId} onNoFill={onNoFill} />
+          <YandexAd
+            key={compact ? `compact-${blockId}` : blockId}
+            blockId={blockId}
+            onNoFill={onNoFill}
+          />
         ))}
       </div>
     </div>
