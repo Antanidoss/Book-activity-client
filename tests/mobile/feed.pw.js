@@ -419,7 +419,9 @@ test('authors can preview and publish numbered and bulleted lists', async ({ pag
   await actions.focus();
   await actions.press('Enter');
   await expect(actions).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('menuitem', { name: /Редактировать/ })).toBeVisible();
+  const edit = page.getByRole('menuitem', { name: /Редактировать/ });
+  await expect(edit).toBeVisible();
+  await expect(edit).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(actions).toBeFocused();
   await expect(actions).toHaveAttribute('aria-expanded', 'false');
@@ -430,7 +432,7 @@ test('authors can preview and publish numbered and bulleted lists', async ({ pag
   await expect(card).toBeVisible();
   await page.route('**/api/feed/post/post', (route) => route.fulfill({ json: published }));
   await actions.click();
-  await page.getByRole('menuitem', { name: /Редактировать/ }).click();
+  await edit.click();
   await expect(page.getByRole('dialog', { name: 'Редактировать пост' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Заголовок поста' })).toHaveValue(
     'My reading list',

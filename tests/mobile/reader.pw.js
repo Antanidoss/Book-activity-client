@@ -541,14 +541,18 @@ for (const jumpToSaved of [true, false])
       }),
     );
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    const jump = page.getByRole('button', { name: 'Перейти', exact: true });
+    const prompt = page.getByRole('dialog', { name: 'Место чтения изменилось' });
+    await expect(prompt).toHaveCSS('opacity', '1');
+    const jump = prompt.getByRole('button', { name: 'Перейти', exact: true });
     await expect(jump).toBeVisible();
     expect(await offset()).toBe(start);
     if (jumpToSaved) {
       await jump.tap();
+      await expect(prompt).toBeHidden();
       await expect.poll(offset).toBeGreaterThan(start);
     } else {
-      await page.getByRole('button', { name: 'Остаться здесь' }).tap();
+      await prompt.getByRole('button', { name: 'Остаться здесь' }).tap();
+      await expect(prompt).toBeHidden();
       expect(await offset()).toBe(start);
     }
 
@@ -626,8 +630,11 @@ test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
   await expect(progress).toHaveAttribute('aria-valuenow', '100');
   await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Настройки чтения' }).click();
+  const settings = page.getByRole('dialog', { name: 'Настройки чтения' });
+  await expect(settings).toHaveCSS('opacity', '1');
   await expect(page.getByRole('checkbox', { name: 'Анимация перелистывания' })).toBeDisabled();
-  await page.getByRole('checkbox', { name: 'Прокрутка глав' }).uncheck();
+  await settings.getByText('Прокрутка глав', { exact: true }).tap();
+  await expect(settings.getByRole('checkbox', { name: 'Прокрутка глав' })).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Анимация перелистывания' })).toBeEnabled();
   await page.getByRole('button', { name: 'Закрыть' }).click();
   await expect(progress).toBeInViewport();

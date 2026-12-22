@@ -8,7 +8,7 @@ import { translate } from 'app/language';
 import { TimerProvider } from 'components/readingTimer';
 import { render, screen, waitFor, fireEvent, cleanup, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   state: vi.fn(),
@@ -925,15 +925,21 @@ test.each([false, true])(
     if (failLatest) mocks.notes.mockRejectedValueOnce(new Error('offline'));
     else mocks.notes.mockResolvedValueOnce([]);
     mocks.deleteNote.mockResolvedValue({});
+    // The first confirmation stays open until its deliberately delayed refresh finishes.
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(({ onOk }) => {
+      void onOk?.();
+
+      return { destroy: vi.fn(), update: vi.fn() };
+    });
+    onTestFinished(() => confirm.mockRestore());
     open();
     await openNotes();
     await screen.findByText('First note');
     fireEvent.click(screen.getAllByText('Удалить')[0]);
-    fireEvent.click(await screen.findByRole('button', { name: 'ОК' }));
     await waitFor(() => expect(screen.queryByText('First note')).toBeNull());
     fireEvent.click(screen.getByText('Удалить'));
-    fireEvent.click(await screen.findByRole('button', { name: 'ОК' }));
     await waitFor(() => expect(screen.queryByText('Second note')).toBeNull());
+    expect(mocks.notes).toHaveBeenCalledTimes(3);
     await act(async () => finishOld([second]));
     expect(screen.queryByText('Second note')).toBeNull();
   },
