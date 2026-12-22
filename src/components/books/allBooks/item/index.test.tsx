@@ -82,13 +82,13 @@ it('keeps cover and full title linked to the book', () => {
 it('shows one accessible numeric rating and the number of ratings', () => {
   showBook();
   expect(screen.getByLabelText('4.6 из 5').textContent).toContain('4.6');
-  expect(screen.getByText('128 оценок')).toBeTruthy();
+  expect(screen.getByRole('article').textContent).toContain('128 оценок');
   expect(screen.queryByText(/Avg\./)).toBeNull();
 });
 
 it('handles books without ratings', () => {
   showBook({ averageRating: 0, bookOpinionsCount: 0 });
-  expect(screen.getByText('Пока нет оценок')).toBeTruthy();
+  expect(screen.getByText('Нет оценок')).toBeTruthy();
   expect(screen.queryByLabelText('0.0 из 5')).toBeNull();
 });
 

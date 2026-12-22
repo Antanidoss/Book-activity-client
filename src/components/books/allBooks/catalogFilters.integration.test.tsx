@@ -12,6 +12,7 @@ const { getBooks } = vi.hoisted(() => ({ getBooks: vi.fn() }));
 vi.mock('@apollo/client', async (original) => ({
   ...(await original<typeof import('@apollo/client')>()),
   useLazyQuery: () => [getBooks],
+  useQuery: () => ({ data: { libraryPicks: [] } }),
 }));
 window.matchMedia = vi.fn().mockReturnValue({
   matches: true,

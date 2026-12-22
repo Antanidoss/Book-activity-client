@@ -1,5 +1,5 @@
 import { translate } from 'app/language';
-import { Button, Empty, Input, Space, Typography } from 'antd';
+import { Button, Empty, Input, Segmented, Typography } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
@@ -9,6 +9,7 @@ import { useLazyQuery } from '@apollo/client';
 import { GetBooks, GetBooksItem, GET_BOOKS, GET_BOOKS_BY_TAG } from 'query';
 import BookFilter from './filter';
 import LibraryTour from './LibraryTour';
+import LibraryPicks from './LibraryPicks';
 import {
   updateBookTotalCount,
   updateBookPageNumber,
@@ -49,6 +50,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const dispatch = useAppDispatch();
   const [params, setParams] = useSearchParams();
   const tag = params.get('tag')?.trim() || undefined;
+  const showPicks = !hasFilters && !tag && sort === 'NEWEST' && params.get('view') !== 'all';
 
   const removeTag = () => {
     const next = new URLSearchParams(params);
@@ -57,7 +59,10 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   };
 
   const clearFilters = () => {
-    if (tag) removeTag();
+    const next = new URLSearchParams(params);
+    next.delete('tag');
+    next.delete('view');
+    setParams(next);
     dispatch(clearBookFilter());
   };
 
@@ -108,6 +113,14 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       return;
     }
 
+    if (showPicks) {
+      setBooks(undefined);
+      setLoading(true);
+      setError(undefined);
+
+      return;
+    }
+
     let active = true;
     setLoading(true);
     setError(undefined);
@@ -141,13 +154,23 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
     return () => {
       active = false;
     };
-  }, [getBooks, dispatch, variables, attempt, pageSize, paginationSkip, bookFilter, tag]);
+  }, [
+    getBooks,
+    dispatch,
+    variables,
+    attempt,
+    pageSize,
+    paginationSkip,
+    bookFilter,
+    tag,
+    showPicks,
+  ]);
 
   return (
-    <Space direction="vertical" size={24} style={{ width: '100%' }}>
+    <div className={styles.library}>
       <div className={styles.heading}>
         <Title level={2} style={{ margin: 0 }}>
-          {translate('Explore the library')}
+          Библиотека
         </Title>
         <Button
           ref={requestButton}
@@ -181,7 +204,23 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         <BookFilter onReset={clearFilters} />
       </div>
       {children}
-      {!children && !loading && !error && (
+      <Segmented
+        aria-label="Раздел библиотеки"
+        size="large"
+        options={[
+          { value: 'picks', label: 'Подборки' },
+          { value: 'all', label: 'Все книги' },
+        ]}
+        value={showPicks ? 'picks' : 'all'}
+        onChange={(view) => {
+          if (view === 'picks') clearFilters();
+          else {
+            dispatch(updateBookPageNumber(1));
+            setParams({ ...Object.fromEntries(params), view });
+          }
+        }}
+      />
+      {!showPicks && !children && !loading && !error && (
         <LibraryTour canAdd={!!books?.some((book) => !book.isActiveBook)} />
       )}
       {hasFilters && (
@@ -233,7 +272,9 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         </div>
       )}
 
-      {loading && !books?.length ? (
+      {showPicks ? (
+        <LibraryPicks showTour={!children} />
+      ) : loading && !books?.length ? (
         <CustomSpin loading />
       ) : error ? (
         <Empty description={error}>
@@ -268,7 +309,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
           image={React.createElement(FrownOutlined)}
         />
       )}
-    </Space>
+    </div>
   );
 };
 

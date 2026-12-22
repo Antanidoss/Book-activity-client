@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mockReaderDna } from './dna.js';
 
 const pages = [
-  ['/books', 'Перейти в библиотеку'],
+  ['/books', 'Библиотека'],
   ['/login', 'С возвращением'],
   ['/registration', 'Создайте профиль читателя'],
   ['/activeBooks', 'Мои книги'],
@@ -31,6 +31,7 @@ for (const [path, heading] of pages) {
         json: {
           data: {
             books: { items: [], totalCount: 0 },
+            libraryPicks: [],
             activeBooks: { items: [], totalCount: 0 },
             users: { items: [], totalCount: 0 },
             notifications: { items: [], totalCount: 0 },

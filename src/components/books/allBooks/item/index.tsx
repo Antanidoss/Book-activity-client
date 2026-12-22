@@ -22,14 +22,30 @@ const BookOfList: React.FC<{ book: GetBooksItem; onAdded: () => void }> = ({ boo
 
   return (
     <article className={styles.card}>
-      <Link to={bookUrl} className={styles.coverLink}>
-        <BookCover
-          className={styles.cover}
-          imageDataBase64={book.imageDataBase64}
-          openLibraryCoverId={book.openLibraryCoverId}
-          alt={book.title}
-        />
-      </Link>
+      <div className={styles.artwork}>
+        <Link to={bookUrl} className={styles.coverLink}>
+          <BookCover
+            className={styles.cover}
+            imageDataBase64={book.imageDataBase64}
+            openLibraryCoverId={book.openLibraryCoverId}
+            alt={book.title}
+          />
+        </Link>
+        <div className={styles.action} data-tour={book.isActiveBook ? undefined : 'add'}>
+          {book.isActiveBook ? (
+            <span role="status" className={styles.membership} title={translate('In your books')}>
+              <CheckOutlined aria-hidden="true" />
+              <span>{translate('In your books')}</span>
+            </span>
+          ) : (
+            <AddActiveBook
+              compactTitle={book.title}
+              bookId={book.id}
+              onAddActiveBookSuccess={onAdded}
+            />
+          )}
+        </div>
+      </div>
 
       <Link to={bookUrl} className={styles.titleLink} title={book.title}>
         <Title level={4} className={titleStyles.title}>
@@ -39,12 +55,14 @@ const BookOfList: React.FC<{ book: GetBooksItem; onAdded: () => void }> = ({ boo
 
       {authors.length > maxVisibleAuthors ? (
         <Tooltip title={authors.join(', ')} trigger={['hover', 'focus']}>
-          <Text type="secondary" tabIndex={0}>
+          <Text className={styles.authors} type="secondary" tabIndex={0}>
             {authors.slice(0, maxVisibleAuthors).join(', ')}...
           </Text>
         </Tooltip>
       ) : (
-        <Text type="secondary">{authors.join(', ')}</Text>
+        <Text className={styles.authors} title={authors.join(', ')} type="secondary">
+          {authors.join(', ')}
+        </Text>
       )}
 
       <div className={styles.metaRow}>
@@ -53,23 +71,13 @@ const BookOfList: React.FC<{ book: GetBooksItem; onAdded: () => void }> = ({ boo
             <Text strong aria-label={`${rating} ${translate('out of 5')}`}>
               <StarFilled aria-hidden="true" className={styles.star} /> {rating}
             </Text>
-            <Text type="secondary" className={styles.ratingCount}>
-              {book.bookOpinionsCount} {translate('ratings')}
+            <Text type="secondary">
+              ({book.bookOpinionsCount}
+              <span className={styles.unit}> {translate('ratings')}</span>)
             </Text>
           </>
         ) : (
-          <Text type="secondary">{translate('No ratings yet')}</Text>
-        )}
-      </div>
-
-      <div className={styles.footer} data-tour={book.isActiveBook ? undefined : 'add'}>
-        {book.isActiveBook ? (
-          <Text type="secondary" role="status" className={styles.membership}>
-            <CheckOutlined aria-hidden="true" />
-            {translate('In your books')}
-          </Text>
-        ) : (
-          <AddActiveBook bookId={book.id} onAddActiveBookSuccess={onAdded} />
+          <Text type="secondary">Нет оценок</Text>
         )}
       </div>
     </article>

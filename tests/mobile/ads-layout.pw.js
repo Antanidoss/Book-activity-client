@@ -57,7 +57,7 @@ for (const path of ['/books', '/activeBooks']) {
       `,
       }),
     );
-    await page.goto(path);
+    await page.goto(path === '/books' ? '/books?view=all' : path);
     const cards = page.locator(path === '/books' ? 'article' : '.ant-card');
     const slots = page.locator('[id^="yandex_rtb_"]');
     await expect(cards).toHaveCount(40, { timeout: 15000 });
@@ -95,12 +95,13 @@ for (const path of ['/books', '/activeBooks']) {
       nodes.map((n) => n.getBoundingClientRect().toJSON()),
     );
     if (isMobile) {
-      const second = await cards.nth(1).boundingBox();
-      expect(banners[0].top).toBeGreaterThanOrEqual(second.y + second.height);
+      const firstRow = path === '/books' ? 3 : 2;
+      const last = await cards.nth(firstRow - 1).boundingBox();
+      expect(banners[0].top).toBeGreaterThanOrEqual(last.y + last.height);
       expect(banners[1].top).toBe(banners[0].bottom + 24);
-      expect((await cards.nth(2).boundingBox()).y).toBeGreaterThanOrEqual(banners[1].bottom);
+      expect((await cards.nth(firstRow).boundingBox()).y).toBeGreaterThanOrEqual(banners[1].bottom);
       for (let slot = 2; slot < banners.length; slot++) {
-        const count = slot * 10;
+        const count = slot === 2 ? 21 : 30;
         const previous = await cards.nth(count - 1).boundingBox();
         expect(banners[slot].top).toBeGreaterThanOrEqual(previous.y + previous.height);
         expect((await cards.nth(count).boundingBox()).y).toBeGreaterThanOrEqual(
