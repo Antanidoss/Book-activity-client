@@ -12,6 +12,42 @@ const books = Array.from({ length: 42 }, (_, index) => ({
   hasOpinion: false,
 }));
 
+test('one compact mobile banner follows all picks, including single-book rows', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile);
+  await page.setViewportSize({ width: 430, height: 932 });
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
+  );
+  await page.route('**/graphql', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          notifications: { items: [], totalCount: 0 },
+          libraryPicks: [
+            { kind: 'PERSONAL', items: [books[0]] },
+            { kind: 'POPULAR', items: [books[1]] },
+            { kind: 'RECENT', items: books.slice(2, 10) },
+            { kind: 'DAILY', items: books.slice(10, 18) },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route('**/ads/system/context.js', (route) => route.abort());
+  await page.goto('/books');
+  const slot = page.locator('[id^="yandex_rtb_"]');
+  await expect(slot).toHaveCount(1);
+  await expect(slot).toHaveCSS('max-height', '100px');
+  const last = page.getByRole('region', { name: 'Подборка дня' });
+  const before = await last.boundingBox();
+  await slot.evaluate((node) => node.append(document.createTextNode('Реклама')));
+  expect((await slot.boundingBox()).y).toBeGreaterThanOrEqual(before.y + before.height);
+  expect(await last.boundingBox()).toEqual(before);
+});
+
 for (const path of ['/books', '/activeBooks']) {
   test(`paginates 40 books and stacks ads independently on ${path}`, async ({ page }, testInfo) => {
     await page.route('**/user/getCurrentUser', (route) =>
@@ -43,11 +79,15 @@ for (const path of ['/books', '/activeBooks']) {
       route.fulfill({
         contentType: 'application/javascript',
         body: `
+        window.adRequests = [];
         window.Ya = { Context: { AdvManager: { render: ({ renderTo, blockId }, onNoFill) => {
+          window.adRequests.push(blockId);
           const frame = document.createElement('iframe');
           frame.dataset.blockId = blockId;
           frame.style.cssText = 'display:block;width:100%;height:var(--test-ad-height,660px);border:0';
           const target = document.getElementById(renderTo);
+          const maxHeight = getComputedStyle(target).maxHeight;
+          if (maxHeight !== 'none') frame.style.maxHeight = maxHeight;
           target.appendChild(frame);
           target.addEventListener('test-no-fill', () => {
             frame.remove();
@@ -63,7 +103,7 @@ for (const path of ['/books', '/activeBooks']) {
     await expect(cards).toHaveCount(40, { timeout: 15000 });
     const isMobile = testInfo.project.name === 'mobile';
     const blockNumbers =
-      path === '/activeBooks' ? [2, 12] : isMobile ? [1, 5, 6, 7] : [1, 5, 6, 7, 8, 9, 10, 11];
+      path === '/activeBooks' ? [2, 12] : isMobile ? [1] : [1, 5, 6, 7, 8, 9, 10, 11];
     const shelf = cards.first().locator('..');
     if (!isMobile) {
       await shelf.evaluate((element) => {
@@ -94,20 +134,35 @@ for (const path of ['/books', '/activeBooks']) {
     const banners = await frames.evaluateAll((nodes) =>
       nodes.map((n) => n.getBoundingClientRect().toJSON()),
     );
-    if (isMobile) {
-      const firstRow = path === '/books' ? 3 : 2;
-      const last = await cards.nth(firstRow - 1).boundingBox();
+    if (isMobile && path === '/books') {
+      const last = await cards.nth(14).boundingBox();
+      expect(banners[0].height).toBe(100);
+      expect(banners[0].top).toBeGreaterThanOrEqual(last.y + last.height);
+      expect((await cards.nth(15).boundingBox()).y).toBeGreaterThanOrEqual(banners[0].bottom);
+
+      const phone = page.viewportSize();
+      await shelf.evaluate((element) => {
+        element.style.height = '1600px';
+      });
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await expect(frames).toHaveCount(2);
+      await expect(frames.first()).toHaveCSS('height', '660px');
+      expect(await page.evaluate(() => window.adRequests)).toEqual([
+        'R-A-20647493-1',
+        'R-A-20647493-1',
+        'R-A-20647493-5',
+      ]);
+      await page.setViewportSize(phone);
+      await expect(frames).toHaveCount(1);
+      await expect(frames.first()).toHaveCSS('height', '100px');
+      await shelf.evaluate((element) => {
+        element.style.height = '';
+      });
+    } else if (isMobile) {
+      const last = await cards.nth(1).boundingBox();
       expect(banners[0].top).toBeGreaterThanOrEqual(last.y + last.height);
       expect(banners[1].top).toBe(banners[0].bottom + 24);
-      expect((await cards.nth(firstRow).boundingBox()).y).toBeGreaterThanOrEqual(banners[1].bottom);
-      for (let slot = 2; slot < banners.length; slot++) {
-        const count = slot === 2 ? 21 : 30;
-        const previous = await cards.nth(count - 1).boundingBox();
-        expect(banners[slot].top).toBeGreaterThanOrEqual(previous.y + previous.height);
-        expect((await cards.nth(count).boundingBox()).y).toBeGreaterThanOrEqual(
-          banners[slot].bottom,
-        );
-      }
+      expect((await cards.nth(2).boundingBox()).y).toBeGreaterThanOrEqual(banners[1].bottom);
     } else {
       for (let i = 1; i < banners.length; i++) {
         expect(banners[i].x).toBe(banners[0].x);
@@ -154,12 +209,17 @@ for (const path of ['/books', '/activeBooks']) {
     }
 
     const pagination = page.locator('.ant-pagination');
-    expect((await pagination.boundingBox()).y).toBeGreaterThanOrEqual(
-      (await slots.last().boundingBox()).y + 660,
-    );
+    const lastSlot = await slots.last().boundingBox();
+    expect((await pagination.boundingBox()).y).toBeGreaterThanOrEqual(lastSlot.y + lastSlot.height);
     await pagination.getByTitle('2', { exact: true }).click();
     await expect(cards).toHaveCount(2);
     await expect(cards.first()).toContainText('Book 41');
+    if (isMobile && path === '/books') {
+      await expect(slots).toHaveCount(0);
+
+      return;
+    }
+
     await expect(slots).toHaveCount(1);
     const shortPageCard = await cards.first().boundingBox();
     await frames.first().evaluate((frame) => {

@@ -64,23 +64,13 @@ vi.mock('antd', () => {
 });
 import AllBooks from './index';
 
-it('places the second catalogue banner directly after the first', async () => {
-  mocks.getBooks.mockResolvedValue({
-    data: { books: { items: [{ id: '1' }, { id: '2' }, { id: '3' }], totalCount: 3 } },
-  });
-  const { container } = render(<AllBooks />);
-  await screen.findByText('Book 3');
-  const firstAd = container.querySelector('#yandex_rtb_R-A-20647493-1');
-  expect(firstAd?.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-5');
-});
-
-it('shows only the first banner on a two-book page', async () => {
+it('leaves short search results free of mobile banners', async () => {
   mocks.getBooks.mockResolvedValue({
     data: { books: { items: [{ id: '1' }, { id: '2' }], totalCount: 2 } },
   });
   const { container } = render(<AllBooks />);
   await screen.findByText('Book 2');
-  expect(container.querySelectorAll('[id^="yandex_rtb_"]')).toHaveLength(1);
+  expect(container.querySelectorAll('[id^="yandex_rtb_"]')).toHaveLength(0);
 });
 
 afterEach(() => {
