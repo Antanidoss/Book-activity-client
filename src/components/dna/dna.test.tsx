@@ -35,7 +35,7 @@ const click = (name: string) => fireEvent.click(button(name));
 const features = (...keys: string[]) =>
   keys.map((key) => ({ key, score: 4, reason: 'По описанию.' }));
 
-it('separates traits, examples and recommendations by group, ignoring the aggregate portrait', async () => {
+it('shows only favorite examples by group and ignores legacy recommendations', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       completed: 9,
@@ -75,10 +75,7 @@ it('separates traits, examples and recommendations by group, ignoring the aggreg
   expect(screen.queryByText('Ценитель слова')).toBeNull();
   expect(screen.queryByText('Общий совет')).toBeNull();
   const business = within(screen.getByRole('region', { name: 'Бизнес и саморазвитие' }));
-  expect(business.getByText('Переговоры').closest('a')?.getAttribute('href')).toBe(
-    '/book?bookId=business',
-  );
-  expect(business.queryByText('Новая книга')).toBeNull();
+  expect(screen.queryByText(/Переговоры|Новая книга|Вам может понравиться/)).toBeNull();
   expect(screen.getByText('6 книг с вашей оценкой 4–5')).toBeTruthy();
   expect(button('Сложные герои 4 из 5').getAttribute('aria-pressed')).toBe('true');
   const fiction = within(screen.getByRole('region', { name: 'Художественная литература' }));
@@ -92,12 +89,13 @@ it('separates traits, examples and recommendations by group, ignoring the aggreg
   expect(business.getByText('План')).toBeTruthy();
   expect(screen.getByText('Вторая книга')).toBeTruthy();
   expect(screen.getByText('Исследователь характеров')).toBeTruthy();
-  expect(screen.getByText(/83%/).closest('a')?.getAttribute('href')).toBe(
-    '/book?bookId=recommendation',
+  expect(screen.getByText('Вторая книга').closest('a')?.getAttribute('href')).toBe(
+    '/book?bookId=second',
   );
+  expect(screen.queryByText(/рекомендац/i)).toBeNull();
 });
 
-it('links a style recommendation separately even without trait sections', async () => {
+it('ignores legacy style recommendations and keeps the empty portrait', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       completed: 2,
@@ -108,10 +106,9 @@ it('links a style recommendation separately even without trait sections', async 
     },
   });
   render(<ReaderDna />, { wrapper: MemoryRouter });
-  const link = await screen.findByRole('link', { name: /Похожая подача/ });
-  expect(link.getAttribute('href')).toBe('/book?bookId=novel');
-  expect(link.textContent).toContain('Совпадение по подаче — 82%');
-  expect(link.textContent).not.toContain('Сходство с любимыми книгами');
+  expect(await screen.findByText('Первые наблюдения')).toBeTruthy();
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.queryByText(/Похожая подача|Совпадение по подаче/)).toBeNull();
 });
 
 it('counts a started book once and explains its half weight before the first completion', async () => {

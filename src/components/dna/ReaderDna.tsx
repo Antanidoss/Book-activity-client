@@ -1,4 +1,4 @@
-import { ReadOutlined, RightOutlined, StarFilled } from '@ant-design/icons';
+import { ReadOutlined, StarFilled } from '@ant-design/icons';
 import { Button, Card } from 'antd';
 import { formatBookCount } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
@@ -20,10 +20,9 @@ import {
 import styles from './dna.module.css';
 import illustration from './reader.svg';
 
-type Book = ProfileBook & { authors: string; grade: number | null; match: number | null };
+type Book = ProfileBook & { authors: string; grade: number | null };
 type Preferences = {
   traits: { key: Trait; count: number; total: number; examples: Book[] }[];
-  recommendation: Book | null;
 };
 
 type Reader = Preferences & {
@@ -31,7 +30,6 @@ type Reader = Preferences & {
   favorites: number;
   inProgress?: number;
   interests?: string[];
-  styleRecommendation?: Book | null;
   sections?: (Preferences & { group: Group })[];
 };
 
@@ -105,14 +103,9 @@ const portraits: Record<Trait, [string, string]> = {
   ],
 };
 
-function BookLink({ book, recommended }: { book: Book; recommended?: 'traits' | 'style' }) {
-  const byStyle = recommended === 'style';
-
+function BookLink({ book }: { book: Book }) {
   return (
-    <Link
-      to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`}
-      className={recommended ? styles.recommendation : styles.example}
-    >
+    <Link to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`} className={styles.example}>
       <BookCover
         className={styles.cover}
         imageDataBase64={book.imageDataBase64}
@@ -120,27 +113,13 @@ function BookLink({ book, recommended }: { book: Book; recommended?: 'traits' | 
         alt=""
       />
       <div>
-        {recommended && (
-          <div className={styles.eyebrow}>
-            {byStyle ? 'Похожая подача · нон-фикшн' : 'Вам может понравиться'}
-          </div>
-        )}
         <strong>{book.title}</strong>
         <div className={styles.muted}>{book.authors}</div>
-        {recommended && book.match != null && (
-          <div>
-            {byStyle ? 'Совпадение по подаче' : 'Сходство с любимыми книгами'} — {book.match}%
-          </div>
-        )}
       </div>
-      {recommended ? (
-        <RightOutlined aria-hidden />
-      ) : (
-        book.grade != null && (
-          <span className={styles.grade}>
-            <StarFilled aria-label="Ваша оценка" /> {book.grade.toLocaleString('ru')}
-          </span>
-        )
+      {book.grade != null && (
+        <span className={styles.grade}>
+          <StarFilled aria-label="Ваша оценка" /> {book.grade.toLocaleString('ru')}
+        </span>
       )}
     </Link>
   );
@@ -157,8 +136,7 @@ function Portrait({ reader }: { reader: Reader }) {
   const groups: (Preferences & { group?: Group })[] = sections?.filter(({ group }) =>
     isGroup(group),
   ) ?? [reader];
-  if (!groups.length && !reader.styleRecommendation)
-    groups.push({ traits: [], recommendation: null });
+  if (!groups.length) groups.push({ traits: [] });
 
   return (
     <Card className={`page-card ${styles.panel}`} id="reader-dna">
@@ -177,11 +155,10 @@ function Portrait({ reader }: { reader: Reader }) {
         Всего прочитано книг — {completed}. Учитываем книги с вашей оценкой от 4 до 5 звёзд. Начатые
         книги учитываются с весом 50%, после завершения — 100%. Повторное чтение сохраняет полный
         вес. Каждую книгу считаем один раз. По меткам этих книг определяем ваши интересы. Вес книги
-        влияет на порядок интересов и черт, сходство и рекомендации. Черта засчитывается, если вы
-        отметили её в своих впечатлениях или по описанию книги она получила 4 или 5 баллов из 5.
-        Книги без данных об этой черте в её подсчёт не входят. Личные заметки остаются приватными.
-        {reader.styleRecommendation &&
-          ' Для нон-фикшна отдельно сравниваем подачу с вашими любимыми книгами, даже если темы разные.'}
+        влияет на порядок интересов и черт и на расчёт сходства в карточке книги. Черта
+        засчитывается, если вы отметили её в своих впечатлениях или по описанию книги она получила 4
+        или 5 баллов из 5. Книги без данных об этой черте в её подсчёт не входят. Личные заметки
+        остаются приватными.
       </p>
       <div className={styles.by}>
         <ReadOutlined aria-hidden />
@@ -197,10 +174,6 @@ function Portrait({ reader }: { reader: Reader }) {
           <h3>Ваши интересы</h3>
           <TopicTags tags={reader.interests} />
         </section>
-      )}
-
-      {reader.styleRecommendation && (
-        <BookLink book={reader.styleRecommendation} recommended="style" />
       )}
 
       {groups.map((section, index) => (
@@ -225,7 +198,7 @@ function PreferencesSection({
   favorites: number;
 }) {
   const [selected, setSelected] = useState(0);
-  const { group, recommendation } = section;
+  const { group } = section;
   const items = section.traits.filter(({ key }) =>
     group ? groupTraits[group].includes(key) : Object.hasOwn(traits, key),
   );
@@ -294,7 +267,6 @@ function PreferencesSection({
           </div>
         </>
       )}
-      {recommendation && <BookLink book={recommendation} recommended="traits" />}
     </section>
   );
 }

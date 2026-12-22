@@ -196,8 +196,7 @@
   justify-content: center;
 }
 
-.example,
-.recommendation {
+.example {
   display: grid;
   grid-template-columns: 34px 1fr auto;
   align-items: center;
@@ -207,8 +206,7 @@
   margin-top: 10px;
 }
 
-.example:hover,
-.recommendation:hover {
+.example:hover {
   color: var(--accent-strong);
 }
 
@@ -218,16 +216,6 @@
   object-fit: cover;
   border-radius: 5px;
   box-shadow: 0 3px 7px #10254226;
-}
-
-.recommendation {
-  grid-template-columns: 72px 1fr auto;
-  gap: 18px;
-  margin-top: 20px;
-}
-
-.recommendation strong {
-  font-size: 19px;
 }
 
 .eyebrow,
@@ -390,13 +378,6 @@
   }
   .pick {
     padding: 7px 9px 9px;
-  }
-  .recommendation {
-    gap: 12px;
-    grid-template-columns: 58px 1fr auto;
-  }
-  .recommendation strong {
-    font-size: 17px;
   }
   .options {
     gap: 6px;

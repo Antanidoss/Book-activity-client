@@ -79,7 +79,7 @@ async function expectSegments(scale, active) {
   expect(colors.flatMap((color, i) => (color === filled ? [i + 1] : []))).toEqual(active);
 }
 
-test('reader opens a recommendation and sees their shared traits on the book page', async ({
+test('reader opens a favorite example and sees shared traits on the book page', async ({
   page,
 }) => {
   const book = {
@@ -87,7 +87,6 @@ test('reader opens a recommendation and sees their shared traits on the book pag
     title: 'Вторая жизнь Уве',
     description: 'Роман',
     authors: 'Фредрик Бакман',
-    match: 75,
   };
   const user = await mockCatalog(page, book);
   await page.route('**/api/dna', (route) =>
@@ -96,12 +95,10 @@ test('reader opens a recommendation and sees their shared traits on the book pag
         completed: 5,
         favorites: 4,
         traits: [],
-        recommendation: null,
         sections: [
           {
             group: 'business',
             traits: [{ key: 'psychology', count: 2, total: 2, examples: [] }],
-            recommendation: null,
           },
           {
             group: 'fiction',
@@ -111,10 +108,10 @@ test('reader opens a recommendation and sees their shared traits on the book pag
                 key: 'humor',
                 count: 2,
                 total: 3,
-                examples: [{ ...book, id: 'read', title: 'Рассказ', grade: 5 }],
+                examples: [{ ...book, grade: 5 }],
               },
             ],
-            recommendation: book,
+            recommendation: { id: 'other', title: 'Другая книга', match: 75 },
           },
         ],
       },
@@ -145,9 +142,10 @@ test('reader opens a recommendation and sees their shared traits on the book pag
       .getByRole('button', { name: /Психология общения/ }),
   ).toBeVisible();
   await profile.getByRole('button', { name: /Юмор/ }).click();
-  await expect(profile.getByText('Рассказ')).toBeVisible();
+  await expect(profile.getByText('Вторая жизнь Уве')).toBeVisible();
+  await expect(profile.getByText('Другая книга')).toHaveCount(0);
   expect(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.getByRole('link', { name: /Вам может понравиться/ }).click();
+  await profile.getByRole('link', { name: /Вторая жизнь Уве/ }).click();
   await expect(page.getByText('По чертам — 75%')).toBeVisible();
   await expectSegments(page.getByRole('img', { name: 'Сложные герои, 4 из 5' }), [1, 2, 3, 4]);
   await expect(page.getByText(/любимых книгах есть сложные герои/)).toBeVisible();
@@ -155,7 +153,7 @@ test('reader opens a recommendation and sees their shared traits on the book pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('a style recommendation opens the book with one highlighted segment per scale', async ({
+test('style similarity stays on the book page even when the profile has no traits', async ({
   page,
 }) => {
   const book = { id: 'guide', title: 'Переговоры', authors: 'Автор', description: 'О диалогах' };
@@ -188,7 +186,11 @@ test('a style recommendation opens the book with one highlighted segment per sca
     }),
   );
   await page.goto('/profile');
-  await page.getByRole('link', { name: /Похожая подача/ }).click();
+  const profile = page.locator('#reader-dna');
+  await expect(profile.getByText('Первые наблюдения')).toBeVisible();
+  await expect(profile.getByRole('link')).toHaveCount(0);
+  await page.goto('/book?bookId=guide');
+  await expect(page.getByText('По подаче — 76%')).toBeVisible();
   await expect(page.getByText('Примеры диалогов')).toBeVisible();
   for (const label of ['Теория', 'Практика', 'Концепции', 'Инструкции', 'Рассуждения', 'Примеры']) {
     await expect(page.getByText(label, { exact: true })).toBeVisible();
