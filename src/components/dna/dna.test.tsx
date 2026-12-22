@@ -140,6 +140,7 @@ it('counts a started book once and explains its half weight before the first com
   click('Как это работает?');
   expect(screen.getByText(/учитываются с весом 50%/).hidden).toBe(false);
   expect(screen.getByText(/после завершения — 100%/)).toBeTruthy();
+  expect(screen.getByText(/по описанию книги она получила 4 или 5 баллов из 5/)).toBeTruthy();
   expect(button('Методы 1 из 1')).toBeTruthy();
 });
 
@@ -228,6 +229,7 @@ it.each([0, 71, null])(
     expect(await screen.findByText('Исторический фон')).toBeTruthy();
     expect(screen.getByText('Художественная литература')).toBeTruthy();
     expect(screen.getByText('Что вас ждёт без спойлеров')).toBeTruthy();
+    expect(screen.getByText('По описанию книги')).toBeTruthy();
     expect(screen.getByRole('img', { name: '3 из 5' })).toBeTruthy();
     expect(screen.getByText('Действие происходит в XVIII веке.')).toBeTruthy();
     expect(screen.queryByText(/\d+%/)?.textContent).toBe(match == null ? undefined : match + '%');
@@ -311,7 +313,7 @@ it('shows distinct supported axes including low scores and midpoint without any 
   expect(screen.getByRole('img', { name: /Теория.*Практика.*1 из 5/ })).toBeTruthy();
   expect(screen.getByRole('img', { name: /Простое.*Сложное.*2 из 5/ })).toBeTruthy();
   expect(screen.getByRole('img', { name: /Концепции.*Инструкции.*3 из 5/ })).toBeTruthy();
-  expect(screen.getByText(/ИИ по описанию/)).toBeTruthy();
+  expect(screen.getByText('По описанию книги')).toBeTruthy();
   expect(screen.getByText(/От 3 читателей/)).toBeTruthy();
   expect(screen.getByText(/По чертам.*60%/)).toBeTruthy();
   expect(screen.getByText(/По подаче.*0%/)).toBeTruthy();

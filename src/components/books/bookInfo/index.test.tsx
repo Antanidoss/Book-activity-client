@@ -157,6 +157,8 @@ it('links up to seven public topics for guests and drops them when the book chan
   mocks.guest = true;
   setup(['Наука & техника', 'История', 'Роман', 'Космос', 'Время', 'Память', 'Море', 'Остров']);
   const link = await screen.findByRole('link', { name: 'Наука & техника' });
+  expect(screen.getByText('Темы и жанры')).toBeTruthy();
+  expect(screen.queryByText(/ИИ/)).toBeNull();
   const url = new URL(link.getAttribute('href')!, 'https://example.org');
   expect(url.pathname).toBe('/books');
   expect(url.searchParams.get('tag')).toBe('Наука & техника');
