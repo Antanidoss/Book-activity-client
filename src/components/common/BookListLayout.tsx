@@ -2,7 +2,7 @@ import { Children, useCallback, useLayoutEffect, useRef, useState, type ReactNod
 import YandexAd from './YandexAd';
 import styles from './BookListLayout.module.css';
 
-type BookList = 'catalog' | 'active';
+type BookList = 'catalog' | 'active' | 'picks';
 
 const adBlocks = {
   catalog: [
@@ -27,7 +27,7 @@ export default function BookListLayout({
   children: ReactNode;
 }) {
   const bookCount = Children.count(children);
-  const blocks = adBlocks[list];
+  const blocks = adBlocks[list === 'picks' ? 'catalog' : list];
   const shelfRef = useRef<HTMLDivElement>(null);
   const adsRef = useRef<HTMLDivElement>(null);
   const [unfilled, setUnfilled] = useState<string[]>([]);
@@ -87,9 +87,13 @@ export default function BookListLayout({
     return () => observer.disconnect();
   }, [bookCount, blocks, unfilled]);
 
+  const mobileCount =
+    list === 'picks'
+      ? Math.min(4, Math.max(0, bookCount - 1))
+      : mobileMinBooks.filter((minimum) => bookCount >= minimum).length;
   const slots =
     sidebarCount === null
-      ? blocks.slice(0, mobileMinBooks.filter((minimum) => bookCount >= minimum).length)
+      ? blocks.slice(0, mobileCount)
       : blocks.slice(0, bookCount ? sidebarCount : 0);
 
   return (

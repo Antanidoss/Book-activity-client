@@ -6,6 +6,7 @@ import styles from './BookFilters.module.css';
 
 type Props<T> = {
   title: string;
+  iconOnly?: boolean;
   active: boolean;
   value: T;
   onApply: (value: T) => void;
@@ -15,6 +16,7 @@ type Props<T> = {
 
 export default function MobileBookFilters<T extends object>({
   title,
+  iconOnly,
   active,
   value,
   onApply,
@@ -29,10 +31,12 @@ export default function MobileBookFilters<T extends object>({
         <Button
           size="large"
           icon={<FilterOutlined />}
+          aria-label={title}
+          title={title}
           aria-haspopup="dialog"
           onClick={() => setDraft(value)}
         >
-          {title}
+          {!iconOnly && title}
         </Button>
       </Badge>
       <Drawer

@@ -55,6 +55,7 @@ vi.mock('antd', () => {
     Button,
     Empty,
     Input: { Search },
+    Segmented: () => null,
     Row: Box,
     Select: () => null,
     Space: Box,

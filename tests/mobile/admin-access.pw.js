@@ -17,7 +17,7 @@ test('an existing administrator session is signed out without a warning page', a
   );
   await page.goto('/books');
   await expect.poll(() => logoutCount, { timeout: 15000 }).toBe(1);
-  await expect(page.getByText('Перейти в библиотеку')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: 'Библиотека' })).toBeVisible({ timeout: 15000 });
   await expect(
     page.getByText('An administrator account can only use the administration app.'),
   ).toHaveCount(0);

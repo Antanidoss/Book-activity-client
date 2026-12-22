@@ -1,5 +1,30 @@
 import { gql } from '@apollo/client';
 
+const cardFields = `
+  id
+  title
+  isActiveBook
+  imageDataBase64
+  openLibraryCoverId
+  averageRating
+  bookOpinionsCount
+  bookAuthors {
+    author {
+      firstName
+      surname
+    }
+  }
+`;
+
+export const GET_LIBRARY_PICKS = gql`
+  query LibraryPicks {
+    libraryPicks {
+      kind
+      items { ${cardFields} }
+    }
+  }
+`;
+
 const catalogQuery = (withTag: boolean) => gql`
   query (
     $skip: Int!
@@ -20,22 +45,7 @@ const catalogQuery = (withTag: boolean) => gql`
       where: $filter
     ) {
       totalCount
-      items {
-        id
-        title
-        isActiveBook
-        imageDataBase64
-
-        openLibraryCoverId
-        averageRating
-        bookOpinionsCount
-        bookAuthors {
-          author {
-            firstName
-            surname
-          }
-        }
-      }
+      items { ${cardFields} }
     }
   }
 `;

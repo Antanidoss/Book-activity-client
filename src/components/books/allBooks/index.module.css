@@ -1,3 +1,65 @@
+.library {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.library > :global(.ant-segmented) {
+  justify-self: start;
+}
+
+.heading h3 {
+  margin: 0;
+  font-size: clamp(17px, 4vw, 21px);
+  color: var(--text);
+}
+
+.heading :global(.ant-btn-link) {
+  padding-inline: 4px;
+}
+
+.row,
+.expanded {
+  display: grid;
+  gap: 16px 12px;
+  padding: 8px 0;
+}
+
+.row {
+  position: relative;
+  grid-auto-flow: column;
+  grid-auto-columns: min(29%, 144px);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.row > article {
+  scroll-snap-align: start;
+}
+
+.expanded {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+}
+
+@media (max-width: 575px) {
+  .expanded {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .library .catalogToolbar > :first-child {
+    flex-basis: 0;
+  }
+
+  .library .catalogToolbar {
+    gap: 8px;
+  }
+
+  .library .heading h2 {
+    font-size: 23px;
+  }
+}
+
 .heading,
 .filters {
   display: flex;
@@ -8,6 +70,11 @@
 
 .heading {
   justify-content: space-between;
+}
+
+.library section .heading {
+  flex-wrap: nowrap;
+  min-height: 44px;
 }
 
 .filters button {

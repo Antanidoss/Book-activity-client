@@ -2,7 +2,12 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 10px;
+  gap: 3px;
+}
+
+.artwork {
+  position: relative;
+  margin-bottom: 5px;
 }
 
 .coverLink {
@@ -11,18 +16,34 @@
   border-radius: 8px;
   background: var(--surface);
   overflow: hidden;
+  box-shadow: 0 2px 6px var(--border);
 }
 
 .cover {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  font-size: 28px;
 }
 
 .titleLink {
   color: var(--text);
   border-radius: 4px;
+}
+
+.card .titleLink h4 {
+  font-size: 14px !important;
+}
+
+.card .authors {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 18px;
 }
 
 .titleLink:hover {
@@ -32,40 +53,66 @@
 .coverLink:focus-visible,
 .titleLink:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 4px;
+  outline-offset: -2px;
 }
 
 .metaRow {
   display: flex;
+  margin-top: auto;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 0 4px;
+}
+
+.metaRow :global(.ant-typography) {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.metaRow :global(.ant-typography-secondary) {
+  color: var(--muted);
 }
 
 .star {
   color: var(--gold);
 }
 
-.ratingCount {
-  font-size: 12px;
+.action {
+  position: absolute;
+  top: 4px;
+  right: 4px;
 }
 
-.footer {
-  margin-top: auto;
-}
-
-.footer :global(.ant-btn),
+.action :global(.ant-btn),
 .membership {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 36px;
-  height: auto;
-  padding: 6px 8px;
-  font-size: 12px;
-  white-space: normal;
-  text-align: center;
-  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 18%);
+  color: var(--accent-strong);
+}
+
+.action :global(.ant-btn)::after {
+  position: absolute;
+  inset: -5px;
+  content: '';
+}
+
+.membership > span:last-child,
+.unit {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 575px) {
+  .card .titleLink h4 {
+    font-size: 13px !important;
+  }
 }

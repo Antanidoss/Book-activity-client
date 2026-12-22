@@ -22,7 +22,14 @@ test('catalog search updates the rating of a book already on screen', async ({ p
         ? [{ ...book, averageRating: 4, bookOpinionsCount: 2 }]
         : [book, { ...book, id: 'b2', title: 'River Road' }];
 
-    return route.fulfill({ json: { data: { books: { items, totalCount: items.length } } } });
+    return route.fulfill({
+      json: {
+        data: {
+          libraryPicks: [{ kind: 'RECENT', items }],
+          books: { items, totalCount: items.length },
+        },
+      },
+    });
   });
   await page.goto('/books');
   const card = page

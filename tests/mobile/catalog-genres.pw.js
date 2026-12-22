@@ -40,6 +40,7 @@ test('a guest can share a topic, page through results, combine filters and clear
         data: {
           bookById: [book],
           bookTags: [tag],
+          libraryPicks: [{ kind: 'RECENT', items: [book] }],
           bookOpinions: empty,
           quotes: empty,
           books: { items: [{ ...book, title }], totalCount: filtered ? 41 : 1 },
@@ -77,7 +78,7 @@ test('a guest can share a topic, page through results, combine filters and clear
     await page.getByRole('button', { name: 'Очистить фильтры' }).click();
   }
 
-  await expect(page.getByRole('heading', { name: 'Весь каталог' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Недавно в библиотеке' })).toBeVisible();
   await expect(search).toHaveValue('');
   expect(new URL(page.url()).searchParams.has('tag')).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

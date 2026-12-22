@@ -20,7 +20,7 @@ async function mockLibrary(page, registrationSession, items) {
     route.fulfill({
       json: {
         data: {
-          books: { items, totalCount: items.length },
+          libraryPicks: items.length ? [{ kind: 'RECENT', items }] : [],
           userById: { ...user, description: '', favoriteCategories: [] },
           categories: { items: [], totalCount: 0 },
           notifications: { items: [], totalCount: 0 },
@@ -33,7 +33,8 @@ async function mockLibrary(page, registrationSession, items) {
 test('new readers can walk the library once and go back without adding a book', async ({
   page,
 }) => {
-  await mockLibrary(page, true, [{ ...book, id: 'owned', isActiveBook: true }, book]);
+  const owned = [1, 2, 3].map((id) => ({ ...book, id: String(id), isActiveBook: true }));
+  await mockLibrary(page, true, [...owned, book]);
   await page.goto('/books');
   const dialog = page.getByRole('dialog', { name: 'Знакомство с Book Activity' });
   const next = dialog.getByRole('button', { name: 'Далее' });

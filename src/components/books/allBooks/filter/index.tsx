@@ -111,10 +111,8 @@ export default function BookFilter({ onReset }: { onReset: () => void }) {
           dispatch(updateBookFilter(draft));
           dispatch(updateBookSort(sort));
         }}
-        onReset={() => {
-          onReset();
-          dispatch(updateBookSort('NEWEST'));
-        }}
+        onReset={onReset}
+        iconOnly
       >
         {(draft, update) => (
           <>

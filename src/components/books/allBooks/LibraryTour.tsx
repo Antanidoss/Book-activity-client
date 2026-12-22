@@ -72,6 +72,13 @@ function Guide({ canAdd, close }: { canAdd: boolean; close: () => void }) {
     const panel = card.current!;
     const ring = spot.current!;
     const line = arrow.current!;
+    const current = document.querySelector<HTMLElement>(step.selector);
+    if (current?.dataset.tour === 'add') {
+      current
+        .closest('article')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    }
+
     const layout = () => {
       const target = document.querySelector<HTMLElement>(step.selector);
       const width = dialog.current!.clientWidth;

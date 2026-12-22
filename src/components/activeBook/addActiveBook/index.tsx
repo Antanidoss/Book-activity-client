@@ -1,7 +1,7 @@
 import { translate } from 'app/language';
 import { bookActionReturnTo, takeBookAction } from 'components/books/bookActionReturn';
 import React, { useEffect, useState } from 'react';
-import { UploadOutlined } from '@ant-design/icons';
+import { PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { Alert, Button, Flex, Input, Modal, Segmented, Typography, Upload } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
@@ -13,7 +13,8 @@ const AddActiveBook: React.FC<{
   bookId: string;
   onAddActiveBookSuccess?: () => void;
   buttonLabel?: string;
-}> = ({ bookId, onAddActiveBookSuccess, buttonLabel }) => {
+  compactTitle?: string;
+}> = ({ bookId, onAddActiveBookSuccess, buttonLabel, compactTitle }) => {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'file' | 'paper' | 'completed'>('file');
   const [totalPages, setTotalPages] = useState('');
@@ -102,18 +103,23 @@ const AddActiveBook: React.FC<{
     }
   };
 
+  const label = translate(isAuthenticated ? (buttonLabel ?? 'Add to my books') : 'Sign in to add');
+
   return (
     <>
       <Button
-        shape="round"
-        type={isAuthenticated ? 'primary' : 'default'}
+        shape={compactTitle ? 'circle' : 'round'}
+        type={isAuthenticated && !compactTitle ? 'primary' : 'default'}
+        icon={compactTitle ? <PlusOutlined aria-hidden /> : undefined}
+        aria-label={compactTitle ? `${label} · ${compactTitle}` : undefined}
+        title={compactTitle ? label : undefined}
         onClick={() => {
           if (!isAuthenticated)
             navigate('/login', { state: { returnTo: bookActionReturnTo(bookId, 'read') } });
           else setOpen(true);
         }}
       >
-        {translate(isAuthenticated ? (buttonLabel ?? 'Add to my books') : 'Sign in to add')}
+        {!compactTitle && label}
       </Button>
       <Modal
         title={translate('Add active book')}
