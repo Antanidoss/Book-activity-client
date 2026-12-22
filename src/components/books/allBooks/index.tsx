@@ -6,7 +6,7 @@ import BookPagination from './pagination';
 import BookListLayout from '../../common/BookListLayout';
 import { FrownOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
-import { GetBooks, GetBooksItem, GET_BOOKS } from 'query';
+import { GetBooks, GetBooksItem, GET_BOOKS, GET_BOOKS_BY_TAG } from 'query';
 import BookFilter from './filter';
 import LibraryTour from './LibraryTour';
 import {
@@ -20,7 +20,7 @@ import {
 } from 'store';
 import { CustomSpin } from 'commonComponents';
 import { isBookDefaultFilter, ROUT_PAGE_NAME } from 'common';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import controls from 'commonComponents/BookFilters.module.css';
 import styles from './index.module.css';
 
@@ -47,16 +47,34 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
 
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const [params, setParams] = useSearchParams();
+  const tag = params.get('tag')?.trim() || undefined;
 
-  const [getBooks] = useLazyQuery<GetBooks>(GET_BOOKS, {
+  const removeTag = () => {
+    const next = new URLSearchParams(params);
+    next.delete('tag');
+    setParams(next);
+  };
+
+  const clearFilters = () => {
+    if (tag) removeTag();
+    dispatch(clearBookFilter());
+  };
+
+  const [getAll] = useLazyQuery<GetBooks>(GET_BOOKS, {
     fetchPolicy: 'network-only',
   });
+  const [getTagged] = useLazyQuery<GetBooks>(GET_BOOKS_BY_TAG, {
+    fetchPolicy: 'network-only',
+  });
+  const getBooks = tag ? getTagged : getAll;
 
   const variables = useMemo(
     () => ({
       skip: paginationSkip,
       take: pageSize,
       search: bookFilter.bookTitle,
+      ...(bookFilter.tag && { tag: bookFilter.tag }),
       sort,
       ratingRange: { from: bookFilter.averageRatingFrom, to: bookFilter.averageRatingTo },
       filter: {
@@ -84,6 +102,12 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   );
 
   useEffect(() => {
+    if (bookFilter.tag !== tag) {
+      dispatch(updateBookFilter({ ...bookFilter, tag }));
+
+      return;
+    }
+
     let active = true;
     setLoading(true);
     setError(undefined);
@@ -117,7 +141,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
     return () => {
       active = false;
     };
-  }, [getBooks, dispatch, variables, attempt, pageSize, paginationSkip]);
+  }, [getBooks, dispatch, variables, attempt, pageSize, paginationSkip, bookFilter, tag]);
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -128,7 +152,14 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         <Button
           ref={requestButton}
           aria-haspopup="dialog"
-          onClick={() => navigate(ROUT_PAGE_NAME.REQUEST_BOOK, { state: { fromLibrary: true } })}
+          onClick={() =>
+            navigate(
+              { pathname: ROUT_PAGE_NAME.REQUEST_BOOK, search: params.toString() },
+              {
+                state: { fromLibrary: true },
+              },
+            )
+          }
         >
           Нет моей книги
         </Button>
@@ -147,7 +178,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
           allowClear
           enterButton={translate('Search')}
         />
-        <BookFilter />
+        <BookFilter onReset={clearFilters} />
       </div>
       {children}
       {!children && !loading && !error && (
@@ -155,6 +186,11 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       )}
       {hasFilters && (
         <div className={styles.filters}>
+          {tag && (
+            <Button aria-label={`Убрать метку «${tag}»`} onClick={removeTag}>
+              Метка «{tag}» ×
+            </Button>
+          )}
           {bookFilter.author && (
             <Button
               onClick={() => dispatch(updateBookFilter({ ...bookFilter, author: undefined }))}
@@ -191,7 +227,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
               {bookFilter.averageRatingTo.toLocaleString('ru')} ×
             </Button>
           )}
-          <Button type="link" onClick={() => dispatch(clearBookFilter())}>
+          <Button type="link" onClick={clearFilters}>
             {translate('Clear filters')}
           </Button>
         </div>

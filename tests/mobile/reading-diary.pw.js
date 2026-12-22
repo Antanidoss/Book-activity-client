@@ -28,6 +28,9 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
     }),
   );
   await page.route('**/shelves?bookId=book', (route) => route.fulfill({ json: [] }));
+  await page.route('**/shelves/layout', (route) =>
+    route.fulfill({ json: { shelves: [], order: [] } }),
+  );
   await page.route('**/api/reader/timer', (route) => route.fulfill({ status: 204 }));
   await page.route('https://covers.openlibrary.org/**', (route) =>
     route.fulfill({
@@ -94,6 +97,13 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
         totalSeconds: done ? 75 : 0,
         sessionCount: done ? 1 : 0,
         pagesPerHour: null,
+        booksPerHour: done ? 0.2 : null,
+        goalHistory: [
+          ...(done && goals.minutes ? [{ kind: 'minutes', periodStart: today, target: 1 }] : []),
+          ...(done && goals.days ? [{ kind: 'days', periodStart: '2026-12-14', target: 3 }] : []),
+          { kind: 'minutes', periodStart: '2026-11-30', target: 15 },
+          { kind: 'books', periodStart: '2025-01-01', target: 24 },
+        ],
         entries: [
           {
             activeBookId: 'active',
@@ -144,11 +154,16 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   if (isMobile) expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(titleBox.x);
   else expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(titleBox.y);
 
+  const achievements = page.getByRole('region', { name: 'Достижения за серию' });
+  await expect(achievements.getByText('Значок «Первая искра»')).toBeVisible();
+  await noOverflow();
   await click('Выбрать цель');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('combobox')).toHaveCount(0);
   await expect(dialog.getByRole('checkbox')).toHaveCount(3);
+  await expect(dialog.getByText('За 365 дней · 30 ч 25 мин')).toBeVisible();
   await dialog.getByRole('spinbutton', { name: 'Минут в день' }).fill('1');
+  await expect(dialog.getByText('За 365 дней · 6 ч 5 мин')).toBeVisible();
   await click('Сохранить');
   await expect(page.getByText(/Ещё 1 минута/)).toBeVisible();
   await expect(page.getByText(/Для прогноза нужно/)).toHaveCount(0);
@@ -173,7 +188,9 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   await click('Завершить сеанс');
   const panel = page.getByRole('region', { name: 'Мои цели' });
   await expect(panel.getByText('Цель выполнена!')).toBeVisible();
-  await expect(panel.getByText(/Серия чтения · 3 дня/)).toBeVisible();
+  await expect(panel.getByText(/Первая искра/)).toHaveCount(0);
+  await expect(achievements.getByText(/3 дня подряд/)).toBeVisible();
+  await expect(achievements.getByText('Вы достигли рубежа «Первая искра»!')).toBeVisible();
   await click('Другие действия с книгой');
   await page.getByRole('menuitem', { name: 'Перечитать' }).click();
   await click('Начать заново');
@@ -192,9 +209,37 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
     await dialog.getByRole('checkbox', { name }).check();
   }
 
+  await expect(dialog.getByText(/≈ 1 книга в вашем темпе/)).toBeVisible();
+  await expect(dialog.getByText('За 52 недели · 156 дней чтения')).toBeVisible();
+  await expect(dialog.getByText('В среднем за месяц · 1 книга')).toBeVisible();
+  const fields = await dialog.getByRole('spinbutton').all();
+  for (const [i, field] of fields.entries()) {
+    const input = await field.boundingBox();
+    const box = await dialog.getByRole('checkbox').nth(i).boundingBox();
+    expect(box.y).toBeLessThan(input.y + input.height);
+    expect(input.y).toBeLessThan(box.y + box.height);
+  }
+
+  await noOverflow();
   await click('Сохранить');
   await expect(panel.getByRole('progressbar')).toHaveCount(3);
   await expect(panel.getByText('Цель выполнена!')).toHaveCount(2);
   await expect(panel.getByText('Ещё 11 книг')).toBeVisible();
+  const heading = await panel.getByRole('heading').boundingBox();
+  const historyButton = await panel.getByRole('button', { name: 'История целей' }).boundingBox();
+  expect(historyButton.y).toBeLessThan(heading.y + heading.height);
+  await click('История целей');
+  await expect(dialog.getByText(/Первые шаги.*2 из 7 дней/)).toBeVisible();
+  await expect(dialog.getByText(/декабрь 2026.*1 день/)).toBeVisible();
+  await expect(dialog.getByText('1 минута')).toBeVisible();
+  await noOverflow();
+  await click('Предыдущий месяц');
+  await expect(dialog.getByText('15 минут')).toBeVisible();
+  await click('Следующий месяц');
+  await expect(dialog.getByText('1 минута')).toBeVisible();
+  await dialog.getByText('Недели').click();
+  await expect(dialog.getByText('3 дня')).toBeVisible();
+  await dialog.getByText('Годы').click();
+  await expect(dialog.getByText('24 книги')).toBeVisible();
   await noOverflow();
 });

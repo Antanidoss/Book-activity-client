@@ -69,6 +69,24 @@ for (const [path, heading] of pages) {
         },
       }),
     );
+    if (path === '/profile') {
+      await page.route('**/api/diary', (route) =>
+        route.fulfill({
+          json: {
+            goals: { minutes: null, days: null, books: null, timeZone: 'UTC' },
+            today: '2026-12-17',
+            streak: 0,
+            record: 0,
+            totalBooks: 0,
+            totalReadings: 0,
+            totalSeconds: 0,
+            sessionCount: 0,
+            pagesPerHour: null,
+          },
+        }),
+      );
+    }
+
     await page.goto(path);
     await expect(page.locator('main').getByText(heading).first()).toBeVisible({ timeout: 15000 });
     if (path === '/registration' || path === '/settings') {
@@ -131,6 +149,20 @@ for (const [path, heading] of pages) {
     }
 
     if (path === '/profile') {
+      await expect(page.locator('#reader-dna')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Мои цели' })).toBeVisible();
+      const padding = viewport <= 580 ? 16 : 24;
+      for (const card of await page.locator('main .page-card').all()) {
+        const top = await card.evaluate((el) => {
+          const content = el.querySelector('.ant-card-body > :first-child');
+
+          return (
+            content.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientTop
+          );
+        });
+        expect.soft(top, (await card.innerText()).slice(0, 40)).toBeCloseTo(padding, 0);
+      }
+
       const avatar = page.locator('main .ant-avatar').first();
       const name = page.getByRole('heading', { name: 'Reader', exact: true });
       const avatarBox = await avatar.boundingBox();

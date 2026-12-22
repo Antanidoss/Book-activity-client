@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { afterEach, expect, it, vi } from 'vitest';
+import { GET_BOOK_TAGS } from './books';
 
 const { showError } = vi.hoisted(() => ({ showError: vi.fn() }));
 vi.mock('antd', () => ({ message: { error: showError } }));
@@ -31,6 +32,28 @@ it('shows a generic message when GraphQL returns an error', async () => {
     }),
   ).rejects.toThrow();
   expect(showError).toHaveBeenCalledOnce();
+});
+
+it('does not interrupt book browsing when the server lacks optional tags', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ errors: [{ message: 'Unknown field bookTags' }] }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ),
+  );
+  const { apolloClient } = await import('./apolloClient');
+  await expect(
+    apolloClient.query({
+      query: GET_BOOK_TAGS,
+      variables: { bookId: 'book' },
+      fetchPolicy: 'no-cache',
+      context: { silent: true },
+    }),
+  ).rejects.toThrow();
+  expect(showError).not.toHaveBeenCalled();
 });
 
 it('ends the session when a private query reports unauthenticated', async () => {

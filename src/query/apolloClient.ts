@@ -23,7 +23,7 @@ export const apolloClient = new ApolloClient({
           (networkError && 'statusCode' in networkError && networkError.statusCode === 401)
         ) {
           if (operation.getContext().sessionGeneration === getSessionGeneration()) endSession();
-        } else if (graphQLErrors?.length || networkError) {
+        } else if (!operation.getContext().silent && (graphQLErrors?.length || networkError)) {
           message.error(translate(apiErrorMessage(graphQLErrors?.[0]?.extensions)));
         }
       }),

@@ -6,6 +6,12 @@ export type GoalsInput = {
   books: number | null;
 };
 
+export type GoalCompletion = {
+  kind: keyof GoalsInput;
+  periodStart: string;
+  target: number;
+};
+
 export interface DiaryEntry {
   activeBookId: string;
   number: number;
@@ -18,6 +24,8 @@ export interface DiaryEntry {
 
 export interface Diary {
   goals: GoalsInput & { timeZone: string; pages: number | null };
+  goalHistory?: GoalCompletion[];
+  booksPerHour?: number | null;
   today: string;
   pages: number;
   minutes: number;

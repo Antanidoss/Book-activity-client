@@ -3,6 +3,7 @@ import { Button, Card } from 'antd';
 import { formatBookCount } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
 import BookCover from 'components/common/BookCover';
+import TopicTags from 'components/books/TopicTags';
 import type { ProfileBook } from 'query/users/models';
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -29,6 +30,8 @@ type Reader = Preferences & {
   completed: number;
   favorites: number;
   inProgress?: number;
+  interests?: string[];
+  styleRecommendation?: Book | null;
   sections?: (Preferences & { group: Group })[];
 };
 
@@ -102,7 +105,9 @@ const portraits: Record<Trait, [string, string]> = {
   ],
 };
 
-function BookLink({ book, recommended = false }: { book: Book; recommended?: boolean }) {
+function BookLink({ book, recommended }: { book: Book; recommended?: 'traits' | 'style' }) {
+  const byStyle = recommended === 'style';
+
   return (
     <Link
       to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`}
@@ -115,11 +120,17 @@ function BookLink({ book, recommended = false }: { book: Book; recommended?: boo
         alt=""
       />
       <div>
-        {recommended && <div className={styles.eyebrow}>Вам может понравиться</div>}
+        {recommended && (
+          <div className={styles.eyebrow}>
+            {byStyle ? 'Похожая подача · нон-фикшн' : 'Вам может понравиться'}
+          </div>
+        )}
         <strong>{book.title}</strong>
         <div className={styles.muted}>{book.authors}</div>
         {recommended && book.match != null && (
-          <div>Сходство с любимыми книгами — {book.match}%</div>
+          <div>
+            {byStyle ? 'Совпадение по подаче' : 'Сходство с любимыми книгами'} — {book.match}%
+          </div>
         )}
       </div>
       {recommended ? (
@@ -146,7 +157,8 @@ function Portrait({ reader }: { reader: Reader }) {
   const groups: (Preferences & { group?: Group })[] = sections?.filter(({ group }) =>
     isGroup(group),
   ) ?? [reader];
-  if (!groups.length) groups.push({ traits: [], recommendation: null });
+  if (!groups.length && !reader.styleRecommendation)
+    groups.push({ traits: [], recommendation: null });
 
   return (
     <Card className={`page-card ${styles.panel}`} id="reader-dna">
@@ -164,10 +176,12 @@ function Portrait({ reader }: { reader: Reader }) {
       <p className={styles.hint} id="dna-explanation" hidden={!explain}>
         Всего прочитано книг — {completed}. Учитываем книги с вашей оценкой от 4 до 5 звёзд. Начатые
         книги учитываются с весом 50%, после завершения — 100%. Повторное чтение сохраняет полный
-        вес. Вес влияет на порядок черт, сходство и рекомендации. Каждую книгу считаем один раз.
-        Черта засчитывается, если вы отметили её в своих впечатлениях или ИИ оценил её выраженность
-        по описанию книги на 4 или 5 из 5. Книги без данных об этой черте в её подсчёт не входят.
-        Личные заметки остаются приватными.
+        вес. Каждую книгу считаем один раз. По меткам этих книг определяем ваши интересы. Вес книги
+        влияет на порядок интересов и черт, сходство и рекомендации. Черта засчитывается, если вы
+        отметили её в своих впечатлениях или по описанию книги она получила 4 или 5 баллов из 5.
+        Книги без данных об этой черте в её подсчёт не входят. Личные заметки остаются приватными.
+        {reader.styleRecommendation &&
+          ' Для нон-фикшна отдельно сравниваем подачу с вашими любимыми книгами, даже если темы разные.'}
       </p>
       <div className={styles.by}>
         <ReadOutlined aria-hidden />
@@ -176,6 +190,17 @@ function Portrait({ reader }: { reader: Reader }) {
 
       {inProgress > 0 && (
         <p className={styles.muted}>В процессе чтения — {inProgress}. Учитываем с весом 50%.</p>
+      )}
+
+      {!!reader.interests?.length && (
+        <section className={styles.section}>
+          <h3>Ваши интересы</h3>
+          <TopicTags tags={reader.interests} />
+        </section>
+      )}
+
+      {reader.styleRecommendation && (
+        <BookLink book={reader.styleRecommendation} recommended="style" />
       )}
 
       {groups.map((section, index) => (
@@ -269,7 +294,7 @@ function PreferencesSection({
           </div>
         </>
       )}
-      {recommendation && <BookLink book={recommendation} recommended />}
+      {recommendation && <BookLink book={recommendation} recommended="traits" />}
     </section>
   );
 }

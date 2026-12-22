@@ -16,7 +16,7 @@ export default function RequestBook() {
 
   function close() {
     if (location.state?.fromLibrary) navigate(-1);
-    else navigate(ROUT_PAGE_NAME.ALL_BOOKS, { replace: true });
+    else navigate(ROUT_PAGE_NAME.ALL_BOOKS + location.search, { replace: true });
   }
 
   const mounted = useRef(false);
@@ -63,7 +63,7 @@ export default function RequestBook() {
       <Navigate
         replace
         to={ROUT_PAGE_NAME.USER_LOGIN}
-        state={{ returnTo: ROUT_PAGE_NAME.REQUEST_BOOK }}
+        state={{ returnTo: ROUT_PAGE_NAME.REQUEST_BOOK + location.search }}
       />
     );
 

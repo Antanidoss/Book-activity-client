@@ -366,7 +366,7 @@ const Profile: React.FC = () => {
 
           {profile && (
             <ProfileAchievements
-              key={`${profile.id}:${profile.id === currentUser?.id}`}
+              key={`${profile.id}:${profile.id === currentUser?.id}:${statisticsAttempt}`}
               userId={profile.id}
               isOwner={profile.id === currentUser?.id}
             />
@@ -390,15 +390,17 @@ const Profile: React.FC = () => {
         </Card>
 
         {statisticsFailed && (
-          <Card className={`page-card ${styles.calendarCard}`}>
-            <p role="alert">{translate('Could not load statistics.')}</p>
+          <Card className="page-card">
+            <p role="alert" style={{ marginTop: 0 }}>
+              {translate('Could not load statistics.')}
+            </p>
             <Button onClick={() => setStatisticsAttempt((n) => n + 1)}>
               {translate('Try again')}
             </Button>
           </Card>
         )}
         {activeBooksStatistic && (
-          <Card className={`page-card ${styles.calendarCard}`}>
+          <Card className="page-card">
             <Space direction="vertical" size={16} style={{ width: '100%' }}>
               <div>
                 <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
@@ -425,7 +427,7 @@ const Profile: React.FC = () => {
         <ReaderDna key={`${profile.id}:${dnaVersion}`} />
       )}
       {profile && currentUser?.id === profile.id && (
-        <Card className={`page-card ${styles.notesCard}`}>
+        <Card className="page-card">
           <DiaryPanel
             key={profile.id}
             profile
@@ -443,7 +445,7 @@ const Profile: React.FC = () => {
       {profile && <ProfilePosts key={profile.id} userId={profile.id} />}
 
       {profile && (
-        <Card className={`page-card ${styles.notesCard}`}>
+        <Card className="page-card">
           <ProfileReviews
             key={profile.id}
             userId={profile.id}
@@ -462,7 +464,7 @@ const Profile: React.FC = () => {
         />
       )}
 
-      <Card className={`page-card ${styles.notesCard}`}>
+      <Card className="page-card">
         {profile && <Quotes key={profile.id} userId={profile.id} loadMore />}
       </Card>
     </div>

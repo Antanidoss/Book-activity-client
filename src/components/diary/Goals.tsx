@@ -1,10 +1,17 @@
-import { CheckCircleFilled, EditOutlined, FireFilled, TrophyOutlined } from '@ant-design/icons';
+import {
+  CheckCircleFilled,
+  EditOutlined,
+  FireFilled,
+  HistoryOutlined,
+  TrophyOutlined,
+} from '@ant-design/icons';
 import { Button, Checkbox, Input, Modal, Progress, message } from 'antd';
 import catalogue from '../../data/achievements.json';
-import { formatGoalRemaining, translate } from 'app/language';
+import { formatBookCount, formatGoalRemaining, formatMonthlyBooks, translate } from 'app/language';
 import { useEffect, useRef, useState } from 'react';
 import { getSessionGeneration } from '../../session';
 import { type Diary, type GoalsInput, saveGoals } from './api';
+import GoalHistory, { DailyGoalBadge } from './GoalHistory';
 import styles from './goals.module.css';
 
 const milestones = catalogue
@@ -43,6 +50,22 @@ function duration(seconds: number) {
     .join(' ');
 }
 
+function forecast(kind: keyof GoalsInput, value: number, booksPerHour: Diary['booksPerHour']) {
+  if (kind === 'days')
+    return `${translate('In 52 weeks')} · ${days.format(value * 52)} ${translate('of reading')}`;
+  if (kind === 'books') return `${translate('Monthly average')} · ${formatMonthlyBooks(value)}`;
+
+  const minutes = value * 365;
+  const time = `${translate('In 365 days')} · ${duration(minutes * 60)}`;
+  if (!booksPerHour || booksPerHour <= 0) return time;
+
+  const books = (minutes / 60) * booksPerHour;
+  const estimate =
+    books < 1 ? translate('less than one book') : '≈ ' + formatBookCount(Math.round(books));
+
+  return `${time} · ${estimate} ${translate('at your pace')}`;
+}
+
 function LifetimeStats({ diary }: { diary: Diary }) {
   const { totalBooks, totalReadings, totalSeconds, sessionCount, pagesPerHour } = diary;
   const stats = [
@@ -70,10 +93,12 @@ function LifetimeStats({ diary }: { diary: Diary }) {
 
 function GoalEditor({
   initial,
+  booksPerHour,
   close,
   refresh,
 }: {
   initial: GoalsInput;
+  booksPerHour: Diary['booksPerHour'];
   close: () => void;
   refresh: () => void;
 }) {
@@ -123,7 +148,8 @@ function GoalEditor({
       <div className={styles.editor}>
         {targets.map((target) => {
           const { key, label, max, start } = target;
-          const enabled = draft[key] !== null;
+          const value = draft[key];
+          const enabled = value !== null;
           const bad = invalid.includes(target);
 
           return (
@@ -149,16 +175,22 @@ function GoalEditor({
                   disabled={!enabled || saving}
                   aria-label={translate(label)}
                   aria-invalid={bad}
-                  aria-describedby={bad ? key + '-error' : undefined}
+                  aria-describedby={enabled ? key + '-hint' : undefined}
                   status={bad ? 'error' : undefined}
-                  value={draft[key] || ''}
+                  value={value || ''}
                   onChange={(event) => setDraft({ ...draft, [key]: Number(event.target.value) })}
                 />
               </div>
-              {bad && (
-                <div id={key + '-error'} className={styles.error} role="alert">
+              {bad ? (
+                <div id={key + '-hint'} className={styles.error} role="alert">
                   {translate('Choose a whole number from 1 to')} {max}
                 </div>
+              ) : (
+                enabled && (
+                  <div id={key + '-hint'} className={styles.forecast} aria-live="polite">
+                    {forecast(key, value, booksPerHour)}
+                  </div>
+                )
               )}
             </div>
           );
@@ -189,6 +221,7 @@ export default function Goals({
   profile?: boolean;
 }) {
   const [initial, setInitial] = useState<GoalsInput>();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const previous = useRef(diary);
   const { goals, streak, record, readToday, today } = diary;
   const next = milestones.find((badge) => badge.threshold > streak);
@@ -227,93 +260,116 @@ export default function Goals({
   }
 
   return (
-    <section className={styles.goals} aria-label={translate('My goals')}>
-      <div className={styles.row}>
-        <h3>{translate('My goals')}</h3>
-        <Button
-          type={active.length ? 'default' : 'primary'}
-          icon={<EditOutlined aria-hidden="true" />}
-          onClick={edit}
-        >
-          {translate(active.length ? 'Edit goals' : 'Set a goal')}
-        </Button>
-      </div>
-      {active.length ? (
-        <div className={styles.grid}>
-          {active.map(({ key, label }) => {
-            const goal = goals[key]!;
-            const remaining = goal - diary[key];
-            const done = remaining <= 0;
-            const near = diary[key] > 0 && (remaining === 1 || remaining <= goal / 5);
-            const missed = key === 'days' && remaining > daysAvailable;
+    <div className={styles.diary}>
+      <section className={styles.goals} aria-label={translate('My goals')}>
+        <div className={styles.row}>
+          <h3>{translate('My goals')}</h3>
+          <div className={styles.actions}>
+            {diary.goalHistory && (
+              <Button
+                className={styles.historyButton}
+                type="text"
+                icon={<HistoryOutlined aria-hidden="true" />}
+                aria-label={translate('Goal history')}
+                title={translate('Goal history')}
+                onClick={() => setHistoryOpen(true)}
+              >
+                <span className={styles.historyLabel}>{translate('Goal history')}</span>
+              </Button>
+            )}
+            <Button
+              type={active.length ? 'default' : 'primary'}
+              icon={<EditOutlined aria-hidden="true" />}
+              onClick={edit}
+            >
+              {translate(active.length ? 'Edit goals' : 'Set a goal')}
+            </Button>
+          </div>
+        </div>
+        {active.length ? (
+          <div className={styles.grid}>
+            {active.map(({ key, label }) => {
+              const goal = goals[key]!;
+              const remaining = goal - diary[key];
+              const done = remaining <= 0;
+              const near = diary[key] > 0 && (remaining === 1 || remaining <= goal / 5);
+              const missed = key === 'days' && remaining > daysAvailable;
 
-            return (
-              <div key={key} className={styles.goal}>
-                <span>{translate(label)}</span>
-                <div className={styles.count}>
-                  <strong>{diary[key]}</strong> / {goal}
-                  {done && <CheckCircleFilled aria-hidden="true" />}
+              return (
+                <div key={key} className={styles.goal}>
+                  <span>{translate(label)}</span>
+                  <div className={styles.count}>
+                    <strong>{diary[key]}</strong> / {goal}
+                    {done && <CheckCircleFilled aria-hidden="true" />}
+                  </div>
+                  <Progress
+                    aria-label={translate(label)}
+                    percent={Math.min(100, (diary[key] / goal) * 100)}
+                    size="small"
+                    showInfo={false}
+                  />
+                  <span>
+                    {done ? (
+                      translate('Goal reached!')
+                    ) : missed ? (
+                      translate('Read at your pace. A new week starts on Monday.')
+                    ) : (
+                      <>
+                        {near && <strong>{translate('Nearly there!')} </strong>}
+                        {formatGoalRemaining(remaining, key)}
+                        {key === 'books' && (
+                          <strong className={styles.ahead}>
+                            {annualPace(today, diary.books, goal)}
+                          </strong>
+                        )}
+                      </>
+                    )}
+                  </span>
                 </div>
-                <Progress
-                  aria-label={translate(label)}
-                  percent={Math.min(100, (diary[key] / goal) * 100)}
-                  size="small"
-                  showInfo={false}
-                />
-                <span>
-                  {done ? (
-                    translate('Goal reached!')
-                  ) : missed ? (
-                    translate('Read at your pace. A new week starts on Monday.')
-                  ) : (
-                    <>
-                      {near && <strong>{translate('Nearly there!')} </strong>}
-                      {formatGoalRemaining(remaining, key)}
-                      {key === 'books' && (
-                        <strong className={styles.ahead}>
-                          {annualPace(today, diary.books, goal)}
-                        </strong>
-                      )}
-                    </>
-                  )}
-                </span>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+        ) : (
+          <div>{translate('Start with five minutes a day or choose your own pace.')}</div>
+        )}
+        {goals.minutes !== null && diary.goalHistory && (
+          <DailyGoalBadge history={diary.goalHistory} today={today} />
+        )}
+      </section>
+      <section
+        className={styles.achievements}
+        aria-label={translate('Reading streak achievements')}
+      >
+        <h3>{translate('Reading streak achievements')}</h3>
+        <div className={styles.streak}>
+          <strong>
+            <FireFilled aria-hidden="true" /> {days.format(streak)} {translate('in a row')}
+          </strong>
+          <span>
+            <TrophyOutlined aria-hidden="true" /> {translate('Personal best')} ·{' '}
+            {days.format(record)}
+          </span>
         </div>
-      ) : (
-        <div>
-          {translate('Try reading for five minutes a day. You can change the goal at any time.')}
-        </div>
-      )}
-      <div className={styles.streak}>
-        <strong>
-          <FireFilled aria-hidden="true" /> {translate('Reading streak')} · {days.format(streak)}
-        </strong>
-        <span>
-          <TrophyOutlined aria-hidden="true" /> {translate('Personal best')} · {days.format(record)}
-        </span>
-        <span>
-          {next
-            ? translate('Next milestone') + ' · ' + days.format(next.threshold)
-            : translate('A full year of reading in a row!')}
-        </span>
-      </div>
-      <div className={styles.hint} aria-live="polite">
-        {badge && <img alt="" width={48} height={48} src={`/achievements/${badge.id}.webp`} />}
-        <div>
-          {milestone ? (
-            <strong>
-              {translate('Milestone reached')} «{milestone.title}»!
-            </strong>
-          ) : (
-            <>
-              {next && streak > 0 && (
-                <strong>
-                  {translate('Until badge')} «{next.title}» {translate('more days')}{' '}
-                  {days.format(next.threshold - streak)}
-                </strong>
-              )}
+        <div className={styles.hint} aria-live="polite">
+          {badge && <img alt="" width={48} height={48} src={`/achievements/${badge.id}.webp`} />}
+          <div>
+            {badge && (
+              <strong>
+                {milestone ? translate('Milestone reached') : translate('Badge')} «{badge.title}»
+                {milestone && '!'}
+              </strong>
+            )}
+            {!next ? (
+              translate('A full year of reading in a row!')
+            ) : milestone ? (
+              translate('Next milestone') + ' · ' + days.format(next.threshold)
+            ) : (
+              <>
+                {next.description}
+                {streak > 0 && ' ' + formatGoalRemaining(next.threshold - streak, 'days') + '.'}
+              </>
+            )}
+            {!milestone && (
               <div>
                 {translate(
                   readToday
@@ -325,14 +381,26 @@ export default function Goals({
                         : 'Start with one page. Record your progress to start your streak.',
                 )}
               </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      </section>
       {profile && <LifetimeStats diary={diary} />}
       {initial && (
-        <GoalEditor initial={initial} close={() => setInitial(undefined)} refresh={refresh} />
+        <GoalEditor
+          initial={initial}
+          booksPerHour={diary.booksPerHour}
+          close={() => setInitial(undefined)}
+          refresh={refresh}
+        />
       )}
-    </section>
+      {historyOpen && diary.goalHistory && (
+        <GoalHistory
+          today={today}
+          history={diary.goalHistory}
+          close={() => setHistoryOpen(false)}
+        />
+      )}
+    </div>
   );
 }
