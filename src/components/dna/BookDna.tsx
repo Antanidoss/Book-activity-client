@@ -100,7 +100,7 @@ function Analysis({
             return (
               <section key={source} className={styles.section}>
                 <h3 className={styles.source}>
-                  {source === 'ai' ? 'ИИ по описанию книги' : 'От 3 читателей · анонимно'}
+                  {source === 'ai' ? 'По описанию книги' : 'От 3 читателей · анонимно'}
                 </h3>
                 {rows.map(({ key, left, right, score }) => (
                   <div key={key} className={styles.axis}>
@@ -160,7 +160,7 @@ function Analysis({
                 ? 'Что вас ждёт без спойлеров'
                 : 'Особенности книги'}
             </h3>
-            <span className={styles.muted}>По описанию · ИИ</span>
+            <span className={styles.muted}>По описанию книги</span>
           </div>
           {features.map(({ key, score, reason }) => (
             <div key={key} className={styles.feature}>

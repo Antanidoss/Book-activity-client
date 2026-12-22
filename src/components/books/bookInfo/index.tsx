@@ -231,7 +231,7 @@ const BookInfo: React.FC = () => {
 
               {!!tags?.length && (
                 <section>
-                  <Text strong>Темы и жанры</Text> <Text type="secondary">· ИИ</Text>
+                  <Text strong>Темы и жанры</Text>
                   <TopicTags tags={tags.slice(0, 7)} />
                 </section>
               )}
