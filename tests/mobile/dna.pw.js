@@ -17,6 +17,12 @@ async function mockCatalog(page, book) {
         data: {
           userById: { ...user, subscribersCount: 0, subscriptionsCount: 0, favoriteCategories: [] },
           notifications: empty,
+          books: empty,
+          bookTags: [],
+          activeBooks: {
+            totalCount: 1,
+            items: [{ id: 'active', paperPageCount: 100, readingFraction: 1, book }],
+          },
           quotes: empty,
           reading: empty,
           finished: empty,
@@ -39,6 +45,38 @@ async function mockCatalog(page, book) {
   );
 
   return user;
+}
+
+test('reader interests open a filtered catalogue without any DNA traits', async ({ page }) => {
+  await mockCatalog(page, { id: 'book', title: 'Книга' });
+  await page.route('**/api/dna', (route) =>
+    route.fulfill({
+      json: { completed: 1, favorites: 1, traits: [], sections: [], interests: ['История науки'] },
+    }),
+  );
+  await page.goto('/profile');
+  const panel = page.locator('#reader-dna');
+  await expect(panel.getByRole('heading', { name: 'Ваши интересы' })).toBeVisible();
+  await panel.getByRole('link', { name: 'История науки' }).click();
+  await expect(page.getByRole('button', { name: /История науки/ })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('tag')).toBe('История науки');
+  await page.getByRole('button', { name: 'Нет моей книги' }).click();
+  await expect(page.getByRole('dialog', { name: 'Заявка на добавление книги' })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('tag')).toBe('История науки');
+  await page.getByRole('button', { name: 'Отмена' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /История науки/ })).toBeVisible();
+});
+
+async function expectSegments(scale, active) {
+  const segments = scale.locator(':scope > span');
+  await expect(segments).toHaveCount(5);
+  const colors = await segments.evaluateAll((items) =>
+    items.map((item) => getComputedStyle(item).backgroundColor),
+  );
+  const filled = colors[active[0] - 1];
+  expect(new Set(colors).size).toBe(2);
+  expect(colors.flatMap((color, i) => (color === filled ? [i + 1] : []))).toEqual(active);
 }
 
 test('reader opens a recommendation and sees their shared traits on the book page', async ({
@@ -110,10 +148,88 @@ test('reader opens a recommendation and sees their shared traits on the book pag
   await expect(profile.getByText('Рассказ')).toBeVisible();
   expect(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.getByRole('link', { name: /Вам может понравиться/ }).click();
-  await expect(page.getByText('75%', { exact: true })).toBeVisible();
+  await expect(page.getByText('По чертам — 75%')).toBeVisible();
+  await expectSegments(page.getByRole('img', { name: 'Сложные герои, 4 из 5' }), [1, 2, 3, 4]);
   await expect(page.getByText(/любимых книгах есть сложные герои/)).toBeVisible();
   await expect(page.getByText('За суровым характером скрывается доброта.')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('a style recommendation opens the book with one highlighted segment per scale', async ({
+  page,
+}) => {
+  const book = { id: 'guide', title: 'Переговоры', authors: 'Автор', description: 'О диалогах' };
+  await mockCatalog(page, book);
+  await page.route('**/api/dna', (route) =>
+    route.fulfill({
+      json: {
+        completed: 2,
+        favorites: 2,
+        traits: [],
+        sections: [],
+        styleRecommendation: { ...book, match: 76 },
+      },
+    }),
+  );
+  await page.route('**/api/dna/books/guide?adaptive=true', (route) =>
+    route.fulfill({
+      json: {
+        groups: ['business'],
+        match: 67,
+        styleMatch: 76,
+        traits: [],
+        formats: ['applied', 'dialogues', 'work', 'checklists'],
+        axes: [
+          { key: 'application', score: 1, source: 'ai' },
+          { key: 'guidance', score: 3, source: 'readers' },
+          { key: 'illustration', score: 5, source: 'readers' },
+        ],
+      },
+    }),
+  );
+  await page.goto('/profile');
+  await page.getByRole('link', { name: /Похожая подача/ }).click();
+  await expect(page.getByText('Примеры диалогов')).toBeVisible();
+  for (const label of ['Теория', 'Практика', 'Концепции', 'Инструкции', 'Рассуждения', 'Примеры']) {
+    await expect(page.getByText(label, { exact: true })).toBeVisible();
+  }
+
+  for (const score of [1, 3, 5]) {
+    const track = page.getByRole('img', { name: new RegExp(score + ' из 5') });
+    await expectSegments(track, [score]);
+  }
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expectSegments(page.getByRole('img', { name: /Теория.*Практика/ }), [1]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('a reader can rate a single scale with the keyboard', async ({ page }) => {
+  const user = await mockCatalog(page, { id: 'guide', title: 'Переговоры' });
+  await page.route('**/api/dna/books/guide?adaptive=true', (route) =>
+    route.fulfill({
+      json: { groups: ['business'], completed: true, viewerId: user.id, traits: [], axes: [] },
+    }),
+  );
+  await page.route('**/api/dna/books/guide/feedback', (route) => route.fulfill({ status: 204 }));
+  await page.goto('/activeBooks');
+  await page.getByRole('button', { name: 'Мои впечатления' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Как подан материал?' }).click();
+  const group = dialog.getByRole('radiogroup', { name: 'Стратегия — Тактика' });
+  await group.getByRole('radio', { name: '3' }).press('Space');
+  await page.keyboard.press('ArrowRight');
+  await expect(group.getByRole('radio', { name: '4' })).toBeChecked();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const saving = page.waitForRequest('**/api/dna/books/guide/feedback');
+  await dialog.getByRole('button', { name: 'Сохранить ответы' }).click();
+  expect((await saving).postDataJSON()).toEqual({
+    liked: [],
+    pace: null,
+    mood: null,
+    ratings: { focus: 4 },
+  });
+  await expect(dialog.getByText('Изменить ответы')).toBeVisible();
 });
 
 test('marketing shows communication and methods without a fictional plot', async ({ page }) => {

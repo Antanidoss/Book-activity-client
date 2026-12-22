@@ -22,6 +22,39 @@ window.matchMedia = vi.fn().mockReturnValue({
 });
 afterEach(cleanup);
 
+it('applies a URL tag on page one and removes only that filter from an empty result', async () => {
+  const store = configureStore({ reducer: { books, users } });
+  store.dispatch(
+    updateBookFilter({
+      categories: [{ value: 'fiction', label: 'Проза' }],
+      bookTitle: 'Dune',
+      averageRatingFrom: 4,
+      averageRatingTo: 5,
+    }),
+  );
+  store.dispatch(updateBookPageNumber(3));
+  getBooks.mockClear().mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/books?tag=Наука+%26+техника']}>
+        <AllBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await screen.findByText('Нет книг по выбранным фильтрам');
+  const expected = { skip: 0, search: 'Dune', ratingRange: { from: 4, to: 5 } };
+  expect(getBooks.mock.calls[0][0].variables).toMatchObject({
+    ...expected,
+    tag: 'Наука & техника',
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Наука & техника/ }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Наука & техника/ })).toBeNull());
+  const variables = getBooks.mock.lastCall![0].variables;
+  expect(variables).toMatchObject(expected);
+  expect(variables).not.toHaveProperty('tag');
+  expect(screen.getByRole('button', { name: 'Проза ×' })).toBeTruthy();
+});
+
 it('submits an ISBN from the catalogue search and returns to page one', async () => {
   const store = configureStore({ reducer: { books, users } });
   store.dispatch(updateBookPageNumber(2));

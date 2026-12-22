@@ -226,9 +226,7 @@
   margin-top: 20px;
 }
 
-.recommendation strong,
-.match h3,
-.line > .header h3 {
+.recommendation strong {
   font-size: 19px;
 }
 
@@ -237,41 +235,13 @@
   font-weight: 600;
 }
 
-.match,
-.feature {
-  display: grid;
-  grid-template-columns: 86px 1fr;
-  gap: 18px;
-  align-items: center;
-  margin: 15px 0;
+.measure {
+  margin-top: 14px;
+  font-weight: 600;
 }
 
-.score {
-  width: 100%;
-}
-
-.score,
-.score strong {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 50%;
-}
-
-.score strong {
-  width: 84%;
-  background: var(--surface);
-  font-size: 23px;
-}
-
-.feature {
-  grid-template-columns: 160px 1fr;
-  font-size: 13px;
-  margin-bottom: 0;
-}
-
-.feature strong {
-  font-size: 14px;
+.measure .summary > :last-child:not(:only-child) {
+  text-align: right;
 }
 
 .scale {
@@ -289,6 +259,72 @@
 
 .scale .on {
   background: var(--accent);
+}
+
+@media (forced-colors: active) {
+  .scale span {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .scale .on {
+    background: CanvasText;
+  }
+}
+
+.formats,
+.matches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.formats :global(.ant-tag) {
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--tint);
+  color: var(--accent-strong);
+  font-size: 13px;
+}
+
+.source + .source {
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+.matches {
+  gap: 6px 18px;
+  background: var(--inset);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.matches .muted,
+.shared {
+  flex-basis: 100%;
+}
+
+.rating {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.rating .summary {
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.rating :global(.ant-radio-button-wrapper) {
+  padding-inline: 0;
 }
 
 .finished {
@@ -359,21 +395,7 @@
     gap: 12px;
     grid-template-columns: 58px 1fr auto;
   }
-  .recommendation strong,
-  .match h3,
-  .line > .header h3 {
-    font-size: 17px;
-  }
-  .feature {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-  .match {
-    grid-template-columns: 62px 1fr;
-    gap: 12px;
-    font-size: 13px;
-  }
-  .score strong {
+  .recommendation strong {
     font-size: 17px;
   }
   .options {
