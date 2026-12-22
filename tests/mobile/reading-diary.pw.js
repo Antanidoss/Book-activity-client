@@ -1,12 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test('a reader sets a goal and reaches it from My books without losing it on reread', async ({
-  page,
-  isMobile,
-}) => {
-  let current = 95;
-  let reading = 1;
-  let goals = { pages: null, minutes: null, days: null, books: null, timeZone: '' };
+async function openDiary(page, isMobile, { current = 95, reading = 1, minutes = null } = {}) {
+  let goals = { pages: null, minutes, days: null, books: null, timeZone: '' };
   const today = '2026-12-17';
   const empty = { totalCount: 0, items: [] };
   const timer = {
@@ -146,19 +141,49 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
     ).toBeTruthy();
   };
 
-  const cover = page.getByRole('img', { name: timer.title, exact: true });
-  const title = page.getByRole('heading', { name: timer.title, exact: true });
+  return { click, noOverflow, dialog: page.getByRole('dialog'), bookTitle: timer.title };
+}
+
+test('a reader opens the deadline, shelf and review dialogs from My books', async ({
+  page,
+  isMobile,
+}) => {
+  const { click, dialog, bookTitle } = await openDiary(page, isMobile);
+  const cover = page.getByRole('img', { name: bookTitle, exact: true });
+  const title = page.getByRole('heading', { name: bookTitle, exact: true });
   await expect(cover).toHaveAttribute('aria-busy', 'false');
   const imageBox = await cover.boundingBox();
   const titleBox = await title.boundingBox();
   if (isMobile) expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(titleBox.x);
   else expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(titleBox.y);
 
+  await expect(page.getByText(/Для прогноза нужно/)).toHaveCount(0);
+  await click('Другие действия с книгой');
+  await page.getByRole('menuitem', { name: 'Закончить к дате' }).click();
+  await expect(dialog.getByText(/Для прогноза нужно/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+  await expect(dialog).toBeHidden();
+  await click('Другие действия с книгой');
+  await page.getByRole('menuitem', { name: 'Выбрать полки' }).press('Enter');
+  await expect(dialog.getByLabel('Название полки')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Закрыть' }).last().click();
+  await expect(dialog).toBeHidden();
+  await click('Другие действия с книгой');
+  await page.getByRole('menuitem', { name: 'Добавить отзыв' }).press('Enter');
+  await expect(dialog.getByRole('textbox')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test('a reader sets a goal and reaches it from My books without losing it on reread', async ({
+  page,
+  isMobile,
+}) => {
+  const { click, dialog, noOverflow } = await openDiary(page, isMobile);
   const achievements = page.getByRole('region', { name: 'Достижения за серию' });
   await expect(achievements.getByText('Значок «Первая искра»')).toBeVisible();
   await noOverflow();
   await click('Выбрать цель');
-  const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('combobox')).toHaveCount(0);
   await expect(dialog.getByRole('checkbox')).toHaveCount(3);
   await expect(dialog.getByText('За 365 дней · 30 ч 25 мин')).toBeVisible();
@@ -166,19 +191,6 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   await expect(dialog.getByText('За 365 дней · 6 ч 5 мин')).toBeVisible();
   await click('Сохранить');
   await expect(page.getByText(/Ещё 1 минута/)).toBeVisible();
-  await expect(page.getByText(/Для прогноза нужно/)).toHaveCount(0);
-  await click('Другие действия с книгой');
-  await page.getByRole('menuitem', { name: 'Закончить к дате' }).click();
-  await expect(dialog.getByText(/Для прогноза нужно/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Отмена' }).click();
-  await click('Другие действия с книгой');
-  await page.getByRole('menuitem', { name: 'Выбрать полки' }).press('Enter');
-  await expect(dialog.getByLabel('Название полки')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Закрыть' }).last().click();
-  await click('Другие действия с книгой');
-  await page.getByRole('menuitem', { name: 'Добавить отзыв' }).press('Enter');
-  await expect(dialog.getByRole('textbox')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Отмена' }).click();
   await click('Запустить таймер чтения');
   const buttons = page.getByRole('button', { name: /Таймер чтения · Морской волк/ });
   await expect(buttons.first()).toBeVisible();
@@ -204,6 +216,18 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   await expect(dialog.getByText(/Прочтение № 1/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Закрыть' }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('a reader edits goals and reviews daily, weekly and annual history', async ({
+  page,
+  isMobile,
+}) => {
+  const { click, dialog, noOverflow } = await openDiary(page, isMobile, {
+    current: 0,
+    reading: 2,
+    minutes: 1,
+  });
+  const panel = page.getByRole('region', { name: 'Мои цели' });
   await click('Изменить цели');
   for (const name of ['Дней чтения в неделю', 'Разных книг за год']) {
     await dialog.getByRole('checkbox', { name }).check();
