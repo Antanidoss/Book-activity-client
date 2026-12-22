@@ -71,10 +71,27 @@ export const groupTraits: Record<Group, Trait[]> = {
 
 export const isGroup = (key: string): key is Group => Object.hasOwn(groupNames, key);
 
+const scales = [
+  { key: 'application', left: 'Теория', right: 'Практика' },
+  { key: 'difficulty', left: 'Простое', right: 'Сложное' },
+  { key: 'guidance', left: 'Концепции', right: 'Инструкции' },
+  { key: 'illustration', left: 'Рассуждения', right: 'Примеры' },
+  { key: 'focus', left: 'Стратегия', right: 'Тактика' },
+] as const;
+
+export type Ratings = Partial<Record<(typeof scales)[number]['key'], number>>;
+
+export function readingScales(groups: Group[], axes: BookAnalysis['axes']) {
+  if (!Array.isArray(axes) || !groups.some((group) => group !== 'fiction')) return [];
+
+  return scales.filter(({ key }) => key !== 'focus' || groups.includes('business'));
+}
+
 export type Feedback = {
   liked: Trait[];
   pace: 'slow' | 'steady' | 'fast' | null;
   mood: 'light' | 'sad' | 'anxious' | 'mixed' | null;
+  ratings?: Ratings;
 };
 
 export type BookAnalysis = {
@@ -83,6 +100,9 @@ export type BookAnalysis = {
   completed: boolean;
   feedback: Feedback | null;
   match: number | null;
+  styleMatch?: number | null;
+  axes?: { key: string; score: number; source: 'ai' | 'readers' }[] | null;
+  formats?: string[];
   sharedTraits: Trait[];
   traits: { key: Trait; score: number; reason: string }[];
 };

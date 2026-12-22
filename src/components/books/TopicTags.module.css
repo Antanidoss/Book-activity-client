@@ -1,0 +1,22 @@
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.topics .tag {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--accent-strong);
+  border-color: var(--border);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.topics a:is(:hover, :focus-visible) .tag {
+  border-color: var(--accent);
+}

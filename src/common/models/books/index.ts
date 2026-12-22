@@ -2,6 +2,7 @@ export type CatalogBookSort = 'NEWEST' | 'OLDEST' | 'POPULAR';
 
 export type BookFilterType = {
   bookTitle?: string | null;
+  tag?: string;
   author?: { label: string; value: string };
   averageRatingFrom: number;
   averageRatingTo: number;
@@ -14,6 +15,7 @@ export const isBookDefaultFilter = (filter: BookFilterType) => {
     filter.averageRatingFrom === 0 &&
     filter.averageRatingTo === 5 &&
     !filter.categories.length &&
+    !filter.tag &&
     !filter.author
   );
 };
