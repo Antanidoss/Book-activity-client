@@ -62,11 +62,15 @@ test('profile shows six ordered shelves, expands and pages through a personal sh
   await expect(all).toHaveCount(6);
   await expect(all.first()).toHaveAccessibleName('Все · Советую прочитать');
   await expect(region.getByLabel('Приватная полка')).toHaveCount(1);
-  await region.getByRole('button', { name: 'Показать все полки' }).click();
+  // Cards above the shelves can still change height while profile data loads.
+  await region.getByRole('button', { name: 'Показать все полки' }).press('Enter');
+  const collapse = region.getByRole('button', { name: 'Свернуть полки' });
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true');
   await expect(all).toHaveCount(7);
   await expect(region.getByText(shelves[3].name)).toBeVisible();
   expect(await region.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await region.getByRole('button', { name: 'Свернуть полки' }).click();
+  await collapse.press('Enter');
+  await expect(all).toHaveCount(6);
   await all.first().click();
   const dialog = page.getByRole('dialog', { name: shelves[0].name });
   await expect(dialog.getByText('Книга 1', { exact: true }).first()).toBeVisible();
