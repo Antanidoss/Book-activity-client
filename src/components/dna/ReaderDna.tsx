@@ -3,6 +3,7 @@ import { Button, Card } from 'antd';
 import { formatBookCount } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
 import BookCover from 'components/common/BookCover';
+import TopicTags from 'components/books/TopicTags';
 import type { ProfileBook } from 'query/users/models';
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -29,6 +30,7 @@ type Reader = Preferences & {
   completed: number;
   favorites: number;
   inProgress?: number;
+  interests?: string[];
   sections?: (Preferences & { group: Group })[];
 };
 
@@ -164,10 +166,11 @@ function Portrait({ reader }: { reader: Reader }) {
       <p className={styles.hint} id="dna-explanation" hidden={!explain}>
         Всего прочитано книг — {completed}. Учитываем книги с вашей оценкой от 4 до 5 звёзд. Начатые
         книги учитываются с весом 50%, после завершения — 100%. Повторное чтение сохраняет полный
-        вес. Вес влияет на порядок черт, сходство и рекомендации. Каждую книгу считаем один раз.
-        Черта засчитывается, если вы отметили её в своих впечатлениях или ИИ оценил её выраженность
-        по описанию книги на 4 или 5 из 5. Книги без данных об этой черте в её подсчёт не входят.
-        Личные заметки остаются приватными.
+        вес. Каждую книгу считаем один раз. По меткам этих книг определяем ваши интересы. Вес книги
+        влияет на порядок интересов и черт, сходство и рекомендации. Черта засчитывается, если вы
+        отметили её в своих впечатлениях или ИИ оценил её выраженность по описанию книги на 4 или 5
+        из 5. Книги без данных об этой черте в её подсчёт не входят. Личные заметки остаются
+        приватными.
       </p>
       <div className={styles.by}>
         <ReadOutlined aria-hidden />
@@ -176,6 +179,13 @@ function Portrait({ reader }: { reader: Reader }) {
 
       {inProgress > 0 && (
         <p className={styles.muted}>В процессе чтения — {inProgress}. Учитываем с весом 50%.</p>
+      )}
+
+      {!!reader.interests?.length && (
+        <section className={styles.section}>
+          <h3>Ваши интересы</h3>
+          <TopicTags tags={reader.interests} />
+        </section>
       )}
 
       {groups.map((section, index) => (

@@ -16,8 +16,11 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
-vi.mock('query', () => ({ GET_BOOKS: {} }));
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+}));
+vi.mock('query', () => ({ GET_BOOKS: {}, GET_BOOKS_BY_TAG: {} }));
 vi.mock('store', () => ({
   bookSelectors: { filter: 'filter', pageSize: 'size', paginationSkip: 'skip', sort: 'sort' },
   useAppSelector: (selector: 'filter' | 'size' | 'skip' | 'sort') =>

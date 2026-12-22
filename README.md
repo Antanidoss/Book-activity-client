@@ -32,6 +32,8 @@ The administrator app displays the same book icon in the browser tab as the read
 
 ## Notes
 
+- Book pages show up to seven AI-generated topics and genres separately from categories, including for guests and books without DNA traits. A topic opens a shareable `/books?tag=…` link. The tag combines with search, category, rating and sorting, and can be removed on its own or with all filters. Only the tag is included in the URL. A reader's own DNA panel links to their interests in priority order even before traits are available. Missing topics or interests leave the corresponding section hidden.
+
 - The catalogue uses a compact book shelf: two columns on phones, three on tablets and four to five on wide screens. Covers remain fully visible; titles use up to two lines with the full title available on the link. Each book shows one numeric rating, its rating count, and the existing add/sign-in action or an “In your books” status. Cover and title links open the book details.
 
 - Authentication uses the API's HTTPS-only HttpOnly cookie; JWT/localStorage credentials are no longer used. Deploy the matching client and server together and sign in again after upgrading.

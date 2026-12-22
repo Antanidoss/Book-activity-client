@@ -10,7 +10,6 @@ import { GetCategoriesByTitle, GET_CATEGORIES_BY_TITLE } from 'query';
 import { useRef, useState } from 'react';
 import {
   bookSelectors,
-  clearBookFilter,
   updateBookFilter,
   updateBookSort,
   useAppDispatch,
@@ -93,7 +92,7 @@ function Sort({
   );
 }
 
-export default function BookFilter() {
+export default function BookFilter({ onReset }: { onReset: () => void }) {
   const dispatch = useAppDispatch();
   const filter = useAppSelector(bookSelectors.filter);
   const sort = useAppSelector(bookSelectors.sort);
@@ -113,7 +112,7 @@ export default function BookFilter() {
           dispatch(updateBookSort(sort));
         }}
         onReset={() => {
-          dispatch(clearBookFilter());
+          onReset();
           dispatch(updateBookSort('NEWEST'));
         }}
       >
