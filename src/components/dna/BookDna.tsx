@@ -33,6 +33,26 @@ export default function BookDna({ bookId }: { bookId: string }) {
   );
 }
 
+function BookScale({ left, right, score }: { left: string; right?: string; score: number }) {
+  const label = right ? `${left} — ${right}` : left;
+
+  return (
+    <div className={styles.measure}>
+      <div className={styles.summary} aria-hidden="true">
+        <span>{left}</span>
+        {right && <span>{right}</span>}
+      </div>
+      <div className={styles.scale} role="img" aria-label={`${label}, ${score} из 5`}>
+        {[1, 2, 3, 4, 5].map((n) => {
+          const active = right ? n === score : n <= score;
+
+          return <span key={n} className={active ? styles.on : undefined} />;
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Analysis({
   groups = [],
   match,
@@ -73,6 +93,7 @@ function Analysis({
     : valid;
   if (!experience && valid.length < 3) return null;
 
+  const sources = ['readers', 'ai'].filter((source) => tracks.some((row) => row.source === source));
   const shared = sharedTraits.filter((key) => features.some((item) => item.key === key));
 
   return (
@@ -82,99 +103,62 @@ function Analysis({
         <Link to={ROUT_PAGE_NAME.USER_PROFILE + '#reader-dna'}>К ДНК читателя</Link>
       </div>
       <p className={styles.muted}>{types.map((type) => groupNames[type]).join(' · ')}</p>
-      {experience && (
-        <>
-          {chips.length > 0 && (
-            <div className={styles.formats}>
-              {chips.map((chip) => (
-                <Tag key={chip} bordered={false}>
-                  {chip}
-                </Tag>
-              ))}
-            </div>
-          )}
-          {['readers', 'ai'].map((source) => {
-            const rows = tracks.filter((track) => track.source === source);
-            if (!rows.length) return null;
-
-            return (
-              <section key={source} className={styles.section}>
-                <h3 className={styles.source}>
-                  {source === 'ai' ? 'По описанию книги' : 'От 3 читателей · анонимно'}
-                </h3>
-                {rows.map(({ key, left, right, score }) => (
-                  <div key={key} className={styles.axis}>
-                    <div className={styles.summary}>
-                      <span>{left}</span>
-                      <span>{right}</span>
-                    </div>
-                    <div
-                      className={styles.track}
-                      role="img"
-                      aria-label={`${left} — ${right}, ${score} из 5`}
-                    >
-                      <span style={{ left: `${(score - 1) * 25}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </section>
-            );
-          })}
-          {(match != null || styleMatch != null) && (
-            <div className={styles.matches}>
-              <strong>Сходство с любимыми книгами</strong>
-              {styleMatch != null && <span>По подаче — {styleMatch}%</span>}
-              {match != null && <span>По чертам — {match}%</span>}
-            </div>
-          )}
-        </>
-      )}
-      {!experience && match != null && (
-        <div className={styles.match}>
-          <div
-            className={styles.score}
-            style={{
-              background: `conic-gradient(var(--accent) ${match}%, var(--track) 0)`,
-            }}
-          >
-            <strong>{match}%</strong>
-          </div>
-          <div>
-            <h3>Совпадение с вашим вкусом</h3>
-            <p>
-              {shared.length > 0
-                ? `В этой книге и ваших любимых книгах есть ${shared
-                    .map((key) => traits[key].toLowerCase())
-                    .join(' и ')}. `
-                : 'Совпадение показывает сходство с вашими любимыми книгами. '}
-              Процент совпадения не предсказывает, какую оценку вы поставите.
-            </p>
-          </div>
+      {chips.length > 0 && (
+        <div className={styles.formats}>
+          {chips.map((chip) => (
+            <Tag key={chip} bordered={false}>
+              {chip}
+            </Tag>
+          ))}
         </div>
       )}
-      {features.length > 0 && (
-        <div className={styles.line}>
-          <div className={styles.header}>
-            <h3>
-              {experience || (types.length === 1 && types[0] === 'fiction')
-                ? 'Что вас ждёт без спойлеров'
-                : 'Особенности книги'}
-            </h3>
-            <span className={styles.muted}>По описанию книги</span>
-          </div>
-          {features.map(({ key, score, reason }) => (
-            <div key={key} className={styles.feature}>
-              <div>
-                <strong>{traits[key]}</strong>
-                <div className={styles.scale} role="img" aria-label={`${score} из 5`}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <span key={n} className={n <= score ? styles.on : undefined} />
-                  ))}
-                </div>
-              </div>
-              <span>{reason}</span>
+      {tracks.length > 0 && (
+        <section className={styles.section}>
+          <h3>Подача материала</h3>
+          {sources.map((source) => (
+            <div key={source} className={styles.source}>
+              <span className={styles.muted}>
+                {source === 'ai' ? 'По описанию книги' : 'От 3 читателей · анонимно'}
+              </span>
+              {tracks
+                .filter((row) => row.source === source)
+                .map(({ key, left, right, score }) => (
+                  <BookScale key={key} left={left} right={right} score={score} />
+                ))}
             </div>
           ))}
+        </section>
+      )}
+      {features.length > 0 && (
+        <section className={styles.section}>
+          <h3>
+            {experience || (types.length === 1 && types[0] === 'fiction')
+              ? 'Что вас ждёт без спойлеров'
+              : 'Особенности книги'}
+          </h3>
+          <span className={styles.muted}>По описанию книги</span>
+          {features.map(({ key, score, reason }) => (
+            <div key={key}>
+              <BookScale left={traits[key]} score={score} />
+              <p className={styles.muted}>{reason}</p>
+            </div>
+          ))}
+        </section>
+      )}
+      {(match != null || styleMatch != null) && (
+        <div className={styles.matches}>
+          <strong>Сходство с любимыми книгами</strong>
+          {styleMatch != null && <span>По подаче — {styleMatch}%</span>}
+          {match != null && <span>По чертам — {match}%</span>}
+          {match != null && shared.length > 0 && (
+            <span className={styles.shared}>
+              В этой книге и ваших любимых книгах есть{' '}
+              {shared.map((key) => traits[key].toLowerCase()).join(' и ')}.
+            </span>
+          )}
+          <span className={styles.muted}>
+            Процент совпадения не предсказывает, какую оценку вы поставите.
+          </span>
         </div>
       )}
     </Card>
