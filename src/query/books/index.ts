@@ -1,11 +1,12 @@
 import { gql } from '@apollo/client';
 
-export const GET_BOOKS = gql`
+const catalogQuery = (withTag: boolean) => gql`
   query (
     $skip: Int!
     $take: Int!
     $ratingRange: CatalogRatingRangeInput
     $search: String
+    ${withTag ? '$tag: String!' : ''}
     $sort: CatalogBookSort
     $filter: BookFilterInput
   ) {
@@ -14,6 +15,7 @@ export const GET_BOOKS = gql`
       take: $take
       ratingRange: $ratingRange
       search: $search
+      ${withTag ? 'tag: $tag' : ''}
       sort: $sort
       where: $filter
     ) {
@@ -35,6 +37,15 @@ export const GET_BOOKS = gql`
         }
       }
     }
+  }
+`;
+
+export const GET_BOOKS = catalogQuery(false);
+export const GET_BOOKS_BY_TAG = catalogQuery(true);
+
+export const GET_BOOK_TAGS = gql`
+  query BookTags($bookId: UUID!) {
+    bookTags(bookId: $bookId)
   }
 `;
 

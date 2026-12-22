@@ -17,6 +17,8 @@ async function mockCatalog(page, book) {
         data: {
           userById: { ...user, subscribersCount: 0, subscriptionsCount: 0, favoriteCategories: [] },
           notifications: empty,
+          books: empty,
+          bookTags: [],
           quotes: empty,
           reading: empty,
           finished: empty,
@@ -40,6 +42,27 @@ async function mockCatalog(page, book) {
 
   return user;
 }
+
+test('reader interests open a filtered catalogue without any DNA traits', async ({ page }) => {
+  await mockCatalog(page, { id: 'book', title: 'Книга' });
+  await page.route('**/api/dna', (route) =>
+    route.fulfill({
+      json: { completed: 1, favorites: 1, traits: [], sections: [], interests: ['История науки'] },
+    }),
+  );
+  await page.goto('/profile');
+  const panel = page.locator('#reader-dna');
+  await expect(panel.getByRole('heading', { name: 'Ваши интересы' })).toBeVisible();
+  await panel.getByRole('link', { name: 'История науки' }).click();
+  await expect(page.getByRole('button', { name: /История науки/ })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('tag')).toBe('История науки');
+  await page.getByRole('button', { name: 'Нет моей книги' }).click();
+  await expect(page.getByRole('dialog', { name: 'Заявка на добавление книги' })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('tag')).toBe('История науки');
+  await page.getByRole('button', { name: 'Отмена' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /История науки/ })).toBeVisible();
+});
 
 test('reader opens a recommendation and sees their shared traits on the book page', async ({
   page,

@@ -132,7 +132,26 @@ it('acknowledges the rating while no traits are available', async () => {
   });
   render(<ReaderDna />, { wrapper: MemoryRouter });
   expect(await screen.findByText(/Оценка учтена/)).toBeTruthy();
+  expect(screen.queryByText('Ваши интересы')).toBeNull();
   expect(screen.queryByText(/Прочитайте книгу/)).toBeNull();
+});
+
+it('links interests in priority order even before the reader has traits', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      completed: 1,
+      favorites: 1,
+      traits: [],
+      sections: [],
+      interests: ['Путешествия во времени', 'Археология'],
+    },
+  });
+  render(<ReaderDna />, { wrapper: MemoryRouter });
+  await screen.findByRole('heading', { name: 'Ваши интересы' });
+  const links = screen.getAllByRole<HTMLAnchorElement>('link');
+  expect(links.map((link) => link.textContent)).toEqual(['Путешествия во времени', 'Археология']);
+  expect(links[0].pathname).toBe('/books');
+  expect(new URLSearchParams(links[0].search).get('tag')).toBe('Путешествия во времени');
 });
 
 it('keeps earlier profile examples without presenting a global reader type', async () => {

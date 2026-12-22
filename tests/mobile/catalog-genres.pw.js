@@ -1,5 +1,88 @@
 import { expect, test } from '@playwright/test';
 
+test('a guest can share a topic, page through results, combine filters and clear them', async ({
+  page,
+}) => {
+  const tag = 'Искусственный интеллект & машинное обучение';
+  const book = {
+    id: 'source',
+    title: 'Книга',
+    bookAuthors: [],
+    bookCategories: [{ category: { id: 'science', title: 'Научная литература' } }],
+    bookOpinionsCount: 0,
+    averageRating: 0,
+    isActiveBook: false,
+    isWanted: false,
+    hasOpinion: false,
+    imageDataBase64: null,
+    openLibraryCoverId: null,
+    description: 'Описание книги',
+    isDescriptionMachineTranslated: false,
+    isbn: null,
+  };
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: null } }),
+  );
+  await page.route('**/graphql', (route) => {
+    const { query, variables } = route.request().postDataJSON();
+    const filtered = /\btag:\s*\$tag/.test(query);
+    if (filtered && variables.tag !== tag) {
+      return route.fulfill({ json: { errors: [{ message: 'Unexpected tag argument' }] } });
+    }
+
+    const title = filtered
+      ? variables.search || (variables.skip ? 'Следующая книга' : 'Первая книга')
+      : 'Весь каталог';
+    const empty = { items: [], totalCount: 0 };
+
+    return route.fulfill({
+      json: {
+        data: {
+          bookById: [book],
+          bookTags: [tag],
+          bookOpinions: empty,
+          quotes: empty,
+          books: { items: [{ ...book, title }], totalCount: filtered ? 41 : 1 },
+        },
+      },
+    });
+  });
+  await page.goto('/book?bookId=source');
+  await expect(page.getByRole('button', { name: 'Научная литература' })).toBeVisible();
+  const link = page.getByRole('link', { name: tag });
+  await expect(link).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await link.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Первая книга' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(new URL(page.url()).searchParams.get('tag')).toBe(tag);
+  await page.reload();
+  await page.locator('.ant-pagination-item-2').click();
+  await expect(page.getByRole('heading', { name: 'Следующая книга' })).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Поиск книг по названию, автору или ISBN' });
+  await search.fill('Атом');
+  await search.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Атом' })).toBeVisible();
+  await expect(page.locator('.ant-pagination-item-active')).toHaveText('1');
+  await page.getByRole('button', { name: `Убрать метку «${tag}»` }).click();
+  await expect(page.getByRole('heading', { name: 'Весь каталог' })).toBeVisible();
+  await expect(search).toHaveValue('Атом');
+  expect(new URL(page.url()).searchParams.has('tag')).toBe(false);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Атом' })).toBeVisible();
+  if (page.viewportSize().width < 768) {
+    await page.getByRole('button', { name: 'Фильтры книг' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Сбросить' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Очистить фильтры' }).click();
+  }
+
+  await expect(page.getByRole('heading', { name: 'Весь каталог' })).toBeVisible();
+  await expect(search).toHaveValue('');
+  expect(new URL(page.url()).searchParams.has('tag')).toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('readers can select a genre from the catalogue filter', async ({ page }) => {
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: null } }),

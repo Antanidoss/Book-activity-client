@@ -8,9 +8,10 @@ import { instanceAxios } from 'api';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
 import { userSelectors } from 'store';
-import { useLazyQuery } from '@apollo/client';
+import { useLazyQuery, useQuery } from '@apollo/client';
 import { useQuery as useLinkQuery } from '../../../hoc/useQuery';
-import { GetBookInfo, GetBookInfoItem, GET_BOOK_INFO } from 'query';
+import { GetBookInfo, GetBookInfoItem, GET_BOOK_INFO, GET_BOOK_TAGS } from 'query';
+import TopicTags from '../TopicTags';
 import { updateBookFilter, bookSelectors, useAppDispatch, useAppSelector } from 'store';
 import { bookActionReturnTo, pendingBookAction, takeBookAction } from '../bookActionReturn';
 import AddActiveBook from '../../activeBook/addActiveBook';
@@ -44,6 +45,13 @@ const BookInfo: React.FC = () => {
   const refreshReviews = () => setAttempt((value) => value + 1);
 
   const bookId = query.get('bookId');
+  const { data } = useQuery<{ bookTags: string[] }>(GET_BOOK_TAGS, {
+    variables: { bookId },
+    skip: !bookId,
+    fetchPolicy: 'network-only',
+    context: { silent: true },
+  });
+  const tags = data?.bookTags;
 
   const [getBookInfo] = useLazyQuery<GetBookInfo>(GET_BOOK_INFO, {
     fetchPolicy: 'network-only',
@@ -220,6 +228,13 @@ const BookInfo: React.FC = () => {
                   </Tag>
                 ))}
               </Space>
+
+              {!!tags?.length && (
+                <section>
+                  <Text strong>Темы и жанры</Text> <Text type="secondary">· ИИ</Text>
+                  <TopicTags tags={tags.slice(0, 7)} />
+                </section>
+              )}
 
               <div className={styles.actions}>
                 <Button
