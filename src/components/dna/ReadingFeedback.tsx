@@ -1,5 +1,5 @@
-import { CheckOutlined } from '@ant-design/icons';
-import { Button, Modal } from 'antd';
+import { CheckOutlined, CloseOutlined, DownOutlined, UpOutlined } from '@ant-design/icons';
+import { Button, Modal, Radio } from 'antd';
 import { apiErrorMessage, instanceAxios } from 'api/instanceAxios';
 import { isAxiosError } from 'axios';
 import { ROUT_PAGE_NAME } from 'common';
@@ -13,10 +13,12 @@ import {
   groupNames,
   groupTraits,
   isGroup,
+  readingScales,
   traits,
   type BookAnalysis,
   type Feedback,
   type Group,
+  type Ratings,
 } from './DnaData';
 import styles from './dna.module.css';
 
@@ -59,16 +61,88 @@ function Question<T extends string>({
   );
 }
 
+function StyleQuestions({
+  scales,
+  ratings,
+  disabled,
+  onChange,
+}: {
+  scales: ReturnType<typeof readingScales>;
+  ratings: Ratings;
+  disabled: boolean;
+  onChange: (ratings: Ratings) => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className={styles.question}>
+      <Button
+        type="text"
+        icon={open ? <UpOutlined aria-hidden /> : <DownOutlined aria-hidden />}
+        aria-expanded={open}
+        aria-controls="style-questions"
+        onClick={() => setOpen(!open)}
+      >
+        Как подан материал?
+      </Button>
+      <div id="style-questions" hidden={!open}>
+        <p className={styles.muted}>
+          Любую шкалу можно пропустить. 1 — левый край, 3 — середина, 5 — правый. Показываем общий
+          результат анонимно, когда ответят хотя бы 3 читателя.
+        </p>
+        {scales.map(({ key, left, right }) => {
+          const label = `${left} — ${right}`;
+
+          return (
+            <div key={key} className={styles.rating}>
+              <div role="radiogroup" aria-label={label}>
+                <div className={styles.summary}>
+                  <span>{left}</span>
+                  <span>{right}</span>
+                </div>
+                <Radio.Group
+                  block
+                  name={key}
+                  optionType="button"
+                  buttonStyle="solid"
+                  options={[1, 2, 3, 4, 5]}
+                  value={ratings[key] ?? null}
+                  disabled={disabled}
+                  onChange={({ target }) => onChange({ ...ratings, [key]: target.value })}
+                />
+              </div>
+              <Button
+                type="text"
+                aria-label={`Сбросить шкалу ${label}`}
+                title="Сбросить"
+                icon={<CloseOutlined aria-hidden />}
+                disabled={disabled || ratings[key] == null}
+                onClick={() => {
+                  const next = { ...ratings };
+                  delete next[key];
+                  onChange(next);
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Survey({
   url,
   viewerId,
   groups,
+  axes,
   feedback,
   onClose,
 }: {
   url: string;
   viewerId: string;
   groups: Group[];
+  axes: BookAnalysis['axes'];
   feedback: Feedback | null;
   onClose: () => void;
 }) {
@@ -85,8 +159,16 @@ function Survey({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const scales = readingScales(groups, axes);
+  const [previous, setPrevious] = useState(answers);
   const { liked, pace, mood } = answers;
-  const empty = !liked.length && !pace && !mood;
+  const ratings = answers.ratings ?? {};
+  const ratingsChanged = scales.some(({ key }) => ratings[key] !== previous.ratings?.[key]);
+  const rated = scales.some(({ key }) => ratings[key] != null);
+  const onlyRatings = !liked.length && !pace && !mood;
+  const removingAnswers =
+    onlyRatings && rated && (previous.liked.length || previous.pace || previous.mood);
+  const empty = onlyRatings && !ratingsChanged && !removingAnswers;
 
   const choices = selectedGroups.flatMap((group) => groupTraits[group]);
   if (groups.length && feedback) {
@@ -109,9 +191,18 @@ function Survey({
     setError('');
     setSaving(true);
     try {
-      await instanceAxios.put(url + '/feedback', answers, {
+      const payload: Feedback = { liked, pace, mood };
+      if (ratingsChanged || removingAnswers) {
+        payload.ratings = {};
+        for (const { key } of scales) {
+          if (ratings[key] != null) payload.ratings[key] = ratings[key];
+        }
+      }
+
+      await instanceAxios.put(url + '/feedback', payload, {
         headers: { 'X-Expected-User-Id': viewerId },
       });
+      setPrevious(answers);
       setSaved(true);
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 403) {
@@ -136,13 +227,14 @@ function Survey({
       <>
         <div role="status" className={styles.line}>
           <h3>
-            <CheckOutlined aria-hidden /> Ваши впечатления
+            <CheckOutlined aria-hidden /> {empty && !rated ? 'Ответы удалены' : 'Ваши впечатления'}
           </h3>
           <p>
             {[
               ...liked.map((key) => likedOptions[key]),
               pace && paceOptions[pace],
               mood && moodOptions[mood],
+              rated && 'Подача материала',
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -202,6 +294,14 @@ function Survey({
         disabled={saving}
         toggle={(key) => setAnswers({ ...answers, mood: mood === key ? null : key })}
       />
+      {scales.length > 0 && (
+        <StyleQuestions
+          scales={scales}
+          ratings={ratings}
+          disabled={saving}
+          onChange={(ratings) => setAnswers({ ...answers, ratings })}
+        />
+      )}
       {error && (
         <p role="alert" className={styles.error}>
           {error}
@@ -248,11 +348,12 @@ export default function ReadingFeedback({
           />
           <h2>{book.title}</h2>
         </div>
-        <DnaData<BookAnalysis> url={url}>
-          {({ completed, feedback, viewerId, groups = ['fiction'] }) =>
+        <DnaData<BookAnalysis> url={url + '?adaptive=true'}>
+          {({ completed, feedback, viewerId, groups = ['fiction'], axes }) =>
             completed ? (
               <Survey
                 groups={groups.filter(isGroup)}
+                axes={axes}
                 url={url}
                 viewerId={viewerId}
                 feedback={feedback}
