@@ -35,7 +35,7 @@ const click = (name: string) => fireEvent.click(button(name));
 const features = (...keys: string[]) =>
   keys.map((key) => ({ key, score: 4, reason: 'По описанию.' }));
 
-it('separates traits, examples and recommendations by group, ignoring the aggregate portrait', async () => {
+it('shows only favorite examples by group and ignores legacy recommendations', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       completed: 9,
@@ -64,7 +64,19 @@ it('separates traits, examples and recommendations by group, ignoring the aggreg
         },
         {
           group: 'business',
-          traits: [{ key: 'strategy', count: 3, total: 4, examples: [{ ...book, title: 'План' }] }],
+          traits: [],
+          axes: [
+            { key: 'application', score: 2, total: 3, examples: [{ ...book, title: 'План' }] },
+            {
+              key: 'focus',
+              score: 4,
+              total: 2,
+              examples: [
+                { ...book, id: 'plan', title: 'Стратегический план' },
+                { ...book, id: 'work', title: 'Работа', grade: 5 },
+              ],
+            },
+          ],
           recommendation: { ...book, id: 'business', title: 'Переговоры', match: 81, grade: null },
         },
       ],
@@ -75,10 +87,7 @@ it('separates traits, examples and recommendations by group, ignoring the aggreg
   expect(screen.queryByText('Ценитель слова')).toBeNull();
   expect(screen.queryByText('Общий совет')).toBeNull();
   const business = within(screen.getByRole('region', { name: 'Бизнес и саморазвитие' }));
-  expect(business.getByText('Переговоры').closest('a')?.getAttribute('href')).toBe(
-    '/book?bookId=business',
-  );
-  expect(business.queryByText('Новая книга')).toBeNull();
+  expect(screen.queryByText(/Переговоры|Новая книга|Вам может понравиться/)).toBeNull();
   expect(screen.getByText('6 книг с вашей оценкой 4–5')).toBeTruthy();
   expect(button('Сложные герои 4 из 5').getAttribute('aria-pressed')).toBe('true');
   const fiction = within(screen.getByRole('region', { name: 'Художественная литература' }));
@@ -90,14 +99,25 @@ it('separates traits, examples and recommendations by group, ignoring the aggreg
   click('Юмор 2 из 2');
   expect(screen.queryByText('Книга')).toBeNull();
   expect(business.getByText('План')).toBeTruthy();
+  expect(business.getByText(/3 книги/)).toBeTruthy();
+  expect(button('Теория — Практика, 2 из 5').getAttribute('aria-pressed')).toBe('true');
+  click('Стратегия — Тактика, 4 из 5');
+  expect(business.queryByText('План')).toBeNull();
+  expect(business.getByText(/2 книги/)).toBeTruthy();
+  expect(business.getByText('Стратегический план').closest('a')?.getAttribute('href')).toBe(
+    '/book?bookId=plan',
+  );
+  expect(business.getByText('4,5')).toBeTruthy();
+  expect(business.getByText('Работа')).toBeTruthy();
   expect(screen.getByText('Вторая книга')).toBeTruthy();
   expect(screen.getByText('Исследователь характеров')).toBeTruthy();
-  expect(screen.getByText(/83%/).closest('a')?.getAttribute('href')).toBe(
-    '/book?bookId=recommendation',
+  expect(screen.getByText('Вторая книга').closest('a')?.getAttribute('href')).toBe(
+    '/book?bookId=second',
   );
+  expect(screen.queryByText(/рекомендац/i)).toBeNull();
 });
 
-it('links a style recommendation separately even without trait sections', async () => {
+it('ignores legacy style recommendations and keeps the empty portrait', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       completed: 2,
@@ -108,10 +128,9 @@ it('links a style recommendation separately even without trait sections', async 
     },
   });
   render(<ReaderDna />, { wrapper: MemoryRouter });
-  const link = await screen.findByRole('link', { name: /Похожая подача/ });
-  expect(link.getAttribute('href')).toBe('/book?bookId=novel');
-  expect(link.textContent).toContain('Совпадение по подаче — 82%');
-  expect(link.textContent).not.toContain('Сходство с любимыми книгами');
+  expect(await screen.findByText('Первые наблюдения')).toBeTruthy();
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.queryByText(/Похожая подача|Совпадение по подаче/)).toBeNull();
 });
 
 it('counts a started book once and explains its half weight before the first completion', async () => {
@@ -124,8 +143,14 @@ it('counts a started book once and explains its half weight before the first com
       sections: [
         {
           group: 'business',
-          traits: [
-            { key: 'methods', count: 1, total: 1, examples: [{ ...book, title: 'Спроси маму' }] },
+          traits: [],
+          axes: [
+            {
+              key: 'difficulty',
+              score: 3,
+              total: 1,
+              examples: [{ ...book, title: 'Спроси маму' }],
+            },
           ],
           recommendation: null,
         },
@@ -141,7 +166,58 @@ it('counts a started book once and explains its half weight before the first com
   expect(screen.getByText(/учитываются с весом 50%/).hidden).toBe(false);
   expect(screen.getByText(/после завершения — 100%/)).toBeTruthy();
   expect(screen.getByText(/по описанию книги она получила 4 или 5 баллов из 5/)).toBeTruthy();
-  expect(button('Методы 1 из 1')).toBeTruthy();
+  expect(screen.getByText(/среднее.*шкал/i)).toBeTruthy();
+  expect(button('Простое — Сложное, 3 из 5')).toBeTruthy();
+});
+
+it('filters unsupported and invalid axes by section, keeping only the first valid score', async () => {
+  const axis = { key: 'application', score: 5, total: 1, examples: [book] };
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      completed: 1,
+      favorites: 1,
+      traits: [],
+      sections: [
+        {
+          group: 'science',
+          traits: [],
+          axes: [
+            null,
+            { ...axis, key: 'focus' },
+            { ...axis, key: 'unknown' },
+            { ...axis, key: 'difficulty', score: 1.5 },
+            { ...axis, key: 'guidance', total: 0 },
+            { ...axis, score: 6 },
+            axis,
+            { ...axis, score: 1 },
+          ],
+        },
+      ],
+    },
+  });
+  render(<ReaderDna />, { wrapper: MemoryRouter });
+  const science = within(
+    await screen.findByRole('region', { name: 'Научно-популярная литература' }),
+  );
+  expect(science.getAllByRole('button')).toHaveLength(1);
+  expect(button('Теория — Практика, 5 из 5')).toBeTruthy();
+});
+
+it.each([true, false])('hides old nonfiction metrics even with sections=%s', async (sectioned) => {
+  const traits = [{ key: 'methods', count: 1, total: 1, examples: [book] }];
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      completed: 1,
+      favorites: 1,
+      traits,
+      sections: sectioned ? [{ group: 'business', traits }] : undefined,
+      interests: ['Наука'],
+    },
+  });
+  render(<ReaderDna />, { wrapper: MemoryRouter });
+  expect(await screen.findByText('Наука')).toBeTruthy();
+  expect(screen.getByText('Первые наблюдения')).toBeTruthy();
+  expect(screen.queryByText(/Методы|Книга|Бизнес и саморазвитие/)).toBeNull();
 });
 
 it('acknowledges the rating while no traits are available', async () => {
@@ -260,33 +336,44 @@ it.each([
   await waitFor(() => expect(container.childElementCount).toBe(0));
 });
 
-it('shows at most five relevant traits across book types and a nonfiction heading', async () => {
+it('shows up to five distinct fiction traits even after several nonfiction traits', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       ...analysis,
-      groups: ['business', 'science'],
-      match: 74,
-      sharedTraits: ['practice', 'humor', 'unknown'],
+      groups: ['fiction', 'business'],
       traits: features(
-        'characters',
         'practice',
-        'clarity',
-        'research',
         'methods',
-        'psychology',
-        'steps',
+        'humor',
+        'humor',
+        'history',
+        'style',
+        'choices',
+        'emotion',
+        'tension',
       ),
     },
   });
   render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
-  expect(await screen.findByText('Практическое применение')).toBeTruthy();
-  expect(screen.getByText('Психология общения')).toBeTruthy();
-  expect(screen.getByText('Ясность изложения')).toBeTruthy();
-  expect(screen.getByText(/Бизнес и саморазвитие/)).toBeTruthy();
-  expect(screen.getByText(/Научно-популярная литература/)).toBeTruthy();
-  expect(screen.getByText(/любимых книгах есть практическое применение\./)).toBeTruthy();
-  expect(screen.queryByText(/спойлер|Сложные герои|Пошаговые инструкции/)).toBeNull();
+  expect(await screen.findByText('Сильные эмоции')).toBeTruthy();
   expect(screen.getAllByRole('img', { name: /4 из 5/ })).toHaveLength(5);
+  expect(screen.queryByText('Напряжённый сюжет')).toBeNull();
+});
+
+it('keeps only fiction traits on a mixed book without scales', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      ...analysis,
+      groups: ['fiction', 'business'],
+      match: 74,
+      sharedTraits: ['practice', 'humor'],
+      traits: features('practice', 'methods', 'humor'),
+    },
+  });
+  render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
+  expect(await screen.findByText('Юмор')).toBeTruthy();
+  expect(screen.getByText(/любимых книгах есть юмор/)).toBeTruthy();
+  expect(screen.queryByText(/Практическое применение|Методы/i)).toBeNull();
 });
 
 it('shows distinct supported axes including low scores and midpoint without any traits', async () => {
@@ -296,6 +383,7 @@ it('shows distinct supported axes including low scores and midpoint without any 
       groups: ['science'],
       match: 60,
       styleMatch: 0,
+      formats: ['applied', 'dialogues', 'beginner'],
       axes: [
         null,
         { key: 'application', score: 1, source: 'readers' },
@@ -321,40 +409,26 @@ it('shows distinct supported axes including low scores and midpoint without any 
   expect(screen.getByText(/От 3 читателей/)).toBeTruthy();
   expect(screen.getByText(/По чертам.*60%/)).toBeTruthy();
   expect(screen.getByText(/По подаче.*0%/)).toBeTruthy();
+  expect(screen.queryByText(/Прикладная|Для начинающих|Примеры диалогов/)).toBeNull();
 });
 
-it('keeps existing nonfiction traits when neither scales nor formats have evidence', async () => {
-  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
-    data: {
-      ...analysis,
-      groups: ['science'],
-      traits: features('research', 'depth', 'clarity'),
-      axes: [],
-      formats: [],
-      match: 80,
-    },
-  });
-  render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
-  expect(await screen.findByText('Ясность изложения')).toBeTruthy();
-  expect(screen.getByText('По чертам — 80%')).toBeTruthy();
-});
-
-it('shows only known format chips when axes are empty, replacing generic nonfiction features', async () => {
-  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
-    data: {
-      ...analysis,
-      groups: ['technology'],
-      traits: features('implementation', 'exercises', 'prerequisites'),
-      axes: [],
-      formats: ['applied', 'dialogues', 'applied', 'constructor', 'unknown'],
-    },
-  });
-  render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
-  expect(await screen.findByText('Прикладная')).toBeTruthy();
-  expect(screen.getByText('Примеры диалогов')).toBeTruthy();
-  expect(screen.queryByText(/Особенности книги|Упражнения|unknown|По описанию\./)).toBeNull();
-  expect(screen.queryByRole('img', { name: /из 5/ })).toBeNull();
-});
+it.each([{ axes: undefined }, { axes: [] }])(
+  'hides legacy nonfiction traits and formats with axes=$axes',
+  async ({ axes }) => {
+    vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+      data: {
+        ...analysis,
+        groups: ['technology'],
+        traits: features('implementation', 'exercises', 'prerequisites'),
+        axes,
+        formats: ['applied', 'dialogues', 'beginner'],
+        match: 80,
+      },
+    });
+    const { container } = render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
+    await waitFor(() => expect(container.childElementCount).toBe(0));
+  },
+);
 
 it('keeps fiction features on a mixed book alongside the business scale', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
