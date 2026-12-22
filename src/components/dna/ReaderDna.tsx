@@ -31,6 +31,7 @@ type Reader = Preferences & {
   favorites: number;
   inProgress?: number;
   interests?: string[];
+  styleRecommendation?: Book | null;
   sections?: (Preferences & { group: Group })[];
 };
 
@@ -104,7 +105,9 @@ const portraits: Record<Trait, [string, string]> = {
   ],
 };
 
-function BookLink({ book, recommended = false }: { book: Book; recommended?: boolean }) {
+function BookLink({ book, recommended }: { book: Book; recommended?: 'traits' | 'style' }) {
+  const byStyle = recommended === 'style';
+
   return (
     <Link
       to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`}
@@ -117,11 +120,17 @@ function BookLink({ book, recommended = false }: { book: Book; recommended?: boo
         alt=""
       />
       <div>
-        {recommended && <div className={styles.eyebrow}>Вам может понравиться</div>}
+        {recommended && (
+          <div className={styles.eyebrow}>
+            {byStyle ? 'Похожая подача · нон-фикшн' : 'Вам может понравиться'}
+          </div>
+        )}
         <strong>{book.title}</strong>
         <div className={styles.muted}>{book.authors}</div>
         {recommended && book.match != null && (
-          <div>Сходство с любимыми книгами — {book.match}%</div>
+          <div>
+            {byStyle ? 'Совпадение по подаче' : 'Сходство с любимыми книгами'} — {book.match}%
+          </div>
         )}
       </div>
       {recommended ? (
@@ -148,7 +157,8 @@ function Portrait({ reader }: { reader: Reader }) {
   const groups: (Preferences & { group?: Group })[] = sections?.filter(({ group }) =>
     isGroup(group),
   ) ?? [reader];
-  if (!groups.length) groups.push({ traits: [], recommendation: null });
+  if (!groups.length && !reader.styleRecommendation)
+    groups.push({ traits: [], recommendation: null });
 
   return (
     <Card className={`page-card ${styles.panel}`} id="reader-dna">
@@ -171,6 +181,8 @@ function Portrait({ reader }: { reader: Reader }) {
         отметили её в своих впечатлениях или ИИ оценил её выраженность по описанию книги на 4 или 5
         из 5. Книги без данных об этой черте в её подсчёт не входят. Личные заметки остаются
         приватными.
+        {reader.styleRecommendation &&
+          ' Для нон-фикшна отдельно сравниваем подачу с вашими любимыми книгами, даже если темы разные.'}
       </p>
       <div className={styles.by}>
         <ReadOutlined aria-hidden />
@@ -186,6 +198,10 @@ function Portrait({ reader }: { reader: Reader }) {
           <h3>Ваши интересы</h3>
           <TopicTags tags={reader.interests} />
         </section>
+      )}
+
+      {reader.styleRecommendation && (
+        <BookLink book={reader.styleRecommendation} recommended="style" />
       )}
 
       {groups.map((section, index) => (
@@ -279,7 +295,7 @@ function PreferencesSection({
           </div>
         </>
       )}
-      {recommendation && <BookLink book={recommendation} recommended />}
+      {recommendation && <BookLink book={recommendation} recommended="traits" />}
     </section>
   );
 }

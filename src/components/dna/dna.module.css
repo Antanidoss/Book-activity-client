@@ -291,6 +291,84 @@
   background: var(--accent);
 }
 
+.formats,
+.matches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.formats :global(.ant-tag) {
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--tint);
+  color: var(--accent-strong);
+  font-size: 13px;
+}
+
+.panel .source {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.axis {
+  margin: 13px 0 18px;
+  font-weight: 500;
+}
+
+.track {
+  position: relative;
+  margin: 10px 7px 0;
+  height: 5px;
+  border-radius: 5px;
+  background: var(--track);
+}
+
+.track span {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-strong);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.matches {
+  gap: 6px 18px;
+  background: var(--inset);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.matches + .line,
+.formats + .line,
+.muted + .line {
+  margin-top: 16px;
+}
+
+.rating {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.rating .summary {
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.rating :global(.ant-radio-button-wrapper) {
+  padding-inline: 0;
+}
+
 .finished {
   gap: 15px;
   margin: 18px 0;

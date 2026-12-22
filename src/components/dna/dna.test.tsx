@@ -97,6 +97,23 @@ it('separates traits, examples and recommendations by group, ignoring the aggreg
   );
 });
 
+it('links a style recommendation separately even without trait sections', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      completed: 2,
+      favorites: 2,
+      traits: [],
+      sections: [],
+      styleRecommendation: { ...book, match: 82 },
+    },
+  });
+  render(<ReaderDna />, { wrapper: MemoryRouter });
+  const link = await screen.findByRole('link', { name: /Похожая подача/ });
+  expect(link.getAttribute('href')).toBe('/book?bookId=novel');
+  expect(link.textContent).toContain('Совпадение по подаче — 82%');
+  expect(link.textContent).not.toContain('Сходство с любимыми книгами');
+});
+
 it('counts a started book once and explains its half weight before the first completion', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
@@ -215,6 +232,7 @@ it.each([0, 71, null])(
     expect(screen.getByText('Действие происходит в XVIII веке.')).toBeTruthy();
     expect(screen.queryByText(/\d+%/)?.textContent).toBe(match == null ? undefined : match + '%');
     expect(!!screen.queryByText(/не предсказывает/)).toBe(match != null);
+    expect(screen.queryByText(/недостаточно данных для сравнения/)).toBeNull();
     expect(!!screen.queryByText(/сложные герои и юмор/)).toBe(match === 71);
   },
 );
@@ -266,6 +284,87 @@ it('shows at most five relevant traits across book types and a nonfiction headin
   expect(screen.getAllByRole('img', { name: '4 из 5' })).toHaveLength(5);
 });
 
+it('shows distinct supported axes including low scores and midpoint without any traits', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      ...analysis,
+      groups: ['science'],
+      match: 60,
+      styleMatch: 0,
+      axes: [
+        null,
+        { key: 'application', score: 1, source: 'readers' },
+        { key: 'application', score: 5, source: 'ai' },
+        { key: 'difficulty', score: 2, source: 'ai' },
+        { key: 'guidance', score: 3, source: 'ai' },
+        { key: 'illustration', score: 4, source: 'unknown' },
+        { key: 'illustration', score: 0, source: 'readers' },
+        { key: 'illustration', score: 2.5, source: 'ai' },
+        { key: 'focus', score: 4, source: 'ai' },
+        { key: 'other', score: 4, source: 'ai' },
+      ],
+    },
+  });
+  render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
+  await screen.findByText('ДНК книги');
+  expect(screen.getAllByRole('img', { name: /из 5/ })).toHaveLength(3);
+  expect(screen.getByRole('img', { name: /Теория.*Практика.*1 из 5/ })).toBeTruthy();
+  expect(screen.getByRole('img', { name: /Простое.*Сложное.*2 из 5/ })).toBeTruthy();
+  expect(screen.getByRole('img', { name: /Концепции.*Инструкции.*3 из 5/ })).toBeTruthy();
+  expect(screen.getByText(/ИИ по описанию/)).toBeTruthy();
+  expect(screen.getByText(/От 3 читателей/)).toBeTruthy();
+  expect(screen.getByText(/По чертам.*60%/)).toBeTruthy();
+  expect(screen.getByText(/По подаче.*0%/)).toBeTruthy();
+});
+
+it('keeps existing nonfiction traits when neither scales nor formats have evidence', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      ...analysis,
+      groups: ['science'],
+      traits: features('research', 'depth', 'clarity'),
+      axes: [],
+      formats: [],
+      match: 80,
+    },
+  });
+  render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
+  expect(await screen.findByText('Ясность изложения')).toBeTruthy();
+  expect(screen.getByText('80%')).toBeTruthy();
+});
+
+it('shows only known format chips when axes are empty, replacing generic nonfiction features', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      ...analysis,
+      groups: ['technology'],
+      traits: features('implementation', 'exercises', 'prerequisites'),
+      axes: [],
+      formats: ['applied', 'dialogues', 'applied', 'constructor', 'unknown'],
+    },
+  });
+  render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
+  expect(await screen.findByText('Прикладная')).toBeTruthy();
+  expect(screen.getByText('Примеры диалогов')).toBeTruthy();
+  expect(screen.queryByText(/Особенности книги|Упражнения|unknown|По описанию\./)).toBeNull();
+  expect(screen.queryByRole('img', { name: /из 5/ })).toBeNull();
+});
+
+it('keeps fiction features on a mixed book alongside the business scale', async () => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      ...analysis,
+      groups: ['fiction', 'business'],
+      traits: features('humor', 'methods', 'steps'),
+      axes: [{ key: 'focus', score: 5, source: 'ai' }],
+    },
+  });
+  render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
+  expect(await screen.findByText('Юмор')).toBeTruthy();
+  expect(screen.getByRole('img', { name: /Стратегия.*Тактика.*5 из 5/ })).toBeTruthy();
+  expect(screen.queryByText('Методы')).toBeNull();
+});
+
 it('retries failed analysis without showing diagnostic text or inventing a percentage', async () => {
   const get = vi
     .spyOn(instanceAxios, 'get')
@@ -287,6 +386,108 @@ function survey(data: object = analysis) {
 
   return close;
 }
+
+const emptyAnswers = { liked: [], pace: null, mood: null };
+const expand = 'Как подан материал?';
+
+it('accepts ratings alone, starts blank and lets readers clear their last saved vote', async () => {
+  const put = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  survey({
+    ...analysis,
+    groups: ['science'],
+    axes: [{ key: 'application', score: 5, source: 'ai' }],
+  });
+  await screen.findByText(expand);
+  expect(screen.queryByRole('radio')).toBeNull();
+  click(expand);
+  expect(screen.getAllByRole('radiogroup')).toHaveLength(4);
+  expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+  const application = screen.getByRole('radiogroup', { name: 'Теория — Практика' });
+  fireEvent.click(within(application).getByRole('radio', { name: '2' }));
+  click('Сохранить ответы');
+  await screen.findByText('Изменить ответы');
+  expect(put).toHaveBeenCalledWith(
+    '/api/dna/books/novel/feedback',
+    { ...emptyAnswers, ratings: { application: 2 } },
+    { headers: { 'X-Expected-User-Id': 'reader' } },
+  );
+  click('Изменить ответы');
+  click(expand);
+  expect(button('Сохранить ответы')).toHaveProperty('disabled', true);
+  click('Сбросить шкалу Теория — Практика');
+  click('Сохранить ответы');
+  await screen.findByText('Изменить ответы');
+  expect(put.mock.calls[1][1]).toEqual({ ...emptyAnswers, ratings: {} });
+});
+
+it('preserves saved ratings on unrelated edits and sends the entire changed set', async () => {
+  const put = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  survey({
+    ...analysis,
+    groups: ['business'],
+    axes: [],
+    feedback: { ...emptyAnswers, ratings: { focus: 3, difficulty: 1 } },
+  });
+  await screen.findByText(expand);
+  click(expand);
+  const focus = screen.getByRole('radiogroup', { name: 'Стратегия — Тактика' });
+  expect(within(focus).getByRole('radio', { checked: true })).toHaveProperty('value', '3');
+  click('Размеренно');
+  click('Сохранить ответы');
+  await screen.findByText('Изменить ответы');
+  expect(put.mock.calls[0][1]).toStrictEqual({ ...emptyAnswers, pace: 'steady' });
+  click('Изменить ответы');
+  click(expand);
+  click('Сбросить шкалу Стратегия — Тактика');
+  click('Сохранить ответы');
+  await screen.findByText('Изменить ответы');
+  expect(put.mock.calls[1][1]).toEqual({
+    ...emptyAnswers,
+    pace: 'steady',
+    ratings: { difficulty: 1 },
+  });
+});
+
+it('can remove the last pace answer while keeping an existing rating', async () => {
+  const put = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  survey({
+    ...analysis,
+    groups: ['science'],
+    axes: [],
+    feedback: { ...emptyAnswers, pace: 'steady', ratings: { difficulty: 1 } },
+  });
+  await screen.findByText(expand);
+  click('Размеренно');
+  click('Сохранить ответы');
+  await screen.findByText('Изменить ответы');
+  expect(put.mock.calls[0][1]).toEqual({ ...emptyAnswers, ratings: { difficulty: 1 } });
+});
+
+it('does not resubmit a business-only vote when a reclassified book is rated again', async () => {
+  const put = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });
+  survey({
+    ...analysis,
+    groups: ['humanities'],
+    axes: [],
+    feedback: { ...emptyAnswers, ratings: { focus: 5 } },
+  });
+  await screen.findByText(expand);
+  click(expand);
+  const group = screen.getByRole('radiogroup', { name: 'Простое — Сложное' });
+  fireEvent.click(within(group).getByRole('radio', { name: '3' }));
+  click('Сохранить ответы');
+  await screen.findByText('Изменить ответы');
+  expect(put.mock.calls[0][1]).toEqual({ ...emptyAnswers, ratings: { difficulty: 3 } });
+});
+
+it.each([{ groups: ['fiction'], axes: [] }, { groups: ['business'] }, { groups: [], axes: [] }])(
+  'hides the scales when unsupported for $groups',
+  async (data) => {
+    survey({ ...analysis, ...data });
+    await screen.findByText('Сохранить ответы');
+    expect(screen.queryByText(expand)).toBeNull();
+  },
+);
 
 it('offers both groups and preserves earlier feedback after reclassification', async () => {
   const put = vi.spyOn(instanceAxios, 'put').mockResolvedValue({ status: 204 });

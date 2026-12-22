@@ -32,6 +32,10 @@ The administrator app displays the same book icon in the browser tab as the read
 
 ## Notes
 
+- For signed-in readers, nonfiction Book DNA shows format labels and a single marker on each available five-point scale. A marker at 3 means the midpoint. Scales distinguish AI estimates from the description and anonymous results from at least three readers. A book can show formats or scales without any traits. Mixed books keep their fiction traits. Books without supported scales or formats retain the earlier trait display. Similarity by presentation (`styleMatch`) is separate from trait similarity (`match`). Reader DNA can also suggest nonfiction with a similar presentation across topics, even without a trait section.
+
+- In My books, open impressions for a finished nonfiction book and expand the optional presentation questions. Each scale starts blank unless you already answered it. You can skip, edit or clear individual answers. Strategy versus tactics appears only for business books. The form requests personal ratings with `?adaptive=true`. It sends `ratings` when the set changes or only ratings remain after editing. An empty object clears the last rating.
+
 - Book pages show up to seven AI-generated topics and genres separately from categories, including for guests and books without DNA traits. A topic opens a shareable `/books?tag=…` link. The tag combines with search, category, rating and sorting, and can be removed on its own or with all filters. Only the tag is included in the URL. A reader's own DNA panel links to their interests in priority order even before traits are available. Missing topics or interests leave the corresponding section hidden.
 
 - The catalogue uses a compact book shelf: two columns on phones, three on tablets and four to five on wide screens. Covers remain fully visible; titles use up to two lines with the full title available on the link. Each book shows one numeric rating, its rating count, and the existing add/sign-in action or an “In your books” status. Cover and title links open the book details.
