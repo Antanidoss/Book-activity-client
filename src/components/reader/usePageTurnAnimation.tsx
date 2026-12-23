@@ -14,6 +14,7 @@ export type PageSwipe = {
 type Motion = {
   elements: HTMLElement[];
   width: number;
+  epub: HTMLElement | null;
   rtl: boolean;
   page: number;
   min: number;
@@ -84,6 +85,7 @@ export function usePageTurnAnimation(scroll: boolean, swipe?: React.Ref<PageSwip
       elements,
       width,
       page,
+      epub,
       rtl,
       min: (rtl ? previous : next) ? -width : 0,
       max: (rtl ? next : previous) ? width : 0,
@@ -149,15 +151,25 @@ export function usePageTurnAnimation(scroll: boolean, swipe?: React.Ref<PageSwip
     },
   }));
 
+  const turnEpub = (direction: 'next' | 'previous') => {
+    const motion = begin();
+    if (!motion?.epub) return false;
+
+    // Waiting for the scroll event would paint one frame with both offsets applied.
+    const { epub, rtl, offset } = motion;
+    const start = epub.scrollLeft;
+    const step = rtl ? -epub.clientWidth : epub.clientWidth;
+    epub.scrollLeft = start + (direction === 'next' ? step : -step);
+    const moved = epub.scrollLeft - start;
+    settle(motion, offset + moved);
+
+    return moved !== 0;
+  };
+
   const prepare = (direction: 'next' | 'previous', previousPage?: number) => {
     const motion = begin();
     if (motion && previousPage) setPreview(previousPage);
-    const turn = motion && { direction, motion };
-    pending.current = turn;
-
-    return () => {
-      if (turn && pending.current === turn) clear();
-    };
+    pending.current = motion && { direction, motion };
   };
 
   const play = useCallback(() => {
@@ -165,8 +177,7 @@ export function usePageTurnAnimation(scroll: boolean, swipe?: React.Ref<PageSwip
     if (!turn) return;
     pending.current = undefined;
     const { direction, motion } = turn;
-    const step = motion.rtl ? -motion.width : motion.width;
-    settle(motion, motion.offset + (direction === 'next' ? step : -step));
+    settle(motion, motion.offset + (direction === 'next' ? motion.width : -motion.width));
   }, [settle]);
 
   const setting = (
@@ -182,5 +193,5 @@ export function usePageTurnAnimation(scroll: boolean, swipe?: React.Ref<PageSwip
     </Checkbox>
   );
 
-  return { prepare, play, setting, view, preview, clear };
+  return { turnEpub, prepare, play, setting, view, preview, clear };
 }

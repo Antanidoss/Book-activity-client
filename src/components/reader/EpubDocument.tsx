@@ -65,7 +65,7 @@ function EpubDocument({
   scroll,
   size: font,
   onWheel,
-  animation: { prepare, play },
+  animation: { turnEpub },
   children,
   data,
   version,
@@ -423,13 +423,9 @@ function EpubDocument({
     const rendition = renditionRef.current;
     if (!rendition) return;
     navigate();
-    const finish = prepare(direction);
-    try {
-      if (direction === 'next') await rendition.next();
-      else await rendition.prev();
-    } finally {
-      finish();
-    }
+    if (turnEpub(direction)) await rendition.reportLocation();
+    else if (direction === 'next') await rendition.next();
+    else await rendition.prev();
   };
 
   return children({
@@ -487,16 +483,7 @@ function EpubDocument({
         ?.display(href)
         .catch(() => setStatus('Could not open this section.'));
     },
-    content: (
-      <div
-        ref={host}
-        className="reader-epub-pages"
-        onScrollCapture={(event) => {
-          // EPUB.js reports the location several frames after moving the page.
-          if ((event.target as Element).classList.contains('epub-container')) play();
-        }}
-      />
-    ),
+    content: <div ref={host} className="reader-epub-pages" />,
     progress: {
       min: 0,
       max: 100,
