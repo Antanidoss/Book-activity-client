@@ -35,6 +35,26 @@ export type GetUsersItem = {
   lastName?: string | null;
   avatarDataBase64: string | null;
   isSubscribed: boolean;
+  subscribersCount: number;
   completedBookCount: number;
   bookOpinionCount: number;
+};
+
+export type ReaderSort = 'POPULAR' | 'TRENDING' | 'COMPLETED' | 'REVIEWS' | 'NEWEST';
+
+export type ReaderPick = {
+  reader: GetUsersItem;
+  match: number | null;
+  commonCount: number;
+  similarRatings: number;
+  mutualCount: number;
+  sharedCategory: string | null;
+  books: { book: ProfileBook; grade: number | null; myGrade: number | null }[];
+  progress: number | null;
+  myProgress: number | null;
+};
+
+export type ReaderSection = {
+  kind: 'SIMILAR' | 'TOGETHER' | 'DISCOVER' | 'CIRCLE';
+  items: ReaderPick[];
 };

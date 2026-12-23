@@ -1,16 +1,27 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn() }));
-vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
-vi.mock('query', () => ({ GET_USERS: {} }));
-vi.mock('store', () => ({ userSelectors: { userId: 'id' }, useAppSelector: () => undefined }));
+import AllUsers from './index';
+
+const mocks = vi.hoisted(() => ({
+  viewer: undefined as string | undefined,
+  picks: vi.fn(),
+  reload: vi.fn().mockResolvedValue({}),
+  login: vi.fn(),
+  get: vi.fn(),
+  subscribe: vi.fn(),
+  unsubscribe: vi.fn(),
+}));
+vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get], useQuery: mocks.picks }));
+vi.mock('query', () => ({ GET_USERS: {}, GET_READER_PICKS: 'picks' }));
+vi.mock('store', () => ({ userSelectors: { userId: 'id' }, useAppSelector: () => mocks.viewer }));
+vi.mock('app/useLoginRedirect', () => ({ useLoginRedirect: () => mocks.login }));
 vi.mock('api', () => ({
   userApi: { subscribeToUser: mocks.subscribe, unsubscribeUser: mocks.unsubscribe },
   isBadStatusCode: (status: number) => status > 204,
 }));
-vi.mock('common', () => ({ ROUT_PAGE_NAME: {} }));
+vi.mock('common', () => ({ ROUT_PAGE_NAME: { USER_PROFILE: '/profile', BOOK_INFO: '/book' } }));
 vi.mock('commonComponents', () => ({
   CustomSpin: () => <div>Loading</div>,
   SubUnsubButton: ({ userId, isSubscription, subscribeToUser, unsubscribeUser }: any) => (
@@ -19,10 +30,13 @@ vi.mock('commonComponents', () => ({
     </button>
   ),
 }));
-vi.mock('react-router-dom', () => ({ Link: ({ children }: any) => <div>{children}</div> }));
+vi.mock('react-router-dom', () => ({
+  Link: ({ children, to }: any) => <a href={to}>{children}</a>,
+}));
 vi.mock('@ant-design/icons', () => ({
   BookOutlined: () => null,
-  CommentOutlined: () => null,
+  CloseOutlined: () => null,
+  ReloadOutlined: () => null,
   UserOutlined: () => <span>Default avatar</span>,
 }));
 vi.mock('antd', () => {
@@ -30,12 +44,49 @@ vi.mock('antd', () => {
 
   return {
     Avatar: ({ src, icon, alt }: any) => (src ? <img src={src} alt={alt} /> : icon),
-    Empty: Box,
-    Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>,
+    Empty: ({ description }: any) => <div>{description}</div>,
+    Modal: ({ children, title }: any) => (
+      <div role="dialog">
+        {title}
+        {children}
+      </div>
+    ),
+    Progress: ({ percent }: any) => <div>{percent}%</div>,
+    Tabs: ({ items, activeKey, onChange }: any) => (
+      <>
+        {items.map(({ key, label }: any) => (
+          <button
+            role="tab"
+            key={key}
+            aria-selected={key === activeKey}
+            onClick={() => onChange(key)}
+          >
+            {label}
+          </button>
+        ))}
+        {items.find((item: any) => item.key === activeKey).children}
+      </>
+    ),
+    Select: ({ value, options, onChange }: any) => (
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(({ label, value }: any) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+    ),
+    Button: ({ children, onClick, ...props }: any) => (
+      <button aria-label={props['aria-label']} onClick={onClick}>
+        {children}
+      </button>
+    ),
     Input: {
       Search: ({ onSearch, ...props }: any) => (
         <input
           aria-label={props['aria-label']}
+          value={props.value}
+          onChange={props.onChange}
           onKeyDown={(e: any) => {
             if (e.key === 'Enter') onSearch(e.currentTarget.value);
           }}
@@ -59,19 +110,24 @@ it('uses one reader search field and returns to the first page', async () => {
   fireEvent.click(screen.getByText('Next page'));
   await screen.findByText('Reader');
   const name = screen.getByRole('textbox');
-  expect(name.getAttribute('aria-label')).toBe('Поиск читателей по имени или псевдониму');
+  expect(name.getAttribute('aria-label')).toBe(
+    'Поиск читателей по имени, псевдониму или прочитанной книге',
+  );
   fireEvent.change(name, { target: { value: '@Ann' } });
   fireEvent.keyDown(name, { key: 'Enter' });
   await vi.waitFor(() =>
     expect(mocks.get).toHaveBeenLastCalledWith(
-      expect.objectContaining({ variables: { skip: 0, take: 20, name: '@Ann' } }),
+      expect.objectContaining({
+        variables: { skip: 0, take: 20, sort: 'POPULAR', search: '@Ann' },
+      }),
     ),
   );
 });
-import AllUsers from './index';
-
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  localStorage.clear();
+  mocks.viewer = undefined;
   vi.clearAllMocks();
 });
 it('offers retry when the user list fails to load', async () => {
@@ -81,7 +137,7 @@ it('offers retry when the user list fails to load', async () => {
   render(<AllUsers />);
   await screen.findByText('Не удалось загрузить читателей.');
   fireEvent.click(screen.getByText('Повторить'));
-  expect(await screen.findByText('Знакомьтесь с читателями')).toBeTruthy();
+  expect(await screen.findByText('Читатели не найдены')).toBeTruthy();
 });
 it('loads readers beyond the first page', async () => {
   mocks.get.mockImplementation((options) =>
@@ -143,7 +199,10 @@ it('ignores a stale page response after changing the search', async () => {
         })
       : Promise.resolve({
           data: {
-            users: { totalCount: 21, items: [{ id: '1', userName: variables.name || 'Initial' }] },
+            users: {
+              totalCount: 21,
+              items: [{ id: '1', userName: variables.search || 'Initial' }],
+            },
           },
         }),
   );
@@ -151,7 +210,7 @@ it('ignores a stale page response after changing the search', async () => {
   await screen.findByText('Initial');
   fireEvent.click(screen.getByText('Next page'));
   await vi.waitFor(() => expect(finishOld).toBeTypeOf('function'));
-  const name = screen.getByLabelText('Поиск читателей по имени или псевдониму');
+  const name = screen.getByLabelText('Поиск читателей по имени, псевдониму или прочитанной книге');
   fireEvent.change(name, { target: { value: 'Ann' } });
   fireEvent.keyDown(name, { key: 'Enter' });
   await screen.findByText('Ann');
@@ -197,7 +256,7 @@ it('shows the number of completed books', async () => {
     },
   });
   render(<AllUsers />);
-  expect(await screen.findByText('2 книг прочитано')).toBeTruthy();
+  expect(await screen.findByText('Прочитано: 2 книги')).toBeTruthy();
   expect(screen.queryByText('3 active books')).toBeNull();
 });
 
@@ -222,4 +281,251 @@ it('shows and updates the current reader’s subscriptions independently of foll
   await screen.findByText('Отписаться 2');
   expect(mocks.unsubscribe).toHaveBeenCalledWith('1');
   expect(mocks.subscribe).toHaveBeenCalledWith('2');
+});
+
+function pick(id: string, title = 'Дюна') {
+  return {
+    reader: { id, userName: 'reader' + id, isSubscribed: false },
+    match: 91,
+    sharedCategory: 'Фантастика',
+    similarRatings: 2,
+    commonCount: 3,
+    mutualCount: 4,
+    books: [{ book: { id: title, title }, grade: null, myGrade: 0 }],
+    progress: 51,
+    myProgress: 0,
+  };
+}
+
+function signIn(similar = [pick('1')]) {
+  mocks.viewer = 'viewer';
+  mocks.picks.mockReturnValue({
+    data: { readerPicks: [{ kind: 'SIMILAR', items: similar }] },
+    refetch: mocks.reload,
+  });
+}
+
+it('loads only the public list for guests and sends each sort to the server', async () => {
+  mocks.get.mockResolvedValue({ data: { users: { items: [], totalCount: 0 } } });
+  render(<AllUsers />);
+  for (const sort of ['TRENDING', 'COMPLETED', 'REVIEWS', 'NEWEST', 'POPULAR']) {
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: sort } });
+    await vi.waitFor(() =>
+      expect(mocks.get).toHaveBeenLastCalledWith(
+        expect.objectContaining({ variables: expect.objectContaining({ sort, skip: 0 }) }),
+      ),
+    );
+  }
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Для вас' }));
+  expect(mocks.login).toHaveBeenCalled();
+  expect(mocks.picks).not.toHaveBeenCalled();
+});
+
+it('searches across all readers and restores the previous tab on clear', async () => {
+  signIn();
+  mocks.get.mockResolvedValue({
+    data: { users: { items: [{ id: '2', userName: 'Found' }], totalCount: 1 } },
+  });
+  render(<AllUsers />);
+  expect(mocks.picks).toHaveBeenCalledWith(
+    'picks',
+    expect.objectContaining({ fetchPolicy: 'network-only' }),
+  );
+  expect(mocks.get).not.toHaveBeenCalled();
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: ' Дюна ' } });
+  await screen.findByText('Found');
+  expect(mocks.get).toHaveBeenCalledWith(
+    expect.objectContaining({
+      variables: {
+        sort: 'POPULAR',
+        skip: 0,
+        take: 20,
+        filter: { id: { neq: 'viewer' } },
+        search: 'Дюна',
+      },
+    }),
+  );
+  fireEvent.change(input, { target: { value: '' } });
+  expect(screen.getByText('Похожие на вас')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'Все читатели' }));
+  fireEvent.change(input, { target: { value: 'Ann' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.change(input, { target: { value: '' } });
+  expect(await screen.findByText('Found')).toBeTruthy();
+});
+
+it('compares public grades including zero, links profiles and removes a successful follow everywhere', async () => {
+  signIn();
+  mocks.picks.mockReturnValue({
+    data: {
+      readerPicks: [
+        {
+          kind: 'SIMILAR',
+          items: [
+            pick('1'),
+            { ...pick('2'), reader: { id: '2', userName: 'subscribed', isSubscribed: true } },
+          ],
+        },
+        { kind: 'CIRCLE', items: [pick('1')] },
+      ],
+    },
+  });
+  mocks.get.mockResolvedValue({ data: { users: { totalCount: 0, items: [] } } });
+  mocks.subscribe.mockResolvedValueOnce({ status: 500 }).mockResolvedValueOnce({ status: 200 });
+  render(<AllUsers />);
+  expect(screen.queryByText('subscribed')).toBeNull();
+  expect(screen.getAllByText('reader1')[0].closest('a')?.href).toContain('/profile?userId=1');
+  fireEvent.click(screen.getAllByText('Сравнить')[0]);
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText('91%')).toBeTruthy();
+  expect(dialog.getByText(/Фантастика/)).toBeTruthy();
+  expect(dialog.getByText('0 ★')).toBeTruthy();
+  expect(dialog.getByText('—')).toBeTruthy();
+  fireEvent.click(dialog.getByText('Подписаться 1'));
+  await vi.waitFor(() => expect(mocks.subscribe).toHaveBeenCalledTimes(1));
+  fireEvent.click(dialog.getByText('Подписаться 1'));
+  await vi.waitFor(() => expect(screen.queryByText('reader1')).toBeNull());
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('Популярные читатели')).toBeTruthy();
+});
+
+it('groups co-readers by book and separates discovery books from shared grades', () => {
+  signIn();
+  mocks.picks.mockReturnValue({
+    data: {
+      readerPicks: [
+        { kind: 'SIMILAR', items: [] },
+        { kind: 'TOGETHER', items: [pick('1'), pick('2', 'Солярис')] },
+        {
+          kind: 'DISCOVER',
+          items: [
+            {
+              ...pick('3'),
+              match: null,
+              books: [{ book: { id: 'Новая', title: 'Новая' }, grade: 4.5 }],
+            },
+          ],
+        },
+      ],
+    },
+  });
+  render(<AllUsers />);
+  expect(screen.queryByText('Похожие на вас')).toBeNull();
+  expect(screen.getByText('Вы прочитали 0%')).toBeTruthy();
+  expect(screen.getByText('51%')).toBeTruthy();
+  expect(screen.queryByText('reader2')).toBeNull();
+  fireEvent.click(screen.getByText('Солярис'));
+  expect(screen.getByText('reader2')).toBeTruthy();
+  expect(screen.queryByText('reader1')).toBeNull();
+  expect(screen.getByText('reader3')).toBeTruthy();
+  expect(screen.getByText('4,5 ★')).toBeTruthy();
+  expect(screen.getByText('Новая').closest('a')?.getAttribute('href')).toBe('/book?bookId=Новая');
+  expect(screen.queryByText('Сравнить')).toBeNull();
+  expect(screen.queryByText('91%')).toBeNull();
+});
+
+it('previews three readers, expands the daily dozen and remembers dismissals per viewer', () => {
+  signIn(Array.from({ length: 15 }, (_, i) => pick(String(i))));
+  const { unmount } = render(<AllUsers />);
+  expect(screen.getAllByRole('article')).toHaveLength(3);
+  fireEvent.click(screen.getByText('Показать ещё'));
+  expect(screen.getAllByRole('article')).toHaveLength(12);
+  expect(screen.queryByText('reader12')).toBeNull();
+  fireEvent.click(screen.getByText('Показать ещё'));
+  expect(screen.getByText('reader14')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Неинтересно · @reader1'));
+  unmount();
+  const { rerender } = render(<AllUsers />);
+  expect(screen.queryByText('reader1')).toBeNull();
+  mocks.viewer = 'other';
+  rerender(<AllUsers />);
+  expect(screen.getByText('reader1')).toBeTruthy();
+});
+
+it('retries errors without displaying server diagnostics', () => {
+  signIn();
+  mocks.picks.mockReturnValue({ error: new Error('internal'), refetch: mocks.reload });
+  render(<AllUsers />);
+  expect(screen.queryByText('internal')).toBeNull();
+  fireEvent.click(screen.getByText('Повторить'));
+  expect(mocks.reload).toHaveBeenCalled();
+});
+
+it('keeps daily order through reload, rotates manually and downranks only displayed readers next day', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-20T12:00:00Z'));
+  signIn(Array.from({ length: 36 }, (_, i) => pick(String(i))));
+  const first = () =>
+    within(screen.getAllByRole('article')[0]).getByText(/^reader\d+$/).textContent;
+  const start = render(<AllUsers />);
+  expect(first()).toBe('reader0');
+  start.unmount();
+  const sameDay = render(<AllUsers />);
+  expect(first()).toBe('reader0');
+  fireEvent.click(screen.getByText('Обновить подборку'));
+  expect(mocks.reload).toHaveBeenCalled();
+  expect(first()).toBe('reader12');
+  sameDay.unmount();
+  const refreshed = render(<AllUsers />);
+  expect(first()).toBe('reader12');
+  refreshed.unmount();
+  vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+  const tomorrow = render(<AllUsers />);
+  expect(first()).toBe('reader3');
+  tomorrow.unmount();
+  render(<AllUsers />);
+  expect(first()).toBe('reader3');
+});
+
+it('falls back to popular readers without suggesting self or subscriptions', async () => {
+  signIn([]);
+  mocks.get.mockResolvedValue({
+    data: {
+      users: {
+        totalCount: 3,
+        items: [
+          { id: 'viewer', userName: 'Self' },
+          { id: '2', userName: 'Followed', isSubscribed: true },
+          { id: '3', userName: 'Popular' },
+        ],
+      },
+    },
+  });
+  render(<AllUsers />);
+  await screen.findByText('Popular');
+  expect(screen.queryByText('Self')).toBeNull();
+  expect(screen.queryByText('Followed')).toBeNull();
+  expect(mocks.get).toHaveBeenCalledWith(
+    expect.objectContaining({
+      variables: expect.objectContaining({ sort: 'POPULAR', onlyUnfollowed: true }),
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('Неинтересно · @Popular'));
+  await vi.waitFor(() =>
+    expect(mocks.get).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        variables: expect.objectContaining({ filter: { id: { nin: ['3'] } } }),
+      }),
+    ),
+  );
+});
+
+it('uses a fresh subscription after a new directory search', async () => {
+  mocks.get.mockResolvedValue({
+    data: {
+      users: {
+        totalCount: 1,
+        items: [{ id: '2', userName: 'Other', isSubscribed: false, subscribersCount: 3 }],
+      },
+    },
+  });
+  mocks.subscribe.mockResolvedValue({ status: 200 });
+  render(<AllUsers />);
+  fireEvent.click(await screen.findByText('Подписаться 2'));
+  await screen.findByText('Отписаться 2');
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Other' } });
+  await screen.findByText('Подписаться 2');
+  expect(screen.getByText('3 подписчика')).toBeTruthy();
 });

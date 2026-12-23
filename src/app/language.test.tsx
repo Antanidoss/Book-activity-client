@@ -50,8 +50,8 @@ it('uses pseudonym consistently in Russian profile messages', async () => {
   expect(translate('A unique name that others can use to find you.')).toBe(
     'Уникальное имя, по которому вас смогут найти.',
   );
-  expect(translate('Search readers by name or nickname')).toBe(
-    'Поиск читателей по имени или псевдониму',
+  expect(translate('Search readers by name, nickname or completed book')).toBe(
+    'Поиск читателей по имени, псевдониму или прочитанной книге',
   );
   expect(translate('This nickname is already taken.')).toBe('Этот псевдоним уже занят.');
   expect(
