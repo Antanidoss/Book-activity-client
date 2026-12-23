@@ -5,6 +5,22 @@ test.beforeEach(async ({ page }) => {
   await mockBookDna(page);
 });
 
+async function expectReviewAction(page, name) {
+  const reviews = page.locator('#reviews');
+  const action = reviews.getByRole('button', { name });
+  await expect(action).toBeVisible();
+  const heading = reviews.getByRole('heading', { name: 'Отзывы' });
+  const title = await heading.boundingBox();
+  const button = await action.boundingBox();
+  const row = await heading.locator('..').boundingBox();
+  expect(title.height).toBeLessThanOrEqual(button.height);
+  expect(button.x).toBeGreaterThan(title.x + title.width);
+  expect(button.y + button.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+  expect(button.x + button.width).toBeCloseTo(row.x + row.width, 0);
+
+  return action;
+}
+
 test('a reader can retry a failed review without losing the draft', async ({ page, isMobile }) => {
   let saved = false;
   await page.route('**/user/getCurrentUser', (route) =>
@@ -51,7 +67,8 @@ test('a reader can retry a failed review without losing the draft', async ({ pag
     return route.fulfill({ status: 200, json: { success: true } });
   });
   await page.goto('/book?bookId=book');
-  await page.getByRole('button', { name: 'Добавить отзыв' }).last().click();
+  const add = await expectReviewAction(page, 'Добавить отзыв');
+  await add.click();
   const dialog = page.getByRole('dialog');
   const description = dialog.getByPlaceholder('Описание');
   await expect(description).toHaveCSS('font-size', isMobile ? '16px' : '14px');
@@ -131,11 +148,11 @@ test('reopening a reader’s review shows votes received since the previous visi
     });
   });
   await page.goto('/book?bookId=book');
-  const open = page.getByRole('button', { name: 'Посмотреть отзыв' }).last();
-  await expect(open).toBeVisible();
+  const open = await expectReviewAction(page, 'Посмотреть отзыв');
   const padding = page.viewportSize().width <= 580 ? 16 : 24;
   for (const name of ['Отзывы', 'Цитаты']) {
     const heading = page.getByRole('heading', { name, exact: true });
+    await expect.soft(heading.locator('..')).toHaveCSS('border-bottom-width', '1px');
     const inset = await heading.evaluate((el) => {
       const card = el.closest('.page-card');
       const bounds = card.getBoundingClientRect();

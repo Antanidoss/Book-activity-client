@@ -341,10 +341,8 @@ const BookInfo: React.FC = () => {
       </nav>
 
       <Card className="page-card" id="reviews">
-        <div className={styles.sectionHeading}>
-          <Title level={4} style={{ margin: 0, marginInlineEnd: 'auto' }}>
-            {translate('Comments')}
-          </Title>
+        <header className="section-heading">
+          <Title level={4}>{translate('Comments')}</Title>
           {bookInfo.hasOpinion ? (
             <BookOpinionView
               onChanged={refreshReviews}
@@ -358,7 +356,7 @@ const BookInfo: React.FC = () => {
               trigger={<Button icon={<CommentOutlined />}>{translate('Add review')}</Button>}
             />
           )}
-        </div>
+        </header>
         <BookComments
           key={bookInfo.id}
           bookId={bookInfo.id}

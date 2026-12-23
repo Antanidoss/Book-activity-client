@@ -103,7 +103,9 @@ export default function ProfileReviews({
 
   return (
     <section>
-      <Typography.Title level={4}>Отзывы на книги</Typography.Title>
+      <header className="section-heading">
+        <Typography.Title level={4}>Отзывы на книги</Typography.Title>
+      </header>
       {error ? (
         <div role="alert">
           {translate('Could not load reviews.')}{' '}
