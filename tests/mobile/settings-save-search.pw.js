@@ -70,6 +70,31 @@ test('finishing a settings save leaves the reader on the page they opened', asyn
   await expect(page.getByRole('searchbox', { name: /Поиск книг/ })).toBeVisible();
 });
 
+test('profile and account keep drafts and fit a narrow screen', async ({ page }) => {
+  const email = 'long-address-for-testing-settings-on-a-small-phone@example.org';
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: { ...reader, email } } }),
+  );
+  await page.route('**/user/external/linkable', (route) => route.fulfill({ json: ['Google'] }));
+  await page.goto('/settings');
+  await page.getByLabel('О себе').fill('Люблю читать');
+  await page.getByRole('combobox', { name: 'Любимые категории' }).click();
+  await page.locator('.ant-select-item-option').getByText('History').click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Аккаунт' }).click();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole('button', { name: 'Изменить почту' }).click();
+  await page.getByLabel('Новая почта').fill('reader@example.org');
+  await expect(page.getByRole('button', { name: 'Привязать Google' })).toBeVisible();
+  const panel = page.getByRole('tabpanel');
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.getByRole('tab', { name: 'Профиль' }).click();
+  await expect(page.getByLabel('О себе')).toHaveValue('Люблю читать');
+  await expect(page.getByText('1 из 3')).toBeVisible();
+  await page.getByRole('tab', { name: 'Аккаунт' }).click();
+  await expect(page.getByLabel('Новая почта')).toHaveValue('reader@example.org');
+});
+
 test('favorite genre search clears stale suggestions when the new lookup fails', async ({
   page,
 }) => {

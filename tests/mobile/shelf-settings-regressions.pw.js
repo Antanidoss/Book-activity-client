@@ -99,9 +99,11 @@ test('profile settings remain available when reading statistics are offline', as
   );
   await page.goto('/settings');
   await expect(page.getByLabel('Псевдоним')).toHaveValue(reader.userName);
+  await page.getByRole('tab', { name: 'Аккаунт' }).click();
   await expect(page.getByRole('button', { name: 'Выйти на всех устройствах' })).toBeEnabled();
   statisticsOffline = true;
   await page.reload();
   await expect(page.getByLabel('Псевдоним')).toHaveValue(reader.userName);
+  await page.getByRole('tab', { name: 'Аккаунт' }).click();
   await expect(page.getByRole('button', { name: 'Выйти на всех устройствах' })).toBeEnabled();
 });
