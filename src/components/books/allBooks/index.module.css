@@ -20,6 +20,7 @@
 
 .row,
 .expanded {
+  --book-width: min(29%, 144px);
   display: grid;
   gap: 16px 12px;
   padding: 8px 0;
@@ -28,7 +29,7 @@
 .row {
   position: relative;
   grid-auto-flow: column;
-  grid-auto-columns: min(29%, 144px);
+  grid-auto-columns: var(--book-width);
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
@@ -39,14 +40,11 @@
 }
 
 .expanded {
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  grid-template-columns: repeat(auto-fill, var(--book-width));
+  grid-auto-rows: 1fr;
 }
 
 @media (max-width: 575px) {
-  .expanded {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .library .catalogToolbar > :first-child {
     flex-basis: 0;
   }

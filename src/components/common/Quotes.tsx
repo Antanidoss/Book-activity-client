@@ -147,7 +147,9 @@ export default function Quotes({
 
   return (
     <section>
-      <Typography.Title level={4}>{translate('Quotes')}</Typography.Title>
+      <header className="section-heading">
+        <Typography.Title level={4}>{translate('Quotes')}</Typography.Title>
+      </header>
       {error ? (
         <div>
           {translate('Could not load quotes.')}{' '}

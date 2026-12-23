@@ -152,6 +152,10 @@ for (const [path, heading] of pages) {
     if (path === '/profile') {
       await expect(page.locator('#reader-dna')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Мои цели' })).toBeVisible();
+      for (const name of ['Отзывы на книги', 'Цитаты']) {
+        const heading = page.getByRole('heading', { name, exact: true });
+        await expect.soft(heading.locator('..')).toHaveCSS('border-bottom-width', '1px');
+      }
     }
 
     const padding = viewport <= 580 ? 16 : 24;

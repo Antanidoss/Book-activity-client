@@ -120,6 +120,26 @@ img {
   margin-top: 0;
 }
 
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.section-heading > h4.ant-typography {
+  margin: 0;
+}
+
+@media (max-width: 360px) {
+  .section-heading .ant-btn {
+    padding-inline: 8px;
+  }
+}
+
 @media (max-width: 580px) {
   :root {
     --page-card-padding: 16px;
