@@ -50,7 +50,7 @@ vi.mock('antd', () => {
     Typography: { Paragraph: Box, Title: Box },
   };
 });
-it('applies both searches on the first page', async () => {
+it('uses one reader search field and returns to the first page', async () => {
   mocks.get.mockResolvedValue({
     data: { users: { totalCount: 21, items: [{ id: '1', userName: 'Reader' }] } },
   });
@@ -58,17 +58,13 @@ it('applies both searches on the first page', async () => {
   await screen.findByText('Reader');
   fireEvent.click(screen.getByText('Next page'));
   await screen.findByText('Reader');
-  const name = screen.getByLabelText('Поиск читателей по имени или псевдониму');
-  fireEvent.change(name, { target: { value: 'Ann' } });
+  const name = screen.getByRole('textbox');
+  expect(name.getAttribute('aria-label')).toBe('Поиск читателей по имени или псевдониму');
+  fireEvent.change(name, { target: { value: '@Ann' } });
   fireEvent.keyDown(name, { key: 'Enter' });
-  const book = screen.getByLabelText('Поиск по прочитанной книге');
-  fireEvent.change(book, { target: { value: 'Dune' } });
-  fireEvent.keyDown(book, { key: 'Enter' });
   await vi.waitFor(() =>
     expect(mocks.get).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        variables: expect.objectContaining({ skip: 0, name: 'Ann', completedBook: 'Dune' }),
-      }),
+      expect.objectContaining({ variables: { skip: 0, take: 20, name: '@Ann' } }),
     ),
   );
 });
