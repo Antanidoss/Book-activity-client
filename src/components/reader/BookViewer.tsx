@@ -4,12 +4,13 @@ import { translate } from 'app/language';
 import { createPortal } from 'react-dom';
 import { ReaderOverlayContent, ReaderToolbar, ToolbarHost } from './ReaderToolbar';
 import { readSetting, writeSetting } from './readerSettings';
-import { usePageTurnAnimation } from './usePageTurnAnimation';
+import { usePageTurnAnimation, type PageSwipe } from './usePageTurnAnimation';
 
 type BookProps = {
   data: ArrayBuffer;
   version: string;
   mobile?: boolean;
+  swipe?: React.Ref<PageSwipe>;
   initialPosition: string | null;
   quoteLocation?: string | null;
   targetPosition: { position: string } | null;
@@ -145,7 +146,7 @@ export default function BookViewer({
 
     return saved === 'true' || (saved !== 'false' && format.defaultScroll);
   });
-  const animation = usePageTurnAnimation(scroll);
+  const animation = usePageTurnAnimation(scroll, props.swipe);
   const marginKey = 'reader-' + format.name + '-margins';
   const [savedMargins, setMargins] = useState(() => {
     const saved = Number(readSetting(marginKey, '-1'));
@@ -320,6 +321,7 @@ export default function BookViewer({
             </ReaderOverlayContent>
           )}
           <div
+            ref={animation.view}
             className="reader-view"
             data-scroll={scroll}
             data-borderless={margins === 0}

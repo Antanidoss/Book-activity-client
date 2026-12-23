@@ -128,6 +128,10 @@ function PdfPage({
   }>();
   const [textMessage, setTextMessage] = useState<string | null>(null);
   const [renderError, setRenderError] = useState(false);
+  const [painted, setPainted] = useState(false);
+  React.useLayoutEffect(() => {
+    if (painted || renderError) onRendered?.(number);
+  }, [painted, renderError, number, onRendered]);
   useEffect(() => {
     if (hidden) return;
     const element = container.current;
@@ -159,6 +163,7 @@ function PdfPage({
         : null;
     setTextMessage(null);
     setRenderError(false);
+    setPainted(false);
     if (shouldRender)
       document
         .getPage(number)
@@ -263,13 +268,12 @@ function PdfPage({
           });
 
           return task.promise.then(() => {
-            if (!cancelled) onRendered?.(number);
+            if (!cancelled) setPainted(true);
           });
         })
         .catch(() => {
           if (cancelled) return;
           setRenderError(true);
-          onRendered?.(number);
         });
 
     return () => {
@@ -296,7 +300,6 @@ function PdfPage({
     quoteStart,
     quoteEndPage,
     quoteEnd,
-    onRendered,
   ]);
 
   return (
@@ -304,6 +307,8 @@ function PdfPage({
       ref={container}
       id={'pdf-page-' + number}
       hidden={hidden}
+      data-painted={hidden && painted ? true : undefined}
+      aria-hidden={hidden || undefined}
       data-reader-page={hidden ? undefined : number}
       role="region"
       style={{
@@ -369,7 +374,7 @@ function PdfDocument({
   scroll,
   size: scale,
   margins,
-  animation: { prepare, play },
+  animation: { prepare, play, preview, clear },
   children,
 }: DocumentProps) {
   const selectPdf = () => {
@@ -503,8 +508,7 @@ function PdfDocument({
     if (number === pageRef.current && !scrollRef.current) setRenderedPage(number);
   }, []);
   React.useLayoutEffect(() => {
-    if (renderedPage === pageRef.current)
-      play(reader.current?.querySelector(`#pdf-page-${renderedPage}`) ?? null);
+    if (renderedPage === pageRef.current) play();
   }, [renderedPage, play]);
   const [readerSize, setReaderSize] = useState({ width: 0, height: 0 });
   React.useLayoutEffect(() => {
@@ -605,7 +609,8 @@ function PdfDocument({
     setOutlineError(false);
     outlineRequest.current++;
     const next = Math.max(1, Math.min(doc.numPages, n));
-    if (next !== page) prepare(next > page ? 'next' : 'previous');
+    if (next === renderedPage) clear();
+    else if (next !== page) prepare(next > page ? 'next' : 'previous', renderedPage);
     setPage(next);
     onPage(next, doc.numPages);
     if (scrollRef.current) document.getElementById(`pdf-page-${next}`)?.scrollIntoView();
@@ -634,11 +639,14 @@ function PdfDocument({
   });
 
   // Keep the painted page in place until PDF.js finishes the requested one.
+  const displayed = renderedPage ?? page;
+  const adjacent = displayed !== page ? page : preview;
+  const showPreview = preview && adjacent && adjacent !== displayed;
   const pages = scroll
     ? Array.from({ length: doc.numPages }, (_, i) => i + 1)
-    : renderedPage && renderedPage !== page
-      ? [renderedPage, page]
-      : [page];
+    : adjacent && adjacent !== displayed
+      ? [displayed, adjacent]
+      : [displayed];
 
   return children({
     opened: true,
@@ -732,14 +740,15 @@ function PdfDocument({
           onTouchEnd={selectPdf}
           className="reader-pdf-pages"
           data-fit-page={fitPage}
+          data-preview={showPreview ? (adjacent < displayed ? 'left' : 'right') : undefined}
         >
           {pages.map((number) => (
             <PdfPage
               key={number}
               document={doc}
               number={number}
-              hidden={!scroll && renderedPage !== undefined && number !== renderedPage}
-              onRendered={scroll ? undefined : pageRendered}
+              hidden={!scroll && number !== displayed}
+              onRendered={!scroll && number === page ? pageRendered : undefined}
               scale={scale}
               fitWidth={readerSize.width}
               fitHeight={fitPage ? readerSize.height : 0}

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import JSZip from 'jszip';
 
-async function book(repeats = 50, paragraphStyle = '') {
+async function book(repeats = 50, paragraphStyle = '', direction = 'ltr') {
   const zip = new JSZip();
   zip.file('mimetype', 'application/epub+zip');
   zip.file(
@@ -10,7 +10,7 @@ async function book(repeats = 50, paragraphStyle = '') {
   );
   zip.file(
     'OEBPS/book.opf',
-    '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">test</dc:identifier><dc:title>Test</dc:title><dc:language>ru</dc:language></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>',
+    `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">test</dc:identifier><dc:title>Test</dc:title><dc:language>ru</dc:language></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine page-progression-direction="${direction}"><itemref idref="a"/><itemref idref="b"/></spine></package>`,
   );
   zip.file(
     'OEBPS/nav.xhtml',
@@ -739,10 +739,10 @@ test.describe('mobile PDF', () => {
         const visible = [...document.querySelectorAll('.reader-pdf-pages canvas')].filter(
           (el) => el.getBoundingClientRect().height > 0,
         );
-        if (visible.length !== 1 || visible[0].getBoundingClientRect().height !== height)
+        if (!visible.length || visible.some((el) => el.getBoundingClientRect().height !== height))
           return 'layout jump';
-        if (visible[0] === canvas) continue;
-        const next = visible[0];
+        const next = visible.find((el) => el !== canvas);
+        if (!next) continue;
         const pixels = next.getContext('2d').getImageData(0, 0, next.width, next.height).data;
 
         return pixels.some((red, i) => i % 4 === 0 && red < 100 && pixels[i + 3] === 255)
@@ -835,6 +835,106 @@ test('shows the file error and reader navigation when a PDF cannot open', async 
     }),
   ).toBe(true);
 });
+
+function touchGesture(page) {
+  let timeStamp = 0;
+
+  return (type, x, elapsed = 16) => {
+    timeStamp += elapsed;
+
+    return page.locator('.reader-view').evaluate(
+      (el, { type, x, timeStamp }) => {
+        const point = { clientX: x, clientY: 200 };
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+        el.dispatchEvent(
+          Object.assign(event, {
+            touches: type === 'touchend' ? [] : [point],
+            changedTouches: [point],
+          }),
+        );
+      },
+      { type, x, timeStamp },
+    );
+  };
+}
+
+test('paginated reader handles both directions in a right-to-left EPUB', async ({ page }) => {
+  await openReader(page, 'epub', false, { file: book(200, '', 'rtl') });
+  await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+  const position = () => page.locator('.epub-container').evaluate((el) => el.scrollLeft);
+  const gesture = touchGesture(page);
+  await gesture('touchstart', 60);
+  await gesture('touchmove', 240);
+  await gesture('touchend', 240);
+  await expect.poll(position).toBeLessThan(0);
+  await gesture('touchstart', 240);
+  await gesture('touchmove', 60);
+  await gesture('touchend', 60);
+  await expect.poll(position).toBe(0);
+});
+
+for (const format of ['epub', 'pdf'])
+  test(
+    format + ' paginated reader handles a reversible drag without changing position',
+    async ({ page }) => {
+      await openReader(page, format, false);
+      await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+      await expectRenderedPage(page, format, 1);
+      const surface = page
+        .locator(format === 'pdf' ? '#pdf-page-1 canvas' : '.epub-view iframe')
+        .first();
+      const left = async () => (await surface.boundingBox()).x;
+      const origin = await left();
+      const gesture = touchGesture(page);
+      await gesture('touchstart', 100);
+      await gesture('touchmove', 250);
+      expect(await left()).toBeCloseTo(origin, 0);
+      await gesture('touchend', 250);
+
+      await gesture('touchstart', 260);
+      await gesture('touchmove', 110);
+      await expect.poll(left).toBeCloseTo(origin - 150, 0);
+      await expectRenderedPage(page, format, 1);
+      if (format === 'pdf') {
+        await expect(page.locator('#pdf-page-2 canvas')).toBeInViewport();
+      } else {
+        expect((await surface.boundingBox()).width).toBeGreaterThanOrEqual(
+          page.viewportSize().width * 2,
+        );
+      }
+
+      await gesture('touchmove', 255);
+      await gesture('touchend', 255);
+      await expect.poll(left).toBeCloseTo(origin, 0);
+      await expectRenderedPage(page, format, 1);
+      await expect(page.locator('.reader-header')).toBeHidden();
+
+      await gesture('touchstart', 260);
+      await gesture('touchmove', 80);
+      await gesture('touchcancel', 80);
+      await expect.poll(left).toBeCloseTo(origin, 0);
+      await expectRenderedPage(page, format, 1);
+
+      // The last movement back may arrive in touchend alone.
+      await gesture('touchstart', 260);
+      await gesture('touchmove', 100);
+      await gesture('touchend', 210);
+      await expect.poll(left).toBeCloseTo(origin, 0);
+      await expectRenderedPage(page, format, 1);
+
+      // The same short distance only turns a page when flicked.
+      await gesture('touchstart', 260);
+      await gesture('touchmove', 210, 400);
+      await gesture('touchend', 210);
+      await expect.poll(left).toBeCloseTo(origin, 0);
+      await expectRenderedPage(page, format, 1);
+      await gesture('touchstart', 260);
+      await gesture('touchmove', 210, 40);
+      await gesture('touchend', 210);
+      await expectRenderedPage(page, format, 2);
+    },
+  );
 
 for (const format of ['epub', 'pdf'])
   test(
@@ -944,31 +1044,8 @@ for (const format of ['epub', 'pdf'])
         }
       };
 
-      if (format === 'epub') {
-        // Start the return swipe in the gap exposed by the moving page.
-        await page.locator('.reader-epub-pages').evaluate((el) => {
-          const animate = el.animate.bind(el);
-          el.animate = (...args) => {
-            el.animate = animate;
-            const animation = animate(...args);
-            animation.pause();
-            animation.currentTime = 0;
-
-            return animation;
-          };
-        });
-      }
-
       await swipe(0.8, 0.2);
       await expect.poll(position).toBeGreaterThan(start);
-      if (format === 'epub') {
-        await expect
-          .poll(() =>
-            page.locator('.reader-epub-pages').evaluate((el) => el.getBoundingClientRect().left),
-          )
-          .toBeGreaterThan(width * 0.2);
-      }
-
       await swipe(0.2, 0.8);
       await expect.poll(position).toBe(start);
     },
