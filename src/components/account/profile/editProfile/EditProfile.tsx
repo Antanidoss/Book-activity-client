@@ -1,5 +1,6 @@
 import { translate } from 'app/language';
-import { Button, Card, Form, Input, Space, Typography, message } from 'antd';
+import { Avatar, Button, Card, ConfigProvider, Form, Input, Tabs, Typography, message } from 'antd';
+import { LogoutOutlined, ReadOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 import { apiErrorKey } from 'api/instanceAxios';
 import ChangeEmail from './ChangeEmail';
 import ExternalLoginButtons from '../../ExternalLoginButtons';
@@ -7,8 +8,9 @@ import { useEffect, useRef, useState } from 'react';
 import { isBadStatusCode, userApi } from 'api';
 import { updateCurrentUserName, userSelectors, useAppDispatch, useAppSelector } from 'store';
 import { getSessionGeneration } from '../../../../session';
-import { Category, CategorySelect } from '../FavoriteCategories';
+import { Category, CategorySelect, favoriteCategoryLimit } from '../FavoriteCategories';
 import axios from 'axios';
+import styles from './EditProfile.module.css';
 
 type Values = {
   userName: string;
@@ -17,7 +19,20 @@ type Values = {
   description: string;
   categories: Category[];
 };
+const bioLimit = 100;
+
+function FieldCount({ name }: { name: 'description' | 'categories' }) {
+  const count = Form.useWatch(name)?.length ?? 0;
+
+  return (
+    <span className={styles.count}>
+      {name === 'description' ? `${count} / ${bioLimit}` : `${count} из ${favoriteCategoryLimit}`}
+    </span>
+  );
+}
+
 const EditProfile: React.FC<{
+  avatarDataBase64?: string | null;
   userName: string;
   firstName?: string | null;
   lastName?: string | null;
@@ -35,6 +50,7 @@ const EditProfile: React.FC<{
   onTour?: () => void;
   signingOut?: boolean;
 }> = ({
+  avatarDataBase64,
   userName,
   firstName,
   lastName,
@@ -104,18 +120,30 @@ const EditProfile: React.FC<{
   };
 
   const params = new URLSearchParams(window.location.search);
+  const linked = params.get('external') === 'success';
+  const names = [firstName?.trim(), lastName?.trim()].filter(Boolean);
+  const initials = names.map((name) => name?.[0]).join('') || userName[0];
 
-  return (
-    <Card className="page-card" style={{ maxWidth: 600, margin: '0 auto' }}>
-      <Typography.Title level={2}>
-        {translate(onSignOut ? 'Profile settings' : 'Edit profile')}
-      </Typography.Title>
-      {onTour && (
-        <Button onClick={onTour} disabled={loading || signingOut} style={{ marginBottom: 16 }}>
-          Пройти знакомство с сайтом
-        </Button>
+  const profile = (
+    <>
+      {onSignOut && (
+        <div className={styles.identity}>
+          <Avatar
+            size={48}
+            className={styles.avatar}
+            src={avatarDataBase64 ? `data:image/png;base64,${avatarDataBase64}` : undefined}
+          >
+            {initials?.toUpperCase()}
+          </Avatar>
+          <div className={styles.name}>
+            {names.length > 0 && <strong>{names.join(' ')}</strong>}
+            <span>@{userName}</span>
+          </div>
+          <ReadOutlined className={styles.book} aria-hidden />
+        </div>
       )}
       <Form
+        className={styles.form}
         disabled={loading || signingOut}
         onFinish={save}
         layout="vertical"
@@ -141,60 +169,128 @@ const EditProfile: React.FC<{
             },
           ]}
         >
-          <Input />
+          <Input
+            prefix={
+              <span aria-hidden className={styles.prefix}>
+                @
+              </span>
+            }
+          />
         </Form.Item>
-        <Form.Item label={translate('Name')} name="firstName">
-          <Input maxLength={100} />
-        </Form.Item>
-        <Form.Item label={translate('Surname')} name="lastName">
-          <Input maxLength={100} />
-        </Form.Item>
-        <Form.Item label={translate('Favorite categories')} name="categories">
-          <CategorySelect />
-        </Form.Item>
-        <Form.Item label={translate('About me')} name="description">
-          <Input.TextArea maxLength={100} rows={4} />
-        </Form.Item>
-        <Space>
-          <Button type="primary" htmlType="submit" loading={loading}>
-            {translate('Save')}
-          </Button>
+        <div className={styles.names}>
+          <Form.Item label={translate('Name')} name="firstName">
+            <Input maxLength={100} />
+          </Form.Item>
+          <Form.Item label={translate('Surname')} name="lastName">
+            <Input maxLength={100} />
+          </Form.Item>
+        </div>
+        <div className={styles.counted}>
+          <Form.Item label={translate('About me')} name="description">
+            <Input.TextArea
+              maxLength={bioLimit}
+              rows={2}
+              placeholder={translate('What do you like to read?')}
+            />
+          </Form.Item>
+          <FieldCount name="description" />
+        </div>
+        <div className={styles.counted}>
+          <Form.Item label={translate('Favorite categories')} name="categories">
+            <CategorySelect />
+          </Form.Item>
+          <FieldCount name="categories" />
+        </div>
+        <div className={styles.actions}>
           <Button disabled={loading} onClick={onClose}>
             {translate('Cancel')}
           </Button>
-        </Space>
+          <Button type="primary" htmlType="submit" loading={loading}>
+            {translate('Save')}
+          </Button>
+        </div>
       </Form>
-      {onSignOut && currentUser?.email && !currentUser.isDemo && (
+    </>
+  );
+
+  const account = (
+    <div className={styles.account}>
+      {params.has('errorCode') && (
+        <p role="alert">{translate(apiErrorKey({ errorCode: Number(params.get('errorCode')) }))}</p>
+      )}
+      {linked && <p role="status">{translate('Account linked.')}</p>}
+      {currentUser?.email && !currentUser.isDemo && (
         <ChangeEmail
           key={currentUser.id}
           email={currentUser.email}
           hasPassword={currentUser.hasPassword !== false}
         />
       )}
-      {onSignOut && (
-        <div>
-          {params.has('errorCode') && (
-            <p role="alert">
-              {translate(apiErrorKey({ errorCode: Number(params.get('errorCode')) }))}
-            </p>
-          )}
-          {params.get('external') === 'success' && (
-            <p role="status">{translate('Account linked.')}</p>
-          )}
-          <ExternalLoginButtons link />
-        </div>
-      )}
-      {onSignOut && (
-        <Button
-          style={{ marginTop: 24 }}
-          onClick={onSignOut}
-          disabled={loading}
-          loading={signingOut}
-        >
-          {translate('Sign out on all devices')}
-        </Button>
-      )}
-    </Card>
+      <ExternalLoginButtons link />
+      <Button
+        block
+        danger
+        type="text"
+        icon={<LogoutOutlined aria-hidden />}
+        className={styles.logout}
+        onClick={onSignOut}
+        disabled={loading}
+        loading={signingOut}
+      >
+        {translate('Sign out on all devices')}
+      </Button>
+    </div>
+  );
+
+  return (
+    <ConfigProvider
+      theme={{
+        token: { borderRadius: 10, controlHeight: 42 },
+        components: { Form: { itemMarginBottom: 14, verticalLabelPadding: '0 0 5px' } },
+      }}
+    >
+      <Card className={`page-card ${styles.settings}`}>
+        <Typography.Title level={2}>
+          {translate(onSignOut ? 'Settings' : 'Edit profile')}
+        </Typography.Title>
+        {onSignOut ? (
+          <Tabs
+            className={styles.tabs}
+            defaultActiveKey={linked || params.has('errorCode') ? 'account' : 'profile'}
+            items={[
+              {
+                key: 'profile',
+                label: translate('Profile'),
+                icon: <UserOutlined aria-hidden />,
+                children: profile,
+                disabled: signingOut,
+              },
+              {
+                key: 'account',
+                label: translate('Account'),
+                icon: <SafetyOutlined aria-hidden />,
+                children: account,
+                disabled: loading,
+              },
+            ]}
+          />
+        ) : (
+          profile
+        )}
+        {onTour && (
+          <Button
+            block
+            type="text"
+            icon={<ReadOutlined aria-hidden />}
+            className={styles.tour}
+            onClick={onTour}
+            disabled={loading || signingOut}
+          >
+            Пройти знакомство с сайтом
+          </Button>
+        )}
+      </Card>
+    </ConfigProvider>
   );
 };
 

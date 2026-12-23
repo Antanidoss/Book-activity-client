@@ -38,17 +38,53 @@ it('submits only enabled providers with the selected session and destination', a
 });
 
 it('starts an explicit link from settings', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation(async () => Response.json(['Google', 'Yandex'])),
+  );
   get.mockRejectedValueOnce(new Error()).mockResolvedValue({ data: ['Yandex'] });
   post.mockRejectedValue(new Error('expired'));
   render(<ExternalLoginButtons link />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Загрузить способы входа ещё раз' }));
+  const retry = await screen.findByRole('button', { name: 'Загрузить способы входа ещё раз' });
+  expect(screen.queryByText('Привязан')).toBeNull();
+  fireEvent.click(retry);
   const button = await screen.findByRole('button', { name: 'Привязать Яндекс ID' });
   expect(get).toHaveBeenCalledWith('/user/external/linkable');
   expect(screen.queryByRole('button', { name: 'Привязать Google' })).toBeNull();
-  expect(button.textContent).toBe('');
-  expect(button.querySelector('img')?.alt).toBe('');
+  expect(screen.getByText('Google').parentElement?.textContent).toContain('Привязан');
+  expect(button.textContent).toBe('Привязать');
   fireEvent.click(button);
   expect(post.mock.calls[0][0]).toBe('/user/external/Yandex/link');
+});
+
+it.each([
+  { enabled: ['Google', 'Yandex'], available: [], linked: ['Google', 'Яндекс ID'] },
+  { enabled: ['Google', 'Yandex'], available: ['Google'], linked: ['Яндекс ID'] },
+  { enabled: ['Google', 'Yandex'], available: ['Google', 'Yandex'], linked: [] },
+  { enabled: ['Yandex'], available: ['Yandex'], linked: [] },
+])(
+  'shows linked services for $enabled with $available available',
+  async ({ enabled, available, linked }) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(enabled)));
+    get.mockResolvedValue({ data: available });
+    render(<ExternalLoginButtons link />);
+    await screen.findByText('Способы входа');
+    expect(screen.queryAllByText('Привязан')).toHaveLength(linked.length);
+    for (const name of linked) {
+      expect(screen.getByText(name).parentElement?.textContent).toContain('Привязан');
+    }
+
+    expect(screen.queryAllByRole('button')).toHaveLength(available.length);
+    if (!enabled.includes('Google')) expect(screen.queryByText('Google')).toBeNull();
+  },
+);
+
+it('does not infer linked services from an invalid response', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(['Google'])));
+  get.mockResolvedValue({ data: [null] });
+  render(<ExternalLoginButtons link />);
+  await screen.findByRole('button', { name: 'Загрузить способы входа ещё раз' });
+  expect(screen.queryByText('Привязан')).toBeNull();
 });
 
 it.each([false, true])('omits the whole section when the list is empty (link=%s)', async (link) => {

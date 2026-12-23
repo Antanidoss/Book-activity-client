@@ -5,6 +5,8 @@ import { GET_CATEGORIES_BY_TITLE, GetCategoriesByTitle } from 'query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type Category = { id: string; title: string };
+export const favoriteCategoryLimit = 3;
+
 export function CategorySelect({
   id,
   value = [],
@@ -53,7 +55,7 @@ export function CategorySelect({
       id={id}
       mode="multiple"
       labelInValue
-      maxCount={3}
+      maxCount={favoriteCategoryLimit}
       value={value.map((c) => ({ value: c.id, label: c.title }))}
       options={options.map((c) => ({ value: c.id, label: c.title }))}
       filterOption={false}

@@ -9,7 +9,7 @@ const pages = [
   ['/users', 'Знакомьтесь с читателями'],
   ['/book?bookId=00000000-0000-0000-0000-000000000001', 'Книга не найдена.'],
   ['/profile', 'Reader'],
-  ['/settings', 'Настройки профиля'],
+  ['/settings', 'Настройки'],
 ];
 
 for (const [path, heading] of pages) {
@@ -138,7 +138,7 @@ for (const [path, heading] of pages) {
 
     if (path === '/settings') {
       const card = page
-        .getByRole('heading', { name: 'Настройки профиля' })
+        .getByRole('heading', { name: 'Настройки', exact: true })
         .locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
       const cardBox = await card.boundingBox();
       const mainBox = await page.locator('main').boundingBox();

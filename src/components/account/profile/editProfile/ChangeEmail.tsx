@@ -1,4 +1,4 @@
-import { Button, Divider, Form, Input, Space, Typography, message } from 'antd';
+import { Button, Flex, Form, Input, Space, Typography, message } from 'antd';
 import { useState } from 'react';
 import { userApi } from 'api';
 import { translate } from 'app/language';
@@ -34,14 +34,13 @@ export default function ChangeEmail({
 
   return (
     <section>
-      <Divider />
-      <Typography.Title level={4}>{translate('Email')}</Typography.Title>
-      <Space wrap style={{ marginBottom: 16 }}>
+      <Typography.Text strong>{translate('Email')}</Typography.Text>
+      <Flex wrap align="center" justify="space-between" gap={8} style={{ marginTop: 8 }}>
         <span style={{ overflowWrap: 'anywhere' }}>{email}</span>
         {!editing && <Button onClick={() => setEditing(true)}>{translate('Change email')}</Button>}
-      </Space>
+      </Flex>
       {editing && (
-        <Typography.Paragraph>
+        <Typography.Paragraph style={{ marginTop: 16 }}>
           {translate('Changing your email will sign you out on all devices.')}
         </Typography.Paragraph>
       )}

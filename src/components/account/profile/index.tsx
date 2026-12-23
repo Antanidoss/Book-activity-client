@@ -226,6 +226,7 @@ const Profile: React.FC = () => {
   if ((editing || isSettings) && profile && currentUser?.id === profile.id)
     return (
       <EditProfile
+        avatarDataBase64={profile.avatarDataBase64}
         userName={profile.userName}
         firstName={profile.firstName}
         lastName={profile.lastName}

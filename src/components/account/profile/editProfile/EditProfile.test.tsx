@@ -31,6 +31,7 @@ vi.mock('store', () => ({
   updateCurrentUserName: (user: unknown) => user,
 }));
 vi.mock('../FavoriteCategories', () => ({
+  favoriteCategoryLimit: 3,
   CategorySelect: ({ onChange }: any) => (
     <button type="button" onClick={() => onChange([{ id: '2', title: 'Fantasy' }])}>
       Choose category
@@ -51,9 +52,10 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/');
   vi.clearAllMocks();
 });
-const setup = () => {
+const setup = (onSignOut?: () => void) => {
   const onEditProfile = vi.fn(),
     onEditCategories = vi.fn(),
     onClose = vi.fn();
@@ -61,6 +63,7 @@ const setup = () => {
     <EditProfile
       userName="Jane"
       description="Bio"
+      onSignOut={onSignOut}
       categories={[{ id: '1', title: 'History' }]}
       onEditProfile={onEditProfile}
       onEditCategories={onEditCategories}
@@ -75,6 +78,7 @@ it('saves all fields and closes the editor', async () => {
   mocks.update.mockResolvedValue({ status: 200 });
   mocks.categories.mockResolvedValue({ status: 200 });
   const { onEditProfile, onEditCategories, onClose } = setup();
+  expect(screen.queryByRole('tab')).toBeNull();
   fireEvent.change(screen.getByLabelText('Псевдоним'), { target: { value: 'Jo_reader' } });
   fireEvent.change(screen.getByLabelText('Имя'), { target: { value: 'Jo' } });
   fireEvent.change(screen.getByLabelText('Фамилия'), { target: { value: 'Smith' } });
@@ -88,20 +92,31 @@ it('saves all fields and closes the editor', async () => {
   expect(onEditCategories).toHaveBeenCalledWith([{ id: '2', title: 'Fantasy' }]);
 });
 
-it('offers sign out in profile settings', () => {
+it('keeps profile edits and counters when switching settings tabs', () => {
   const onSignOut = vi.fn();
-  render(
-    <EditProfile
-      userName="Jane"
-      categories={[]}
-      onEditProfile={vi.fn()}
-      onEditCategories={vi.fn()}
-      onClose={vi.fn()}
-      onSignOut={onSignOut}
-    />,
-  );
+  setup(onSignOut);
+  expect(screen.getByRole('tab', { name: 'Профиль', selected: true })).toBeTruthy();
+  expect(screen.getByText('J')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Выйти на всех устройствах' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('О себе'), { target: { value: 'Draft' } });
+  expect(screen.getByText('5 / 100')).toBeTruthy();
+  expect(screen.getByText('1 из 3')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'Аккаунт' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Профиль' }));
+  expect(screen.getByDisplayValue('Draft')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'Аккаунт' }));
   fireEvent.click(screen.getByRole('button', { name: 'Выйти на всех устройствах' }));
   expect(onSignOut).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['external=success', 'status'],
+  ['errorCode=99999', 'alert'],
+])('shows the account tab after returning with %s', (query, role) => {
+  window.history.replaceState(null, '', '/settings?' + query);
+  setup(vi.fn());
+  expect(screen.getByRole('tab', { name: 'Аккаунт', selected: true })).toBeTruthy();
+  expect(screen.getByRole(role).textContent).toBeTruthy();
 });
 it('keeps edits open if categories fail after profile save', async () => {
   mocks.update.mockResolvedValue({ status: 200 });
@@ -188,16 +203,8 @@ it('ignores the categories response after the session changes', async () => {
 it('keeps the current email until the new address is confirmed', async () => {
   mocks.request.mockResolvedValue({});
   mocks.confirm.mockResolvedValue(false);
-  render(
-    <EditProfile
-      userName="Jane"
-      categories={[]}
-      onEditProfile={vi.fn()}
-      onEditCategories={vi.fn()}
-      onClose={vi.fn()}
-      onSignOut={vi.fn()}
-    />,
-  );
+  setup(vi.fn());
+  fireEvent.click(screen.getByRole('tab', { name: 'Аккаунт' }));
   fireEvent.click(screen.getByRole('button', { name: 'Изменить почту' }));
   fireEvent.change(screen.getByLabelText('Новая почта'), { target: { value: 'new@example.org' } });
   fireEvent.change(screen.getByLabelText('Текущий пароль'), {

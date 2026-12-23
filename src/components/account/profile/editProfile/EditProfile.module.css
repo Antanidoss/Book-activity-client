@@ -1,0 +1,151 @@
+.settings {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.settings h2:global(.ant-typography) {
+  margin-bottom: 6px;
+  font-size: 24px;
+}
+
+.tabs :global(.ant-tabs-nav-list) {
+  width: 100%;
+}
+
+.tabs :global(.ant-tabs-tab) {
+  flex: 1;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.identity {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  background: linear-gradient(115deg, var(--tint), var(--inset));
+  border-radius: 14px;
+}
+
+.identity .avatar {
+  flex: none;
+  background: var(--accent-strong);
+  color: var(--surface);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.name {
+  z-index: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.name > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.name > :first-child {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.book {
+  position: absolute;
+  right: -6px;
+  bottom: -18px;
+  font-size: 96px;
+  transform: rotate(-15deg);
+  color: var(--accent);
+  opacity: 0.16;
+}
+
+.names,
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.actions {
+  grid-template-columns: 2fr 3fr;
+  padding-top: 4px;
+}
+
+.actions :global(.ant-btn-primary) {
+  font-weight: 600;
+}
+
+.form :global(.ant-select-multiple .ant-select-selection-item) {
+  background: var(--tint);
+  color: var(--accent-strong);
+  border-radius: 7px;
+}
+
+.form :global(.ant-select-selection-item-remove) {
+  color: inherit;
+}
+
+.form :global(.ant-form-item-extra) {
+  min-height: 0;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.counted {
+  position: relative;
+}
+
+.counted :global(.ant-form-item-label) {
+  padding-right: 60px;
+}
+
+.count {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.prefix {
+  color: var(--muted);
+  margin-right: 3px;
+}
+
+.settings .tour {
+  color: var(--muted);
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.account > section {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.account .logout {
+  margin-top: 18px;
+  color: var(--danger);
+}
+
+.account :global(.ant-btn) {
+  max-width: 100%;
+  height: auto;
+  min-height: 42px;
+  white-space: normal;
+}
+
+@media (max-width: 580px) {
+  .settings h2:global(.ant-typography) {
+    font-size: 21px;
+  }
+}
