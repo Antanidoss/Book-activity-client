@@ -4,7 +4,7 @@ import { translate } from 'app/language';
 import { CustomSpin } from 'commonComponents';
 import BookListLayout from 'commonComponents/BookListLayout';
 import { GET_LIBRARY_PICKS, GetBooksItem } from 'query';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import BookOfList from './item';
 import LibraryTour from './LibraryTour';
 import styles from './index.module.css';
@@ -20,16 +20,38 @@ const titles = {
 type Section = { kind: keyof typeof titles; items: GetBooksItem[] };
 
 function BookSection({ kind, items }: Section) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [canExpand, setCanExpand] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [added, setAdded] = useState<string[]>([]);
   const title = titles[kind];
   const action = expanded ? 'Свернуть' : 'Все';
 
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+
+    const measure = () => {
+      const overflow =
+        row.scrollWidth > row.clientWidth ||
+        row.firstElementChild?.getBoundingClientRect().top !==
+          row.lastElementChild?.getBoundingClientRect().top;
+      setCanExpand(overflow);
+      if (!overflow) setExpanded(false);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+
+    return () => observer.disconnect();
+  }, [items.length]);
+
   return (
     <section aria-label={title}>
       <div className={styles.heading}>
         <h3>{title}</h3>
-        {items.length > 3 && (
+        {canExpand && (
           <Button
             type="link"
             aria-label={`${action} · ${title}`}
@@ -40,7 +62,7 @@ function BookSection({ kind, items }: Section) {
           </Button>
         )}
       </div>
-      <div className={expanded ? styles.expanded : styles.row}>
+      <div ref={rowRef} className={expanded ? styles.expanded : styles.row}>
         {items.map((book) => (
           <BookOfList
             key={book.id}
