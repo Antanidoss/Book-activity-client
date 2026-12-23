@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { StrictMode } from 'react';
+import { createRef, StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 
@@ -16,6 +16,7 @@ vi.mock('pdfjs-dist', () => ({
 }));
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'worker' }));
 import BookViewer from './BookViewer';
+import type { PageSwipe } from './usePageTurnAnimation';
 import { pdfFormat, quoteRange } from './PdfDocument';
 
 const pdfProps = {
@@ -222,11 +223,26 @@ test('ignores late PDF renders and replaces the old page if the requested page f
     },
   };
   mocks.getDocument.mockReturnValue({ promise: Promise.resolve(pdf), destroy() {} });
+  const swipe = createRef<PageSwipe>();
   await act(async () => {
-    render(<BookViewer {...pdfProps} />);
+    render(<BookViewer {...pdfProps} swipe={swipe} />);
   });
+  const view = document.querySelector<HTMLElement>('.reader-view')!;
+  Object.defineProperty(view, 'clientWidth', { value: 320 });
+  view.animate = vi.fn();
+  const pages = document.querySelector<HTMLElement>('.reader-pdf-pages')!;
   const next = await screen.findByRole('button', { name: 'Вперёд' });
   const visiblePage = () => screen.getByRole('region').getAttribute('aria-label');
+  const previous = screen.getByRole('button', { name: 'Назад' });
+  await act(async () => next.click());
+  await act(async () => {
+    swipe.current!.move(150);
+    expect(swipe.current!.commit(1)).toBe('previous');
+    previous.click();
+  });
+  expect(pages.style.transform).toBe('');
+  expect(visiblePage()).toBe('Страница 1');
+  delete (view as Partial<HTMLElement>).animate;
   await act(async () => next.click());
   expect(visiblePage()).toBe('Страница 1');
   await act(async () => next.click());

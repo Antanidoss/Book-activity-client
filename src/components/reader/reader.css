@@ -167,6 +167,29 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.reader-view[data-scroll='false'] .epub-view {
+  overflow: visible !important;
+}
+.reader-pdf .reader-view[data-scroll='false'] {
+  overflow-x: clip;
+}
+.reader-pdf-pages[data-preview] {
+  position: relative;
+}
+.reader-pdf-pages[data-preview] > [data-painted] {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  padding: inherit;
+  pointer-events: none;
+  user-select: none;
+}
+.reader-pdf-pages[data-preview='left'] > [data-painted] {
+  left: -100%;
+}
 .reader-pdf-pages {
   padding-block: calc(4px * var(--margins));
 }
@@ -174,11 +197,11 @@
   height: 100cqh;
   padding-inline: calc(max(0, var(--margins) - 5) * 3%);
 }
-.reader-pdf-pages [data-reader-page]:not(:last-child) {
+.reader-view[data-scroll='true'] .reader-pdf-pages [data-reader-page]:not(:last-child) {
   margin-bottom: 16px;
 }
 /* Allow the final page to reach the top so it can become the saved reading position. */
-.reader-pdf-pages [data-reader-page]:last-child:not(:only-child) {
+.reader-view[data-scroll='true'] .reader-pdf-pages [data-reader-page]:last-child:not(:only-child) {
   min-height: 100dvh;
 }
 .reader-pdf-pages canvas {
@@ -261,7 +284,9 @@
   .reader-epub-pages {
     height: calc(100cqh - 2 * var(--page-gap));
   }
-  .reader-pdf-pages [data-reader-page]:last-child:not(:only-child) {
+  .reader-view[data-scroll='true']
+    .reader-pdf-pages
+    [data-reader-page]:last-child:not(:only-child) {
     min-height: 100cqh;
   }
 }

@@ -5,6 +5,7 @@ import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { readerApi, type ReaderNote, type ReaderState } from './api';
 import BookViewer from './BookViewer';
+import type { PageSwipe } from './usePageTurnAnimation';
 import { pdfFormat } from './PdfDocument';
 import { epubFormat } from './EpubDocument';
 import { ToolbarHost } from './ReaderToolbar';
@@ -125,6 +126,7 @@ function ReaderForBook({
   const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const [progressHost, setProgressHost] = useState<HTMLDivElement | null>(null);
+  const swipe = useRef<PageSwipe>(null);
   const controls = useRef<(doc: Document) => void>(() => {});
   const activity = useRef<ReaderActivityState>({});
   useEffect(() => {
@@ -133,6 +135,10 @@ function ReaderForBook({
       x: number;
       y: number;
       time: number;
+      lastX: number;
+      lastTime: number;
+      velocity: number;
+      dragging: boolean;
       canPanLeft: boolean;
       canPanRight: boolean;
     } | null = null;
@@ -178,7 +184,13 @@ function ReaderForBook({
       navigate(event.deltaY < 0 ? 'previous' : 'next');
     };
 
+    const cancel = () => {
+      if (touch?.dragging) swipe.current?.cancel();
+      touch = null;
+    };
+
     const start = (event: TouchEvent) => {
+      cancel();
       const page = (event.target as Element | null)?.closest?.('[data-reader-page]');
       touch =
         event.touches.length === 1 &&
@@ -187,7 +199,11 @@ function ReaderForBook({
           // The EPUB page can still be sliding when the next gesture starts.
           (event.target as Element | null)?.closest?.('.reader-view'))
           ? {
-              x: event.touches[0].clientX,
+              x: event.touches[0].screenX ?? event.touches[0].clientX,
+              lastX: 0,
+              lastTime: event.timeStamp,
+              velocity: 0,
+              dragging: false,
               y: event.touches[0].clientY,
               time: Date.now(),
               canPanLeft: !!page && page.scrollLeft > 1,
@@ -196,15 +212,56 @@ function ReaderForBook({
           : null;
     };
 
+    const track = (dx: number, time: number) => {
+      if (!touch) return;
+      const elapsed = time - touch.lastTime;
+      if (dx !== touch.lastX) touch.velocity = (dx - touch.lastX) / Math.max(1, elapsed);
+      else if (elapsed > 100) touch.velocity = 0;
+      touch.lastX = dx;
+      touch.lastTime = time;
+      touch.dragging = !!swipe.current?.move(dx);
+    };
+
+    const move = (event: TouchEvent) => {
+      if (!touch) return;
+      if (
+        event.touches.length !== 1 ||
+        (event.currentTarget as Document).getSelection()?.toString().trim()
+      )
+        return cancel();
+
+      // The EPUB iframe moves under the finger, so its client coordinates change.
+      const point = event.touches[0];
+      const dx = (point.screenX ?? point.clientX) - touch.x;
+      const dy = point.clientY - touch.y;
+      if (!touch.dragging) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+        if (Math.abs(dx) <= Math.abs(dy) * 1.5 || (dx > 0 ? touch.canPanLeft : touch.canPanRight))
+          return cancel();
+      }
+
+      track(dx, event.timeStamp);
+      if (touch.dragging && event.cancelable) event.preventDefault();
+    };
+
     const end = (event: TouchEvent) => {
-      if (!touch || !event.changedTouches.length) return;
+      if (!touch || !event.changedTouches.length) return cancel();
       const first = touch;
-      touch = null;
       const doc = event.currentTarget as Document;
-      if (doc.getSelection()?.toString().trim()) return;
+      if (doc.getSelection()?.toString().trim()) return cancel();
       const point = event.changedTouches[0],
-        dx = point.clientX - first.x,
+        dx = (point.screenX ?? point.clientX) - first.x,
         dy = point.clientY - first.y;
+      if (first.dragging) track(dx, event.timeStamp);
+      touch = null;
+      if (first.dragging) {
+        if (event.cancelable) event.preventDefault();
+        const direction = swipe.current?.commit(first.velocity);
+        if (direction) navigate(direction);
+
+        return;
+      }
+
       if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         if (dx > 0 ? first.canPanLeft : first.canPanRight) return;
         navigate(dx > 0 ? 'previous' : 'next');
@@ -218,7 +275,7 @@ function ReaderForBook({
       if (isMobileReader() && !first.canPanLeft && !first.canPanRight) {
         // Paginated EPUB frames can span many screen widths.
         const left = doc.defaultView?.frameElement?.getBoundingClientRect().left ?? 0;
-        const fraction = (left + first.x) / window.innerWidth;
+        const fraction = (left + point.clientX) / window.innerWidth;
         if (fraction < 1 / 3 || fraction > 2 / 3) {
           navigate(fraction < 1 / 3 ? 'previous' : 'next');
 
@@ -229,10 +286,6 @@ function ReaderForBook({
       setPanelsVisible((value) => !value);
     };
 
-    const cancel = () => {
-      touch = null;
-    };
-
     const input = () => activity.current.input?.();
     const inputEvents = ['keydown', 'pointerdown', 'touchstart', 'wheel', 'scroll'];
     const attach = (doc: Document) => {
@@ -240,6 +293,7 @@ function ReaderForBook({
       doc.addEventListener('keydown', key);
       doc.addEventListener('wheel', wheel, { passive: false });
       doc.addEventListener('touchstart', start, { passive: true });
+      doc.addEventListener('touchmove', move, { passive: false });
       doc.addEventListener('touchend', end, { passive: false });
       doc.addEventListener('touchcancel', cancel);
     };
@@ -249,6 +303,7 @@ function ReaderForBook({
       doc.removeEventListener('keydown', key);
       doc.removeEventListener('wheel', wheel);
       doc.removeEventListener('touchstart', start);
+      doc.removeEventListener('touchmove', move);
       doc.removeEventListener('touchend', end);
       doc.removeEventListener('touchcancel', cancel);
     };
@@ -863,6 +918,7 @@ function ReaderForBook({
               <BookViewer
                 format={state.fileName.toLowerCase().endsWith('.pdf') ? pdfFormat : epubFormat}
                 mobile={mobile}
+                swipe={swipe}
                 key={state.version}
                 version={state.version}
                 data={data}

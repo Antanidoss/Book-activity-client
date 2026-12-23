@@ -493,7 +493,7 @@ function EpubDocument({
         className="reader-epub-pages"
         onScrollCapture={(event) => {
           // EPUB.js reports the location several frames after moving the page.
-          if ((event.target as Element).classList.contains('epub-container')) play(host.current);
+          if ((event.target as Element).classList.contains('epub-container')) play();
         }}
       />
     ),

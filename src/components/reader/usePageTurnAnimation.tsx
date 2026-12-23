@@ -1,52 +1,173 @@
 import { Checkbox } from 'antd';
 import { translate } from 'app/language';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { readSetting, writeSetting } from './readerSettings';
 
 const key = 'reader-page-turn-animation';
 
-export function usePageTurnAnimation(scroll: boolean) {
+export type PageSwipe = {
+  move: (dx: number) => boolean;
+  commit: (velocity: number) => 'next' | 'previous' | undefined;
+  cancel: () => void;
+};
+
+type Motion = {
+  elements: HTMLElement[];
+  width: number;
+  rtl: boolean;
+  page: number;
+  min: number;
+  max: number;
+  offset: number;
+  speed: number;
+};
+
+const translateX = (x: number) => `translateX(${x}px)`;
+
+export function usePageTurnAnimation(scroll: boolean, swipe?: React.Ref<PageSwipe>) {
   const [enabled, setEnabled] = useState(() => readSetting(key) !== 'false');
-  const pending = useRef<{ direction: 'next' | 'previous' }>();
-  const active = useRef<Animation>();
+  const view = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<number>();
+  const drag = useRef<Motion>();
+  const pending = useRef<{ direction: 'next' | 'previous'; motion: Motion }>();
+  const active = useRef<Animation[]>([]);
 
-  useEffect(() => {
-    return () => {
-      pending.current = undefined;
-      active.current?.cancel();
-    };
-  }, [enabled, scroll]);
-
-  const prepare = (direction: 'next' | 'previous') => {
-    const turn = { direction };
-    pending.current = enabled && !scroll ? turn : undefined;
-
-    // A turn at the edge of the book can finish without moving the page.
-    return () => {
-      if (pending.current === turn) pending.current = undefined;
-    };
-  };
-
-  const play = useCallback((element: HTMLElement | null) => {
-    const direction = pending.current?.direction;
+  const clear = useCallback(() => {
     pending.current = undefined;
+    drag.current?.elements.forEach((element) => element.style.removeProperty('transform'));
+    drag.current = undefined;
+    active.current.forEach((animation) => {
+      animation.onfinish = null;
+      animation.cancel();
+    });
+    active.current = [];
+    setPreview(undefined);
+  }, []);
+
+  useEffect(() => clear, [enabled, scroll, clear]);
+
+  const begin = () => {
+    if (drag.current && !pending.current) return drag.current;
+    const root = view.current;
     if (
-      !direction ||
-      !element?.animate ||
+      !enabled ||
+      scroll ||
+      !root?.animate ||
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     )
       return;
 
-    active.current?.cancel();
-    const offset = direction === 'next' ? 'min(28%, 220px)' : 'max(-28%, -220px)';
-    active.current = element.animate(
-      [
-        { transform: `translateX(${offset})`, opacity: 0.55 },
-        { transform: 'translateX(0)', opacity: 1 },
-      ],
-      { duration: 400, easing: 'ease-out' },
+    clear();
+    // EPUB.js measures .epub-view to save the reading position. Move its contents only.
+    const elements = Array.from(
+      root.querySelectorAll<HTMLElement>(
+        '.reader-pdf-pages, .epub-view > iframe, .epub-view > svg',
+      ),
     );
-  }, []);
+    const width = root.clientWidth;
+    if (!elements.length || !width) return;
+
+    // Measure before transforming the frames, which can temporarily extend scrollWidth.
+    const epub = root.querySelector<HTMLElement>('.epub-container');
+    const rtl = epub?.style.direction === 'rtl';
+    const page = Number(
+      root.querySelector<HTMLElement>('[data-reader-page]')?.dataset.readerPage ?? 0,
+    );
+    const next = epub
+      ? Math.abs(epub.scrollLeft) + epub.clientWidth < epub.scrollWidth - 1
+      : document.querySelector('[data-reader-turn="next"]:enabled');
+    const previous = epub
+      ? Math.abs(epub.scrollLeft) > 1
+      : document.querySelector('[data-reader-turn="previous"]:enabled');
+
+    return {
+      elements,
+      width,
+      page,
+      rtl,
+      min: (rtl ? previous : next) ? -width : 0,
+      max: (rtl ? next : previous) ? width : 0,
+      offset: 0,
+      speed: 0,
+    };
+  };
+
+  const settle = useCallback(
+    (motion: Motion, offset: number) => {
+      if (!offset) return clear();
+      drag.current = undefined;
+      const duration = Math.max(
+        90,
+        Math.min(320, Math.abs(offset) / Math.max(motion.width / 320, motion.speed)),
+      );
+      active.current = motion.elements.map((element) => {
+        element.style.removeProperty('transform');
+
+        return element.animate([{ transform: translateX(offset) }, { transform: translateX(0) }], {
+          duration,
+          easing: 'ease-out',
+        });
+      });
+      active.current[0].onfinish = clear;
+    },
+    [clear],
+  );
+
+  useImperativeHandle(swipe, () => ({
+    move(dx) {
+      const motion = begin();
+      if (!motion) return false;
+      drag.current = motion;
+      const offset = Math.max(motion.min, Math.min(dx, motion.max));
+      if (motion.page && Math.sign(offset) !== Math.sign(motion.offset))
+        setPreview(offset ? motion.page - Math.sign(offset) : undefined);
+      motion.offset = offset;
+      motion.elements.forEach((element) => {
+        element.style.transform = translateX(motion.offset);
+      });
+
+      return true;
+    },
+    commit(velocity) {
+      const motion = drag.current;
+      if (!motion) return;
+      const distance = Math.abs(motion.offset);
+      const speed = velocity * Math.sign(motion.offset);
+      const flick = speed > 0.45;
+      const pulledBack = speed < -0.35;
+      if (distance >= 24 && (flick || (!pulledBack && distance >= motion.width * 0.3))) {
+        motion.speed = Math.max(0, speed);
+        const forward = motion.rtl ? motion.offset > 0 : motion.offset < 0;
+
+        return forward ? 'next' : 'previous';
+      }
+
+      settle(motion, motion.offset);
+    },
+    cancel() {
+      if (drag.current) settle(drag.current, drag.current.offset);
+    },
+  }));
+
+  const prepare = (direction: 'next' | 'previous', previousPage?: number) => {
+    const motion = begin();
+    if (motion && previousPage) setPreview(previousPage);
+    const turn = motion && { direction, motion };
+    pending.current = turn;
+
+    return () => {
+      if (turn && pending.current === turn) clear();
+    };
+  };
+
+  const play = useCallback(() => {
+    const turn = pending.current;
+    if (!turn) return;
+    pending.current = undefined;
+    const { direction, motion } = turn;
+    const step = motion.rtl ? -motion.width : motion.width;
+    settle(motion, motion.offset + (direction === 'next' ? step : -step));
+  }, [settle]);
 
   const setting = (
     <Checkbox
@@ -61,5 +182,5 @@ export function usePageTurnAnimation(scroll: boolean) {
     </Checkbox>
   );
 
-  return { prepare, play, setting };
+  return { prepare, play, setting, view, preview, clear };
 }
