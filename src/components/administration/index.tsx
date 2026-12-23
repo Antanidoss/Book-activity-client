@@ -108,7 +108,7 @@ const AdministrationMain: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      <Card className="page-card" style={{ padding: 16 }}>
+      <Card className="page-card">
         <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
           {translate('Administration')}
         </Title>

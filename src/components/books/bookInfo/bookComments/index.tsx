@@ -1,6 +1,6 @@
 import { translate } from 'app/language';
 import React, { useEffect, useState } from 'react';
-import { Avatar, Button, List, Pagination, Rate, Space, Typography } from 'antd';
+import { Avatar, Button, List, Pagination, Rate, Space } from 'antd';
 import { useLoginRedirect } from 'app/useLoginRedirect';
 import { Link } from 'react-router-dom';
 import {
@@ -18,8 +18,6 @@ import { CustomSpin } from 'commonComponents';
 import { ROUT_PAGE_NAME } from 'common';
 import ReviewActions from 'components/bookOpinion/ReviewActions';
 import styles from './index.module.css';
-
-const { Title } = Typography;
 
 const BookComments: React.FC<{ bookId: string; onChanged?: () => void; revision?: number }> = ({
   bookId,
@@ -136,13 +134,7 @@ const BookComments: React.FC<{ bookId: string; onChanged?: () => void; revision?
       </div>
     );
 
-  if (!bookOpinions?.length)
-    return (
-      <div>
-        <Title level={4}>{translate('Comments')}</Title>
-        {translate('No reviews yet.')}
-      </div>
-    );
+  if (!bookOpinions?.length) return <div>{translate('No reviews yet.')}</div>;
 
   const data = bookOpinions.map((o) => ({
     key: o.user.id,
@@ -204,7 +196,6 @@ const BookComments: React.FC<{ bookId: string; onChanged?: () => void; revision?
 
   return (
     <div>
-      <Title level={4}>{translate('Comments')}</Title>
       <List
         className={styles.reviews}
         itemLayout="vertical"

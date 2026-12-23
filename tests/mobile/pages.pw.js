@@ -152,18 +152,23 @@ for (const [path, heading] of pages) {
     if (path === '/profile') {
       await expect(page.locator('#reader-dna')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Мои цели' })).toBeVisible();
-      const padding = viewport <= 580 ? 16 : 24;
-      for (const card of await page.locator('main .page-card').all()) {
-        const top = await card.evaluate((el) => {
-          const content = el.querySelector('.ant-card-body > :first-child');
+    }
 
-          return (
-            content.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientTop
-          );
-        });
-        expect.soft(top, (await card.innerText()).slice(0, 40)).toBeCloseTo(padding, 0);
-      }
+    const padding = viewport <= 580 ? 16 : 24;
+    for (const card of await page.locator('main .page-card').all()) {
+      const top = await card.evaluate((el) => {
+        const body = el.querySelector(':scope > .ant-card-body') ?? el;
 
+        return (
+          body.firstElementChild.getBoundingClientRect().top -
+          el.getBoundingClientRect().top -
+          el.clientTop
+        );
+      });
+      expect.soft(top, (await card.innerText()).slice(0, 40)).toBeCloseTo(padding, 0);
+    }
+
+    if (path === '/profile') {
       const avatar = page.locator('main .ant-avatar').first();
       const name = page.getByRole('heading', { name: 'Reader', exact: true });
       const avatarBox = await avatar.boundingBox();

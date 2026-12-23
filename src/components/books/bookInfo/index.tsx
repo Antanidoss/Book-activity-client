@@ -316,7 +316,7 @@ const BookInfo: React.FC = () => {
               </div>
               <div>
                 {bookInfo.isbn && <Paragraph>ISBN: {bookInfo.isbn}</Paragraph>}
-                <div className={styles.descriptionHeading}>
+                <div className={styles.sectionHeading}>
                   <Title id="description" level={3} style={{ margin: 0 }}>
                     {translate('Description')}
                   </Title>
@@ -340,8 +340,11 @@ const BookInfo: React.FC = () => {
         <a href="#quotes">{translate('Quotes')}</a>
       </nav>
 
-      <Card className={`page-card ${styles.description}`}>
-        <div id="reviews">
+      <Card className="page-card" id="reviews">
+        <div className={styles.sectionHeading}>
+          <Title level={4} style={{ margin: 0, marginInlineEnd: 'auto' }}>
+            {translate('Comments')}
+          </Title>
           {bookInfo.hasOpinion ? (
             <BookOpinionView
               onChanged={refreshReviews}
@@ -355,18 +358,16 @@ const BookInfo: React.FC = () => {
               trigger={<Button icon={<CommentOutlined />}>{translate('Add review')}</Button>}
             />
           )}
-          <BookComments
-            key={bookInfo.id}
-            bookId={bookInfo.id}
-            revision={attempt}
-            onChanged={refreshReviews}
-          />
         </div>
+        <BookComments
+          key={bookInfo.id}
+          bookId={bookInfo.id}
+          revision={attempt}
+          onChanged={refreshReviews}
+        />
       </Card>
-      <Card className={`page-card ${styles.description}`}>
-        <div id="quotes">
-          <Quotes key={bookInfo.id} bookId={bookInfo.id} loadMore />
-        </div>
+      <Card className="page-card" id="quotes">
+        <Quotes key={bookInfo.id} bookId={bookInfo.id} loadMore />
       </Card>
     </div>
   );

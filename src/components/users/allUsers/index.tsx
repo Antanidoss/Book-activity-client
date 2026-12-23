@@ -94,7 +94,7 @@ const AllUser: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      <div className={`page-card ${styles.hero}`}>
+      <div className="page-card">
         <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
           {translate('Meet other readers')}
         </Title>
@@ -183,7 +183,7 @@ const AllUser: React.FC = () => {
           ))}
         </div>
       ) : (
-        <div className="page-card" style={{ padding: 32 }}>
+        <div className="page-card">
           <Empty description={translate('No readers found')} />
         </div>
       )}

@@ -69,7 +69,7 @@
   margin-top: 20px;
 }
 
-.descriptionHeading {
+.sectionHeading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -87,9 +87,6 @@
   cursor: pointer;
 }
 
-.description {
-  padding: 28px;
-}
 .sectionLinks {
   display: flex;
   flex-wrap: wrap;
@@ -108,14 +105,6 @@
 }
 
 @media (max-width: 767px) {
-  .page :global(.ant-card-body) {
-    padding: 16px;
-  }
-
-  .description {
-    padding: 0;
-  }
-
   .coverWrap {
     padding: 12px;
   }

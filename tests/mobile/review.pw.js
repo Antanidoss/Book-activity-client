@@ -132,6 +132,24 @@ test('reopening a reader’s review shows votes received since the previous visi
   });
   await page.goto('/book?bookId=book');
   const open = page.getByRole('button', { name: 'Посмотреть отзыв' }).last();
+  await expect(open).toBeVisible();
+  const padding = page.viewportSize().width <= 580 ? 16 : 24;
+  for (const name of ['Отзывы', 'Цитаты']) {
+    const heading = page.getByRole('heading', { name, exact: true });
+    const inset = await heading.evaluate((el) => {
+      const card = el.closest('.page-card');
+      const bounds = card.getBoundingClientRect();
+      const title = el.getBoundingClientRect();
+
+      return {
+        left: title.left - bounds.left - card.clientLeft,
+        top: title.top - bounds.top - card.clientTop,
+      };
+    });
+    expect.soft(inset.left, name).toBeCloseTo(padding, 0);
+    expect.soft(Math.abs(inset.top - padding), name).toBeLessThanOrEqual(2);
+  }
+
   const dialog = page.getByRole('dialog');
   await open.click();
   await expect(dialog.getByRole('button', { name: /^like 1$/i })).toBeVisible();
