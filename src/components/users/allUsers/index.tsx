@@ -21,7 +21,6 @@ const AllUser: React.FC = () => {
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [name, setName] = useState('');
-  const [completedBook, setCompletedBook] = useState('');
   const currentUserId = useAppSelector(userSelectors.userId);
 
   const [getUsers] = useLazyQuery<GetUsers>(GET_USERS, {
@@ -37,7 +36,6 @@ const AllUser: React.FC = () => {
         skip: (page - 1) * 20,
         take: 20,
         name,
-        completedBook,
         filter: currentUserId ? { id: { neq: currentUserId } } : undefined,
       },
     })
@@ -65,7 +63,7 @@ const AllUser: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [getUsers, attempt, page, currentUserId, name, completedBook]);
+  }, [getUsers, attempt, page, currentUserId, name]);
 
   const visibleUsers =
     currentUserId !== undefined ? users?.filter((u) => u.id !== currentUserId) : users;
@@ -105,28 +103,16 @@ const AllUser: React.FC = () => {
         </Paragraph>
       </div>
 
-      <div className={styles.filters}>
-        <Input.Search
-          aria-label={translate('Search readers by name or nickname')}
-          placeholder={translate('Search readers by name or nickname')}
-          allowClear
-          enterButton={translate('Search')}
-          onSearch={(value) => {
-            setPage(1);
-            setName(value);
-          }}
-        />
-        <Input.Search
-          aria-label={translate('Search by completed book')}
-          placeholder={translate('Search by completed book')}
-          allowClear
-          enterButton={translate('Search')}
-          onSearch={(value) => {
-            setPage(1);
-            setCompletedBook(value);
-          }}
-        />
-      </div>
+      <Input.Search
+        aria-label={translate('Search readers by name or nickname')}
+        placeholder={translate('Name or nickname')}
+        allowClear
+        enterButton={translate('Search')}
+        onSearch={(value) => {
+          setPage(1);
+          setName(value);
+        }}
+      />
 
       {loading ? (
         <CustomSpin loading />
