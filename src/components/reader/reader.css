@@ -1,5 +1,5 @@
 .reader-page {
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--canvas);
   color: var(--text);
 }
@@ -80,7 +80,7 @@
 .reader-content {
   display: flex;
   align-items: flex-start;
-  min-height: calc(100vh - 100px);
+  min-height: calc(100dvh - 100px);
 }
 .reader-document {
   flex: 1;

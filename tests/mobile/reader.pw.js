@@ -859,6 +859,71 @@ function touchGesture(page) {
   };
 }
 
+test('paginated reader handles visible browser bars without scrolling the EPUB offscreen', async ({
+  page,
+}) => {
+  await openReader(page, 'epub', false);
+  await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+  const area = page.locator('.reader-epub-pages');
+  await page.evaluate(() => {
+    // Playwright has no browser bars. On a phone, 100vh can exceed 100dvh.
+    for (const sheet of document.styleSheets)
+      for (const rule of sheet.cssRules)
+        if (rule.style?.minHeight.includes('100vh'))
+          rule.style.minHeight = rule.style.minHeight.replace('100vh', 'calc(100dvh + 112px)');
+    window.scrollTo(0, 40);
+  });
+  expect(await area.boundingBox()).toMatchObject({ y: 0, height: page.viewportSize().height });
+});
+
+for (const acrossChapters of [false, true])
+  test(`paginated reader handles EPUB swipe release without flashing another page (chapter boundary: ${acrossChapters})`, async ({
+    page,
+  }) => {
+    await openReader(page, 'epub', false, { file: book(acrossChapters ? 1 : 200) });
+    await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+    const container = page.locator('.epub-container');
+    const gesture = touchGesture(page);
+    let savedPosition;
+    page.on('request', (req) => {
+      if (req.method() === 'PUT' && req.url().endsWith('/position'))
+        savedPosition = req.postDataJSON().position;
+    });
+
+    for (const [from, to] of [
+      [240, 90],
+      [90, 240],
+    ]) {
+      await gesture('touchstart', from);
+      await gesture('touchmove', to, 300);
+      const positions = await container.evaluate(async (el, x) => {
+        const frame = el.querySelector('iframe');
+        const left = () => Math.round(frame.getBoundingClientRect().left);
+        const positions = [left()];
+        el.dispatchEvent(
+          Object.assign(new Event('touchend', { bubbles: true }), {
+            changedTouches: [{ clientX: x, clientY: 200 }],
+          }),
+        );
+        do {
+          await new Promise(requestAnimationFrame);
+          positions.push(left());
+        } while (frame.getAnimations().length);
+
+        return positions;
+      }, to);
+
+      const width = await container.evaluate((el) => el.clientWidth);
+      expect(positions[0]).toBe(to < from ? -150 : 150 - width);
+      expect(positions.at(-1)).toBe(to < from ? -width : 0);
+      expect(positions).toEqual([...positions].sort((a, b) => Math.sign(to - from) * (a - b)));
+      if (acrossChapters)
+        await expect
+          .poll(() => savedPosition)
+          .toContain(to < from ? 'epubcfi(/6/4' : 'epubcfi(/6/2');
+    }
+  });
+
 test('paginated reader handles both directions in a right-to-left EPUB', async ({ page }) => {
   await openReader(page, 'epub', false, { file: book(200, '', 'rtl') });
   await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
