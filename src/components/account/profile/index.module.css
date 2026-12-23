@@ -54,10 +54,6 @@
   font-weight: 600;
 }
 
-.page :global(.ant-card-body) > section > h4:first-child {
-  margin-top: 0;
-}
-
 @media (max-width: 991px) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
@@ -163,11 +159,5 @@
 @media (max-width: 700px) {
   .shelfGrid {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 580px) {
-  .page :global(.page-card > .ant-card-body) {
-    padding: 16px;
   }
 }

@@ -123,7 +123,7 @@ const AllCurUserActiveBooks: React.FC = () => {
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
-      <div className="page-card" style={{ padding: 'clamp(12px, 6vw - 8px, 28px)' }}>
+      <div className="page-card">
         <Title level={2} style={{ margin: '0 0 16px', fontSize: 'clamp(22px, 6vw, 30px)' }}>
           {translate('My books')}
         </Title>
