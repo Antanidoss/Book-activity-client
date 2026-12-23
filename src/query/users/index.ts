@@ -1,21 +1,74 @@
 import { gql } from '@apollo/client';
 
+const READER_FIELDS = gql`
+  fragment ReaderFields on AppUser {
+    id
+    userName
+    firstName
+    lastName
+    avatarDataBase64
+    isSubscribed
+    subscribersCount
+    completedBookCount
+    bookOpinionCount
+  }
+`;
+
 export const GET_USERS = gql`
-  query ($skip: Int, $take: Int, $filter: AppUserFilterInput, $name: String) {
-    users(skip: $skip, take: $take, where: $filter, name: $name, order: { id: ASC }) {
+  query (
+    $skip: Int
+    $take: Int
+    $filter: AppUserFilterInput
+    $search: String
+    $sort: ReaderSort
+    $onlyUnfollowed: Boolean! = false
+  ) {
+    users(
+      skip: $skip
+      take: $take
+      where: $filter
+      search: $search
+      sort: $sort
+      onlyUnfollowed: $onlyUnfollowed
+    ) {
       items {
-        id
-        userName
-        firstName
-        lastName
-        avatarDataBase64
-        isSubscribed
-        completedBookCount
-        bookOpinionCount
+        ...ReaderFields
       }
       totalCount
     }
   }
+  ${READER_FIELDS}
+`;
+
+export const GET_READER_PICKS = gql`
+  query ReaderPicks {
+    readerPicks {
+      kind
+      items {
+        reader {
+          ...ReaderFields
+        }
+        match
+        commonCount
+        similarRatings
+        mutualCount
+        sharedCategory
+        books {
+          book {
+            id
+            title
+            imageDataBase64
+            openLibraryCoverId
+          }
+          grade
+          myGrade
+        }
+        progress
+        myProgress
+      }
+    }
+  }
+  ${READER_FIELDS}
 `;
 
 export const GET_USER_PROFILE = gql`

@@ -1,12 +1,39 @@
 import { test, expect } from '@playwright/test';
 import { mockReaderDna } from './dna.js';
 
+const readerPick = {
+  reader: {
+    __typename: 'AppUser',
+    id: '00000000-0000-0000-0000-000000000002',
+    firstName: 'Анна',
+    lastName: 'Смирнова',
+    userName: 'annareads',
+    isSubscribed: false,
+    avatarDataBase64: null,
+    subscribersCount: 42,
+    completedBookCount: 25,
+    bookOpinionCount: 4,
+  },
+  match: 92,
+  commonCount: 14,
+  similarRatings: 11,
+  mutualCount: 0,
+  sharedCategory: 'Фантастика',
+  progress: 41,
+  myProgress: 45,
+  books: ['Дюна', '1984', 'Цветы для Элджернона'].map((title, id) => ({
+    book: { id, title, imageDataBase64: null, openLibraryCoverId: null },
+    grade: 5,
+    myGrade: 4,
+  })),
+};
+
 const pages = [
   ['/books', 'Библиотека'],
   ['/login', 'С возвращением'],
   ['/registration', 'Создайте профиль читателя'],
   ['/activeBooks', 'Мои книги'],
-  ['/users', 'Знакомьтесь с читателями'],
+  ['/users', 'Читатели'],
   ['/book?bookId=00000000-0000-0000-0000-000000000001', 'Книга не найдена.'],
   ['/profile', 'Reader'],
   ['/settings', 'Настройки'],
@@ -32,8 +59,12 @@ for (const [path, heading] of pages) {
           data: {
             books: { items: [], totalCount: 0 },
             libraryPicks: [],
+            readerPicks: [
+              { kind: 'SIMILAR', items: [readerPick] },
+              { kind: 'TOGETHER', items: [readerPick] },
+            ],
             activeBooks: { items: [], totalCount: 0 },
-            users: { items: [], totalCount: 0 },
+            users: { items: [readerPick.reader], totalCount: 1 },
             notifications: { items: [], totalCount: 0 },
             quotes: { items: [], totalCount: 0 },
             bookNotes: { items: [] },
@@ -95,6 +126,24 @@ for (const [path, heading] of pages) {
       await expect(nickname).toHaveAccessibleDescription(
         'Уникальное имя, по которому вас смогут найти.',
       );
+    }
+
+    if (path === '/users') {
+      await expect(page.getByText('Вы прочитали 45%')).toBeVisible();
+      await page.getByRole('button', { name: 'Сравнить' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('Цветы для Элджернона')).toBeVisible();
+      await dialog.getByRole('button', { name: 'Закрыть' }).press('Escape');
+      await expect(dialog).toBeHidden();
+      const search = page.getByLabel('Поиск читателей по имени, псевдониму или прочитанной книге');
+      await search.fill('Дюна');
+      await expect(page.getByText('42 подписчика')).toBeVisible();
+      await search.clear();
+      await expect(page.getByRole('tab', { name: 'Для вас' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      await expect(page.getByText('Вы прочитали 45%')).toBeVisible();
     }
 
     const viewport = page.viewportSize().width;

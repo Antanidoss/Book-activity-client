@@ -1,190 +1,74 @@
+import { Input, Tabs, Typography } from 'antd';
+import { useEffect, useState } from 'react';
 import { translate } from 'app/language';
-import { Avatar, Button, Empty, Input, Pagination, Typography } from 'antd';
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { BookOutlined, CommentOutlined, UserOutlined } from '@ant-design/icons';
-import { useLazyQuery } from '@apollo/client';
-import { GetUsers, GetUsersItem, GET_USERS } from 'query';
+import { useLoginRedirect } from 'app/useLoginRedirect';
 import { userSelectors, useAppSelector } from 'store';
-import { userApi, isBadStatusCode } from 'api';
-import { CustomSpin, SubUnsubButton } from 'commonComponents';
-import { ROUT_PAGE_NAME } from 'common';
+import Directory from './Directory';
+import ReaderPicks from './ReaderPicks';
 import styles from './index.module.css';
 
-const { Paragraph, Title } = Typography;
-
-const AllUser: React.FC = () => {
-  const [users, setUsers] = useState<GetUsersItem[]>();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [name, setName] = useState('');
-  const currentUserId = useAppSelector(userSelectors.userId);
-
-  const [getUsers] = useLazyQuery<GetUsers>(GET_USERS, {
-    fetchPolicy: 'network-only',
-  });
+function Readers({ viewer }: { viewer?: string }) {
+  const login = useLoginRedirect();
+  const [tab, setTab] = useState(viewer ? 'picks' : 'all');
+  const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError(false);
-    getUsers({
-      variables: {
-        skip: (page - 1) * 20,
-        take: 20,
-        name,
-        filter: currentUserId ? { id: { neq: currentUserId } } : undefined,
-      },
-    })
-      .then((res) => {
-        if (!active) return;
-        if (res.error) throw res.error;
-        const lastPage = Math.max(1, Math.ceil((res.data?.users.totalCount ?? 0) / 20));
-        if (page > lastPage) {
-          setPage(lastPage);
+    const timer = setTimeout(() => setSearch(input.trim()), 300);
 
-          return;
-        }
+    return () => clearTimeout(timer);
+  }, [input]);
 
-        setUsers(res.data?.users.items);
-        setTotalCount(res.data?.users.totalCount ?? 0);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (active) {
-          setError(true);
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [getUsers, attempt, page, currentUserId, name]);
-
-  const visibleUsers =
-    currentUserId !== undefined ? users?.filter((u) => u.id !== currentUserId) : users;
-
-  const subUnsubUser = (userId: string, isSubscription: boolean) => {
-    return (
-      isSubscription ? userApi.subscribeToUser(userId) : userApi.unsubscribeUser(userId)
-    ).then((res) => {
-      const success = !isBadStatusCode(res.status);
-
-      if (success) {
-        setUsers((previous) =>
-          previous?.map((u) => {
-            if (u.id === userId) {
-              return { ...u, isSubscribed: isSubscription };
-            }
-
-            return u;
-          }),
-        );
-      }
-
-      return success;
-    });
+  const changeTab = (key: string) => {
+    if (key === 'picks' && !viewer) return login();
+    setTab(key);
+    setInput('');
+    setSearch('');
   };
 
   return (
     <div className={styles.page}>
-      <div className="page-card">
-        <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
-          {translate('Meet other readers')}
-        </Title>
-        <Paragraph style={{ marginBottom: 0 }}>
-          {translate(
-            'Browse the community, jump into profiles, and follow readers whose activity you want to keep up with.',
-          )}
-        </Paragraph>
-      </div>
-
-      <Input.Search
-        aria-label={translate('Search readers by name or nickname')}
-        placeholder={translate('Name or nickname')}
-        allowClear
-        enterButton={translate('Search')}
-        onSearch={(value) => {
-          setPage(1);
-          setName(value);
-        }}
-      />
-
-      {loading ? (
-        <CustomSpin loading />
-      ) : error ? (
-        <div>
-          {translate('Could not load readers.')}{' '}
-          <Button onClick={() => setAttempt((n) => n + 1)}>{translate('Try again')}</Button>
-        </div>
-      ) : visibleUsers?.length ? (
-        <div className={styles.list}>
-          {visibleUsers.map((user) => (
-            <div className={styles.card} key={user.id}>
-              <div className={styles.meta}>
-                <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${user.id}`}>
-                  <Avatar
-                    className={styles.avatar}
-                    size={96}
-                    shape="square"
-                    src={
-                      user.avatarDataBase64
-                        ? `data:image/png;base64,${user.avatarDataBase64}`
-                        : undefined
-                    }
-                    icon={<UserOutlined />}
-                    alt={user.userName}
-                  />
-                </Link>
-
-                <div>
-                  <Link to={`${ROUT_PAGE_NAME.USER_PROFILE}?userId=${user.id}`}>
-                    <Title level={4} style={{ margin: 0 }}>
-                      {[user.firstName, user.lastName].filter(Boolean).join(' ') || user.userName}
-                    </Title>
-                    <span>@{user.userName}</span>
-                  </Link>
-                  <div className={styles.chips}>
-                    <span className={styles.chip}>
-                      <BookOutlined /> {user.completedBookCount} {translate('books read')}
-                    </span>
-                    <span className={styles.chip}>
-                      <CommentOutlined /> {user.bookOpinionCount} {translate('reviews')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <SubUnsubButton
-                userId={user.id}
-                unsubscribeUser={(userId) => subUnsubUser(userId, false)}
-                subscribeToUser={(userId) => subUnsubUser(userId, true)}
-                isSubscription={user.isSubscribed}
-              />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="page-card">
-          <Empty description={translate('No readers found')} />
-        </div>
-      )}
-      {!loading && !error && (
-        <Pagination
-          hideOnSinglePage
-          current={page}
-          pageSize={20}
-          total={totalCount}
-          onChange={setPage}
-          showSizeChanger={false}
+      <div className={styles.header}>
+        <Typography.Title level={2} style={{ margin: 0 }}>
+          {translate('Readers')}
+        </Typography.Title>
+        <Input.Search
+          className={styles.search}
+          aria-label={translate('Search readers by name, nickname or completed book')}
+          placeholder={translate('Name, nickname or completed book')}
+          value={input}
+          size="large"
+          allowClear
+          onChange={({ target }) => {
+            setInput(target.value);
+            if (!target.value.trim()) setSearch('');
+          }}
+          onSearch={(value) => setSearch(value.trim())}
         />
-      )}
+      </div>
+      <Tabs
+        activeKey={search ? 'all' : tab}
+        onChange={changeTab}
+        destroyOnHidden
+        items={[
+          {
+            key: 'picks',
+            label: translate('For you'),
+            children: viewer && <ReaderPicks viewer={viewer} />,
+          },
+          {
+            key: 'all',
+            label: translate('All readers'),
+            children: <Directory viewer={viewer} search={search} />,
+          },
+        ]}
+      />
     </div>
   );
-};
+}
 
-export default AllUser;
+export default function AllUsers() {
+  const viewer = useAppSelector(userSelectors.userId);
+
+  return <Readers key={viewer} viewer={viewer} />;
+}
