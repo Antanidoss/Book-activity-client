@@ -859,6 +859,23 @@ function touchGesture(page) {
   };
 }
 
+test('paginated reader handles visible browser bars without scrolling the EPUB offscreen', async ({
+  page,
+}) => {
+  await openReader(page, 'epub', false);
+  await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+  const area = page.locator('.reader-epub-pages');
+  await page.evaluate(() => {
+    // Playwright has no browser bars. On a phone, 100vh can exceed 100dvh.
+    for (const sheet of document.styleSheets)
+      for (const rule of sheet.cssRules)
+        if (rule.style?.minHeight.includes('100vh'))
+          rule.style.minHeight = rule.style.minHeight.replace('100vh', 'calc(100dvh + 112px)');
+    window.scrollTo(0, 40);
+  });
+  expect(await area.boundingBox()).toMatchObject({ y: 0, height: page.viewportSize().height });
+});
+
 for (const acrossChapters of [false, true])
   test(`paginated reader handles EPUB swipe release without flashing another page (chapter boundary: ${acrossChapters})`, async ({
     page,
