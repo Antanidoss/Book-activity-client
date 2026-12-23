@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectRoundedSelection } from './segmented.js';
 
 async function openDiary(page, isMobile, { current = 95, reading = 1, minutes = null } = {}) {
   let goals = { pages: null, minutes, days: null, books: null, timeZone: '' };
@@ -236,6 +237,8 @@ test('a reader edits goals and reviews daily, weekly and annual history', async 
   await expect(dialog.getByText(/≈ 1 книга в вашем темпе/)).toBeVisible();
   await expect(dialog.getByText('За 52 недели · 156 дней чтения')).toBeVisible();
   await expect(dialog.getByText('В среднем за месяц · 1 книга')).toBeVisible();
+  // Wait for the dialog to stop moving before comparing positions across frames.
+  await dialog.scrollIntoViewIfNeeded();
   const fields = await dialog.getByRole('spinbutton').all();
   for (const [i, field] of fields.entries()) {
     const input = await field.boundingBox();
@@ -253,6 +256,8 @@ test('a reader edits goals and reviews daily, weekly and annual history', async 
   const historyButton = await panel.getByRole('button', { name: 'История целей' }).boundingBox();
   expect(historyButton.y).toBeLessThan(heading.y + heading.height);
   await click('История целей');
+  const period = dialog.getByRole('radiogroup', { name: 'История целей' });
+  await expectRoundedSelection(period, 'Дни');
   await expect(dialog.getByText(/Первые шаги.*2 из 7 дней/)).toBeVisible();
   await expect(dialog.getByText(/декабрь 2026.*1 день/)).toBeVisible();
   await expect(dialog.getByText('1 минута')).toBeVisible();
@@ -264,6 +269,7 @@ test('a reader edits goals and reviews daily, weekly and annual history', async 
   await dialog.getByText('Недели').click();
   await expect(dialog.getByText('3 дня')).toBeVisible();
   await dialog.getByText('Годы').click();
+  await expectRoundedSelection(period, 'Годы');
   await expect(dialog.getByText('24 книги')).toBeVisible();
   await noOverflow();
 });

@@ -411,6 +411,7 @@ export default function Composer({
       >
         <Segmented
           className="post-mode"
+          shape="round"
           aria-label={'Режим редактора'}
           value={draftPreview ? 'preview' : 'edit'}
           disabled={saving || checkingImages || !!pendingImages}
