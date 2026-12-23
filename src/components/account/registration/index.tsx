@@ -105,7 +105,7 @@ const Registration: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}>
-      <Card className="page-card" style={{ width: '100%', maxWidth: 720, padding: 12 }}>
+      <Card className="page-card" style={{ width: '100%', maxWidth: 720 }}>
         <Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
           {translate('Create your reader profile')}
         </Title>

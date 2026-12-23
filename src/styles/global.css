@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  --page-card-padding: 24px;
   --text: #102542;
   --muted: #5b6b81;
   --accent: #1f6feb;
@@ -106,4 +107,21 @@ img {
   border: 1px solid var(--border);
   border-radius: 28px;
   box-shadow: 0 22px 44px rgba(16, 37, 66, 0.08);
+}
+
+.page-card:not(.ant-card),
+.ant-card:not(.ant-card-small) > .ant-card-body:first-child {
+  padding: var(--page-card-padding);
+}
+
+.page-card > h2:first-child,
+.ant-card-body > h2:first-child,
+.page-card > .ant-card-body > section:first-child > h4:first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 580px) {
+  :root {
+    --page-card-padding: 16px;
+  }
 }

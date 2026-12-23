@@ -331,9 +331,6 @@
 }
 
 @media (max-width: 580px) {
-  .panel :global(.ant-card-body) {
-    padding: 16px;
-  }
   .panel h2 {
     font-size: 19px;
   }

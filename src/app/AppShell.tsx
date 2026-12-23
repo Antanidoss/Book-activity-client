@@ -160,7 +160,7 @@ export const AppShell: React.FC = () => {
                 ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
                 ROUT_PAGE_NAME.USER_SETTINGS,
               ].includes(route.path) ? (
-                <div className="page-card" style={{ padding: 28 }}>
+                <div className="page-card">
                   <h2>{'Войдите, чтобы посмотреть свою читательскую активность'}</h2>
                   <p>{'Следите за своими книгами и статистикой чтения.'}</p>
                   <Link
