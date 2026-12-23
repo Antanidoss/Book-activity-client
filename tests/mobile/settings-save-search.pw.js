@@ -75,6 +75,7 @@ test('profile and account keep drafts and fit a narrow screen', async ({ page })
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: { ...reader, email } } }),
   );
+  await page.route('**/user/external', (route) => route.fulfill({ json: ['Google', 'Yandex'] }));
   await page.route('**/user/external/linkable', (route) => route.fulfill({ json: ['Google'] }));
   await page.goto('/settings');
   await page.getByLabel('О себе').fill('Люблю читать');
@@ -86,6 +87,9 @@ test('profile and account keep drafts and fit a narrow screen', async ({ page })
   await page.getByRole('button', { name: 'Изменить почту' }).click();
   await page.getByLabel('Новая почта').fill('reader@example.org');
   await expect(page.getByRole('button', { name: 'Привязать Google' })).toBeVisible();
+  await expect(page.getByText('Яндекс ID', { exact: true })).toBeVisible();
+  await expect(page.getByText('Привязан', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Привязать Яндекс ID' })).toHaveCount(0);
   const panel = page.getByRole('tabpanel');
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.getByRole('tab', { name: 'Профиль' }).click();
