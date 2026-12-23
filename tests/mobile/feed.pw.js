@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { expectRoundedSelection } from './segmented.js';
 
 const pixel =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
@@ -104,15 +105,8 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await expect(page.getByText('A quote')).toHaveCSS('font-family', /Georgia/);
   await page.getByRole('button', { name: 'Создать пост' }).click();
   await expect(page.getByRole('dialog', { name: 'Новый пост' })).toBeVisible();
-  const selectedMode = page.locator('.post-mode .ant-segmented-item-selected');
-  const expectRoundedMode = async (name) => {
-    await expect(selectedMode).toHaveText(name);
-    const radius = await selectedMode.evaluate((item) =>
-      parseFloat(getComputedStyle(item).borderRadius),
-    );
-    expect(radius).toBeGreaterThanOrEqual((await selectedMode.boundingBox()).height / 2);
-  };
-  await expectRoundedMode('Редактор');
+  const mode = page.getByRole('radiogroup', { name: 'Режим редактора' });
+  await expectRoundedSelection(mode, 'Редактор');
   await expect(page.getByRole('textbox', { name: 'Текст поста' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Заголовок поста' })).toHaveCSS(
     'font-size',
@@ -229,7 +223,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   await page.locator('.ant-select-item-option').getByText('Second book', { exact: true }).click();
   await expect(editor).toContainText('Reading together');
   await page.getByText('Предпросмотр', { exact: true }).click();
-  await expectRoundedMode('Предпросмотр');
+  await expectRoundedSelection(mode, 'Предпросмотр');
   const draft = page.getByRole('dialog').getByRole('article');
   await expect(draft.getByRole('heading', { name: 'Reading notes' })).toBeVisible();
   await expect(draft.locator('blockquote')).toContainText('Second line');

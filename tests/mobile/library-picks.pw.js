@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectRoundedSelection } from './segmented.js';
 
 const items = Array.from({ length: 8 }, (_, i) => ({
   id: String(i),
@@ -41,6 +42,8 @@ test('browse compact picks, expand a row and find a book outside the recommendat
   const section = page.getByRole('region', { name: 'Для вас' });
   const cards = section.getByRole('article');
   await expect(cards).toHaveCount(8);
+  const sections = page.getByRole('radiogroup', { name: 'Раздел библиотеки' });
+  await expectRoundedSelection(sections, 'Подборки');
   expect(searches).toEqual([]);
   const showAll = section.getByRole('button', { name: 'Все · Для вас' });
   for (const width of isMobile ? [430, 390, 320] : [1024, 1920, 2560, 1280]) {
@@ -94,6 +97,7 @@ test('browse compact picks, expand a row and find a book outside the recommendat
   await expect(search).toHaveValue('');
   await expect(section).toBeVisible();
   await page.getByText('Все книги', { exact: true }).click();
+  await expectRoundedSelection(sections, 'Все книги');
   const catalog = page.getByRole('article');
   await expect(catalog).toHaveCount(8);
   await expect(catalog.nth(2)).toBeInViewport({ ratio: 1 });
