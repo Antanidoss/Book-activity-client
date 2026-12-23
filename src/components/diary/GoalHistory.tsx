@@ -82,6 +82,7 @@ export default function GoalHistory({
       <div className={styles.history}>
         <Segmented<GoalCompletion['kind']>
           block
+          shape="round"
           aria-label={translate('Goal history')}
           options={[
             { value: 'minutes', label: translate('Days') },

@@ -206,6 +206,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       {children}
       <Segmented
         aria-label="Раздел библиотеки"
+        shape="round"
         size="large"
         options={[
           { value: 'picks', label: 'Подборки' },

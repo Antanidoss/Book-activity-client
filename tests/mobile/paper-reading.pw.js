@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockBookDna } from './dna.js';
+import { expectRoundedSelection } from './segmented.js';
 
 test('adds a paper book and resumes its saved page from My books', async ({ page }) => {
   let currentPage = null;
@@ -69,6 +70,7 @@ test('adds a paper book and resumes its saved page from My books', async ({ page
     'false',
   );
   await expect(dialog.getByRole('radio', { name: 'Файл' })).toBeChecked();
+  await expectRoundedSelection(dialog.getByRole('radiogroup', { name: 'Формат чтения' }), 'Файл');
   for (const label of ['Файл', 'На бумаге', 'Прочитана']) {
     const option = dialog.getByText(label, { exact: true });
     expect(await option.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
