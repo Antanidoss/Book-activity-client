@@ -12,7 +12,7 @@ import LibraryTour from './LibraryTour';
 import LibraryPicks from './LibraryPicks';
 import {
   updateBookTotalCount,
-  updateBookPageNumber,
+  updateBookAnchor,
   updateBookFilter,
   clearBookFilter,
   bookSelectors,
@@ -30,8 +30,10 @@ const { Title } = Typography;
 const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const bookFilter = useAppSelector(bookSelectors.filter);
   const sort = useAppSelector(bookSelectors.sort);
-  const pageSize = useAppSelector(bookSelectors.pageSize);
-  const paginationSkip = useAppSelector(bookSelectors.paginationSkip);
+  const anchorIndex = useAppSelector(bookSelectors.anchorIndex);
+  const [pageSize, setPageSize] = useState(0);
+  const pageNumber = pageSize ? Math.floor(anchorIndex / pageSize) + 1 : 1;
+  const paginationSkip = (pageNumber - 1) * pageSize;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -114,12 +116,15 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
     }
 
     if (showPicks) {
+      setPageSize(0);
       setBooks(undefined);
       setLoading(true);
       setError(undefined);
 
       return;
     }
+
+    if (!pageSize) return;
 
     let active = true;
     setLoading(true);
@@ -132,7 +137,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         dispatch(updateBookTotalCount(totalCount));
         const lastPage = Math.max(1, Math.ceil(totalCount / pageSize));
         if (paginationSkip >= lastPage * pageSize) {
-          dispatch(updateBookPageNumber(lastPage));
+          dispatch(updateBookAnchor((lastPage - 1) * pageSize));
 
           return;
         }
@@ -216,7 +221,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         onChange={(view) => {
           if (view === 'picks') clearFilters();
           else {
-            dispatch(updateBookPageNumber(1));
+            dispatch(updateBookAnchor(0));
             setParams({ ...Object.fromEntries(params), view });
           }
         }}
@@ -273,6 +278,25 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         </div>
       )}
 
+      {!showPicks && (
+        <BookListLayout list="catalog" onPageSizeChange={setPageSize}>
+          {error
+            ? null
+            : books?.map((item) => (
+                <BookOfList
+                  key={item.id}
+                  book={item}
+                  onAdded={() =>
+                    setBooks((current) =>
+                      current?.map((book) =>
+                        book.id === item.id ? { ...book, isActiveBook: true } : book,
+                      ),
+                    )
+                  }
+                />
+              ))}
+        </BookListLayout>
+      )}
       {showPicks ? (
         <LibraryPicks showTour={!children} />
       ) : loading && !books?.length ? (
@@ -283,23 +307,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         </Empty>
       ) : books?.length ? (
         <>
-          <BookListLayout list="catalog">
-            {books.map((item) => (
-              <BookOfList
-                key={item.id}
-                book={item}
-                onAdded={() =>
-                  setBooks((current) =>
-                    current?.map((book) =>
-                      book.id === item.id ? { ...book, isActiveBook: true } : book,
-                    ),
-                  )
-                }
-              />
-            ))}
-          </BookListLayout>
-
-          <BookPagination />
+          <BookPagination current={pageNumber} pageSize={pageSize} />
           {loading && <CustomSpin loading />}
         </>
       ) : (

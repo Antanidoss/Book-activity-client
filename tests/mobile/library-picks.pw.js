@@ -92,7 +92,7 @@ test('browse compact picks, expand a row and find a book outside the recommendat
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Солярис' })).toBeVisible();
   await expect(section).toHaveCount(0);
-  expect(searches.at(-1)).toMatchObject({ search: 'Солярис', skip: 0, take: 40 });
+  expect(searches.at(-1)).toMatchObject({ search: 'Солярис', skip: 0, take: isMobile ? 30 : 20 });
   await page.getByText('Подборки', { exact: true }).click();
   await expect(search).toHaveValue('');
   await expect(section).toBeVisible();

@@ -1,11 +1,9 @@
 import { PayloadAction, createSlice } from '@reduxjs/toolkit';
-import { BOOKS_PER_PAGE } from 'common/constants';
 import { BookFilterType, CatalogBookSort } from 'common';
 
 export type InitialBookStateType = {
   allBooksPage: {
-    pageSize: number;
-    pageNumber: number;
+    anchorIndex: number;
     totalBookCount: number;
     bookFilter: BookFilterType;
     sort: CatalogBookSort;
@@ -20,8 +18,7 @@ const defaultFilter: BookFilterType = {
 
 const initialState: InitialBookStateType = {
   allBooksPage: {
-    pageSize: BOOKS_PER_PAGE,
-    pageNumber: 1,
+    anchorIndex: 0,
     totalBookCount: 0,
     bookFilter: defaultFilter,
     sort: 'NEWEST',
@@ -32,21 +29,21 @@ export const bookSlice = createSlice({
   name: 'book',
   initialState,
   reducers: {
-    updateBookPageNumber: (state, action: PayloadAction<number>) => {
-      state.allBooksPage.pageNumber = action.payload;
+    updateBookAnchor: (state, action: PayloadAction<number>) => {
+      state.allBooksPage.anchorIndex = action.payload;
     },
     updateBookFilter: (state, action: PayloadAction<BookFilterType>) => {
       state.allBooksPage.bookFilter = action.payload;
-      state.allBooksPage.pageNumber = 1;
+      state.allBooksPage.anchorIndex = 0;
     },
     updateBookSort: (state, action: PayloadAction<CatalogBookSort>) => {
       state.allBooksPage.sort = action.payload;
-      state.allBooksPage.pageNumber = 1;
+      state.allBooksPage.anchorIndex = 0;
     },
     clearBookFilter: (state) => {
       state.allBooksPage.bookFilter = defaultFilter;
       state.allBooksPage.sort = 'NEWEST';
-      state.allBooksPage.pageNumber = 1;
+      state.allBooksPage.anchorIndex = 0;
     },
     updateBookTotalCount: (state, action: PayloadAction<number>) => {
       state.allBooksPage.totalBookCount = action.payload;
@@ -57,7 +54,7 @@ export const bookSlice = createSlice({
 export const {
   updateBookFilter,
   updateBookSort,
-  updateBookPageNumber,
+  updateBookAnchor,
   updateBookTotalCount,
   clearBookFilter,
 } = bookSlice.actions;

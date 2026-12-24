@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-const books = Array.from({ length: 42 }, (_, index) => ({
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
+
+const books = Array.from({ length: 47 }, (_, index) => ({
   id: `book-${index + 1}`,
   title: `Book ${index + 1}`,
   imageDataBase64: null,
@@ -48,8 +50,39 @@ test('one compact mobile banner follows all picks, including single-book rows', 
   expect(await last.boundingBox()).toEqual(before);
 });
 
+test('keeps five columns when the short last page no longer needs scrolling', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile);
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: null } }),
+  );
+  await page.route('**/ads/system/context.js', (route) => route.abort());
+  const sizes = [];
+  await page.route('**/graphql', (route) => {
+    const { query, variables } = route.request().postDataJSON();
+    const { skip, take } = variables;
+    if (query.includes('books(')) sizes.push(take);
+    const items = books.slice(0, 27).slice(skip, skip + take);
+
+    return route.fulfill({ json: { data: { books: { items, totalCount: 27 } } } });
+  });
+  await page.goto('/books?view=all');
+  await expect(page.locator('article')).toHaveCount(25);
+  await page.locator('.ant-pagination-item-2').click();
+  await expect(page.locator('article')).toHaveCount(2);
+  await expect(page.locator('.ant-pagination-item-active')).toHaveText('2');
+  expect(sizes).toEqual([25, 25]);
+});
+
 for (const path of ['/books', '/activeBooks']) {
-  test(`paginates 40 books and stacks ads independently on ${path}`, async ({ page }, testInfo) => {
+  test(`paginates books and stacks ads independently on ${path}`, async ({ page }, testInfo) => {
+    const isMobile = testInfo.project.name === 'mobile';
+    const pageSize = path === '/activeBooks' ? 40 : isMobile ? 30 : 45;
+    const results = books.slice(0, pageSize + 2);
+    if (!isMobile) await page.setViewportSize({ width: 2277, height: 954 });
     await page.route('**/user/getCurrentUser', (route) =>
       route.fulfill({
         json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } },
@@ -57,15 +90,15 @@ for (const path of ['/books', '/activeBooks']) {
     );
     await page.route('**/graphql', (route) => {
       const { skip = 0, take = 40 } = route.request().postDataJSON().variables ?? {};
-      const items = books.slice(skip, skip + take);
+      const items = results.slice(skip, skip + take);
 
       return route.fulfill({
         json: {
           data: {
-            books: { items, totalCount: books.length },
+            books: { items, totalCount: results.length },
             activeBooks: {
               items: items.map((book) => ({ id: `active-${book.id}`, readingFraction: 0.5, book })),
-              totalCount: books.length,
+              totalCount: results.length,
             },
             notifications: { items: [], totalCount: 0 },
             categories: { items: [], totalCount: 0 },
@@ -100,8 +133,7 @@ for (const path of ['/books', '/activeBooks']) {
     await page.goto(path === '/books' ? '/books?view=all' : path);
     const cards = page.locator(path === '/books' ? 'article' : '.ant-card');
     const slots = page.locator('[id^="yandex_rtb_"]');
-    await expect(cards).toHaveCount(40, { timeout: 15000 });
-    const isMobile = testInfo.project.name === 'mobile';
+    await expect(cards).toHaveCount(pageSize, { timeout: 15000 });
     const blockNumbers =
       path === '/activeBooks' ? [2, 12] : isMobile ? [1] : [1, 5, 6, 7, 8, 9, 10, 11];
     const shelf = cards.first().locator('..');
@@ -213,7 +245,19 @@ for (const path of ['/books', '/activeBooks']) {
     expect((await pagination.boundingBox()).y).toBeGreaterThanOrEqual(lastSlot.y + lastSlot.height);
     await pagination.getByTitle('2', { exact: true }).click();
     await expect(cards).toHaveCount(2);
-    await expect(cards.first()).toContainText('Book 41');
+    await expect(cards.first()).toContainText(`Book ${pageSize + 1}`);
+    if (!isMobile && path === '/books') {
+      await page.setViewportSize({ width: 1800, height: 954 });
+      await expect(cards.first()).toContainText('Book 41');
+      await expect(cards).toHaveCount(7);
+      await page.setViewportSize({ width: 1280, height: 954 });
+      await expect(pagination.locator('.ant-pagination-item-active')).toHaveText('3');
+      await expect(cards.first()).toContainText('Book 41');
+      await page.setViewportSize({ width: 2277, height: 954 });
+      await expect(cards.first()).toContainText('Book 46');
+      await expect(cards).toHaveCount(2);
+    }
+
     if (isMobile && path === '/books') {
       await expect(slots).toHaveCount(0);
 
