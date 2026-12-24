@@ -108,7 +108,11 @@ function EpubDocument({
   progressRef.current = progress;
   const restoredPage = useRef<{ position: string; start?: string; fraction?: number }>();
   const preservePosition = React.useCallback(() => {
-    const position = restoredPage.current?.position ?? renditionRef.current?.location?.start?.cfi;
+    const location = renditionRef.current?.location;
+    const position =
+      restoredPage.current?.position ??
+      (location?.atEnd ? location.end?.cfi : location?.start?.cfi) ??
+      location?.start?.cfi;
     if (position && ready.current)
       restoredPage.current = { position, fraction: progressRef.current / 100 };
 
@@ -372,7 +376,12 @@ function EpubDocument({
             if (saved && !saved.start) saved.start = location.start.cfi;
             if (scrollRef.current && saved?.start !== location.start.cfi)
               restoredPage.current = undefined;
-            callback.current(saved?.position ?? location.start.cfi, value);
+            callback.current(
+              saved?.position ??
+                (location.atEnd ? location.end?.cfi : location.start.cfi) ??
+                location.start.cfi,
+              value,
+            );
           }
         });
         const startPosition = quoteLocation?.startsWith('epubcfi(')

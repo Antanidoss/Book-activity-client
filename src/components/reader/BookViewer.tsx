@@ -223,6 +223,7 @@ export default function BookViewer({
           {turn && (
             <ReaderToolbar
               scroll={scroll}
+              empty={!chapters?.length && !navigation}
               settings={
                 <>
                   <Checkbox
