@@ -148,6 +148,21 @@ test.describe('desktop reader', () => {
     await expect(area).toHaveCSS('width', '1440px');
   });
 
+  test('does not leave an empty toolbar for an EPUB without chapters', async ({ page }) => {
+    const archive = await JSZip.loadAsync(await book());
+    archive.file(
+      'OEBPS/nav.xhtml',
+      '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol></ol></nav></body></html>',
+    );
+    await openReader(page, 'epub', false, {
+      file: await archive.generateAsync({ type: 'nodebuffer' }),
+    });
+    const chapter = page.frameLocator('.reader-epub-pages iframe').first().locator('p');
+    await expect(chapter).toBeVisible();
+    await expect(page.locator('.reader-viewer-toolbar')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Настройки чтения' })).toBeVisible();
+  });
+
   for (const format of ['pdf', 'epub'])
     test(`automatically records ${format} reading time`, async ({ page }) => {
       const reports = [];
@@ -633,6 +648,14 @@ test('keeps the current EPUB passage visible when changing line height', async (
 
 test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const positions = [];
+  page.on('request', (request) => {
+    if (
+      new URL(request.url()).pathname === '/api/reader/book/position' &&
+      request.method() === 'PUT'
+    )
+      positions.push(request.postDataJSON().position);
+  });
   await openReader(page, 'epub', true, { file: await book(200) });
   const container = page.locator('.epub-container');
   await expect(container.locator('iframe').first()).toBeVisible();
@@ -643,6 +666,11 @@ test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
   await page.keyboard.press('End');
   await expect(progress).toHaveAttribute('aria-valuenow', '100');
   await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const finalChapter = page.frameLocator('.epub-container iframe').last().locator('p');
+  await expect(finalChapter).toHaveText('Second chapter text');
+  await expect(finalChapter).toBeInViewport();
+  await expect.poll(() => positions.length).toBeGreaterThan(0);
+  const savedPosition = positions.at(-1);
   await page.getByRole('button', { name: 'Настройки чтения' }).click();
   const settings = page.getByRole('dialog', { name: 'Настройки чтения' });
   await expect(settings).toHaveCSS('opacity', '1');
@@ -670,6 +698,8 @@ test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
   await settings.getByText('Прокрутка страниц', { exact: true }).tap();
   await expect(settings.getByRole('checkbox', { name: 'Прокрутка страниц' })).not.toBeChecked();
   await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  await expect.poll(() => positions.at(-1)).toBe(savedPosition);
+  await expect(finalChapter).toBeInViewport();
 });
 
 test('shows settings with the toolbar on a landscape phone', async ({ page }) => {

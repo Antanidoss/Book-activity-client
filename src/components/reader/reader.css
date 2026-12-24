@@ -97,6 +97,9 @@
   color: #fffdf8;
   box-shadow: 0 4px 16px rgba(16, 37, 66, 0.08);
 }
+.reader-viewer-toolbar[data-empty='true'] {
+  display: none;
+}
 @media (min-width: 1200px) {
   .reader-overlay {
     display: grid;
