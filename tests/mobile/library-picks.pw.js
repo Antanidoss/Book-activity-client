@@ -87,7 +87,9 @@ test('browse compact picks, expand a row and find a book outside the recommendat
     .click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
-  const search = page.getByRole('searchbox');
+  const search = page.getByRole('searchbox', {
+    name: 'Поиск книг по названию, автору, ISBN или метке',
+  });
   await search.fill('Солярис');
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Солярис' })).toBeVisible();
