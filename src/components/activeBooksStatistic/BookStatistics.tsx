@@ -181,7 +181,7 @@ function BookDetails({
       )}
       {showReview && opinion && (
         <p>
-          {opinion.grade}/5 — {opinion.description}
+          {opinion.grade}/5{opinion.description && ` — ${opinion.description}`}
         </p>
       )}
       <div className={styles.chartPanel}>

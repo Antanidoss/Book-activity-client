@@ -68,7 +68,8 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 4025) return 'A book with this title already exists.';
   if (code === 4019) return 'Select the authors and categories again.';
   if (code === 4026) return 'Enter a book title of up to 100 characters.';
-  if (code === 4028) return 'Введите отзыв длиной от 1 до 1000 символов и оценку от 0 до 5.';
+  if (code === 4028)
+    return 'Укажите оценку от 0 до 5. Текст отзыва необязателен, до 1000 символов.';
   if (code === 4029) return 'Отзыв недоступен. Обновите страницу.';
   if (code === 4031) return 'Аккаунт изменился. Обновите страницу перед публикацией.';
   if (code === 4027) return 'Enter a book description of up to 5000 characters.';

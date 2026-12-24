@@ -108,13 +108,15 @@ const BookOpinionView: React.FC<{
                 />
               )}
             </div>
-            <TextArea
-              value={bookOpinion?.description}
-              rows={10}
-              readOnly
-              autoSize
-              style={{ maxHeight: '700px' }}
-            />
+            {bookOpinion?.description && (
+              <TextArea
+                value={bookOpinion.description}
+                rows={10}
+                readOnly
+                autoSize
+                style={{ maxHeight: '700px' }}
+              />
+            )}
             <div>
               <Rate value={bookOpinion?.grade} allowHalf disabled={true} />
               <Button style={{ marginLeft: '20px' }} disabled>

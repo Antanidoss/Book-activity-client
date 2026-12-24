@@ -16,18 +16,19 @@ export default function ReviewActions({ review, onChanged }: Props) {
   const [grade, setGrade] = useState(review.grade);
   const [saving, setSaving] = useState(false);
   const editing = action === 'edit';
-  const invalid = editing && (!description.trim() || description.length > 1000);
+  const invalid = editing && description.length > 1000;
 
   async function submit() {
     if (!action || saving || invalid) return;
     setSaving(true);
     try {
+      const text = description.trim() ? description : '';
       const response = editing
-        ? await bookOpinionApi.edit(review.id, grade, description)
+        ? await bookOpinionApi.edit(review.id, grade, text)
         : await bookOpinionApi.remove(review.id);
       if (isBadStatusCode(response.status) || response.data?.success === false) return;
       setAction(undefined);
-      onChanged(editing ? { ...review, grade, description } : null);
+      onChanged(editing ? { ...review, grade, description: text } : null);
     } catch {
       // The API interceptor shows the localized error. Keep the draft for retry.
     } finally {
@@ -90,6 +91,7 @@ export default function ReviewActions({ review, onChanged }: Props) {
             <Space direction="vertical" size={16} style={{ width: '100%' }}>
               <Input.TextArea
                 aria-label="Текст отзыва"
+                placeholder="Текст отзыва (необязательно)"
                 autoFocus
                 rows={6}
                 maxLength={1000}
