@@ -120,7 +120,7 @@ it('keeps the filter available when no books match', async () => {
   await screen.findByText('Нет книг по выбранным фильтрам');
   expect(container.querySelector('[id^="yandex_rtb_"]')).toBeNull();
   expect(screen.getByText('Book filter')).toBeTruthy();
-  expect(screen.getByLabelText('Поиск книг по названию, автору или ISBN')).toBeTruthy();
+  expect(screen.getByLabelText('Поиск книг по названию, автору, ISBN или метке')).toBeTruthy();
 });
 
 it('ignores a response from an older filter', async () => {

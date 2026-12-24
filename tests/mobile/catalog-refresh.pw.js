@@ -37,7 +37,9 @@ test('catalog search updates the rating of a book already on screen', async ({ p
     .filter({ has: page.getByRole('heading', { name: book.title }) });
   await expect(card.getByLabel('3.0 из 5')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'River Road' })).toBeVisible();
-  const search = page.getByRole('searchbox', { name: 'Поиск книг по названию, автору или ISBN' });
+  const search = page.getByRole('searchbox', {
+    name: 'Поиск книг по названию, автору, ISBN или метке',
+  });
   await search.fill(book.title);
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'River Road' })).toHaveCount(0);

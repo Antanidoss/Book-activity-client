@@ -67,7 +67,7 @@ it('submits an ISBN from the catalogue search and returns to page one', async ()
       </MemoryRouter>
     </Provider>,
   );
-  const input = screen.getByLabelText('Поиск книг по названию, автору или ISBN');
+  const input = screen.getByLabelText('Поиск книг по названию, автору, ISBN или метке');
   fireEvent.change(input, { target: { value: '978-0-306-40615-7' } });
   fireEvent.click(screen.getByRole('button', { name: 'Поиск' }));
   await waitFor(() =>

@@ -153,7 +153,7 @@ export default function BookViewer({
 
     return Number.isInteger(saved) && saved >= 0 && saved <= 10 ? saved : undefined;
   });
-  const margins = savedMargins ?? (props.mobile ? 0 : 5);
+  const margins = savedMargins ?? (props.mobile ? 0 : 2);
   const { Document } = format;
   const { key, defaultValue, min, max, step, label, percent } = format.size(!!props.mobile, scroll);
   const [sizes, setSizes] = useState<Record<string, number>>({});
@@ -282,6 +282,10 @@ export default function BookViewer({
               }
             >
               <Button
+                hidden
+                aria-hidden="true"
+                tabIndex={-1}
+                style={{ display: 'none' }}
                 data-reader-turn="previous"
                 disabled={!opened || first}
                 onClick={() => turn('previous')}
@@ -290,6 +294,7 @@ export default function BookViewer({
               </Button>
               {!!chapters?.length && (
                 <Select
+                  size="large"
                   aria-label={translate('Chapter')}
                   placeholder={translate('Contents')}
                   value={chapter ?? null}
@@ -305,6 +310,10 @@ export default function BookViewer({
               )}
               {navigation}
               <Button
+                hidden
+                aria-hidden="true"
+                tabIndex={-1}
+                style={{ display: 'none' }}
                 data-reader-turn="next"
                 disabled={!opened || last}
                 onClick={() => turn('next')}

@@ -55,7 +55,9 @@ test('a reader requests a missing book and an administrator completes the catalo
 
   await page.goto('/books');
   const trigger = page.getByRole('button', { name: 'Нет моей книги' });
-  const search = page.getByRole('searchbox', { name: 'Поиск книг по названию, автору или ISBN' });
+  const search = page.getByRole('searchbox', {
+    name: 'Поиск книг по названию, автору, ISBN или метке',
+  });
   if (isMobile) await expect(search).toHaveCSS('font-size', '16px');
   await search.fill('Солярис');
   const dialog = page.getByRole('dialog', { name: 'Заявка на добавление книги' });

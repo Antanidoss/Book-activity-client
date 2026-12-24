@@ -118,6 +118,7 @@ test('keeps the generic header when an older server omits the book title', async
   await screen.findByText('Read page five');
   expect(screen.getByText('Читалка')).toBeTruthy();
   expect(screen.queryByText('book.pdf')).toBeNull();
+  expect(document.querySelector('.reader-status')).toBeNull();
 });
 
 test.each(['pdf', 'epub'])(
@@ -1119,11 +1120,13 @@ test('prefills a public quote with selected text', async () => {
     rangeCount: 1,
     toString: () => 'A public passage',
     getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 50, top: 100 }) }),
+    removeAllRanges: vi.fn(),
   };
   const mock = vi.spyOn(window, 'getSelection').mockReturnValue(selection as unknown as Selection);
   fireEvent.mouseUp(passage);
   fireEvent.click(screen.getByLabelText('Действия с выделением'));
   fireEvent.click(screen.getByRole('button', { name: 'Опубликовать цитату' }));
+  expect(selection.removeAllRanges).toHaveBeenCalledTimes(1);
   expect(await screen.findByLabelText('Цитата')).toHaveProperty('value', 'A public passage');
   expect(screen.getByLabelText('Цитата')).toHaveProperty('readOnly', true);
   expect(document.querySelector('input[type=file]')).toBeNull();

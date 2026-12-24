@@ -231,9 +231,10 @@ test('ignores late PDF renders and replaces the old page if the requested page f
   Object.defineProperty(view, 'clientWidth', { value: 320 });
   view.animate = vi.fn();
   const pages = document.querySelector<HTMLElement>('.reader-pdf-pages')!;
-  const next = await screen.findByRole('button', { name: 'Вперёд' });
+  await screen.findByText(/Страница.*из.*4/);
+  const next = document.querySelector<HTMLButtonElement>('[data-reader-turn="next"]')!;
   const visiblePage = () => screen.getByRole('region').getAttribute('aria-label');
-  const previous = screen.getByRole('button', { name: 'Назад' });
+  const previous = document.querySelector<HTMLButtonElement>('[data-reader-turn="previous"]')!;
   await act(async () => next.click());
   await act(async () => {
     swipe.current!.move(150);
@@ -379,7 +380,7 @@ test('ignores an old outline lookup after the reader changes page', async () => 
   fireEvent.click(
     screen.getByText('Slow chapter', { selector: '.ant-select-item-option-content' }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Вперёд' }));
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-reader-turn="next"]')!);
   await act(async () => {
     finish([6]);
     await pending;

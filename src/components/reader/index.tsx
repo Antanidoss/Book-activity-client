@@ -20,6 +20,17 @@ const isMobileReader = () =>
   window.innerWidth <= 700 ||
   !!window.matchMedia?.('(pointer: coarse) and (max-height: 500px)').matches;
 
+const clearNativeSelection = () => {
+  window.getSelection()?.removeAllRanges();
+  document.querySelectorAll('iframe').forEach((frame) => {
+    try {
+      frame.contentDocument?.getSelection()?.removeAllRanges();
+    } catch {
+      /* The reader only embeds same-origin chapters. */
+    }
+  });
+};
+
 const createDraftStorage = () => {
   const ownedDrafts = new Map<string, string>();
 
@@ -795,73 +806,75 @@ function ReaderForBook({
           )}
         </header>
         <div className="reader-toolbar-host" ref={setToolbarHost} />
-        <div className="reader-status">
-          <div role="status">
-            {!notesOpen &&
-              (status === 'Loading…' ? (
-                <Spin aria-label={translate('Loading…')} />
-              ) : (
-                translate(status)
-              ))}{' '}
-            {status.includes('Retry') && (
-              <Button onClick={() => void save()}>{translate('Retry')}</Button>
-            )}
-            {status === 'Could not load the reader.' && (
-              <Button onClick={() => void load()}>{translate('Retry loading')}</Button>
-            )}
-          </div>
-          {noFile && <p>{translate('Add a book file on the active books page.')}</p>}
-          {recovery && (
-            <div role="alert">
-              {translate('An unsaved reading position exists.')}
-              {state && recovery.fileVersion === state.version && (
+        {(status || noFile || recovery) && (
+          <div className="reader-status">
+            <div role="status">
+              {!notesOpen &&
+                (status === 'Loading…' ? (
+                  <Spin aria-label={translate('Loading…')} />
+                ) : (
+                  translate(status)
+                ))}
+              {status.includes('Retry') && (
+                <Button onClick={() => void save()}>{translate('Retry')}</Button>
+              )}
+              {status === 'Could not load the reader.' && (
+                <Button onClick={() => void load()}>{translate('Retry loading')}</Button>
+              )}
+            </div>
+            {noFile && <p>{translate('Add a book file on the active books page.')}</p>}
+            {recovery && (
+              <div role="alert">
+                {translate('An unsaved reading position exists.')}
+                {state && recovery.fileVersion === state.version && (
+                  <Button
+                    onClick={async () => {
+                      try {
+                        const latest = await readerApi.state(activeBookId);
+                        if (!latest || latest.version !== recovery.fileVersion) {
+                          setStatus('The file was replaced; this position cannot be restored.');
+
+                          return;
+                        }
+
+                        if ((latest.readingNumber ?? 1) !== (recovery.readingNumber ?? 1)) {
+                          setStatus('This draft belongs to an earlier reading.');
+
+                          return;
+                        }
+
+                        stateRef.current = latest;
+                        recoveryRef.current = false;
+                        setRecovery(null);
+                        pending.current = {
+                          position: recovery.position,
+                          fraction: recovery.fraction,
+                        };
+                        setTargetPosition({ position: recovery.position });
+                        void save();
+                      } catch {
+                        setStatus('Could not resolve the conflict. Try again.');
+                      }
+                    }}
+                  >
+                    {translate('Use unsaved position')}
+                  </Button>
+                )}
                 <Button
-                  onClick={async () => {
-                    try {
-                      const latest = await readerApi.state(activeBookId);
-                      if (!latest || latest.version !== recovery.fileVersion) {
-                        setStatus('The file was replaced; this position cannot be restored.');
-
-                        return;
-                      }
-
-                      if ((latest.readingNumber ?? 1) !== (recovery.readingNumber ?? 1)) {
-                        setStatus('This draft belongs to an earlier reading.');
-
-                        return;
-                      }
-
-                      stateRef.current = latest;
-                      recoveryRef.current = false;
-                      setRecovery(null);
-                      pending.current = {
-                        position: recovery.position,
-                        fraction: recovery.fraction,
-                      };
-                      setTargetPosition({ position: recovery.position });
-                      void save();
-                    } catch {
-                      setStatus('Could not resolve the conflict. Try again.');
-                    }
+                  onClick={() => {
+                    recoveryRef.current = false;
+                    setRecovery(null);
+                    pending.current = null;
+                    draftStorage.remove(draftKey);
+                    void load();
                   }}
                 >
-                  {translate('Use unsaved position')}
+                  {translate('Use server position')}
                 </Button>
-              )}
-              <Button
-                onClick={() => {
-                  recoveryRef.current = false;
-                  setRecovery(null);
-                  pending.current = null;
-                  draftStorage.remove(draftKey);
-                  void load();
-                }}
-              >
-                {translate('Use server position')}
-              </Button>
-            </div>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {state && data && help && (
         <div
@@ -987,7 +1000,9 @@ function ReaderForBook({
                   ? { quoteFileVersion: state.version, quoteLocation: selection.location }
                   : undefined
               }
-              trigger={<Button>{translate('Publish a quote')}</Button>}
+              trigger={
+                <Button onClick={clearNativeSelection}>{translate('Publish a quote')}</Button>
+              }
             />
             <Button onClick={() => setSelection(null)}>{translate('Close')}</Button>
           </div>
