@@ -22,12 +22,12 @@ vi.mock('react-router-dom', () => ({
 }));
 vi.mock('query', () => ({ GET_BOOKS: {}, GET_BOOKS_BY_TAG: {} }));
 vi.mock('store', () => ({
-  bookSelectors: { filter: 'filter', pageSize: 'size', paginationSkip: 'skip', sort: 'sort' },
-  useAppSelector: (selector: 'filter' | 'size' | 'skip' | 'sort') =>
-    ({ filter: mocks.filter, size: 10, skip: mocks.skip, sort: 'NEWEST' })[selector],
+  bookSelectors: { filter: 'filter', anchorIndex: 'skip', sort: 'sort' },
+  useAppSelector: (selector: 'filter' | 'skip' | 'sort') =>
+    ({ filter: mocks.filter, skip: mocks.skip, sort: 'NEWEST' })[selector],
   useAppDispatch: () => mocks.dispatch,
   updateBookTotalCount: (n: number) => n,
-  updateBookPageNumber: (n: number) => ({ type: 'page', payload: n }),
+  updateBookAnchor: (n: number) => ({ type: 'anchor', payload: n }),
   updateBookFilter: (filter: unknown) => ({ type: 'filter', payload: filter }),
   clearBookFilter: () => ({}),
 }));
@@ -88,24 +88,26 @@ it('keeps the total for pagination without showing a result count', async () => 
 });
 
 it('returns to the last existing catalogue page after the list shrinks', async () => {
-  mocks.skip = 20;
+  mocks.skip = 80;
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 10 } } });
   render(<AllBooks />);
-  await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledWith({ type: 'page', payload: 1 }));
+  await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledWith({ type: 'anchor', payload: 0 }));
 });
 
 it.each([
-  [0, 1],
-  [15, 2],
-])('chooses the last page for %i catalogue results', async (total, page) => {
-  mocks.skip = 20;
+  [0, 0],
+  [55, 40],
+])('chooses the last page for %i catalogue results', async (total, offset) => {
+  mocks.skip = 80;
   mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: total } } });
   render(<AllBooks />);
-  await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledWith({ type: 'page', payload: page }));
+  await waitFor(() =>
+    expect(mocks.dispatch).toHaveBeenCalledWith({ type: 'anchor', payload: offset }),
+  );
 });
 
 it('keeps the page on a failed request', async () => {
-  mocks.skip = 20;
+  mocks.skip = 80;
   mocks.getBooks.mockRejectedValue(new Error('offline'));
   render(<AllBooks />);
   await screen.findByText('Не удалось загрузить книги.');

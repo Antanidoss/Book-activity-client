@@ -1,5 +1,6 @@
 import { Children, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import YandexAd from './YandexAd';
+import { BOOKS_PER_PAGE } from 'common/constants';
 import styles from './BookListLayout.module.css';
 
 type BookList = 'catalog' | 'active' | 'picks';
@@ -22,9 +23,11 @@ const mobileThresholds = { picks: [3], catalog: [16], active: [1, 3] };
 export default function BookListLayout({
   list,
   children,
+  onPageSizeChange,
 }: {
   list: BookList;
   children: ReactNode;
+  onPageSizeChange?: (size: number) => void;
 }) {
   const itemCount = Children.count(children);
   const blocks = adBlocks[list === 'picks' ? 'catalog' : list];
@@ -44,14 +47,29 @@ export default function BookListLayout({
   useLayoutEffect(() => {
     const shelf = shelfRef.current;
     const ads = adsRef.current;
-    if (!shelf || !ads || typeof ResizeObserver === 'undefined') return;
+    if (!shelf || !ads) return;
+    if (typeof ResizeObserver === 'undefined') {
+      onPageSizeChange?.(BOOKS_PER_PAGE);
+
+      return;
+    }
+
     const measuredHeights: number[] = [];
 
     const measure = () => {
-      if (getComputedStyle(shelf).display === 'contents') {
+      const style = getComputedStyle(shelf);
+      if (style.display === 'contents') {
+        // Both mobile grids (3 and 5 columns) fit 15 books on either side of the banner.
+        onPageSizeChange?.(30);
         setSidebarCount(null);
 
         return;
+      }
+
+      if (onPageSizeChange) {
+        const tracks = style.gridTemplateColumns;
+        const columns = tracks && tracks !== 'none' ? tracks.split(' ').length : 0;
+        onPageSizeChange(columns ? columns * 5 : BOOKS_PER_PAGE);
       }
 
       if (compact) {
@@ -94,7 +112,7 @@ export default function BookListLayout({
     observer.observe(ads);
 
     return () => observer.disconnect();
-  }, [itemCount, blocks, unfilled, compact]);
+  }, [itemCount, blocks, unfilled, compact, onPageSizeChange]);
 
   const mobileCount = mobileThresholds[list].filter((minimum) => itemCount >= minimum).length;
   const slots = blocks.slice(0, itemCount ? (sidebarCount ?? mobileCount) : 0);

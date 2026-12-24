@@ -14,7 +14,9 @@ beforeAll(() => {
   });
 });
 afterEach(cleanup);
-it.each([BookPagination, ActiveBookPagination])(
+const CatalogPagination = () => <BookPagination current={1} pageSize={45} />;
+
+it.each([CatalogPagination, ActiveBookPagination])(
   'does not offer a page size that the API will ignore',
   (Component) => {
     store.dispatch(updateBookTotalCount(100));
@@ -30,10 +32,10 @@ it.each([BookPagination, ActiveBookPagination])(
   },
 );
 
-it.each([BookPagination, ActiveBookPagination])(
+it.each([CatalogPagination, ActiveBookPagination])(
   'hides pagination until a second page exists',
   (Component) => {
-    store.dispatch(updateBookTotalCount(40));
+    store.dispatch(updateBookTotalCount(45));
     store.dispatch(updateActiveBookTotalCount(40));
     const { rerender } = render(
       <Provider store={store}>
@@ -41,7 +43,7 @@ it.each([BookPagination, ActiveBookPagination])(
       </Provider>,
     );
     expect(screen.queryByTitle('1')).toBeNull();
-    store.dispatch(updateBookTotalCount(41));
+    store.dispatch(updateBookTotalCount(46));
     store.dispatch(updateActiveBookTotalCount(41));
     rerender(
       <Provider store={store}>

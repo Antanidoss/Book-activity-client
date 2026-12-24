@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import books, { updateBookFilter, updateBookPageNumber } from 'store/books/slice';
+import books, { updateBookFilter, updateBookAnchor } from 'store/books/slice';
 import AllBooks from './index';
 import users from 'store/users/slice';
 
@@ -33,7 +33,7 @@ it('applies a URL tag on page one and removes only that filter from an empty res
       averageRatingTo: 5,
     }),
   );
-  store.dispatch(updateBookPageNumber(3));
+  store.dispatch(updateBookAnchor(80));
   getBooks.mockClear().mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
   render(
     <Provider store={store}>
@@ -58,7 +58,7 @@ it('applies a URL tag on page one and removes only that filter from an empty res
 
 it('submits an ISBN from the catalogue search and returns to page one', async () => {
   const store = configureStore({ reducer: { books, users } });
-  store.dispatch(updateBookPageNumber(2));
+  store.dispatch(updateBookAnchor(40));
   getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 80 } } });
   render(
     <Provider store={store}>
@@ -87,7 +87,7 @@ it('sorts from page one and applies a keyboard-selected rating range to the same
       averageRatingTo: 5,
     }),
   );
-  store.dispatch(updateBookPageNumber(2));
+  store.dispatch(updateBookAnchor(40));
   getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 80 } } });
   render(
     <Provider store={store}>

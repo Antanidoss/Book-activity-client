@@ -68,6 +68,11 @@
 }
 
 @media (min-width: 992px) {
+  /* A short last page must not gain a column when the scrollbar disappears. */
+  html:has(.catalog) {
+    scrollbar-gutter: stable;
+  }
+
   .layout {
     grid-template-columns: minmax(0, 1fr) 220px;
     column-gap: 24px;
