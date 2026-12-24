@@ -200,8 +200,6 @@ export default function Quotes({
                     quote.quoteLocation && (
                       <Link
                         style={{ marginInlineEnd: 8 }}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         to={`/reader/${quote.activeBookId}?${new URLSearchParams({ quoteFileVersion: quote.quoteFileVersion, quoteLocation: quote.quoteLocation })}`}
                       >
                         {translate('Open quote in reader')}

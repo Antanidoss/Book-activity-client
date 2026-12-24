@@ -167,9 +167,7 @@ const AddActiveBook: React.FC<{
                 />
                 {mode === 'file' && (
                   <p>
-                    <Link to={`/reader/${createdId}`} target="_blank" rel="noopener noreferrer">
-                      {translate('Open book')}
-                    </Link>
+                    <Link to={`/reader/${createdId}`}>{translate('Open book')}</Link>
                   </p>
                 )}
               </>

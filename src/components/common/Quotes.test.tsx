@@ -278,9 +278,11 @@ it('offers the reader link only to the quote owner when a location exists', () =
       <Quotes userId="u1" />
     </MemoryRouter>,
   );
-  expect(
-    screen.getByRole('link', { name: 'Перейти к цитате в книге' }).getAttribute('href'),
-  ).toContain('/reader/active?quoteFileVersion=v1&quoteLocation=pdf%3A4%3A2%3A8');
+  const reader = screen.getByRole('link', { name: 'Перейти к цитате в книге' });
+  expect(reader.getAttribute('href')).toContain(
+    '/reader/active?quoteFileVersion=v1&quoteLocation=pdf%3A4%3A2%3A8',
+  );
+  expect(reader.getAttribute('target')).toBeNull();
   mocks.userId = 'other';
   view.rerender(
     <MemoryRouter>
