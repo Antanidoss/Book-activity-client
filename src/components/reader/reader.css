@@ -54,7 +54,7 @@
     display: none;
   }
   .reader-toolbar-host .reader-viewer-toolbar .ant-select {
-    width: clamp(9rem, calc(100vw - 66rem), 14rem);
+    width: clamp(10rem, calc(100vw - 62rem), 16rem);
   }
 }
 .reader-book-title {
@@ -148,7 +148,7 @@
   width: 5em;
 }
 .reader-viewer-toolbar .ant-select {
-  width: 14rem;
+  width: 16rem;
 }
 .reader-header .ant-checkbox-wrapper {
   color: #fffdf8;

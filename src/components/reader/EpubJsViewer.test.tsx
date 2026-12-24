@@ -44,10 +44,13 @@ vi.mock('epubjs', () => ({
       hooks: { content: { register: mocks.renditionContent } },
       display: mocks.display,
       on: mocks.on,
+      off: vi.fn(),
+      once: vi.fn((_event: string, callback: () => void) => callback()),
       flow: mocks.flow,
       next: mocks.next,
       themes: { fontSize: mocks.font, select: vi.fn(), register: vi.fn() },
       reportLocation: mocks.report,
+      location: { start: { cfi: 'current-cfi' } },
       annotations: { highlight: mocks.highlight },
     }),
   }),
@@ -135,10 +138,15 @@ test('converts a saved old paragraph to CFI and preserves settings', async () =>
   render(<BookViewer {...epubProps} initialPosition="epub:0:2" onLocation={vi.fn()} />);
   await waitFor(() => expect(mocks.display).toHaveBeenCalledWith('epubcfi(/6/2!/4/2)'));
   fireEvent.click(screen.getByRole('button', { name: 'Настройки чтения' }));
-  fireEvent.click(screen.getByLabelText('Прокрутка глав'));
+  fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
   expect(mocks.flow).toHaveBeenCalledWith('scrolled-continuous');
-  expect(localStorage.getItem('reader-epub-scroll')).toBe('true');
+  await waitFor(() => expect(mocks.display).toHaveBeenLastCalledWith('current-cfi'));
+  fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
+  await waitFor(() => expect(mocks.display).toHaveBeenLastCalledWith('current-cfi'));
+  expect(localStorage.getItem('reader-epub-scroll')).toBe('false');
   expect(localStorage.getItem('reader-scroll')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Вперёд' })).toBeNull();
 });
 test('does not overwrite a saved position when its old anchor cannot be found', async () => {
   mocks.validate.mockResolvedValue(undefined);
@@ -151,7 +159,7 @@ test('does not overwrite a saved position when its old anchor cannot be found', 
   const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
   act(() => relocated({ start: { cfi: 'epubcfi(/6/2!/4/2)' } }));
   expect(onLocation).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Вперёд'));
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-reader-turn="next"]')!);
   act(() => relocated({ start: { cfi: 'epubcfi(/6/2!/4/2)' } }));
   expect(onLocation).toHaveBeenCalled();
 });

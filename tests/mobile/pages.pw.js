@@ -162,7 +162,7 @@ for (const [path, heading] of pages) {
 
     if (path === '/books' && viewport < 768) {
       const input = page.getByRole('searchbox', {
-        name: 'Поиск книг по названию, автору или ISBN',
+        name: 'Поиск книг по названию, автору, ISBN или метке',
       });
       const wrapper = input.locator('..');
       const inputBox = await input.boundingBox();
