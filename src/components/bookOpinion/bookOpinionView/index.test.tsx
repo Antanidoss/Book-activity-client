@@ -37,6 +37,17 @@ it('shows an error when the review cannot be loaded', async () => {
   expect(screen.queryByText('Loading review')).toBeNull();
 });
 
+it('shows a rating without an empty text box', async () => {
+  mocks.query.mockResolvedValue({
+    data: {
+      bookOpinions: { items: [{ description: '', grade: 4, likesCount: 1, dislikesCount: 0 }] },
+    },
+  });
+  render(<BookOpinionView bookId="book" onClose={vi.fn()} />);
+  expect(await screen.findAllByRole('radio')).toHaveLength(5);
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
 it('retries after closing and reopening the review', async () => {
   mocks.query.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
     data: {

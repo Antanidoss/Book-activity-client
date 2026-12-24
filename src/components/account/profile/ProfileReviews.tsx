@@ -137,9 +137,11 @@ export default function ProfileReviews({
                       />
                     )}
                   </div>
-                  <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                    {review.description}
-                  </p>
+                  {review.description && (
+                    <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                      {review.description}
+                    </p>
+                  )}
                   <BookMention
                     book={{
                       id: review.bookId,

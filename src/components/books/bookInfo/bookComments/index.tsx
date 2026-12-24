@@ -207,9 +207,11 @@ const BookComments: React.FC<{ bookId: string; onChanged?: () => void; revision?
               title={opinion.title}
               description={opinion.grade}
             />
-            <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-              {opinion.description}
-            </p>
+            {opinion.description && (
+              <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                {opinion.description}
+              </p>
+            )}
             <Space style={{ marginTop: 12 }} wrap>
               {opinion.likes}
               {opinion.dislikes}
