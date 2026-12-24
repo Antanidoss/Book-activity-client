@@ -20,10 +20,12 @@ export function ReaderToolbar({
   children,
   settings,
   scroll,
+  empty = false,
 }: {
   children: ReactNode;
   settings: ReactNode;
   scroll: boolean;
+  empty?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const label = translate('Reader settings');
@@ -43,7 +45,7 @@ export function ReaderToolbar({
   return (
     <ReaderOverlayContent>
       {actions ? createPortal(button, actions) : button}
-      <div className="reader-viewer-toolbar" data-scroll={scroll}>
+      <div className="reader-viewer-toolbar" data-scroll={scroll} data-empty={empty || undefined}>
         {children}
       </div>
       <Modal

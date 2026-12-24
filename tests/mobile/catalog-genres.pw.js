@@ -60,7 +60,9 @@ test('a guest can share a topic, page through results, combine filters and clear
   await page.reload();
   await page.locator('.ant-pagination-item-2').click();
   await expect(page.getByRole('heading', { name: 'Следующая книга' })).toBeVisible();
-  const search = page.getByRole('searchbox', { name: 'Поиск книг по названию, автору или ISBN' });
+  const search = page.getByRole('searchbox', {
+    name: 'Поиск книг по названию, автору, ISBN или метке',
+  });
   await search.fill('Атом');
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Атом' })).toBeVisible();
@@ -82,6 +84,48 @@ test('a guest can share a topic, page through results, combine filters and clear
   await expect(search).toHaveValue('');
   expect(new URL(page.url()).searchParams.has('tag')).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('the catalogue search finds a book by a partial topic tag', async ({ page }) => {
+  const searches = [];
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: null } }),
+  );
+  await page.route('**/graphql', (route) => {
+    const { variables } = route.request().postDataJSON();
+    if (variables?.search) searches.push(variables.search);
+
+    return route.fulfill({
+      json: {
+        data: {
+          books: {
+            items: [
+              {
+                id: 'tagged',
+                title: 'Книга по метке',
+                bookAuthors: [],
+                bookOpinionsCount: 0,
+                averageRating: 0,
+                isActiveBook: false,
+                imageDataBase64: null,
+                openLibraryCoverId: null,
+              },
+            ],
+            totalCount: 1,
+          },
+        },
+      },
+    });
+  });
+  await page.goto('/books?view=all');
+  const search = page.getByRole('searchbox', {
+    name: 'Поиск книг по названию, автору, ISBN или метке',
+  });
+  await expect(search).toHaveAttribute('placeholder', 'Название, автор, ISBN или метка');
+  await search.fill('маркет');
+  await search.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Книга по метке' })).toBeVisible();
+  expect(searches).toContain('маркет');
 });
 
 test('readers can select a genre from the catalogue filter', async ({ page }) => {

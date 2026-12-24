@@ -196,8 +196,8 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       <div data-tour="search" className={controls.toolbar + ' ' + styles.catalogToolbar}>
         <Input.Search
           size="large"
-          aria-label={translate('Search books by title, author, or ISBN')}
-          placeholder={translate('Title, author or ISBN')}
+          aria-label={translate('Search books by title, author, ISBN, or tag')}
+          placeholder={translate('Title, author, ISBN or tag')}
           defaultValue={bookFilter.bookTitle ?? undefined}
           key={bookFilter.bookTitle ?? ''}
           onSearch={(bookTitle) =>

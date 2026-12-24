@@ -42,7 +42,7 @@ export const epubFormat: ReaderFormat = {
   name: 'epub',
   Document: EpubDocument,
   defaultScroll: false,
-  scrollLabel: 'Scroll through chapters',
+  scrollLabel: 'Scroll through pages',
   size: () => ({
     key: 'reader-font-size',
     defaultValue: 18,
@@ -103,10 +103,18 @@ function EpubDocument({
     renditionRef.current?.themes.select(chapterTheme);
   }, [chapterTheme]);
   const ready = useRef(false);
-  const restoredPage = useRef<{ position: string; start?: string }>();
+  const [progress, setProgress] = useState(0);
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+  const restoredPage = useRef<{ position: string; start?: string; fraction?: number }>();
   const preservePosition = React.useCallback(() => {
-    const position = restoredPage.current?.position ?? renditionRef.current?.location?.start?.cfi;
-    if (position && ready.current) restoredPage.current = { position };
+    const location = renditionRef.current?.location;
+    const position =
+      restoredPage.current?.position ??
+      (location?.atEnd ? location.end?.cfi : location?.start?.cfi) ??
+      location?.start?.cfi;
+    if (position && ready.current)
+      restoredPage.current = { position, fraction: progressRef.current / 100 };
 
     return position;
   }, []);
@@ -126,14 +134,35 @@ function EpubDocument({
   clearSelection.current = onSelectionClear;
   const [status, setStatus] = useState('');
   const [opened, setOpened] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [chapter, setChapter] = useState<string>();
   const [toc, setToc] = useState<ReturnType<typeof outline>>([]);
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
   useEffect(() => {
-    preservePosition();
-    renditionRef.current?.flow(scroll ? 'scrolled-continuous' : 'paginated');
+    const rendition = renditionRef.current;
+    if (!rendition) return;
+    const anchor = preservePosition();
+    let live = true;
+    let frame: number | undefined;
+    const restore = () => {
+      frame = requestAnimationFrame(() => {
+        if (!live || renditionRef.current !== rendition) return;
+        void rendition.display(anchor!).catch(() => setStatus('Could not open this position.'));
+      });
+    };
+
+    if (anchor && ready.current) {
+      if (rendition.location) rendition.once('relocated', restore);
+      else restore();
+    }
+
+    rendition.flow(scroll ? 'scrolled-continuous' : 'paginated');
+
+    return () => {
+      live = false;
+      rendition.off('relocated', restore);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [scroll, preservePosition]);
   const fontRef = useRef(font);
   fontRef.current = font;
@@ -336,18 +365,23 @@ function EpubDocument({
             );
           });
           setChapter(current?.value);
-          const fraction = location.atEnd
-            ? 1
-            : book.locations.percentageFromCfi(location.start.cfi);
+          const saved = restoredPage.current;
+          const fraction =
+            saved?.fraction ??
+            (location.atEnd ? 1 : book.locations.percentageFromCfi(location.start.cfi));
           if (Number.isFinite(fraction)) {
             const value = Math.max(0, Math.min(1, fraction));
             setProgress(value * 100);
             // A different screen width can put the saved passage halfway down a page.
-            const saved = restoredPage.current;
             if (saved && !saved.start) saved.start = location.start.cfi;
             if (scrollRef.current && saved?.start !== location.start.cfi)
               restoredPage.current = undefined;
-            callback.current(restoredPage.current?.position ?? location.start.cfi, value);
+            callback.current(
+              saved?.position ??
+                (location.atEnd ? location.end?.cfi : location.start.cfi) ??
+                location.start.cfi,
+              value,
+            );
           }
         });
         const startPosition = quoteLocation?.startsWith('epubcfi(')

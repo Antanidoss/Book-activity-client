@@ -54,7 +54,7 @@
     display: none;
   }
   .reader-toolbar-host .reader-viewer-toolbar .ant-select {
-    width: clamp(9rem, calc(100vw - 66rem), 14rem);
+    width: clamp(10rem, calc(100vw - 62rem), 16rem);
   }
 }
 .reader-book-title {
@@ -96,6 +96,9 @@
   padding: 8px 12px;
   color: #fffdf8;
   box-shadow: 0 4px 16px rgba(16, 37, 66, 0.08);
+}
+.reader-viewer-toolbar[data-empty='true'] {
+  display: none;
 }
 @media (min-width: 1200px) {
   .reader-overlay {
@@ -148,7 +151,7 @@
   width: 5em;
 }
 .reader-viewer-toolbar .ant-select {
-  width: 14rem;
+  width: 16rem;
 }
 .reader-header .ant-checkbox-wrapper {
   color: #fffdf8;

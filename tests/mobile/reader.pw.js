@@ -122,6 +122,13 @@ test.describe('desktop reader', () => {
     const area = page.locator('.reader-epub-pages');
     await expect(area.locator('iframe').first()).toBeVisible();
     const initial = await area.boundingBox();
+    expect(initial.width).toBeGreaterThan(900);
+    await expect(page.locator('.reader-status')).toHaveCount(0);
+    const chapters = await page.locator('.reader-viewer-toolbar .ant-select').boundingBox();
+    expect(chapters.width).toBe(256);
+    expect(chapters.height).toBe(40);
+    await expect(page.getByRole('button', { name: 'Назад', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Вперёд', exact: true })).toHaveCount(0);
     const settings = page.getByRole('button', { name: 'Настройки чтения' });
     await settings.click();
     const margins = page.getByRole('slider', { name: 'Поля' });
@@ -141,6 +148,21 @@ test.describe('desktop reader', () => {
     await expect(area).toHaveCSS('width', '1440px');
   });
 
+  test('does not leave an empty toolbar for an EPUB without chapters', async ({ page }) => {
+    const archive = await JSZip.loadAsync(await book());
+    archive.file(
+      'OEBPS/nav.xhtml',
+      '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol></ol></nav></body></html>',
+    );
+    await openReader(page, 'epub', false, {
+      file: await archive.generateAsync({ type: 'nodebuffer' }),
+    });
+    const chapter = page.frameLocator('.reader-epub-pages iframe').first().locator('p');
+    await expect(chapter).toBeVisible();
+    await expect(page.locator('.reader-viewer-toolbar')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Настройки чтения' })).toBeVisible();
+  });
+
   for (const format of ['pdf', 'epub'])
     test(`automatically records ${format} reading time`, async ({ page }) => {
       const reports = [];
@@ -158,7 +180,7 @@ test.describe('desktop reader', () => {
       await expect.poll(() => reports.length).toBe(1);
       expect(reports[0]).toMatchObject({ fileVersion: 'v1', readingNumber: '1', seconds: '0' });
       await expect(page.locator('[data-opened="true"]')).toBeVisible();
-      if (format === 'pdf') await page.locator('[data-reader-turn="next"]').click();
+      if (format === 'pdf') await page.keyboard.press('ArrowRight');
       await page.clock.setFixedTime(start + 35000);
       await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
       await expect.poll(() => reports.at(-1)?.seconds).toBe('35');
@@ -213,7 +235,9 @@ test.describe('desktop reader', () => {
         const book = await container.boundingBox();
         if (toolbar) expect(book.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
         const pageContent = scroll ? container.locator('.epub-container') : frame;
-        await expect.poll(async () => (await pageContent.boundingBox())?.height).toBe(book.height);
+        await expect
+          .poll(async () => (await pageContent.boundingBox())?.height)
+          .toBeCloseTo(book.height, 0);
 
         return book.height;
       };
@@ -258,7 +282,12 @@ test.describe('desktop reader', () => {
     const reader = page.locator('.reader-document');
     const checkFit = async () => {
       const area = await reader.boundingBox();
-      const height = Math.min(area.height - 40, area.width * 1.5);
+      const padding = await reader.locator('.reader-pdf-pages').evaluate((element) => {
+        const style = getComputedStyle(element);
+
+        return parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      });
+      const height = Math.min(area.height - padding, area.width * 1.5);
       await expect.poll(async () => (await canvas.boundingBox())?.height).toBeCloseTo(height, 0);
       await expect(canvas).toBeInViewport({ ratio: 1 });
       expect(await canvas.boundingBox()).toEqual(
@@ -320,7 +349,7 @@ test.describe('desktop reader', () => {
   test('restores the saved PDF page below the toolbar', async ({ page }) => {
     await openReader(page, 'pdf', undefined, { position: 'page:2' });
     const last = page.locator('[data-reader-page="2"] canvas');
-    await expect(last).toHaveCSS('height', '720px');
+    await expect(last).toHaveCSS('height', '1584px');
     const panel = await page.locator('.reader-overlay').boundingBox();
     await expect
       .poll(async () => (await last.boundingBox()).y)
@@ -619,6 +648,14 @@ test('keeps the current EPUB passage visible when changing line height', async (
 
 test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const positions = [];
+  page.on('request', (request) => {
+    if (
+      new URL(request.url()).pathname === '/api/reader/book/position' &&
+      request.method() === 'PUT'
+    )
+      positions.push(request.postDataJSON().position);
+  });
   await openReader(page, 'epub', true, { file: await book(200) });
   const container = page.locator('.epub-container');
   await expect(container.locator('iframe').first()).toBeVisible();
@@ -629,12 +666,17 @@ test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
   await page.keyboard.press('End');
   await expect(progress).toHaveAttribute('aria-valuenow', '100');
   await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const finalChapter = page.frameLocator('.epub-container iframe').last().locator('p');
+  await expect(finalChapter).toHaveText('Second chapter text');
+  await expect(finalChapter).toBeInViewport();
+  await expect.poll(() => positions.length).toBeGreaterThan(0);
+  const savedPosition = positions.at(-1);
   await page.getByRole('button', { name: 'Настройки чтения' }).click();
   const settings = page.getByRole('dialog', { name: 'Настройки чтения' });
   await expect(settings).toHaveCSS('opacity', '1');
   await expect(page.getByRole('checkbox', { name: 'Анимация перелистывания' })).toBeDisabled();
-  await settings.getByText('Прокрутка глав', { exact: true }).tap();
-  await expect(settings.getByRole('checkbox', { name: 'Прокрутка глав' })).not.toBeChecked();
+  await settings.getByText('Прокрутка страниц', { exact: true }).tap();
+  await expect(settings.getByRole('checkbox', { name: 'Прокрутка страниц' })).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Анимация перелистывания' })).toBeEnabled();
   await page.getByRole('button', { name: 'Закрыть' }).click();
   await expect(progress).toBeInViewport();
@@ -649,6 +691,15 @@ test('switching from scrolling keeps EPUB text aligned', async ({ page }) => {
       }),
     )
     .toBeLessThan(2);
+  await page.getByRole('button', { name: 'Настройки чтения' }).click();
+  await settings.getByText('Прокрутка страниц', { exact: true }).tap();
+  await expect(settings.getByRole('checkbox', { name: 'Прокрутка страниц' })).toBeChecked();
+  await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  await settings.getByText('Прокрутка страниц', { exact: true }).tap();
+  await expect(settings.getByRole('checkbox', { name: 'Прокрутка страниц' })).not.toBeChecked();
+  await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  await expect.poll(() => positions.at(-1)).toBe(savedPosition);
+  await expect(finalChapter).toBeInViewport();
 });
 
 test('shows settings with the toolbar on a landscape phone', async ({ page }) => {
@@ -661,9 +712,9 @@ test('shows settings with the toolbar on a landscape phone', async ({ page }) =>
   await expect(settings).toBeHidden();
   await page.touchscreen.tap(320, 220);
   await expect(header).toBeVisible();
-  await expect(page.locator('[data-reader-turn=next]')).toHaveCSS('clip-path', 'inset(50%)');
+  await expect(page.locator('[data-reader-turn=next]')).toBeHidden();
   await settings.tap();
-  await expect(page.getByRole('checkbox', { name: 'Прокрутка глав' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Прокрутка страниц' })).toBeVisible();
 });
 
 test.describe('mobile PDF', () => {
@@ -1036,12 +1087,8 @@ for (const format of ['epub', 'pdf'])
       await tap(0.5);
       await expect(progress).toBeInViewport();
       await expect(header).toBeVisible();
-      for (const direction of ['previous', 'next']) {
-        await expect(page.locator('[data-reader-turn=' + direction + ']')).toHaveCSS(
-          'clip-path',
-          'inset(50%)',
-        );
-      }
+      for (const direction of ['previous', 'next'])
+        await expect(page.locator('[data-reader-turn=' + direction + ']')).toBeHidden();
 
       await expect.poll(() => surface.boundingBox()).toEqual(bounds);
       expect(await position()).toBe(start);
@@ -1339,6 +1386,7 @@ test('publishes a PDF selection and reopens its highlighted location', async ({ 
   await page.getByRole('button', { name: 'Действия с выделением' }).click();
   await page.getByRole('button', { name: 'Опубликовать цитату' }).click();
   await expect(page.getByRole('textbox', { name: 'Цитата :' })).toHaveAttribute('readonly', '');
+  expect(await page.evaluate(() => window.getSelection().toString())).toBe('');
   const request = page.waitForRequest(
     (req) => req.url().includes('/bookNote/add') && req.method() === 'POST',
   );
@@ -1441,7 +1489,8 @@ test('publishes an EPUB selection and reopens its highlighted location', async (
   await page.route('**/bookNote/add', (route) => route.fulfill({ json: { success: true } }));
   await page.goto('/reader/book');
   const frame = page.frameLocator('.reader-epub-pages iframe').first();
-  await expect(page.getByRole('button', { name: 'Вперёд', exact: true })).toBeEnabled();
+  await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Вперёд', exact: true })).toHaveCount(0);
   await expect(frame.locator('p')).toBeVisible();
   await frame.locator('p').evaluate((p) => {
     const range = p.ownerDocument.createRange();
@@ -1455,6 +1504,9 @@ test('publishes an EPUB selection and reopens its highlighted location', async (
   });
   await page.getByRole('button', { name: 'Действия с выделением' }).click();
   await page.getByRole('button', { name: 'Опубликовать цитату' }).click();
+  expect(await frame.locator('p').evaluate((p) => p.ownerDocument.getSelection().toString())).toBe(
+    '',
+  );
   const request = page.waitForRequest(
     (req) => req.url().includes('/bookNote/add') && req.method() === 'POST',
   );
