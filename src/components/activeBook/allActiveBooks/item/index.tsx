@@ -216,8 +216,6 @@ const ActiveBookForList: React.FC<{
               className={styles.main}
               icon={<ReadOutlined aria-hidden />}
               href={`/reader/${id}`}
-              target="_blank"
-              rel="noopener noreferrer"
             >
               {translate('Read', 'Read (action)')}
             </Button>

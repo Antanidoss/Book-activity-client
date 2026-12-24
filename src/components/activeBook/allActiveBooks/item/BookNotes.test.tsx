@@ -58,9 +58,11 @@ it('links a quote with a saved location to the reader', () => {
       <BookNotes onClose={vi.fn()} activeBookId="book-id" />
     </MemoryRouter>,
   );
-  expect(
-    screen.getByRole('link', { name: 'Перейти к цитате в книге' }).getAttribute('href'),
-  ).toContain('/reader/book-id?quoteFileVersion=v1&quoteLocation=pdf%3A2%3A1%3A4');
+  const reader = screen.getByRole('link', { name: 'Перейти к цитате в книге' });
+  expect(reader.getAttribute('href')).toContain(
+    '/reader/book-id?quoteFileVersion=v1&quoteLocation=pdf%3A2%3A1%3A4',
+  );
+  expect(reader.getAttribute('target')).toBeNull();
 });
 
 it('uses the same neutral style for previously colored quotes', () => {

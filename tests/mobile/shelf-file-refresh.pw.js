@@ -53,4 +53,8 @@ test('the shelf offers to read a file uploaded in another tab after the shelf re
   await expect(page.getByText('70%', { exact: true })).toBeVisible();
   const read = page.getByRole('link', { name: 'Читать', exact: true });
   await expect(read).toHaveAttribute('href', '/reader/active-1');
+  await read.click();
+  await expect(page).toHaveURL('/reader/active-1');
+  await page.goBack();
+  await expect(read).toBeVisible();
 });

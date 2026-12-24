@@ -86,8 +86,6 @@ const NotesContent: React.FC<{ activeBookId: string }> = ({ activeBookId }) => {
                 {note.isQuote && location && (
                   <Link
                     style={{ marginInlineEnd: 8 }}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     to={`/reader/${activeBookId}?${new URLSearchParams({ quoteFileVersion: location.quoteFileVersion, quoteLocation: location.quoteLocation })}`}
                   >
                     {translate('Open quote in reader')}

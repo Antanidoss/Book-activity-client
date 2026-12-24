@@ -160,9 +160,9 @@ test.each(['book.pdf', 'book.epub'])(
     fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
     expect(await screen.findByText('Файл успешно загружен.')).toBeTruthy();
     expect(mocks.create).toHaveBeenCalledWith('book-id', file, []);
-    expect(screen.getByRole('link', { name: 'Открыть книгу' }).getAttribute('href')).toBe(
-      '/reader/active-id',
-    );
+    const reader = screen.getByRole('link', { name: 'Открыть книгу' });
+    expect(reader.getAttribute('href')).toBe('/reader/active-id');
+    expect(reader.getAttribute('target')).toBeNull();
     expect(done).not.toHaveBeenCalled();
   },
 );
