@@ -33,6 +33,7 @@
 }
 
 .card .titleLink h4 {
+  min-height: 0;
   font-size: 14px !important;
 }
 
