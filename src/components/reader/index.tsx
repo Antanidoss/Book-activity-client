@@ -150,13 +150,22 @@ function ReaderForBook({
       lastTime: number;
       velocity: number;
       dragging: boolean;
+      selection?: Range;
       canPanLeft: boolean;
       canPanRight: boolean;
     } | null = null;
+    const clearSelection = () => {
+      clearNativeSelection();
+      setSelection(null);
+    };
+
     const navigate = (direction: 'previous' | 'next') => {
-      document
-        .querySelector<HTMLButtonElement>('[data-reader-turn="' + direction + '"]:not(:disabled)')
-        ?.click();
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-reader-turn="' + direction + '"]:not(:disabled)',
+      );
+      if (!button) return;
+      clearSelection();
+      button.click();
     };
 
     const interactive = (target: EventTarget | null) =>
@@ -200,6 +209,24 @@ function ReaderForBook({
       touch = null;
     };
 
+    const selectedRange = (event: TouchEvent) => {
+      const selection = (event.currentTarget as Document).getSelection();
+
+      return selection && !selection.isCollapsed ? selection.getRangeAt(0) : undefined;
+    };
+
+    const selecting = (event: TouchEvent) => {
+      const range = selectedRange(event);
+      const initial = touch?.selection;
+
+      return (
+        range &&
+        (!initial ||
+          range.compareBoundaryPoints(Range.START_TO_START, initial) !== 0 ||
+          range.compareBoundaryPoints(Range.END_TO_END, initial) !== 0)
+      );
+    };
+
     const start = (event: TouchEvent) => {
       cancel();
       const page = (event.target as Element | null)?.closest?.('[data-reader-page]');
@@ -215,6 +242,7 @@ function ReaderForBook({
               lastTime: event.timeStamp,
               velocity: 0,
               dragging: false,
+              selection: selectedRange(event)?.cloneRange(),
               y: event.touches[0].clientY,
               time: Date.now(),
               canPanLeft: !!page && page.scrollLeft > 1,
@@ -235,11 +263,7 @@ function ReaderForBook({
 
     const move = (event: TouchEvent) => {
       if (!touch) return;
-      if (
-        event.touches.length !== 1 ||
-        (event.currentTarget as Document).getSelection()?.toString().trim()
-      )
-        return cancel();
+      if (event.touches.length !== 1 || selecting(event)) return cancel();
 
       // The EPUB iframe moves under the finger, so its client coordinates change.
       const point = event.touches[0];
@@ -256,10 +280,9 @@ function ReaderForBook({
     };
 
     const end = (event: TouchEvent) => {
-      if (!touch || !event.changedTouches.length) return cancel();
+      if (!touch || !event.changedTouches.length || selecting(event)) return cancel();
       const first = touch;
       const doc = event.currentTarget as Document;
-      if (doc.getSelection()?.toString().trim()) return cancel();
       const point = event.changedTouches[0],
         dx = (point.screenX ?? point.clientX) - first.x,
         dy = point.clientY - first.y;
@@ -294,6 +317,7 @@ function ReaderForBook({
         }
       }
 
+      if (first.selection) return clearSelection();
       setPanelsVisible((value) => !value);
     };
 
@@ -330,15 +354,10 @@ function ReaderForBook({
     controls.current(document);
 
     // Safari can keep its selection handles after the chapter iframe is detached.
-    const hide = () => {
-      clearNativeSelection();
-      setSelection(null);
-    };
-
-    window.addEventListener('pagehide', hide);
+    window.addEventListener('pagehide', clearSelection);
 
     return () => {
-      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pagehide', clearSelection);
       clearNativeSelection();
       documents.forEach(detach);
       controls.current = () => {};

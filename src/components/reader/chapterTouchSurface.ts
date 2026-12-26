@@ -29,6 +29,18 @@ export function installChapterTouchSurface(
   // iOS may not paint a programmatic selection until the next native touch.
   const highlights = doc.defaultView?.CSS.highlights;
   const paint = (range: Range) => highlights?.set('reader-touch', new Highlight(range));
+  // Let WebKit receive touches at the selection handles, keeping the rest of the page swipeable.
+  const exposeHandles = (range: Range) => {
+    const holes = [true, false].map((atStart) => {
+      const caret = range.cloneRange();
+      caret.collapse(atStart);
+      const { left, top, bottom } = caret.getBoundingClientRect();
+
+      return `M${left - 16} ${(atStart ? top : bottom) - 16} v32 h32 v-32 Z`;
+    });
+    surface.style.clipPath = `path("M0 0 H${surface.clientWidth} V${surface.clientHeight} H0 Z ${holes.join(' ')}")`;
+  };
+
   let start: { x: number; y: number } | null = null;
   let word: Range | undefined;
   let lastText = '';
@@ -56,6 +68,7 @@ export function installChapterTouchSurface(
       if (event.touches.length !== 1) return;
       const { clientX, clientY } = event.touches[0];
       start = { x: clientX, y: clientY };
+      doc.getSelection()?.removeAllRanges();
       clear();
       hold = setTimeout(() => {
         if (!frame.isConnected) return;
@@ -79,11 +92,12 @@ export function installChapterTouchSurface(
             clearInterval(watch);
             highlights?.delete('reader-touch');
             word = undefined;
-            surface.hidden = false;
+            surface.style.removeProperty('clip-path');
             if (frame.isConnected) clear();
           } else if (!word && text !== lastText) {
             highlights?.delete('reader-touch');
             lastText = text;
+            exposeHandles(selection.getRangeAt(0));
             select();
           }
         }, 150);
@@ -129,12 +143,12 @@ export function installChapterTouchSurface(
   const finish = (event: TouchEvent) => {
     stopHold();
     if (word) {
-      // Keep the original touch target until the drag ends, then let iOS handle subsequent touches.
-      surface.hidden = true;
       word = undefined;
       if (event.cancelable) event.preventDefault();
       event.stopPropagation();
-      const text = doc.getSelection()?.toString();
+      const selection = doc.getSelection();
+      if (selection?.rangeCount) exposeHandles(selection.getRangeAt(0));
+      const text = selection?.toString();
       if (text && text !== lastText) {
         lastText = text;
         select();
