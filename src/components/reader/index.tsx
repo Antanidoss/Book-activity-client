@@ -1,7 +1,7 @@
 import { translate } from 'app/language';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Checkbox, Input, Modal, Space, Spin, message } from 'antd';
-import { FileTextOutlined } from '@ant-design/icons';
+import { BookOutlined, FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { readerApi, type ReaderFile, type ReaderNote, type ReaderState } from './api';
 import BookViewer, { type ReaderFormat } from './BookViewer';
@@ -12,7 +12,20 @@ import './reader.css';
 import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 
 type Location = { position: string; fraction: number };
-type Draft = { position: string; fraction?: number; fileVersion: string; readingNumber?: number };
+type Draft = {
+  position: string;
+  fraction?: number;
+  fileVersion: string;
+  readingNumber?: number;
+  conflict?: boolean;
+};
+
+function positionLabel(position?: string | null, fraction?: number) {
+  if (position && /^page:[1-9]\d{0,8}$/.test(position))
+    return ` · ${translate('p.')} ${position.slice(5)}`;
+
+  return fraction === undefined ? '' : ` · ${Math.round(fraction * 100)}%`;
+}
 
 const isMobileReader = () =>
   window.innerWidth <= 700 ||
@@ -441,6 +454,7 @@ function ReaderForBook({
   const [status, setStatus] = useState('Loading…');
   const [noFile, setNoFile] = useState(false);
   const [recovery, setRecovery] = useState<Draft | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const [remotePosition, setRemotePosition] = useState<ReaderState | null>(null);
   const recoveryRef = useRef(false);
   const indexingPosition = useRef(false);
@@ -549,9 +563,18 @@ function ReaderForBook({
               return;
             }
 
-            recoveryRef.current = true;
-            setRecovery(saved);
-            setStatus('An unsaved position was found. Choose which position to use.');
+            if (
+              saved.fileVersion === next.version &&
+              saved.position === next.position &&
+              !next.progressRestorePending
+            ) {
+              draftStorage.remove(draftKey);
+            } else {
+              recoveryRef.current = true;
+              setRecovery(saved);
+            }
+
+            setStatus('');
           } else {
             draftStorage.remove(draftKey);
             setStatus('');
@@ -591,7 +614,6 @@ function ReaderForBook({
     if (recoveryRef.current || saving.current || !pending.current || !stateRef.current) return;
     const requestState = stateRef.current;
     const item = pending.current;
-    pending.current = null;
     setStatus('');
     let failed = false;
     try {
@@ -603,32 +625,34 @@ function ReaderForBook({
       );
       const result = await saving.current;
       if (activeBookRef.current !== activeBookId || stateRef.current !== requestState) return;
+      if (result === null) {
+        recoveryRef.current = true;
+        setRecovery({
+          ...pending.current,
+          fileVersion: requestState.version,
+          readingNumber: requestState.readingNumber,
+          conflict: true,
+        });
+
+        return;
+      }
+
       stateRef.current = {
         ...stateRef.current,
         position: item.position,
         positionVersion: result.positionVersion,
         progressRestorePending: false,
       };
-      if (!pending.current) draftStorage.remove(draftKey);
-      setStatus('');
-    } catch (error: any) {
-      if (activeBookRef.current !== activeBookId || stateRef.current !== requestState) return;
-      failed = true;
-      pending.current = pending.current ?? item;
-      if (error.response?.status === 409 && stateRef.current) {
-        recoveryRef.current = true;
-        setRecovery({
-          ...pending.current,
-          fileVersion: stateRef.current.version,
-          readingNumber: stateRef.current.readingNumber,
-        });
+      if (pending.current.position === item.position) {
+        pending.current = null;
+        draftStorage.remove(draftKey);
       }
 
-      setStatus(
-        error.response?.status === 409
-          ? 'Position changed elsewhere. Reload to resolve the conflict.'
-          : 'Position not saved. Retry.',
-      );
+      setStatus('');
+    } catch {
+      if (activeBookRef.current !== activeBookId || stateRef.current !== requestState) return;
+      failed = true;
+      setStatus('Position not saved. Retry.');
     } finally {
       saving.current = null;
       if (
@@ -815,7 +839,12 @@ function ReaderForBook({
       {remotePosition && (
         <Modal
           open
-          title={translate('Reading position changed')}
+          title={
+            <Space>
+              <BookOutlined className="reader-position-icon" aria-hidden />
+              {translate('Reading position changed')}
+            </Space>
+          }
           okText={translate('Jump to saved position')}
           cancelText={translate('Stay here')}
           onOk={() => choosePosition(true)}
@@ -861,7 +890,7 @@ function ReaderForBook({
           )}
         </header>
         <div className="reader-toolbar-host" ref={setToolbarHost} />
-        {(status || rangeError || noFile || recovery) && (
+        {(status || rangeError || noFile) && (
           <div className="reader-status">
             <div role="status">
               {!notesOpen &&
@@ -879,63 +908,88 @@ function ReaderForBook({
               )}
             </div>
             {noFile && <p>{translate('Add a book file on the active books page.')}</p>}
-            {recovery && (
-              <div role="alert">
-                {translate('An unsaved reading position exists.')}
-                {state && recovery.fileVersion === state.version && (
-                  <Button
-                    onClick={async () => {
-                      try {
-                        const latest = await readerApi.state(activeBookId);
-                        if (!latest || latest.version !== recovery.fileVersion) {
-                          setStatus('The file was replaced; this position cannot be restored.');
-
-                          return;
-                        }
-
-                        if ((latest.readingNumber ?? 1) !== (recovery.readingNumber ?? 1)) {
-                          setStatus('This draft belongs to an earlier reading.');
-
-                          return;
-                        }
-
-                        stateRef.current = latest;
-                        recoveryRef.current = false;
-                        setRecovery(null);
-                        setTargetPosition({ position: recovery.position });
-                        if (recovery.fraction === undefined) {
-                          indexingPosition.current = true;
-                          setStatus('');
-
-                          return;
-                        }
-
-                        pending.current = {
-                          position: recovery.position,
-                          fraction: recovery.fraction,
-                        };
-                        void save();
-                      } catch {
-                        setStatus('Could not resolve the conflict. Try again.');
-                      }
-                    }}
-                  >
-                    {translate('Use unsaved position')}
-                  </Button>
-                )}
+          </div>
+        )}
+        {recovery && (
+          <div className="reader-recovery" role="alert">
+            <div className="reader-recovery-copy">
+              <BookOutlined className="reader-position-icon" aria-hidden />
+              <div>
+                <strong>{translate('Where would you like to continue reading?')}</strong>
+                <p>
+                  {translate(
+                    recovery.fileVersion !== state?.version
+                      ? 'The file was replaced; this position cannot be restored.'
+                      : recovery.conflict
+                        ? 'The reading position changed in another tab or on another device.'
+                        : 'Your last position was saved only on this device.',
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="reader-recovery-actions">
+              {state && recovery.fileVersion === state.version && (
                 <Button
-                  onClick={() => {
-                    recoveryRef.current = false;
-                    setRecovery(null);
-                    pending.current = null;
-                    draftStorage.remove(draftKey);
-                    void load();
+                  type="primary"
+                  disabled={restoring}
+                  loading={restoring}
+                  onClick={async () => {
+                    setRestoring(true);
+                    try {
+                      const latest = await readerApi.state(activeBookId);
+                      if (!latest || latest.version !== recovery.fileVersion) {
+                        setStatus('The file was replaced; this position cannot be restored.');
+
+                        return;
+                      }
+
+                      if ((latest.readingNumber ?? 1) !== (recovery.readingNumber ?? 1)) {
+                        setStatus('This draft belongs to an earlier reading.');
+
+                        return;
+                      }
+
+                      stateRef.current = latest;
+                      recoveryRef.current = false;
+                      setRecovery(null);
+                      setTargetPosition({ position: recovery.position });
+                      if (recovery.fraction === undefined) {
+                        indexingPosition.current = true;
+                        setStatus('');
+
+                        return;
+                      }
+
+                      pending.current = {
+                        position: recovery.position,
+                        fraction: recovery.fraction,
+                      };
+                      void save();
+                    } catch {
+                      setStatus('Could not resolve the conflict. Try again.');
+                    } finally {
+                      setRestoring(false);
+                    }
                   }}
                 >
-                  {translate('Use server position')}
+                  {translate('From this device') +
+                    positionLabel(recovery.position, recovery.fraction)}
                 </Button>
-              </div>
-            )}
+              )}
+              <Button
+                disabled={restoring}
+                onClick={() => {
+                  recoveryRef.current = false;
+                  setRecovery(null);
+                  pending.current = null;
+                  draftStorage.remove(draftKey);
+                  void load();
+                }}
+              >
+                {translate('From your account') +
+                  (recovery.conflict ? '' : positionLabel(state?.position))}
+              </Button>
+            </div>
           </div>
         )}
       </div>
