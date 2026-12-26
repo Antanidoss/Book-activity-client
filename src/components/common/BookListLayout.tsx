@@ -18,15 +18,21 @@ const adBlocks = {
   ],
   active: ['R-A-20647493-2', 'R-A-20647493-12'],
 };
-const mobileThresholds = { picks: [3], catalog: [16], active: [1, 3] };
+const mobileThresholds = { picks: 3, catalog: 16, active: 5 };
+
+function initialSidebarCount() {
+  return window.matchMedia?.('(min-width: 992px)').matches ? 1 : null;
+}
 
 export default function BookListLayout({
   list,
   children,
+  pagination,
   onPageSizeChange,
 }: {
   list: BookList;
   children: ReactNode;
+  pagination?: ReactNode;
   onPageSizeChange?: (size: number) => void;
 }) {
   const itemCount = Children.count(children);
@@ -37,12 +43,8 @@ export default function BookListLayout({
   const onNoFill = useCallback((id: string) => {
     setUnfilled((previous) => (previous.includes(id) ? previous : [...previous, id]));
   }, []);
-  const [sidebarCount, setSidebarCount] = useState<number | null>(() =>
-    typeof ResizeObserver !== 'undefined' && window.matchMedia?.('(min-width: 992px)').matches
-      ? 1
-      : null,
-  );
-  const compact = sidebarCount === null && list !== 'active';
+  const [sidebarCount, setSidebarCount] = useState<number | null>(initialSidebarCount);
+  const compact = sidebarCount === null;
 
   useLayoutEffect(() => {
     const shelf = shelfRef.current;
@@ -50,8 +52,10 @@ export default function BookListLayout({
     if (!shelf || !ads) return;
     if (typeof ResizeObserver === 'undefined') {
       onPageSizeChange?.(BOOKS_PER_PAGE);
+      const resize = () => setSidebarCount(initialSidebarCount());
+      window.addEventListener('resize', resize);
 
-      return;
+      return () => window.removeEventListener('resize', resize);
     }
 
     const measuredHeights: number[] = [];
@@ -114,14 +118,15 @@ export default function BookListLayout({
     return () => observer.disconnect();
   }, [itemCount, blocks, unfilled, compact, onPageSizeChange]);
 
-  const mobileCount = mobileThresholds[list].filter((minimum) => itemCount >= minimum).length;
+  const mobileCount = itemCount >= mobileThresholds[list] ? 1 : 0;
   const slots = blocks.slice(0, itemCount ? (sidebarCount ?? mobileCount) : 0);
 
-  return (
+  const layout = (
     <div className={`${styles.layout} ${styles[list]}`}>
       <div ref={shelfRef} className={styles.shelf}>
         {children}
       </div>
+      {compact && pagination}
       <div ref={adsRef} className={styles.ads}>
         {slots.map((blockId) => (
           <YandexAd
@@ -132,5 +137,12 @@ export default function BookListLayout({
         ))}
       </div>
     </div>
+  );
+
+  return (
+    <>
+      {layout}
+      {!compact && pagination}
+    </>
   );
 }

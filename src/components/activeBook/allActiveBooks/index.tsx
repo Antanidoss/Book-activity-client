@@ -154,7 +154,7 @@ const AllCurUserActiveBooks: React.FC = () => {
         </Empty>
       ) : activeBooks?.length ? (
         <>
-          <BookListLayout list="active">
+          <BookListLayout list="active" pagination={<ActiveBookPagination />}>
             {activeBooks.map((a) =>
               a.id === null ? (
                 <PlannedBook key={a.book.id} book={a.book} refresh={refreshBooks} />
@@ -170,7 +170,6 @@ const AllCurUserActiveBooks: React.FC = () => {
               ),
             )}
           </BookListLayout>
-          <ActiveBookPagination />
           {loading && <CustomSpin loading />}
         </>
       ) : (
