@@ -40,8 +40,13 @@
     display: contents;
   }
 
+  .active > :global(.ant-pagination) {
+    grid-column: 1 / -1;
+  }
+
   .ads > div {
     grid-column: 1 / -1;
+    max-height: 100px;
     order: 1;
   }
 
@@ -50,12 +55,6 @@
     inset-inline: 0;
   }
 
-  .picks .ads > div,
-  .catalog .ads > div {
-    max-height: 100px;
-  }
-
-  .active .shelf > :nth-child(n + 3),
   .catalog .shelf > :nth-child(n + 16) {
     order: 2;
   }

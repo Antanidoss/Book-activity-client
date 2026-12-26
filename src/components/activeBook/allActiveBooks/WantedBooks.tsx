@@ -97,35 +97,32 @@ export default function WantedBooks() {
       </Empty>
     );
 
+  const pagination = (data?.wantedBooks.totalCount ?? 0) > BOOKS_PER_PAGE && (
+    <Pagination
+      current={page}
+      pageSize={BOOKS_PER_PAGE}
+      total={data?.wantedBooks.totalCount}
+      showSizeChanger={false}
+      onChange={setPage}
+    />
+  );
+
   return (
-    <>
-      <BookListLayout list="active">
-        {books.map((book) =>
-          book.isActiveBook ? (
-            <BookCard compact key={book.id} book={book}>
-              <Button onClick={() => void removeWanted(book.id)}>
-                {translate(
-                  pendingRemoval.includes(book.id)
-                    ? 'Retry moving book'
-                    : 'Remove from want to read',
-                )}
-              </Button>
-              <ShelfButton bookId={book.id} />
-            </BookCard>
-          ) : (
-            <PlannedBook key={book.id} book={book} refresh={() => void refetch().catch(() => {})} />
-          ),
-        )}
-      </BookListLayout>
-      {(data?.wantedBooks.totalCount ?? 0) > BOOKS_PER_PAGE && (
-        <Pagination
-          current={page}
-          pageSize={BOOKS_PER_PAGE}
-          total={data?.wantedBooks.totalCount}
-          showSizeChanger={false}
-          onChange={setPage}
-        />
+    <BookListLayout list="active" pagination={pagination}>
+      {books.map((book) =>
+        book.isActiveBook ? (
+          <BookCard compact key={book.id} book={book}>
+            <Button onClick={() => void removeWanted(book.id)}>
+              {translate(
+                pendingRemoval.includes(book.id) ? 'Retry moving book' : 'Remove from want to read',
+              )}
+            </Button>
+            <ShelfButton bookId={book.id} />
+          </BookCard>
+        ) : (
+          <PlannedBook key={book.id} book={book} refresh={() => void refetch().catch(() => {})} />
+        ),
       )}
-    </>
+    </BookListLayout>
   );
 }
