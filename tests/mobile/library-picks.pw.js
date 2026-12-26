@@ -3,7 +3,7 @@ import { expectRoundedSelection } from './segmented.js';
 
 const items = Array.from({ length: 8 }, (_, i) => ({
   id: String(i),
-  title: 'Мастер и Маргарита · ' + (i + 1),
+  title: i === 0 ? 'Кража' : 'Мастер и Маргарита · ' + (i + 1),
   imageDataBase64: null,
   openLibraryCoverId: null,
   averageRating: 4.8,
@@ -49,6 +49,11 @@ test('browse compact picks, expand a row and find a book outside the recommendat
   for (const width of isMobile ? [430, 390, 320] : [1024, 1920, 2560, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(cards.nth(2)).toBeInViewport({ ratio: 1 });
+    const title = await cards.first().getByRole('heading').boundingBox();
+    const author = await cards.first().getByText('Михаил Булгаков').boundingBox();
+    expect(author.y - title.y).toBeLessThan(30);
+    const rating = await cards.first().getByText('4.8', { exact: true }).boundingBox();
+    expect(rating.y - author.y).toBeLessThan(30);
     expect((await cards.first().boundingBox()).y).toBe((await cards.nth(2).boundingBox()).y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     if (width === 2560) {

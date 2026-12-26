@@ -140,10 +140,11 @@ export default function BookFilter({
         title={translate('Filter books')}
         active={!isBookDefaultFilter(filter) || sort !== 'NEWEST'}
         value={{ ...filter, sort }}
-        onApply={({ sort, ...draft }) => {
-          dispatch(updateBookFilter(draft));
+        onApply={({ sort, tag: input, ...draft }) => {
+          const nextTag = input?.trim() || undefined;
+          dispatch(updateBookFilter({ ...draft, tag: nextTag }));
           dispatch(updateBookSort(sort));
-          if ((draft.tag?.trim() || undefined) !== tag) onTagSearch(draft.tag);
+          if (nextTag !== tag) onTagSearch(nextTag);
         }}
         onReset={onReset}
         iconOnly
@@ -152,11 +153,7 @@ export default function BookFilter({
           <>
             <div className={controls.field}>
               {translate('Tag')}
-              <TagSearch
-                mobile
-                value={draft.tag}
-                onSearch={(tag) => update({ tag: tag.trim() || undefined })}
-              />
+              <TagSearch mobile value={draft.tag} onSearch={(tag) => update({ tag })} />
             </div>
             <div className={controls.field}>
               {translate('Categories')}

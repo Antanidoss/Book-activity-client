@@ -59,7 +59,6 @@
 
 .metaRow {
   display: flex;
-  margin-top: auto;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0 4px;
