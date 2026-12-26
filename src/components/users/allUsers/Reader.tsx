@@ -1,4 +1,4 @@
-import { CloseOutlined, UserOutlined } from '@ant-design/icons';
+import { UserOutlined } from '@ant-design/icons';
 import { Avatar, Button } from 'antd';
 import { Link } from 'react-router-dom';
 import { translate } from 'app/language';
@@ -48,25 +48,6 @@ export function Follow({ reader, onFollow }: { reader: GetUsersItem; onFollow: O
       isSubscription={reader.isSubscribed}
       subscribeToUser={() => change(true)}
       unsubscribeUser={() => change(false)}
-    />
-  );
-}
-
-export function Dismiss({
-  reader,
-  onDismiss,
-}: {
-  reader: GetUsersItem;
-  onDismiss: (id: string) => void;
-}) {
-  return (
-    <Button
-      type="text"
-      shape="circle"
-      title={translate('Not interested')}
-      aria-label={`${translate('Not interested')} · @${reader.userName}`}
-      icon={<CloseOutlined />}
-      onClick={() => onDismiss(reader.id)}
     />
   );
 }

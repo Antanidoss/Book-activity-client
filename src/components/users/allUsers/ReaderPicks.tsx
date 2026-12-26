@@ -53,8 +53,6 @@ function Picks({
   const onFollow = (id: string) => setFollowed((previous) => [...previous, id]);
   const [limits, setLimits] = useState(previews);
   const [bookId, setBookId] = useState('');
-  const dismiss = (id: string) =>
-    setHistory((old) => ({ ...old, dismissed: [...old.dismissed, id] }));
   const refresh = () => {
     setHistory({ ...history, rotation: history.rotation + 1 });
     setLimits(previews);
@@ -69,7 +67,6 @@ function Picks({
         reader.id !== viewer &&
         !reader.isSubscribed &&
         !followed.includes(reader.id) &&
-        !history.dismissed.includes(reader.id) &&
         (kind !== 'TOGETHER' || books.length),
     );
     if (!pool.length) return [];
@@ -120,18 +117,11 @@ function Picks({
               selected={selected}
               onSelect={setBookId}
               onFollow={onFollow}
-              onDismiss={dismiss}
             />
           ) : (
             <div className={styles.grid}>
               {visible.map((item) => (
-                <PickCard
-                  key={item.reader.id}
-                  item={item}
-                  kind={kind}
-                  onFollow={onFollow}
-                  onDismiss={dismiss}
-                />
+                <PickCard key={item.reader.id} item={item} kind={kind} onFollow={onFollow} />
               ))}
             </div>
           )}
@@ -150,9 +140,7 @@ function Picks({
           )}
         </section>
       ))}
-      {!groups.length && (
-        <Directory viewer={viewer} fallback={{ dismissed: history.dismissed, dismiss }} />
-      )}
+      {!groups.length && <Directory viewer={viewer} fallback />}
     </div>
   );
 }
