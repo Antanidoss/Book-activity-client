@@ -1,6 +1,6 @@
 import { DownOutlined, StarOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
-import { Button, Grid, Popover, Select } from 'antd';
+import { Button, Grid, Input, Popover, Select } from 'antd';
 import { translate } from 'app/language';
 import { BookFilterType, CatalogBookSort, isBookDefaultFilter } from 'common';
 import { useDebouncedOptions } from 'commonComponents/DebounceSelect';
@@ -70,6 +70,31 @@ function Categories({
   );
 }
 
+function TagSearch({
+  value,
+  onSearch,
+  mobile,
+}: {
+  value?: string;
+  onSearch: (value: string) => void;
+  mobile?: boolean;
+}) {
+  return (
+    <Input.Search
+      key={mobile ? undefined : (value ?? '')}
+      size="large"
+      className={mobile ? undefined : styles.tag}
+      aria-label={translate('Search books by tag')}
+      placeholder={translate('Tag')}
+      allowClear
+      {...(mobile
+        ? { value: value ?? '', onChange: (event) => onSearch(event.target.value) }
+        : { defaultValue: value })}
+      onSearch={onSearch}
+    />
+  );
+}
+
 function Sort({
   value,
   onChange,
@@ -92,7 +117,15 @@ function Sort({
   );
 }
 
-export default function BookFilter({ onReset }: { onReset: () => void }) {
+export default function BookFilter({
+  onReset,
+  tag,
+  onTagSearch,
+}: {
+  onReset: () => void;
+  tag?: string;
+  onTagSearch: (tag?: string) => void;
+}) {
   const dispatch = useAppDispatch();
   const filter = useAppSelector(bookSelectors.filter);
   const sort = useAppSelector(bookSelectors.sort);
@@ -107,15 +140,21 @@ export default function BookFilter({ onReset }: { onReset: () => void }) {
         title={translate('Filter books')}
         active={!isBookDefaultFilter(filter) || sort !== 'NEWEST'}
         value={{ ...filter, sort }}
-        onApply={({ sort, ...draft }) => {
-          dispatch(updateBookFilter(draft));
+        onApply={({ sort, tag: input, ...draft }) => {
+          const nextTag = input?.trim() || undefined;
+          dispatch(updateBookFilter({ ...draft, tag: nextTag }));
           dispatch(updateBookSort(sort));
+          if (nextTag !== tag) onTagSearch(nextTag);
         }}
         onReset={onReset}
         iconOnly
       >
         {(draft, update) => (
           <>
+            <div className={controls.field}>
+              {translate('Tag')}
+              <TagSearch mobile value={draft.tag} onSearch={(tag) => update({ tag })} />
+            </div>
             <div className={controls.field}>
               {translate('Categories')}
               <Categories
@@ -136,6 +175,7 @@ export default function BookFilter({ onReset }: { onReset: () => void }) {
 
   return (
     <>
+      <TagSearch value={tag} onSearch={onTagSearch} />
       <Categories
         value={filter.categories}
         onChange={(categories) => dispatch(updateBookFilter({ ...filter, categories }))}

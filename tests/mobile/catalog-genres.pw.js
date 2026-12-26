@@ -84,6 +84,12 @@ test('a guest can share a topic, page through results, combine filters and clear
   await expect(search).toHaveValue('');
   expect(new URL(page.url()).searchParams.has('tag')).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const title = page.getByRole('heading', { name: 'Книга', exact: true });
+  const dimensions = await title.evaluate((element) => ({
+    height: element.getBoundingClientRect().height,
+    lineHeight: parseFloat(getComputedStyle(element).lineHeight),
+  }));
+  expect(dimensions.height).toBeCloseTo(dimensions.lineHeight, 0);
 });
 
 test('the catalogue search finds a book by a partial topic tag', async ({ page }) => {
@@ -126,6 +132,50 @@ test('the catalogue search finds a book by a partial topic tag', async ({ page }
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Книга по метке' })).toBeVisible();
   expect(searches).toContain('маркет');
+});
+
+test('the dedicated tag filter is visible and applies an exact tag', async ({ page }) => {
+  const tags = [];
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: null } }),
+  );
+  await page.route('**/graphql', (route) => {
+    const { variables } = route.request().postDataJSON();
+    if (variables?.tag) tags.push(variables.tag);
+
+    return route.fulfill({
+      json: {
+        data: {
+          books: {
+            items: [
+              {
+                id: 'tagged',
+                title: 'Найдено по точной метке',
+                bookAuthors: [],
+                bookOpinionsCount: 0,
+                averageRating: 0,
+                isActiveBook: false,
+                imageDataBase64: null,
+                openLibraryCoverId: null,
+              },
+            ],
+            totalCount: 1,
+          },
+        },
+      },
+    });
+  });
+  await page.goto('/books?view=all');
+  if (page.viewportSize().width < 768)
+    await page.getByRole('button', { name: 'Фильтры книг' }).click();
+  const search = page.getByLabel('Поиск книг по метке');
+  await expect(search).toBeVisible();
+  await search.pressSequentially('Научная фантастика');
+  await search.press('Enter');
+  if (page.viewportSize().width < 768)
+    await page.getByRole('button', { name: 'Показать книги' }).click();
+  await expect(page.getByRole('heading', { name: 'Найдено по точной метке' })).toBeVisible();
+  await expect.poll(() => tags).toContain('Научная фантастика');
 });
 
 test('readers can select a genre from the catalogue filter', async ({ page }) => {

@@ -106,7 +106,12 @@ function EpubDocument({
   const [progress, setProgress] = useState(0);
   const progressRef = useRef(progress);
   progressRef.current = progress;
-  const restoredPage = useRef<{ position: string; start?: string; fraction?: number }>();
+  const restoredPage = useRef<{
+    position: string;
+    start?: string;
+    fraction?: number;
+    changingFlow?: boolean;
+  }>();
   const preservePosition = React.useCallback(() => {
     const location = renditionRef.current?.location;
     const position =
@@ -141,17 +146,26 @@ function EpubDocument({
   useEffect(() => {
     const rendition = renditionRef.current;
     if (!rendition) return;
-    const anchor = preservePosition();
+    preservePosition();
+    const saved = restoredPage.current;
     let live = true;
     let frame: number | undefined;
     const restore = () => {
+      if (!saved) return;
       frame = requestAnimationFrame(() => {
-        if (!live || renditionRef.current !== rendition) return;
-        void rendition.display(anchor!).catch(() => setStatus('Could not open this position.'));
+        if (!live || renditionRef.current !== rendition || saved !== restoredPage.current) return;
+        void rendition
+          .display(saved.position)
+          .catch(() => setStatus('Could not open this position.'))
+          .finally(() => {
+            saved.changingFlow = false;
+          });
       });
     };
 
-    if (anchor && ready.current) {
+    if (saved && ready.current) {
+      // flow() first reports the old page boundary, then display() restores the actual passage.
+      saved.changingFlow = true;
       if (rendition.location) rendition.once('relocated', restore);
       else restore();
     }
@@ -274,11 +288,19 @@ function EpubDocument({
             contents.document.addEventListener('click', (event) => {
               if ((event.target as Element)?.closest?.('a[href]')) navigate();
             });
+            const clearOtherChapters = () => {
+              host.current?.querySelectorAll('iframe').forEach((frame) => {
+                if (frame.contentDocument !== contents.document)
+                  frame.contentDocument?.getSelection()?.removeAllRanges();
+              });
+            };
+
             const select = () => {
               const selection = contents.document.getSelection();
               const frame = contents.document.defaultView?.frameElement;
               if (!selection || !selection.toString().trim() || !selection.rangeCount || !frame)
                 return;
+              clearOtherChapters();
               const rect = selection.getRangeAt(0).getBoundingClientRect();
               const offset = frame.getBoundingClientRect();
               let location: string | undefined;
@@ -300,22 +322,22 @@ function EpubDocument({
               );
             };
 
-            installChapterTouchSurface(
-              contents.document,
-              select,
-              () => clearSelection.current?.(),
-              (href) => {
-                const section = book?.spine.get(contents.sectionIndex);
-                if (!book || !section) return;
-                const target = new URL(href, new URL(section.url, window.location.origin));
-                const path = book.path.relative(target.pathname);
-                if (target.origin === window.location.origin && book.spine.get(path)) {
-                  navigate();
-                  void rendition?.display(chapterHref(path + target.hash));
-                }
-              },
-            );
-            contents.document.addEventListener('pointerdown', () => clearSelection.current?.());
+            const clear = () => {
+              clearOtherChapters();
+              clearSelection.current?.();
+            };
+
+            installChapterTouchSurface(contents.document, select, clear, (href) => {
+              const section = book?.spine.get(contents.sectionIndex);
+              if (!book || !section) return;
+              const target = new URL(href, new URL(section.url, window.location.origin));
+              const path = book.path.relative(target.pathname);
+              if (target.origin === window.location.origin && book.spine.get(path)) {
+                navigate();
+                void rendition?.display(chapterHref(path + target.hash));
+              }
+            });
+            contents.document.addEventListener('pointerdown', clear);
             contents.document.addEventListener('mouseup', select);
             contents.document.addEventListener('keyup', select);
             contents.document.addEventListener('touchend', select);
@@ -335,7 +357,9 @@ function EpubDocument({
         });
         rendition.themes.select(chapterThemeRef.current);
         renditionRef.current = rendition;
-        rendition.on('resized', preservePosition);
+        rendition.on('resized', () => {
+          if (!restoredPage.current?.changingFlow) preservePosition();
+        });
         rendition.themes.fontSize(`${Math.round((fontRef.current / 18) * 100)}%`);
         rendition.on('relocated', (location: Location) => {
           if (!live || !book || !location?.start?.cfi) return;
@@ -348,7 +372,7 @@ function EpubDocument({
             observer.observe(element);
           }
 
-          if (!ready.current) return;
+          if (!ready.current || restoredPage.current?.changingFlow) return;
           const href = location.start.href?.split('#')[0];
           const section = book.spine.get(location.start.href);
           const current = items.findLast(({ value }) => {
@@ -365,6 +389,12 @@ function EpubDocument({
             );
           });
           setChapter(current?.value);
+          if (
+            scrollRef.current &&
+            restoredPage.current?.start &&
+            restoredPage.current.start !== location.start.cfi
+          )
+            restoredPage.current = undefined;
           const saved = restoredPage.current;
           const fraction =
             saved?.fraction ??
@@ -374,8 +404,6 @@ function EpubDocument({
             setProgress(value * 100);
             // A different screen width can put the saved passage halfway down a page.
             if (saved && !saved.start) saved.start = location.start.cfi;
-            if (scrollRef.current && saved?.start !== location.start.cfi)
-              restoredPage.current = undefined;
             callback.current(
               saved?.position ??
                 (location.atEnd ? location.end?.cfi : location.start.cfi) ??

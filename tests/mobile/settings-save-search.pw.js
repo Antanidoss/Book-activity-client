@@ -67,7 +67,9 @@ test('finishing a settings save leaves the reader on the page they opened', asyn
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   await expect(page).toHaveURL(/\/books$/);
-  await expect(page.getByRole('searchbox', { name: /Поиск книг/ })).toBeVisible();
+  await expect(
+    page.getByRole('searchbox', { name: 'Поиск книг по названию, автору, ISBN или метке' }),
+  ).toBeVisible();
 });
 
 test('profile and account keep drafts and fit a narrow screen', async ({ page }) => {

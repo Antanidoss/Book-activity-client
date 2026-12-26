@@ -89,7 +89,8 @@
   border-color: var(--border);
 }
 
-.categories {
+.categories,
+.tag {
   width: 190px;
 }
 
@@ -148,6 +149,7 @@
   }
 
   .categories,
+  .tag,
   .sort {
     flex: 1;
   }

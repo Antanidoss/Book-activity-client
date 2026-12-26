@@ -117,6 +117,51 @@ async function openReader(page, format, scroll, options = {}) {
 test.describe('desktop reader', () => {
   test.use({ isMobile: false, hasTouch: false, viewport: { width: 1440, height: 800 } });
 
+  test('returns to the same page in the middle of an EPUB after toggling scroll', async ({
+    page,
+  }) => {
+    const position = 'epubcfi(/6/2!/4/2/1:17600)';
+    await openReader(page, 'epub', false, { file: book(1000), position });
+    const container = page.locator('.epub-container');
+    const offset = () => container.evaluate((el) => el.scrollLeft);
+    await expect.poll(offset).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Настройки чтения' }).click();
+    const scroll = page.getByRole('checkbox', { name: 'Прокрутка страниц' });
+    const start = await offset();
+    await scroll.check();
+    await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await scroll.uncheck();
+    await page.getByRole('button', { name: 'Закрыть' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect.poll(offset).toBe(start);
+    await expect(page.locator('.reader-epub-pages iframe').first()).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem('reader-position:book'))).toBeNull();
+  });
+
+  test('selecting text in an EPUB chapter clears highlighting in the chapter above', async ({
+    page,
+  }) => {
+    await openReader(page, 'epub', true, { file: book(4) });
+    const chapters = page.locator('.epub-container iframe');
+    await expect(chapters).toHaveCount(2);
+    const first = chapters.first().contentFrame().locator('p');
+    const second = chapters.last().contentFrame().locator('p');
+    const selected = (paragraph) =>
+      paragraph.evaluate((p) => p.ownerDocument.getSelection().toString().trim());
+    await first.dblclick({ position: { x: 10, y: 8 } });
+    expect(await selected(first)).toBe('Текст');
+    await second.dblclick({ position: { x: 10, y: 8 } });
+    expect(await selected(second)).toBe('Second');
+    expect(await selected(first)).toBe('');
+    await first.evaluate((p) => {
+      const selection = p.ownerDocument.getSelection();
+      selection.selectAllChildren(p);
+      p.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', bubbles: true }));
+    });
+    expect(await selected(first)).toContain('Текст');
+    expect(await selected(second)).toBe('');
+  });
+
   test('resizes the EPUB reading area and remembers borderless reading', async ({ page }) => {
     await openReader(page, 'epub', false);
     const area = page.locator('.reader-epub-pages');
@@ -125,7 +170,7 @@ test.describe('desktop reader', () => {
     expect(initial.width).toBeGreaterThan(900);
     await expect(page.locator('.reader-status')).toHaveCount(0);
     const chapters = await page.locator('.reader-viewer-toolbar .ant-select').boundingBox();
-    expect(chapters.width).toBe(256);
+    expect(chapters.width).toBe(384);
     expect(chapters.height).toBe(40);
     await expect(page.getByRole('button', { name: 'Назад', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Вперёд', exact: true })).toHaveCount(0);

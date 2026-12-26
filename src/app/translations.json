@@ -286,6 +286,8 @@
   "Title, author, ISBN or tag": "Название, автор, ISBN или метка",
   "Choose a rating range from 0 to 5.": "Выберите диапазон рейтинга от 0 до 5.",
   "Search books by title, author, ISBN, or tag": "Поиск книг по названию, автору, ISBN или метке",
+  "Search books by tag": "Поиск книг по метке",
+  "Tag": "Метка",
   "Could not load books.": "Не удалось загрузить книги.",
   "No books available": "Книг пока нет",
   "ratings": "оценок",

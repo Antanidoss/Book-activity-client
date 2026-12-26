@@ -54,9 +54,12 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const tag = params.get('tag')?.trim() || undefined;
   const showPicks = !hasFilters && !tag && sort === 'NEWEST' && params.get('view') !== 'all';
 
-  const removeTag = () => {
+  const searchTag = (value?: string) => {
     const next = new URLSearchParams(params);
-    next.delete('tag');
+    const tag = value?.trim();
+    if (tag) next.set('tag', tag);
+    else next.delete('tag');
+    dispatch(updateBookAnchor(0));
     setParams(next);
   };
 
@@ -206,7 +209,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
           allowClear
           enterButton={translate('Search')}
         />
-        <BookFilter onReset={clearFilters} />
+        <BookFilter onReset={clearFilters} tag={tag} onTagSearch={searchTag} />
       </div>
       {children}
       <Segmented
@@ -232,7 +235,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       {hasFilters && (
         <div className={styles.filters}>
           {tag && (
-            <Button aria-label={`Убрать метку «${tag}»`} onClick={removeTag}>
+            <Button aria-label={`Убрать метку «${tag}»`} onClick={() => searchTag()}>
               Метка «{tag}» ×
             </Button>
           )}
