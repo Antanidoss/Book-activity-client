@@ -67,7 +67,7 @@ it('refreshes the reading filter after a book is finished', async () => {
 });
 import AllActiveBooks from './index';
 
-it('renders one ad for a single active book', async () => {
+it('omits mobile ads for a single active book', async () => {
   mocks.get.mockResolvedValue({
     data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } },
   });
@@ -79,28 +79,13 @@ it('renders one ad for a single active book', async () => {
     </Provider>,
   );
   await screen.findByText('Remove book');
-  expect(container.querySelector('#yandex_rtb_R-A-20647493-2')).toBeTruthy();
-});
-
-it('stacks the second ad after the first for three active books', async () => {
-  mocks.get.mockResolvedValue({
-    data: { activeBooks: { items: [{ id: '1' }, { id: '2' }, { id: '3' }], totalCount: 3 } },
-  });
-  const { container } = render(
-    <Provider store={store}>
-      <MemoryRouter>
-        <AllActiveBooks />
-      </MemoryRouter>
-    </Provider>,
-  );
-  await screen.findByText('Remove 3');
-  const ad = container.querySelector('#yandex_rtb_R-A-20647493-2')!;
-  expect(ad.nextElementSibling?.id).toBe('yandex_rtb_R-A-20647493-12');
+  expect(container.querySelector('[id^="yandex_rtb_"]')).toBeNull();
 });
 
 it('keeps the same ad when the active books refresh', async () => {
+  const items = Array.from({ length: 5 }, (_, id) => ({ id: String(id) }));
   mocks.get.mockResolvedValue({
-    data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } },
+    data: { activeBooks: { items, totalCount: items.length } },
   });
   const { container } = render(
     <Provider store={store}>
@@ -109,8 +94,9 @@ it('keeps the same ad when the active books refresh', async () => {
       </MemoryRouter>
     </Provider>,
   );
-  await screen.findByText('Remove book');
+  await screen.findByText('Remove 4');
   const ad = container.querySelector('#yandex_rtb_R-A-20647493-2');
+  expect(ad).toBeTruthy();
   fireEvent.focus(window);
   expect(container.querySelector('#yandex_rtb_R-A-20647493-2')).toBe(ad);
   await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
