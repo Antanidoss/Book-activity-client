@@ -22,7 +22,7 @@ function Book({ book, showTitle }: { book: ProfileBook; showTitle?: boolean }) {
     >
       <BookCover
         className={styles.cover}
-        imageDataBase64={book.imageDataBase64}
+        coverUrl={book.coverUrl}
         openLibraryCoverId={book.openLibraryCoverId}
         alt={showTitle ? '' : book.title}
       />

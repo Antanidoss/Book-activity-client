@@ -16,7 +16,7 @@ import { FeedActions } from './FeedActions';
 import BookMention from 'components/common/BookMention';
 import YandexAd from 'components/common/YandexAd';
 
-import Composer from './Composer';
+import Composer, { type MentionedBook } from './Composer';
 import ReadingMemory from './ReadingMemory';
 import PostText from './PostText';
 import './posts.css';
@@ -38,12 +38,7 @@ type Item = {
   createdAt: string;
   bookId?: string;
   bookTitle?: string;
-  books?: {
-    id: string;
-    title: string;
-    imageDataBase64?: string;
-    openLibraryCoverId?: number | null;
-  }[];
+  books?: MentionedBook[];
   following: boolean;
   grade?: number;
 };
@@ -181,7 +176,7 @@ export function FeedCard({
       : item.books?.length
         ? item.books
         : item.bookId && item.bookTitle
-          ? [{ id: item.bookId, title: item.bookTitle, imageDataBase64: undefined }]
+          ? [{ id: item.bookId, title: item.bookTitle }]
           : [];
   const hiddenBooks = item.type === 'post' && !fullPost ? Math.max(0, books.length - 4) : 0;
   const plural = new Intl.PluralRules('ru').select(hiddenBooks);

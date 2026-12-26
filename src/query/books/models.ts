@@ -10,7 +10,7 @@ export type GetBooksItem = {
   title: string;
   description: string;
   isbn?: string | null;
-  imageDataBase64: string;
+  coverUrl: string | null;
   openLibraryCoverId?: number | null;
   isActiveBook: boolean;
   averageRating: number;
@@ -29,7 +29,7 @@ export type GetBookInfoItem = {
   title: string;
   description: string;
   isbn?: string | null;
-  imageDataBase64: string;
+  coverUrl: string | null;
   openLibraryCoverId?: number | null;
   isActiveBook: boolean;
   bookOpinionsCount: number;

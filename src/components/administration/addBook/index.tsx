@@ -31,7 +31,9 @@ const AddBook: React.FC<{
   const saving = React.useRef(false);
   const [loading, setLoading] = React.useState(false);
   const [form] = Form.useForm();
-  const [getAuthorsByName] = useLazyQuery<GetAuthorsByName>(GET_AUTHORS_BY_NAME);
+  const [getAuthorsByName] = useLazyQuery<GetAuthorsByName>(GET_AUTHORS_BY_NAME, {
+    fetchPolicy: 'network-only',
+  });
   const [getCategoriesByTitle] = useLazyQuery<GetCategoriesByTitle>(GET_CATEGORIES_BY_TITLE, {
     fetchPolicy: 'network-only',
   });

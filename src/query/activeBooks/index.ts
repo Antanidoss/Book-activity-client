@@ -28,7 +28,7 @@ export const GET_ACTIVE_BOOKS = gql`
         book {
           id
           title
-          imageDataBase64
+          coverUrl
 
           openLibraryCoverId
           averageRating

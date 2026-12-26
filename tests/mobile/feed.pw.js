@@ -45,8 +45,8 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
             createdAt: '2026-01-01T00:00:00Z',
             following: true,
             books: [
-              { id: 'b1', title: 'First book', imageDataBase64: pixel },
-              { id: 'b2', title: 'Second book', imageDataBase64: pixel },
+              { id: 'b1', title: 'First book', coverUrl: '/api/books/b1/cover?v=1' },
+              { id: 'b2', title: 'Second book', coverUrl: '/api/books/b2/cover?v=1' },
             ],
           },
           {
@@ -62,6 +62,9 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
         ],
       },
     }),
+  );
+  await page.route('**/api/books/*/cover?v=1', (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(pixel, 'base64') }),
   );
   await page.route('**/api/feed/posts/post/cover', (route) =>
     route.fulfill({ contentType: 'image/png', body: Buffer.from(pixel, 'base64') }),
@@ -100,7 +103,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     'href',
     '/book?bookId=b1',
   );
-  await expect(page.getByRole('img', { name: 'First book' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'First book' })).toHaveJSProperty('naturalWidth', 1);
   await expect(page.getByRole('img', { name: 'Second book' })).toBeVisible();
   await expect(page.getByText('A quote')).toHaveCSS('font-family', /Georgia/);
   await page.getByRole('button', { name: 'Создать пост' }).click();

@@ -5,7 +5,7 @@ test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 const books = Array.from({ length: 47 }, (_, index) => ({
   id: `book-${index + 1}`,
   title: `Book ${index + 1}`,
-  imageDataBase64: null,
+  coverUrl: null,
   openLibraryCoverId: null,
   averageRating: null,
   bookOpinionsCount: 0,

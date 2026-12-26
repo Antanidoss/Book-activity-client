@@ -232,7 +232,7 @@ const memory = {
   isAnniversary: true,
   isQuote: false,
   text: 'Моя <b>личная</b> заметка',
-  book: { id: 'b1', title: 'Вторая жизнь Уве' },
+  book: { id: 'b1', title: 'Вторая жизнь Уве', coverUrl: '/api/books/b1/cover?v=1' },
   authors: ['Фредрик Бакман'],
 };
 
@@ -269,6 +269,9 @@ it('keeps a private memory separate from the new post editor', async () => {
   showFeed();
   expect(await screen.findByText('В этот день год назад')).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledWith('/api/feed/memory');
+  expect(screen.getByAltText(memory.book.title).getAttribute('src')).toBe(
+    'https://api.example/api/books/b1/cover?v=1',
+  );
   expect(screen.getByText(memory.text)).toBeTruthy();
   expect(screen.getByText('Видно только вам')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Открыть книгу' }).getAttribute('href')).toBe(
@@ -692,7 +695,7 @@ it('shows author avatar and clickable book covers below a post and styles quotes
     createdAt: '2026-01-01',
     following: true,
     books: [
-      { id: 'b1', title: 'First', imageDataBase64: 'Aw==' },
+      { id: 'b1', title: 'First', coverUrl: '/api/books/b1/cover?v=1' },
       { id: 'b2', title: 'Second', openLibraryCoverId: 345 },
     ],
   };
@@ -708,6 +711,9 @@ it('shows author avatar and clickable book covers below a post and styles quotes
   );
   expect(screen.getByRole('link', { name: 'First' }).getAttribute('href')).toBe('/book?bookId=b1');
   expect(screen.getByRole('link', { name: 'Second' }).getAttribute('href')).toBe('/book?bookId=b2');
+  expect(screen.getByAltText('First').getAttribute('src')).toBe(
+    'https://api.example/api/books/b1/cover?v=1',
+  );
   expect(screen.getByAltText('Second').getAttribute('src')).toContain('/b/id/345-M.jpg');
   expect(
     screen.getByText('Text').compareDocumentPosition(screen.getByAltText('First')) &
@@ -1036,7 +1042,7 @@ it.each(['quote', 'review'])('shows the book card below a %s', (type) => {
     following: true,
     bookId: 'b1',
     bookTitle: 'Book',
-    books: [{ id: 'b1', title: 'Book', imageDataBase64: 'Aw==' }],
+    books: [{ id: 'b1', title: 'Book', coverUrl: '/api/books/b1/cover?v=1' }],
   };
   render(
     <MemoryRouter>
@@ -1045,7 +1051,9 @@ it.each(['quote', 'review'])('shows the book card below a %s', (type) => {
   );
   const link = screen.getByRole('link', { name: 'Book' });
   expect(link.getAttribute('href')).toBe('/book?bookId=b1');
-  expect(screen.getByAltText('Book').getAttribute('src')).toContain('Aw==');
+  expect(screen.getByAltText('Book').getAttribute('src')).toBe(
+    'https://api.example/api/books/b1/cover?v=1',
+  );
   expect(
     screen.getByText('Content').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();

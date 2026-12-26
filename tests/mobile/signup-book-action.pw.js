@@ -47,7 +47,7 @@ for (const action of ['wanted', 'wanted-retry', 'read']) {
                 hasOpinion: false,
                 description: '',
                 averageRating: 0,
-                imageDataBase64: '',
+                coverUrl: null,
               },
             ],
             quotes: { totalCount: 0, items: [] },

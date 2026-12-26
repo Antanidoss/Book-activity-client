@@ -34,7 +34,7 @@ beforeEach(() => {
     data: {
       wantedBooks: {
         totalCount: 1,
-        items: [{ id: 'book', title: 'Planned book', imageDataBase64: 'cover' }],
+        items: [{ id: 'book', title: 'Planned book', coverUrl: '/api/books/book/cover?v=1' }],
       },
     },
     loading: false,
@@ -55,7 +55,7 @@ it('shows a book cover and heading that link to the book page', () => {
     data: {
       wantedBooks: {
         totalCount: 1,
-        items: [{ id: 'book', title: 'Planned book', imageDataBase64: 'cover' }],
+        items: [{ id: 'book', title: 'Planned book', coverUrl: '/api/books/book/cover?v=1' }],
       },
     },
     loading: false,
@@ -78,7 +78,7 @@ it('returns to the last available page when books disappear elsewhere', async ()
     if (secondPage) afterDeletion = true;
     const items = secondPage
       ? []
-      : [{ id: 'book', title: 'Remaining book', imageDataBase64: 'cover' }];
+      : [{ id: 'book', title: 'Remaining book', coverUrl: '/api/books/book/cover?v=1' }];
 
     return {
       data: { wantedBooks: { totalCount: afterDeletion ? 40 : 41, items } },
@@ -104,7 +104,7 @@ it('returns to page one and shows an empty list when all books disappear', async
       data: {
         wantedBooks: {
           totalCount: afterDeletion ? 0 : 41,
-          items: afterDeletion ? [] : [{ id: 'book', title: 'Book', imageDataBase64: '' }],
+          items: afterDeletion ? [] : [{ id: 'book', title: 'Book', coverUrl: null }],
         },
       },
       loading: false,
@@ -127,7 +127,7 @@ it('jumps to the last remaining page after several pages disappear', async () =>
     const items =
       options.variables.skip === 120
         ? []
-        : [{ id: 'book', title: 'Remaining book', imageDataBase64: '' }];
+        : [{ id: 'book', title: 'Remaining book', coverUrl: null }];
 
     return {
       data: { wantedBooks: { totalCount: afterDeletion ? 41 : 121, items } },
@@ -149,7 +149,7 @@ it('starts on the first page when the current user changes', async () => {
     data: {
       wantedBooks: {
         totalCount: options.variables.userId === 'reader' ? 121 : 41,
-        items: [{ id: 'book', title: 'Book', imageDataBase64: '' }],
+        items: [{ id: 'book', title: 'Book', coverUrl: null }],
       },
     },
     loading: false,
@@ -258,7 +258,7 @@ it('does not label a manually unbookmarked shelf book as wanted', () => {
   render(
     <MemoryRouter>
       <PlannedBook
-        book={{ id: 'shelved', title: 'Kept', imageDataBase64: null, isWanted: false }}
+        book={{ id: 'shelved', title: 'Kept', coverUrl: null, isWanted: false }}
         refresh={vi.fn()}
       />
     </MemoryRouter>,

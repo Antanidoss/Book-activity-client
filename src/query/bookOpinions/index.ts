@@ -56,7 +56,7 @@ export const GET_PROFILE_REVIEWS = gql`
         description
         bookId
         bookTitle
-        bookImageDataBase64
+        bookCoverUrl
         bookOpenLibraryCoverId
       }
     }

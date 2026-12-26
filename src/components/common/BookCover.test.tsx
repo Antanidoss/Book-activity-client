@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import BookCover from './BookCover';
+
+vi.mock('api/instanceAxios', () => ({ SERVER_ADDRESS: '/api/' }));
 
 afterEach(cleanup);
 
@@ -23,21 +25,27 @@ it('shows loading until the cover loads and starts again for a different cover',
   expect(image.getAttribute('aria-busy')).toBe('true');
 });
 
-it('keeps loading the saved cover after an external image fails and stops on a final error', () => {
-  render(<BookCover alt="Book" imageDataBase64="YWJj" openLibraryCoverId={123} />);
-  const image = screen.getByRole('img');
-  fireEvent.error(image);
+it('shows a named placeholder on local failure and retries a new cover version', () => {
+  const { rerender } = render(<BookCover alt="Book" coverUrl="/api/books/b1/cover?v=1" />);
+  fireEvent.error(screen.getByAltText('Book'));
+  expect(screen.getByRole('img', { name: 'Book' }).tagName).not.toBe('IMG');
+  rerender(<BookCover alt="Book" coverUrl="/api/books/b1/cover?v=2" />);
+  const image = screen.getByAltText('Book');
+  expect(image.getAttribute('src')).toBe('/api/api/books/b1/cover?v=2');
   expect(image.getAttribute('aria-busy')).toBe('true');
-  fireEvent.error(image);
+  fireEvent.load(image);
   expect(image.getAttribute('aria-busy')).toBe('false');
 });
 
-it('uses the stored image when the Open Library cover is unavailable', () => {
-  render(<BookCover alt="Book" imageDataBase64="YWJj" openLibraryCoverId={123} />);
+it('uses the API proxy for the stored cover only after Open Library fails', () => {
+  render(<BookCover alt="Book" coverUrl="/api/books/b1/cover?v=1" openLibraryCoverId={123} />);
   const image = screen.getByRole('img');
   expect(image.getAttribute('src')).toBe(
     'https://covers.openlibrary.org/b/id/123-M.jpg?default=false',
   );
   fireEvent.error(image);
-  expect(image.getAttribute('src')).toBe('data:image/png;base64,YWJj');
+  expect(image.getAttribute('src')).toBe('/api/api/books/b1/cover?v=1');
+  expect(image.getAttribute('aria-busy')).toBe('true');
+  fireEvent.error(image);
+  expect(screen.getByRole('img', { name: 'Book' }).tagName).not.toBe('IMG');
 });

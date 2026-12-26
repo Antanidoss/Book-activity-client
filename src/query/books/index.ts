@@ -4,7 +4,7 @@ const cardFields = `
   id
   title
   isActiveBook
-  imageDataBase64
+  coverUrl
   openLibraryCoverId
   averageRating
   bookOpinionsCount
@@ -64,7 +64,7 @@ export const GET_BOOK_COVERS = gql`
     books(where: $filter, take: $take) {
       items {
         id
-        imageDataBase64
+        coverUrl
         openLibraryCoverId
       }
     }
@@ -73,7 +73,7 @@ export const GET_BOOK_COVERS = gql`
 
 export const GET_BOOK_INFO = gql`
   query ($bookId: UUID!) {
-    bookById(bookId: $bookId) {
+    bookById: bookDetails(bookId: $bookId) {
       id
       title
       description
@@ -81,8 +81,7 @@ export const GET_BOOK_INFO = gql`
       isbn
       isWanted
       isActiveBook
-      imageDataBase64
-
+      coverUrl
       openLibraryCoverId
       hasOpinion
       averageRating

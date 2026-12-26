@@ -10,7 +10,7 @@ test('profile shows six ordered shelves, expands and pages through a personal sh
   const books = Array.from({ length: 11 }, (_, i) => ({
     id: String(i),
     title: 'Книга ' + (i + 1),
-    imageDataBase64: null,
+    coverUrl: null,
     openLibraryCoverId: null,
   }));
   const shelves = ['Советую прочитать', 'Личное', 'Фантастика', 'Я'.repeat(100)].map((name, i) => ({

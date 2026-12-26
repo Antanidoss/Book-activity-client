@@ -52,7 +52,7 @@ async function openDiary(page, isMobile, { current = 95, reading = 1, minutes = 
                 book: {
                   id: 'book',
                   title: timer.title,
-                  imageDataBase64: null,
+                  coverUrl: null,
                   hasOpinion: false,
                   averageRating: 0,
                   openLibraryCoverId: 123,

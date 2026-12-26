@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   add: vi.fn(),
   update: vi.fn(),
+  selectedFile: vi.fn(),
   authors: vi.fn(),
   categories: vi.fn(),
 }));
@@ -30,7 +31,7 @@ vi.mock('antd', () => {
             description: 'Описание',
             authors: [{ value: 'a' }],
             categories: initialValues?.categories ?? [{ value: 'c' }],
-            image: { file: { originFileObj: undefined } },
+            image: { file: { originFileObj: mocks.selectedFile() } },
           });
         }}
       >
@@ -149,6 +150,29 @@ it('leaves the duplicate-title notification to the HTTP client', async () => {
   expect(message.error).not.toHaveBeenCalled();
 });
 
+const existingBook = {
+  id: 'book',
+  title: 'Old',
+  description: 'Old',
+  coverUrl: '/api/books/book/cover?v=1',
+  isDescriptionMachineTranslated: false,
+  isWanted: false,
+  isActiveBook: false,
+  hasOpinion: false,
+  averageRating: 0,
+  bookOpinionsCount: 0,
+  bookAuthors: [],
+  bookCategories: [],
+};
+
+it('sends the newly selected cover bytes when editing a book with a cover URL', async () => {
+  mocks.selectedFile.mockReturnValueOnce(new File(['abc'], 'new.png', { type: 'image/png' }));
+  render(<AddBook book={existingBook} />);
+  fireEvent.submit(screen.getByRole('form', { name: 'book form' }));
+  await waitFor(() => expect(mocks.update).toHaveBeenCalledOnce());
+  expect(mocks.update.mock.calls[0][0]).toMatchObject({ bookId: 'book', image: 'YWJj' });
+});
+
 it.each(['add', 'update'])(
   'ignores repeated %s submissions and permits retry after failure',
   async (mode) => {
@@ -161,22 +185,16 @@ it.each(['add', 'update'])(
         }),
       )
       .mockResolvedValueOnce({});
-    const book =
-      mode === 'update'
-        ? ({
-            id: 'book',
-            title: 'Old',
-            description: 'Old',
-            bookAuthors: [],
-            bookCategories: [],
-          } as any)
-        : undefined;
-    render(<AddBook book={book} />);
+    render(<AddBook book={mode === 'update' ? existingBook : undefined} />);
     const form = screen.getByRole('form', { name: 'book form' });
     fireEvent.submit(form);
     fireEvent.submit(form);
     expect(request).toHaveBeenCalledTimes(1);
-    if (mode === 'update') expect(request.mock.calls[0][0].categoryIds).toBeUndefined();
+    if (mode === 'update') {
+      expect(request.mock.calls[0][0].categoryIds).toBeUndefined();
+      expect(request.mock.calls[0][0].image).toBeUndefined();
+    }
+
     reject(new Error('offline'));
     await waitFor(() =>
       expect(

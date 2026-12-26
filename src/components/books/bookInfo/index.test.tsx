@@ -126,7 +126,7 @@ const setup = (tags: string[] | null = []) => {
                   isbn: '9780306406157',
                   isWanted: false,
                   isActiveBook: mocks.added,
-                  imageDataBase64: '',
+                  coverUrl: null,
                   hasOpinion: mocks.added,
                   averageRating: mocks.added ? 5 : 0,
                   bookOpinionsCount: mocks.added ? 1 : 0,
