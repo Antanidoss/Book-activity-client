@@ -51,15 +51,24 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [params, setParams] = useSearchParams();
-  const tag = params.get('tag')?.trim() || undefined;
-  const showPicks = !hasFilters && !tag && sort === 'NEWEST' && params.get('view') !== 'all';
+  const tags = useMemo(
+    () => [
+      ...new Set(
+        params
+          .getAll('tag')
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+      ),
+    ],
+    [params],
+  );
+  const showPicks =
+    !hasFilters && !tags.length && sort === 'NEWEST' && params.get('view') !== 'all';
 
-  const searchTag = (value?: string) => {
+  const searchTags = (values: string[]) => {
     const next = new URLSearchParams(params);
-    const tag = value?.trim();
-    if (tag) next.set('tag', tag);
-    else next.delete('tag');
-    dispatch(updateBookAnchor(0));
+    next.delete('tag');
+    values.forEach((value) => next.append('tag', value));
     setParams(next);
   };
 
@@ -77,14 +86,14 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const [getTagged] = useLazyQuery<GetBooks>(GET_BOOKS_BY_TAG, {
     fetchPolicy: 'network-only',
   });
-  const getBooks = tag ? getTagged : getAll;
+  const getBooks = tags.length ? getTagged : getAll;
 
   const variables = useMemo(
     () => ({
       skip: paginationSkip,
       take: pageSize,
       search: bookFilter.bookTitle,
-      ...(bookFilter.tag && { tag: bookFilter.tag }),
+      ...(bookFilter.tags?.length && { tags: bookFilter.tags }),
       sort,
       ratingRange: { from: bookFilter.averageRatingFrom, to: bookFilter.averageRatingTo },
       filter: {
@@ -112,8 +121,11 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   );
 
   useEffect(() => {
-    if (bookFilter.tag !== tag) {
-      dispatch(updateBookFilter({ ...bookFilter, tag }));
+    if (
+      tags.length !== (bookFilter.tags?.length ?? 0) ||
+      tags.some((tag, i) => tag !== bookFilter.tags?.[i])
+    ) {
+      dispatch(updateBookFilter({ ...bookFilter, tags }));
 
       return;
     }
@@ -170,7 +182,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
     pageSize,
     paginationSkip,
     bookFilter,
-    tag,
+    tags,
     showPicks,
   ]);
 
@@ -209,7 +221,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
           allowClear
           enterButton={translate('Search')}
         />
-        <BookFilter onReset={clearFilters} tag={tag} onTagSearch={searchTag} />
+        <BookFilter onReset={clearFilters} onTagSearch={searchTags} />
       </div>
       {children}
       <Segmented
@@ -225,7 +237,9 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
           if (view === 'picks') clearFilters();
           else {
             dispatch(updateBookAnchor(0));
-            setParams({ ...Object.fromEntries(params), view });
+            const next = new URLSearchParams(params);
+            next.set('view', view);
+            setParams(next);
           }
         }}
       />
@@ -234,11 +248,15 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       )}
       {hasFilters && (
         <div className={styles.filters}>
-          {tag && (
-            <Button aria-label={`Убрать метку «${tag}»`} onClick={() => searchTag()}>
+          {tags.map((tag) => (
+            <Button
+              key={tag}
+              aria-label={`Убрать метку «${tag}»`}
+              onClick={() => searchTags(tags.filter((item) => item !== tag))}
+            >
               Метка «{tag}» ×
             </Button>
-          )}
+          ))}
           {bookFilter.author && (
             <Button
               onClick={() => dispatch(updateBookFilter({ ...bookFilter, author: undefined }))}

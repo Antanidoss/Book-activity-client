@@ -31,7 +31,7 @@ const catalogQuery = (withTag: boolean) => gql`
     $take: Int!
     $ratingRange: CatalogRatingRangeInput
     $search: String
-    ${withTag ? '$tag: String!' : ''}
+    ${withTag ? '$tags: [String!]!' : ''}
     $sort: CatalogBookSort
     $filter: BookFilterInput
   ) {
@@ -40,7 +40,7 @@ const catalogQuery = (withTag: boolean) => gql`
       take: $take
       ratingRange: $ratingRange
       search: $search
-      ${withTag ? 'tag: $tag' : ''}
+      ${withTag ? 'tags: $tags' : ''}
       sort: $sort
       where: $filter
     ) {
@@ -52,6 +52,12 @@ const catalogQuery = (withTag: boolean) => gql`
 
 export const GET_BOOKS = catalogQuery(false);
 export const GET_BOOKS_BY_TAG = catalogQuery(true);
+
+export const GET_TAG_SUGGESTIONS = gql`
+  query TagSuggestions($title: String!, $take: Int!) {
+    tagSuggestions(title: $title, take: $take)
+  }
+`;
 
 export const GET_BOOK_TAGS = gql`
   query BookTags($bookId: UUID!) {
