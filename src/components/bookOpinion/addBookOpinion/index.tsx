@@ -26,8 +26,8 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onClose, onAddBookOp
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
   type AddOpinionType = {
-    grade: number;
-    description: string;
+    grade?: number;
+    description?: string;
   };
 
   const handleSubmit = async () => {
@@ -45,12 +45,13 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onClose, onAddBookOp
       }
 
       if (version !== dialogVersion.current) return;
-      const res = await bookOpinionApi.update(bookId, addOpinion.grade, addOpinion.description);
+      const { grade = 0, description = '' } = addOpinion;
+      const res = await bookOpinionApi.update(bookId, grade, description);
       if (version !== dialogVersion.current) return;
       if (!isBadStatusCode(res.status) && res.data?.success !== false) {
         message.success(translate('The review was added successfully'));
         if (draft === draftVersion.current) {
-          onAddBookOpinion?.(addOpinion.grade, addOpinion.description);
+          onAddBookOpinion?.(grade, description);
           setIsModalVisible(false);
           onClose?.();
           form.resetFields();
@@ -115,23 +116,27 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onClose, onAddBookOp
             draftVersion.current++;
           }}
         >
-          <Paragraph>
-            {translate(
-              'Leave a short review so other readers can quickly understand what you thought about the book.',
-            )}
-          </Paragraph>
-          <Form.Item
-            name="description"
-            rules={[{ required: true, message: translate('Please enter your review.') }]}
-          >
+          <Paragraph>{translate('You can rate the book without writing a review.')}</Paragraph>
+          <Form.Item name="description">
             <TextArea
               placeholder={translate('Description')}
+              maxLength={1000}
               rows={10}
               autoSize
               style={{ maxHeight: '700px' }}
             />
           </Form.Item>
-          <Form.Item label={translate('Grade')} name="grade">
+          <Form.Item
+            label={translate('Grade')}
+            name="grade"
+            dependencies={['description']}
+            rules={[
+              ({ getFieldValue }) => ({
+                required: !getFieldValue('description')?.trim(),
+                message: translate('Rate the book or write a review.'),
+              }),
+            ]}
+          >
             <Rate allowHalf />
           </Form.Item>
         </Form>

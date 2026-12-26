@@ -143,6 +143,23 @@ it('loads remaining reviews when the last visible one is deleted', async () => {
   expect(screen.queryByText('Отзывов пока нет.')).toBeNull();
 });
 
+it('lets the author clear the text and keep the rating', async () => {
+  api.edit.mockResolvedValue({ status: 200 });
+  render(
+    <MemoryRouter>
+      <MockedProvider mocks={[page('me', 0, [5], 1)]}>
+        <ProfileReviews userId="me" />
+      </MockedProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: menu }));
+  fireEvent.click(await screen.findByText('Редактировать'));
+  fireEvent.change(await screen.findByDisplayValue('Отзыв 5'), { target: { value: '' } });
+  fireEvent.click(screen.getByText('Сохранить'));
+  await waitFor(() => expect(api.edit).toHaveBeenCalledWith('r5', 4.5, ''));
+  expect(screen.queryByText('Отзыв 5')).toBeNull();
+});
+
 it('keeps an unsuccessful edit open, saves the retry and continues from the offset after deletion', async () => {
   const changed = vi.fn();
   api.edit.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ status: 200 });
@@ -164,10 +181,6 @@ it('keeps an unsuccessful edit open, saves the retry and continues from the offs
   expect(await screen.findByText('b4 — Отзыв 4')).toBeTruthy();
   fireEvent.click(await screen.findByText('Редактировать'));
   const text = await screen.findByDisplayValue('Отзыв 5');
-  fireEvent.change(text, { target: { value: '   ' } });
-  expect((screen.getByRole('button', { name: 'Сохранить' }) as HTMLButtonElement).disabled).toBe(
-    true,
-  );
   fireEvent.change(text, { target: { value: 'Новый текст' } });
   fireEvent.click(screen.getByText('Сохранить'));
   await waitFor(() => expect(api.edit).toHaveBeenCalledWith('r5', 4.5, 'Новый текст'));

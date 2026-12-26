@@ -289,11 +289,11 @@ export function FeedCard({
           ) : (
             <PostInFeed item={item} />
           )
-        ) : (
+        ) : item.content ? (
           <p style={item.type === 'quote' ? quoteStyle : { whiteSpace: 'pre-wrap' }}>
             {item.content}
           </p>
-        )}
+        ) : null}
         {books.length > 0 && (
           <Space direction="vertical" style={{ width: '100%' }}>
             {books.slice(0, hiddenBooks ? 4 : undefined).map((book) => (
