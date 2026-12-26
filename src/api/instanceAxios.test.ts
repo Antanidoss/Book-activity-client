@@ -11,6 +11,16 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it('rejects cancelled requests without showing an error notification', async () => {
+    const { instanceAxios } = await import('./instanceAxios');
+    const controller = new AbortController();
+    controller.abort();
+    await expect(instanceAxios.get('/test', { signal: controller.signal })).rejects.toMatchObject({
+      code: 'ERR_CANCELED',
+    });
+    expect(showError).not.toHaveBeenCalled();
+  });
+
   it('maps paper book errors to local messages', async () => {
     const { apiErrorKey } = await import('./instanceAxios');
     expect(apiErrorKey({ errorCode: 4101 })).toBe(

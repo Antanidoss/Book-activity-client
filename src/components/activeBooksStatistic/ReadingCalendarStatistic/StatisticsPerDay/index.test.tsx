@@ -53,7 +53,7 @@ it('shows the selected date when the browser cannot parse dotted date strings', 
   await screen.findByText('Book');
   expect(screen.getByRole('dialog', { name: /Чтение за день/ })).toBeTruthy();
   expect(screen.getByText(/вторник, 1 декабря 2026/i)).toBeTruthy();
-  expect(mocks.get).toHaveBeenCalledWith('12.01.2026', 'user');
+  expect(mocks.get).toHaveBeenCalledWith('12.01.2026', 'user', expect.any(AbortSignal));
 });
 
 it('loads a different day after closing the previous day', async () => {
@@ -77,6 +77,7 @@ it('ignores a late response for the previous day', async () => {
     .mockResolvedValueOnce(result('Tuesday'));
   const { rerender } = render(view('11.30.2026'));
   rerender(view('12.01.2026'));
+  expect(mocks.get.mock.calls[0][2]).toMatchObject({ aborted: true });
   await screen.findByText('Tuesday');
   await act(async () => resolve(result('Monday')));
   expect(screen.queryByText('Monday')).toBeNull();
