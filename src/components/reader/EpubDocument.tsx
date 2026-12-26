@@ -338,10 +338,55 @@ function EpubDocument({
                 void rendition?.display(chapterHref(path + target.hash));
               }
             });
-            contents.document.addEventListener('pointerdown', clear);
-            contents.document.addEventListener('mouseup', select);
-            contents.document.addEventListener('keyup', select);
-            contents.document.addEventListener('touchend', select);
+            const doc = contents.document;
+            let mouseDown = false;
+            let startY: number | undefined;
+            doc.addEventListener('pointerdown', (event) => {
+              startY = undefined;
+              mouseDown = event.pointerType === 'mouse' && !scrollRef.current;
+              clear();
+            });
+            doc.addEventListener('mousedown', (event) => {
+              if (
+                !mouseDown ||
+                event.button !== 0 ||
+                event.detail !== 1 ||
+                event.shiftKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.altKey ||
+                (event.target as Element).closest(
+                  'a, img, button, input, textarea, select, [contenteditable]',
+                )
+              )
+                return;
+              const caret = doc.caretPositionFromPoint?.(event.clientX, event.clientY);
+              const selection = doc.getSelection();
+              if (!selection || caret?.offsetNode.nodeType !== Node.TEXT_NODE) return;
+              if (
+                !selection.isCollapsed &&
+                selection.getRangeAt(0).isPointInRange(caret.offsetNode, caret.offset)
+              )
+                return;
+              event.preventDefault();
+              doc.defaultView?.focus();
+              selection.collapse(caret.offsetNode, caret.offset);
+              startY = event.clientY;
+            });
+            doc.addEventListener('mousemove', (event) => {
+              if (startY === undefined || event.buttons !== 1) return;
+              // A few pixels of drift at a line edge can select the entire preceding line.
+              const y = Math.abs(event.clientY - startY) <= 4 ? startY : event.clientY;
+              const caret = doc.caretPositionFromPoint(event.clientX, y);
+              const selection = doc.getSelection();
+              if (caret && selection?.rangeCount) selection.extend(caret.offsetNode, caret.offset);
+            });
+            doc.addEventListener('mouseup', () => {
+              startY = undefined;
+              select();
+            });
+            doc.addEventListener('keyup', select);
+            doc.addEventListener('touchend', select);
           },
         );
         rendition.themes.register('book-night', {

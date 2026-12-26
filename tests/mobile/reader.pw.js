@@ -30,8 +30,11 @@ async function book(repeats = 50, paragraphStyle = '', direction = 'ltr') {
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-function pdf(withOutline = false, width = 400) {
-  const content = 'BT /F1 20 Tf 40 520 Td (A selected passage in this book) Tj ET';
+function pdf(
+  withOutline = false,
+  width = 400,
+  content = 'BT /F1 20 Tf 40 520 Td (A selected passage in this book) Tj ET',
+) {
   const objects = [
     `<< /Type /Catalog /Pages 2 0 R ${withOutline ? '/Outlines 8 0 R' : ''} >>`,
     '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
@@ -185,6 +188,64 @@ test.describe('desktop reader', () => {
     await expect.poll(offset).toBe(start);
     await expect(page.locator('.reader-epub-pages iframe').first()).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem('reader-position:book'))).toBeNull();
+  });
+
+  test('keeps a slow mouse selection on the intended line in paginated EPUB', async ({ page }) => {
+    await openReader(page, 'epub', false, {
+      file: book(3, 'font: 16px/20px monospace; width: 58ch'),
+    });
+    const paragraph = page.locator('.epub-container iframe').first().contentFrame().locator('p');
+    await expect(paragraph).toBeVisible();
+    const box = await paragraph.boundingBox();
+    const x = (column) => box.x + (box.width * column) / 58;
+    const selected = () => paragraph.evaluate((p) => p.ownerDocument.getSelection().toString());
+    // Playwright's drag detection waits for a script timer blocked by the EPUB sandbox.
+    const session = await page.context().newCDPSession(page);
+    const drag = (column, y) =>
+      session.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        button: 'left',
+        buttons: 1,
+        x: x(column),
+        y: box.y + y,
+      });
+    await page.mouse.move(x(6), box.y + 22);
+    await page.mouse.down();
+    await drag(7, 18);
+    expect(await selected()).toBe('к');
+    await drag(11, 19);
+    expect(await selected()).toBe('книги');
+    await drag(0, 20);
+    expect(await selected()).toBe('Текст ');
+    await drag(0, 10);
+    expect(await selected()).toMatch(/^Текст книги .*экране\. Текст $/);
+    await drag(11, 50);
+    expect(await selected()).toMatch(/^книги .*экране\. Текст книги$/);
+    await page.mouse.up();
+    await expect(page.locator('.reader-selection')).toBeVisible();
+    await paragraph.dblclick({ position: { x: 10, y: 10 } });
+    expect((await selected()).trim()).toBe('Текст');
+  });
+
+  test('keeps a slow mouse selection in the gap between PDF words', async ({ page }) => {
+    const file = pdf(
+      false,
+      400,
+      'BT /F1 20 Tf 40 520 Td (Upper line here) Tj 0 -30 Td (Middle) Tj 84 0 Td (line here) Tj -84 -30 Td (Lower line here) Tj ET',
+    );
+    await openReader(page, 'pdf', false, { file });
+    const layer = page.locator('.reader-pdf-text');
+    const first = await layer.getByText('Middle').boundingBox();
+    const next = await layer.getByText('line here', { exact: true }).boundingBox();
+    const y = first.y + first.height / 2;
+    await page.mouse.move(first.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(first.x + first.width - 1, y);
+    await page.mouse.move(next.x - 6, y);
+    expect(await page.evaluate(() => getSelection().toString().trim())).toBe('Middle');
+    await page.mouse.move(next.x + next.width - 1, y);
+    await page.mouse.up();
+    expect(await page.evaluate(() => getSelection().toString())).toBe('Middle line here');
   });
 
   test('selecting text in an EPUB chapter clears highlighting in the chapter above', async ({
