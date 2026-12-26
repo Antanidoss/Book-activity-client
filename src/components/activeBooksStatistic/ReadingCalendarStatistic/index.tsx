@@ -1,5 +1,5 @@
 import { translate } from 'app/language';
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Select, Tooltip } from 'antd';
 import date from 'date-and-time';
 import './styles.css';
@@ -24,6 +24,52 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   const currentYear = now.getUTCFullYear();
   const [year, setYear] = useState(currentYear);
   const [day, setDay] = useState('');
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const monthLabelRef = useRef<HTMLTableCellElement>(null);
+  const initialMonth = year === currentYear ? now.getUTCMonth() : 0;
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const alignToMonth = () => {
+      const monthLabel = monthLabelRef.current;
+      if (!monthLabel || initialMonth === 0) {
+        scroller.scrollLeft = 0;
+      } else {
+        const stickyColumnWidth = scroller.querySelector('th')?.getBoundingClientRect().width ?? 0;
+        scroller.scrollLeft = Math.floor(
+          scroller.scrollLeft +
+            monthLabel.getBoundingClientRect().left -
+            scroller.getBoundingClientRect().left -
+            stickyColumnWidth,
+        );
+      }
+
+      return scroller.scrollLeft;
+    };
+
+    let automaticScrollLeft = alignToMonth();
+    if (typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(() => {
+      // Widening can clamp the previous automatic position before the observer runs.
+      const maxScrollLeft = scroller.scrollWidth - scroller.clientWidth;
+      if (scroller.scrollLeft !== Math.min(automaticScrollLeft, maxScrollLeft)) {
+        observer.disconnect();
+
+        return;
+      }
+
+      automaticScrollLeft = alignToMonth();
+    });
+    observer.observe(scroller);
+    const table = scroller.querySelector('table');
+    if (table) observer.observe(table);
+
+    return () => observer.disconnect();
+  }, [year, initialMonth]);
+
   const firstYear = Math.min(
     currentYear - 9,
     ...(statistic.readingProgressCalendar ?? [])
@@ -84,7 +130,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
             </>
           )}
         </div>
-        <div style={{ overflowX: 'auto' }}>
+        <div ref={scrollerRef} style={{ overflowX: 'auto' }}>
           <table id="calendarStatistics-table">
             <thead>
               <tr>
@@ -101,7 +147,11 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                         ? lastDate.getUTCMonth()
                         : -1;
 
-                  return <td key={week}>{month >= 0 ? months[month] : ''}</td>;
+                  return (
+                    <td key={week} ref={month === initialMonth ? monthLabelRef : undefined}>
+                      {month >= 0 ? months[month] : ''}
+                    </td>
+                  );
                 })}
               </tr>
             </thead>
