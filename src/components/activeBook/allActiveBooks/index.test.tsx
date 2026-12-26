@@ -219,7 +219,7 @@ it('shows planned and active books on a personal shelf and refreshes after membe
   await screen.findByText('Remove active');
   expect(mocks.get.mock.calls.at(-1)?.[0].variables).toStrictEqual({
     shelfId: 'shelf-id',
-    sort: 'CREATED_DESC',
+    sort: 'UPDATED_DESC',
     title: undefined,
     skip: 0,
     take: 40,
