@@ -330,9 +330,8 @@ function ReaderForBook({
     controls.current(document);
 
     // Safari can keep its selection handles after the chapter iframe is detached.
-    const clearRanges = () => documents.forEach((doc) => doc.getSelection()?.removeAllRanges());
     const hide = () => {
-      clearRanges();
+      clearNativeSelection();
       setSelection(null);
     };
 
@@ -340,7 +339,7 @@ function ReaderForBook({
 
     return () => {
       window.removeEventListener('pagehide', hide);
-      clearRanges();
+      clearNativeSelection();
       documents.forEach(detach);
       controls.current = () => {};
     };

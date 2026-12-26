@@ -1361,7 +1361,9 @@ test('WebKit keeps EPUB word selection available while handling gestures', async
   expect(await selected()).toBe('книги');
   expect(await highlighted()).toBe('книги');
   await expect(chapter).toBeFocused();
+  const left = (await chapter.boundingBox()).x;
   await touch('touchmove', 0);
+  expect((await chapter.boundingBox()).x).toBe(left);
   expect(await selected()).toBe('Текст книги');
   expect(await highlighted()).toBe('Текст книги');
   await touch('touchmove', 15);
