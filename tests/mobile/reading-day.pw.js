@@ -7,18 +7,20 @@ test.use({
   },
 });
 
-test('reading day shows covers, handles long titles and returns focus to the calendar', async ({
-  page,
-  isMobile,
-}) => {
-  const year = 2026;
-  const date = `11-12-${year}`;
+const year = 2026;
+const date = `11-12-${year}`;
+
+async function mockReadingCalendar(page, today = '2026-12-26') {
+  await page.route('**/activeBookStatistic/getActiveBooksStatic?**', (route) =>
+    route.fulfill({
+      json: { today, readingProgressCalendar: [{ date, progress: 132.5 }] },
+    }),
+  );
+}
+
+test.beforeEach(async ({ page, isMobile }) => {
   const reader = { id: 'me', userName: 'Reader', roles: [] };
   const empty = { items: [], totalCount: 0 };
-  const books = [
-    { bookId: 'a', bookTitle: 'Мессия Дюны ; Дети Дюны', progress: 48.9 },
-    { bookId: 'b', bookTitle: 'Пятьдесят оттенков свободы', progress: 83.6 },
-  ];
   if (isMobile)
     await page.addInitScript(() => localStorage.setItem('book-activity-theme', 'light'));
   await mockReaderDna(page);
@@ -29,16 +31,8 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   await page.route('**/api/achievements/me', (route) =>
     route.fulfill({ json: { earnedIds: [], featuredIds: [] } }),
   );
-  await page.route('**/graphql', (route) => {
-    const { operationName, variables } = route.request().postDataJSON();
-    if (operationName === 'BookCovers') {
-      expect(variables.filter.id.in).toEqual(['a', 'b']);
-      const items = [{ id: 'b', openLibraryCoverId: 42, coverUrl: null }];
-
-      return route.fulfill({ json: { data: { books: { items } } } });
-    }
-
-    return route.fulfill({
+  await page.route('**/graphql', (route) =>
+    route.fulfill({
       json: {
         data: {
           notifications: empty,
@@ -49,7 +43,28 @@ test('reading day shows covers, handles long titles and returns focus to the cal
           userById: { ...reader, subscribersCount: 0, subscriptionsCount: 0, activeBooks: [] },
         },
       },
-    });
+    }),
+  );
+  await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
+});
+
+test('reading day shows covers, handles long titles and returns focus to the calendar', async ({
+  page,
+  isMobile,
+}) => {
+  const books = [
+    { bookId: 'a', bookTitle: 'Мессия Дюны ; Дети Дюны', progress: 48.9 },
+    { bookId: 'b', bookTitle: 'Пятьдесят оттенков свободы', progress: 83.6 },
+  ];
+  if (!isMobile) await page.setViewportSize({ width: 1680, height: 800 });
+  await page.route('**/graphql', (route) => {
+    const { operationName, variables } = route.request().postDataJSON();
+    if (operationName !== 'BookCovers') return route.fallback();
+
+    expect(variables.filter.id.in).toEqual(['a', 'b']);
+    const items = [{ id: 'b', openLibraryCoverId: 42, coverUrl: null }];
+
+    return route.fulfill({ json: { data: { books: { items } } } });
   });
   await page.route('https://covers.openlibrary.org/**', (route) =>
     route.fulfill({
@@ -57,20 +72,25 @@ test('reading day shows covers, handles long titles and returns focus to the cal
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="75"><rect width="50" height="75" fill="teal"/></svg>',
     }),
   );
-  await page.route('**/activeBookStatistic/getActiveBooksStatic?**', (route) =>
-    route.fulfill({
-      json: { today: '2026-12-26', readingProgressCalendar: [{ date, progress: 132.5 }] },
-    }),
-  );
+  await mockReadingCalendar(page);
   const details = '**/activeBookStatistic/getActiveBooksStatisticByDay?**';
   await page.route(details, (route) => route.fulfill({ status: 503, json: {} }));
   await page.goto('/profile');
+  const scroller = page.locator('#calendarStatistics-table').locator('..');
   const day = page.locator(`[data-date="${date}"] button`);
+  await expect(day).toBeVisible();
+
+  const manualScroll = await scroller.evaluate((el) => {
+    el.scrollLeft -= 24;
+
+    return el.scrollLeft;
+  });
   await day.focus();
   await day.press('Enter');
   const dialog = page.getByRole('dialog', { name: /Чтение за день/ });
   const retry = dialog.getByRole('button', { name: 'Повторить' });
   await expect(retry).toBeVisible();
+  await expect(scroller).toHaveJSProperty('scrollLeft', manualScroll);
   await page.route(details, (route) => route.fulfill({ json: { success: true, result: books } }));
   await retry.press('Enter');
   await expect(dialog.getByText('132,5 п. п.')).toBeVisible();
@@ -133,4 +153,108 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   await expect(calendar.getByText('За этот день нет записей о чтении')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
+});
+
+test('calendar keeps the current month visible on resize until manually scrolled', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await mockReadingCalendar(page, '2026-06-15');
+  await page.goto('/profile');
+
+  const table = page.locator('#calendarStatistics-table');
+  const scroller = table.locator('..');
+  const scrollLeft = () => scroller.evaluate((el) => el.scrollLeft);
+  const isOverflowing = () => scroller.evaluate((el) => el.scrollWidth > el.clientWidth);
+  const expectMonthVisible = async (label, month, lastDay) => {
+    await expect(async () => {
+      const bounds = await scroller.boundingBox();
+      const weekday = await table.locator('tbody th').first().boundingBox();
+      for (const cell of [
+        table.getByText(label, { exact: true }),
+        table.locator(`[data-date="01-${month}-${year}"]`),
+        table.locator(`[data-date="${lastDay}-${month}-${year}"]`),
+      ]) {
+        const box = await cell.boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(weekday.x + weekday.width - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      }
+    }).toPass({ timeout: 3000 });
+  };
+
+  await expect(table).toBeVisible();
+  expect(await isOverflowing()).toBe(true);
+  await expectMonthVisible('июн', '06', 30);
+
+  await mockReadingCalendar(page);
+  await page.reload();
+  await expect(table).toBeVisible();
+  await expectMonthVisible('дек', '12', 31);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(table.locator(`[data-date="${date}"] button`)).not.toBeFocused();
+
+  await test.step('keeps December visible when the grid fits, overflows and narrows again', async () => {
+    await page.setViewportSize({ width: 1680, height: 800 });
+    expect(await isOverflowing()).toBe(false);
+    await expect(scroller).toHaveJSProperty('scrollLeft', 0);
+
+    await page.setViewportSize({ width: 700, height: 800 });
+    expect(await isOverflowing()).toBe(true);
+    await expectMonthVisible('дек', '12', 31);
+    const intermediateScrollLeft = await scrollLeft();
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expectMonthVisible('дек', '12', 31);
+    expect(await scrollLeft()).toBeGreaterThan(intermediateScrollLeft);
+
+    await page.setViewportSize({ width: 700, height: 800 });
+    await expectMonthVisible('дек', '12', 31);
+    await expect(scroller).toHaveJSProperty('scrollLeft', intermediateScrollLeft);
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expectMonthVisible('дек', '12', 31);
+  });
+
+  await test.step('preserves manual positions on resize', async () => {
+    for (const [position, width] of [
+      [0, 360],
+      [24, 320],
+    ]) {
+      await scroller.evaluate((el, position) => {
+        el.scrollLeft = position;
+      }, position);
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      await expect(scroller).toHaveJSProperty('scrollLeft', position);
+    }
+  });
+
+  await test.step('resets positioning when the selected year changes', async () => {
+    const yearSelect = page.getByRole('combobox', { name: 'Год' });
+    const expectActiveYear = async (value) => {
+      const option = page.getByRole('option', { name: String(value), exact: true });
+      await expect(yearSelect).toHaveAttribute(
+        'aria-activedescendant',
+        await option.getAttribute('id'),
+      );
+    };
+
+    const selectAdjacentYear = async (selectedYear, direction, nextYear) => {
+      await yearSelect.press('Enter');
+      await expectActiveYear(selectedYear);
+      await yearSelect.press(direction);
+      await expectActiveYear(nextYear);
+      await yearSelect.press('Enter');
+    };
+
+    await selectAdjacentYear(year, 'ArrowDown', year - 1);
+    await expect(table.locator(`[data-date="01-01-${year - 1}"]`)).toBeVisible();
+    await expect(scroller).toHaveJSProperty('scrollLeft', 0);
+
+    await selectAdjacentYear(year - 1, 'ArrowUp', year);
+    await expect(table.locator(`[data-date="${date}"] button`)).toBeVisible();
+    await expectMonthVisible('дек', '12', 31);
+  });
 });
