@@ -1,9 +1,62 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
-import { it, expect, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, it, expect, vi } from 'vitest';
 
-vi.mock('./StatisticsPerDay', () => ({ default: () => null }));
+const getDay = vi.hoisted(() => vi.fn());
+vi.mock('api', () => ({ activeBooksStatisticApi: { getActiveBooksStatisticByDay: getDay } }));
 import ReadingCalendarStatistic from './index';
+
+afterEach(() => {
+  cleanup();
+  getDay.mockReset();
+});
+
+it('opens today in UTC and switches days, months and years inside the calendar', async () => {
+  getDay.mockResolvedValue({ data: { result: [] } });
+  render(
+    <ReadingCalendarStatistic
+      userId="reader"
+      statistic={{
+        today: '2024-03-30T21:15:00-03:00',
+        readingProgressCalendar: [{ date: '29-02-2024', progress: 5 }],
+      }}
+    />,
+  );
+  expect(getDay).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Календарь' }));
+  const calendar = within(await screen.findByRole('dialog', { name: 'Календарь чтения' }));
+  const button = (name: string) => calendar.getByRole('button', { name });
+  expect(getDay).toHaveBeenLastCalledWith('03.31.2024', 'reader', expect.any(AbortSignal));
+  expect(button('Следующий месяц').hasAttribute('disabled')).toBe(true);
+  fireEvent.click(button('Предыдущий месяц'));
+  expect(getDay).toHaveBeenLastCalledWith('02.29.2024', 'reader', expect.any(AbortSignal));
+  expect(
+    calendar.getByRole('button', { name: /29 февраля 2024.*чтении/i, pressed: true }),
+  ).toBeTruthy();
+  fireEvent.click(calendar.getByText('28'));
+  expect(getDay).toHaveBeenLastCalledWith('02.28.2024', 'reader', expect.any(AbortSignal));
+  expect(await calendar.findByText('За этот день нет записей о чтении')).toBeTruthy();
+  fireEvent.click(button('Предыдущий месяц'));
+  fireEvent.click(button('Предыдущий месяц'));
+  expect(getDay).toHaveBeenLastCalledWith('12.28.2023', 'reader', expect.any(AbortSignal));
+  fireEvent.click(button('Сегодня'));
+  expect(getDay).toHaveBeenLastCalledWith('03.31.2024', 'reader', expect.any(AbortSignal));
+});
+
+it('opens December of a past selected year and prevents choosing future dates', async () => {
+  getDay.mockResolvedValue({ data: { result: [] } });
+  render(<ReadingCalendarStatistic statistic={{ today: '2026-01-03' }} />);
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Год' }));
+  fireEvent.click(await screen.findByTitle('2025'));
+  fireEvent.click(screen.getByText('Календарь'));
+  const calendar = within(await screen.findByRole('dialog', { name: 'Календарь чтения' }));
+  expect(getDay).toHaveBeenLastCalledWith('12.31.2025', undefined, expect.any(AbortSignal));
+  fireEvent.click(calendar.getByRole('button', { name: 'Следующий месяц' }));
+  expect(getDay).toHaveBeenLastCalledWith('01.03.2026', undefined, expect.any(AbortSignal));
+  expect(calendar.getByRole('button', { name: /^4 января 2026/ }).hasAttribute('disabled')).toBe(
+    true,
+  );
+});
 
 it('explains when the selected year has no activity', () => {
   const { unmount } = render(
@@ -37,7 +90,7 @@ it('shows the selected calendar year including its last day', async () => {
     (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000,
   );
   expect(container.querySelector('.calendarReading-empty button')).toBeNull();
-  expect(screen.getByText(/4.0 процентных пунктов за выбранный год/)).toBeTruthy();
+  expect(screen.getByText(`за ${year} год`).textContent).toBe(`4,0 п. п. за ${year} год`);
 });
 
 it('labels weekdays and shows progressively stronger colors with a legend', () => {

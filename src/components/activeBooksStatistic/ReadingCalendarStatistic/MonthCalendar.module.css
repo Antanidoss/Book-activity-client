@@ -1,0 +1,111 @@
+.navigation {
+  display: flex;
+  align-items: center;
+  margin-right: -10px;
+}
+
+.navigation strong {
+  margin-right: auto;
+  font-size: 16px;
+}
+
+.navigation strong::first-letter {
+  text-transform: uppercase;
+}
+
+.navigation button {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 6px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0 -6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid > span,
+.legend {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 28px;
+}
+
+.grid button {
+  -webkit-tap-highlight-color: transparent;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.grid button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.grid button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.grid button span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  max-width: 100%;
+  height: 38px;
+  padding-bottom: 3px;
+  border-radius: 50%;
+}
+
+.grid button:where(:enabled:hover) span {
+  background: var(--tint);
+}
+
+.grid button[aria-current] span {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent-strong);
+}
+
+.grid button[aria-pressed='true'] span {
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+
+.active::after,
+.legend::before {
+  content: '';
+  background: var(--accent);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.active::after {
+  position: absolute;
+  bottom: 3px;
+}
+
+.grid button[aria-pressed='true'] .active::after {
+  background: currentColor;
+}

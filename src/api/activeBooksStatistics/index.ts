@@ -7,9 +7,10 @@ export const activeBooksStatisticApi = {
       `/activeBookStatistic/getActiveBooksStatic?userId=${userId}`,
     );
   },
-  getActiveBooksStatisticByDay(day: string, userId?: string) {
+  getActiveBooksStatisticByDay(day: string, userId?: string, signal?: AbortSignal) {
     return instanceAxios.get<ResponseType<Array<ActiveBookStatisticByDay>>>(
       `/activeBookStatistic/getActiveBooksStatisticByDay?day=${day}&userId=${userId}`,
+      { signal },
     );
   },
 };
