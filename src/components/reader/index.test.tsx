@@ -31,21 +31,19 @@ vi.mock('./BookViewer', () => ({
     targetPosition,
     onLocation,
     onSelection,
-    onDocument,
   }: {
     children: React.ReactNode;
     format: { name: string };
     targetPosition: { position: string } | null;
     onLocation: (position: string, fraction: number) => void;
     onSelection: (text: string, rect: DOMRect) => void;
-    onDocument: (doc: Document) => void;
   }) {
     const [scroll, setScroll] = React.useState(false);
     if (format.name === 'epub')
       return (
         <>
           {children}
-          <iframe title="Chapter" ref={(frame) => frame && onDocument(frame.contentDocument!)} />
+          <iframe title="Chapter" />
           <button onClick={() => onLocation('epub:1:3', 0.4)}>Read EPUB passage</button>
         </>
       );

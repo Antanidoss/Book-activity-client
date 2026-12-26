@@ -97,6 +97,7 @@ export function installChapterTouchSurface(
       const point = event.touches[0];
       if (word && point && event.touches.length === 1) {
         if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
         const { x, y } = localPoint(point.clientX, point.clientY);
         const caret = doc.caretRangeFromPoint(x, y);
         if (!caret) return;
@@ -118,7 +119,7 @@ export function installChapterTouchSurface(
         return;
       }
 
-      if (!start || !point || Math.hypot(point.clientX - start.x, point.clientY - start.y) > 12) {
+      if (!start || !point || Math.hypot(point.clientX - start.x, point.clientY - start.y) >= 10) {
         stopHold();
         start = null;
       }
