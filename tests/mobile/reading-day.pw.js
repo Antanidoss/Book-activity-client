@@ -97,7 +97,8 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   }
 
   await expect(dialog.getByText('132,5 п. п.')).toBeVisible();
-  await expect(dialog).toHaveCSS('opacity', '1');
+  // Ant Design moves focus after the opening animation, even when opacity is already 1.
+  await expect(dialog.locator(':focus')).toBeAttached();
   await expect(dateTooltip).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

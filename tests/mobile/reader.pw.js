@@ -1001,10 +1001,19 @@ for (const acrossChapters of [false, true])
             changedTouches: [{ clientX: x, clientY: 200 }],
           }),
         );
-        do {
+        // Sample the same points on the animation timeline regardless of WebKit's frame rate.
+        const [animation] = frame.getAnimations();
+        animation.pause();
+        const duration = animation.effect.getComputedTiming().endTime;
+        for (let step = 0; step < 16; step++) {
+          animation.currentTime = (duration * step) / 16;
           await new Promise(requestAnimationFrame);
           positions.push(left());
-        } while (frame.getAnimations().length);
+        }
+
+        animation.finish();
+        await new Promise(requestAnimationFrame);
+        positions.push(left());
 
         return positions;
       }, to);
