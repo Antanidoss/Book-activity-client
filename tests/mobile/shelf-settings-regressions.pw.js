@@ -20,20 +20,24 @@ for (const [label, expected] of [
   ['По дате обновления', ['Shelf A', 'Shelf C', 'Shelf B']],
 ]) {
   test('active books follow the selected sort order: ' + label, async ({ page }) => {
-    await page.route('**/api/reader/*/position', (route) => route.fulfill({ status: 404 }));
     await page.route('**/graphql', (route) => {
       const { variables, query } = route.request().postDataJSON();
-      if (!query.includes('libraryBooks(')) {
+      if (!query.includes('libraryPage(')) {
         return route.fulfill({ json: { data: { notifications: { items: [], totalCount: 0 } } } });
       }
 
-      const [field, direction] = Object.entries([variables.order].flat()[0])[0];
+      expect(['CREATED_ASC', 'CREATED_DESC', 'UPDATED_DESC']).toContain(variables.sort);
       const sorted = [...entries].sort(
-        (a, b) => (direction === 'ASC' ? 1 : -1) * (a[field] - b[field]),
+        {
+          CREATED_ASC: (a, b) => a.timeOfCreation - b.timeOfCreation,
+          CREATED_DESC: (a, b) => b.timeOfCreation - a.timeOfCreation,
+          UPDATED_DESC: (a, b) => b.timeOfUpdate - a.timeOfUpdate,
+        }[variables.sort],
       );
       const items = sorted.map(({ title }) => ({
         id: 'active-' + title.slice(-1),
         readingFraction: 0.4,
+        hasFile: true,
         book: {
           id: title.slice(-1),
           title,
@@ -59,7 +63,7 @@ for (const [label, expected] of [
     const filtered = page.waitForResponse(
       (response) =>
         response.url().endsWith('/graphql') &&
-        response.request().postData()?.includes('"contains":"Shelf"'),
+        response.request().postDataJSON().variables.title === 'Shelf',
     );
     await controls.getByPlaceholder('Введите название книги').fill('Shelf');
     if (mobile) await controls.getByRole('button', { name: 'Показать книги' }).click();

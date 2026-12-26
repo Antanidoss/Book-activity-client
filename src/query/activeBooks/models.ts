@@ -5,11 +5,14 @@ export type GetActiveBooks = {
   };
 };
 
-export type LibraryBook = GetActiveBooksItem | { id: null; book: GetActiveBooksItem['book'] };
+export type LibraryBook =
+  | GetActiveBooksItem
+  | { id: null; hasFile: boolean; book: GetActiveBooksItem['book'] };
 
 export type GetActiveBooksItem = {
   id: string;
   readingFraction: number;
+  hasFile: boolean;
   paperPageCount?: number | null;
   timeOfUpdate: string;
   book: {

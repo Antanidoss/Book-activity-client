@@ -1,8 +1,8 @@
 import { translate } from 'app/language';
 import { Button, Empty, Space, Typography } from 'antd';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { FrownOutlined } from '@ant-design/icons';
-import { GetActiveBooks, LibraryBook, GET_ACTIVE_BOOKS, Order } from 'query';
+import { GetActiveBooks, LibraryBook, GET_ACTIVE_BOOKS } from 'query';
 import { useLazyQuery } from '@apollo/client';
 import ActiveBookPagination from './pagination';
 import ActiveBookFilter from './filter';
@@ -17,7 +17,7 @@ import {
   useAppDispatch,
   useAppSelector,
 } from 'store';
-import { ROUT_PAGE_NAME, SortBy } from 'common';
+import { ROUT_PAGE_NAME } from 'common';
 import { Link } from 'react-router-dom';
 import { clearActiveBookFilter } from 'store';
 
@@ -46,39 +46,25 @@ const AllCurUserActiveBooks: React.FC = () => {
   });
 
   const personal = !['All', 'Reading', 'Finished', 'Want to read'].includes(status);
-  const variables = useMemo(() => {
-    const order = {
-      [SortBy.CreateDate]: { timeOfCreation: Order.ASC },
-      [SortBy.CreateDateDescending]: { timeOfCreation: Order.DESC },
-      [SortBy.UpdateDateDescending]: { timeOfUpdate: Order.DESC },
-    }[activeBookFilter.sortBy];
-
-    return {
-      skip: paginationSkip,
-      take: pageSize,
-      withFullRead: status !== 'Reading',
-      completed: status === 'Finished' ? true : undefined,
-      shelfId: personal ? status : undefined,
-      order: [order, { book: { id: Order.ASC } }, { id: Order.ASC }],
-      filter:
-        activeBookFilter.bookTitle === undefined
-          ? undefined
-          : {
-              and: [
-                {
-                  book: { title: { contains: activeBookFilter.bookTitle } },
-                },
-              ],
-            },
-    };
-  }, [activeBookFilter, pageSize, paginationSkip, status, personal]);
 
   useEffect(() => {
     if (status === 'Want to read') return;
     let active = true;
     setLoading(true);
     setError(false);
-    getActiveBooks({ variables })
+    getActiveBooks({
+      variables: {
+        skip: paginationSkip,
+        take: pageSize,
+        withFullRead: status !== 'Reading',
+        completed: status === 'Finished' ? true : undefined,
+        shelfId: personal ? status : undefined,
+        title: activeBookFilter.bookTitle,
+        sort: activeBookFilter.sortBy,
+      },
+      // A file upload can finish while a focus refresh is still in flight.
+      context: { queryDeduplication: attempt === 0 },
+    })
       .then((res) => {
         if (!active) return;
         if (res.error) throw res.error;
@@ -103,7 +89,16 @@ const AllCurUserActiveBooks: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [variables, getActiveBooks, dispatch, attempt, pageSize, paginationSkip, status]);
+  }, [
+    activeBookFilter,
+    personal,
+    getActiveBooks,
+    dispatch,
+    attempt,
+    pageSize,
+    paginationSkip,
+    status,
+  ]);
 
   useEffect(() => {
     const refresh = () => setAttempt((value) => value + 1);
@@ -165,7 +160,6 @@ const AllCurUserActiveBooks: React.FC = () => {
                   entry={diary?.entries.find((entry) => entry.activeBookId === a.id)}
                   today={diary?.today}
                   refreshBooks={refreshBooks}
-                  refreshVersion={attempt}
                 />
               ),
             )}
