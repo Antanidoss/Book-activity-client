@@ -28,6 +28,14 @@ const readerPick = {
   })),
 };
 
+const popularReader = {
+  ...readerPick.reader,
+  id: '00000000-0000-0000-0000-000000000003',
+  firstName: null,
+  lastName: null,
+  userName: 'user_0123456789abcdef0123456789abcdef',
+};
+
 const pages = [
   ['/books', 'Библиотека'],
   ['/login', 'С возвращением'],
@@ -64,7 +72,7 @@ for (const [path, heading] of pages) {
               { kind: 'TOGETHER', items: [readerPick] },
             ],
             activeBooks: { items: [], totalCount: 0 },
-            users: { items: [readerPick.reader], totalCount: 1 },
+            users: { items: [popularReader], totalCount: 1 },
             notifications: { items: [], totalCount: 0 },
             quotes: { items: [], totalCount: 0 },
             bookNotes: { items: [] },
@@ -175,6 +183,16 @@ for (const [path, heading] of pages) {
         wrapperBox.y + wrapperBox.height + 1,
       );
       expect(Math.abs(wrapperBox.height - buttonBox.height)).toBeLessThanOrEqual(1);
+    }
+
+    if (path === '/users') {
+      await page.getByRole('button', { name: 'Неинтересно · @annareads' }).first().click();
+      await expect(page.getByText('Популярные читатели')).toBeVisible();
+      const profile = page.getByRole('link', { name: '@' + popularReader.userName });
+      await expect(profile).toBeVisible();
+      expect(await profile.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+        1,
+      );
     }
 
     if (path === '/users' && viewport >= 992) {

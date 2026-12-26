@@ -50,7 +50,7 @@ The administrator app displays the same book icon in the browser tab as the read
 - Delayed sign-in and profile-edit results are ignored after the session changes; a stale profile save cannot update favorite categories for a later session. Profile changes update the displayed name, biography and categories only while the edited profile is open.
 - Run `npm run lint`, `npm run format:check`, `npm test` and `npm run build` to verify changes. ESLint checks blank lines between imports, functions, control-flow blocks and returns; run `npx eslint . --fix` to apply automatic fixes. Run `npm run format:fix` to format frontend code; Prettier targets 100 columns.
 - Run `npm run test:coverage` to measure client unit-test coverage across the source tree.
-- Browser checks use Chromium at mobile and desktop sizes and WebKit for touch navigation in the reader. Run `npx playwright install chromium webkit` once, then `npm run test:mobile`. They use mocked API responses and exercise key screens and reader controls; they do not replace testing on physical devices.
+- Browser checks use Chromium at mobile and desktop sizes. WebKit tests cover touch navigation in the reader and check that long names and handles wrap beside the follow button on `/users`. Run `npx playwright install chromium webkit` once, then `npm run test:mobile`. These tests use mocked API responses and do not replace testing on physical devices.
 
 - The project was migrated away from Create React App / CRACO to Vite.
 - Path aliases are resolved through `tsconfig.json` and `vite-tsconfig-paths`.
