@@ -134,6 +134,7 @@ it('ignores legacy style recommendations and keeps the empty portrait', async ()
 });
 
 it('counts a started book once and explains its half weight before the first completion', async () => {
+  const coverUrl = '/api/books/novel/cover?v=1';
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       completed: 0,
@@ -149,7 +150,7 @@ it('counts a started book once and explains its half weight before the first com
               key: 'difficulty',
               score: 3,
               total: 1,
-              examples: [{ ...book, title: 'Спроси маму' }],
+              examples: [{ ...book, title: 'Спроси маму', coverUrl }],
             },
           ],
           recommendation: null,
@@ -158,7 +159,8 @@ it('counts a started book once and explains its half weight before the first com
     },
   });
   render(<ReaderDna />, { wrapper: MemoryRouter });
-  expect(await screen.findByText('Спроси маму')).toBeTruthy();
+  const example = await screen.findByRole('link', { name: /Спроси маму/ });
+  expect(within(example).getByAltText('').getAttribute('src')).toContain(coverUrl);
   expect(screen.getByText('1 книга с вашей оценкой 4–5')).toBeTruthy();
   expect(screen.getByText(/В процессе чтения — 1/)).toBeTruthy();
   expect(screen.queryByText(/Прочитайте книгу/)).toBeNull();
