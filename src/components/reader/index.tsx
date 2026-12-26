@@ -240,7 +240,9 @@ function ReaderForBook({
 
     const start = (event: TouchEvent) => {
       cancel();
-      const page = (event.target as Element | null)?.closest?.('[data-reader-page]');
+      const page = (event.target as Element | null)?.closest?.(
+        '[data-reader-pan], [data-reader-page]',
+      );
       touch =
         event.touches.length === 1 &&
         !interactive(event.target) &&
@@ -755,12 +757,19 @@ function ReaderForBook({
     (position: string, fraction?: number) => {
       setCurrent(position);
       if (!stateRef.current || recoveryRef.current) return;
+      if (
+        position.startsWith('page:') &&
+        pending.current?.position === position &&
+        pending.current.fraction === fraction
+      )
+        return;
       indexingPosition.current = false;
       if (
         !saving.current &&
         !stateRef.current.progressRestorePending &&
         stateRef.current.position === position
       ) {
+        if (!pending.current && position.startsWith('page:')) return;
         pending.current = null;
         clearTimeout(timer.current);
         draftStorage.remove(draftKey);

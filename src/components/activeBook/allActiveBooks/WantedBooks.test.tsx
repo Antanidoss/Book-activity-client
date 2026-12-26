@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -45,9 +45,49 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   mocks.query.mockReset();
   mocks.user = { id: 'reader' };
+});
+
+it('shares a single observer and only requests nearby or focused covers', () => {
+  const targets: Element[] = [];
+  let intersect!: (target: Element) => void;
+  const observers = vi.fn();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+        observers();
+        intersect = (target) => callback([{ target, isIntersecting: true }]);
+      }
+      observe(target: Element) {
+        targets.push(target);
+      }
+      disconnect() {}
+    },
+  );
+  const items = ['First', 'Second', 'Third'].map((title) => ({
+    id: title,
+    title,
+    coverUrl: '/' + title,
+  }));
+  mocks.query.mockReturnValue({ data: { wantedBooks: { totalCount: 3, items } } });
+  const { container } = render(
+    <MemoryRouter>
+      <WantedBooks />
+    </MemoryRouter>,
+  );
+  expect(container.querySelectorAll('img[src]')).toHaveLength(0);
+  expect(observers).toHaveBeenCalledOnce();
+  act(() => intersect(targets[0]));
+  expect(screen.getByRole('img', { name: 'First' })).toBeTruthy();
+  const link = screen.getAllByRole('link', { name: 'Second' })[0];
+  act(() => link.focus());
+  expect(document.activeElement).toBe(link);
+  expect(screen.getByRole('img', { name: 'Second' })).toBeTruthy();
+  expect(container.querySelectorAll('img[src]')).toHaveLength(2);
 });
 
 it('shows a book cover and heading that link to the book page', () => {

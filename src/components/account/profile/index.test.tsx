@@ -115,6 +115,7 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it('opens settings for the current user and keeps the page on a stale logout', async () => {
@@ -426,3 +427,47 @@ it('does not apply an upload response after the session changes', async () => {
   expect(screen.queryByAltText('profile avatar')).toBeNull();
 });
 vi.mock('components/feed', () => ({ ProfilePosts: () => null }));
+
+it('defers lower sections until proximity or keyboard focus and keeps them mounted', async () => {
+  let intersect: IntersectionObserverCallback;
+  const observe = vi.fn();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        intersect = callback;
+      }
+      observe = observe;
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
+  const calendar = vi.spyOn(activeBooksStatisticApi, 'getActiveBooksStatistic');
+  mocks.profile.mockResolvedValue({ data: { userById: { id: 'me', userName: 'Reader' } } });
+  const { container } = render(
+    <MemoryRouter initialEntries={['/profile']}>
+      <Profile />
+    </MemoryRouter>,
+  );
+  await screen.findByText('Reader');
+  expect(calendar).toHaveBeenCalledWith('me', true);
+  expect(mocks.dna).not.toHaveBeenCalled();
+  const dna = container.querySelector('#profile-dna')!;
+  expect(observe).toHaveBeenCalledWith(dna);
+  const notify = (isIntersecting: boolean) =>
+    act(() =>
+      intersect(
+        [{ target: dna, isIntersecting } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      ),
+    );
+  notify(true);
+  await screen.findByText('ДНК читателя');
+  notify(false);
+  expect(mocks.dna).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('ДНК читателя')).toBeTruthy();
+  const quotes = container.querySelector('#profile-quotes')!;
+  expect(quotes.getAttribute('tabindex')).toBe('0');
+  fireEvent.focus(quotes);
+  expect(quotes.hasAttribute('tabindex')).toBe(false);
+});

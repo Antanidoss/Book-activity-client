@@ -351,9 +351,11 @@ export function PostPage() {
   );
 }
 
+const profilePageSize = 4;
+
 export function ProfilePosts({ userId }: { userId: string }) {
   const [items, setItems] = useState<Item[]>([]);
-  const [visible, setVisible] = useState(4);
+  const [visible, setVisible] = useState(profilePageSize);
   const [nextCursor, setNextCursor] = useState<Item>();
   const deletedPosts = useRef(new Set<string>());
   const [firstPageFailed, setFirstPageFailed] = useState(false);
@@ -361,20 +363,29 @@ export function ProfilePosts({ userId }: { userId: string }) {
   const current = useAppSelector(userSelectors.curUser);
   const requestVersion = useRef(0);
   const load = useCallback(
-    (cursor?: Item) => {
+    (cursor?: Item, shown = 0, buffered = 0) => {
       const version = ++requestVersion.current;
+      const take = buffered > 0 ? profilePageSize : profilePageSize + 1;
       setLoading(true);
       void instanceAxios
         .get<Item[]>(`/api/feed/posts/${userId}`, {
-          params: cursor ? { before: cursor.createdAt, afterId: cursor.id } : {},
+          params: cursor ? { take, before: cursor.createdAt, afterId: cursor.id } : { take },
         })
-        .then((r) => {
+        .then(({ data }) => {
           if (version !== requestVersion.current) return;
           setFirstPageFailed(false);
-          const page = r.data.filter((post) => !deletedPosts.current.has(post.id));
-          setItems((previous) => (cursor ? [...previous, ...page] : page));
-          setVisible((count) => (cursor ? count + 4 : 4));
-          setNextCursor(r.data.length === 20 ? r.data[r.data.length - 1] : undefined);
+          const page = data.filter((post) => !deletedPosts.current.has(post.id));
+          setItems((previous) => {
+            const posts = new Map((cursor ? previous : []).map((post) => [post.id, post]));
+            for (const post of page) posts.set(post.id, post);
+
+            return [...posts.values()];
+          });
+          setVisible(shown + profilePageSize);
+          // Older servers ignore take and return up to 20 posts.
+          setNextCursor(
+            data.length === take || data.length === 20 ? data[data.length - 1] : undefined,
+          );
         })
         .catch(() => {
           if (version === requestVersion.current && !cursor) setFirstPageFailed(true);
@@ -390,6 +401,9 @@ export function ProfilePosts({ userId }: { userId: string }) {
   }, [load]);
 
   if (!items.length && current?.id !== userId && !firstPageFailed) return null;
+
+  const shown = Math.min(visible, items.length);
+  const buffered = items.length - shown;
 
   return (
     <Space
@@ -422,14 +436,14 @@ export function ProfilePosts({ userId }: { userId: string }) {
           }}
         />
       ))}
-      {(visible < items.length || nextCursor) && (
+      {(buffered > 0 || nextCursor) && (
         <Button
           block
           icon={<DownOutlined />}
           loading={loading}
           onClick={() => {
-            if (visible < items.length) setVisible((n) => n + 4);
-            else if (nextCursor) load(nextCursor);
+            if (nextCursor && buffered < profilePageSize) load(nextCursor, shown, buffered);
+            else setVisible(shown + profilePageSize);
           }}
         >
           {'Загрузить ещё'}

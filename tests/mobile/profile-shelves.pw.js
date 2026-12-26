@@ -57,6 +57,7 @@ test('profile shows six ordered shelves, expands and pages through a personal sh
     });
   });
   await page.goto('/profile');
+  await page.locator('#profile-shelves').scrollIntoViewIfNeeded();
   const region = page.getByRole('region', { name: 'Статус чтения' });
   const all = region.getByRole('button', { name: /^Все · / });
   await expect(all).toHaveCount(6);

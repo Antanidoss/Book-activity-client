@@ -1,5 +1,6 @@
-import BookCover from 'components/common/BookCover';
-import { useEffect, useState } from 'react';
+import { freshMs, refreshOnFocus } from 'components/common/refreshOnFocus';
+import BookCoverLink from 'components/activeBook/allActiveBooks/BookCoverLink';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Modal, Pagination, Spin } from 'antd';
 import { GlobalOutlined, LockOutlined } from '@ant-design/icons';
@@ -24,25 +25,29 @@ type Shelves = {
   wanted: Page<ProfileBook>;
 };
 const previewLimit = 6;
-const bookLink = (book: ProfileBook) => (
-  <Link key={book.id} to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`} title={book.title}>
-    <BookCover
-      coverUrl={book.coverUrl}
-      openLibraryCoverId={book.openLibraryCoverId}
-      alt={book.title}
-      fallback={<span>{book.title}</span>}
-    />
-  </Link>
-);
 
-function useRefreshShelves(refetch: () => Promise<unknown>) {
+function useRefreshShelves(refetch: () => Promise<unknown>, loading: boolean, failed: boolean) {
+  const nextRefresh = useRef(0);
   useEffect(() => {
-    const refresh = () => void refetch().catch(() => {});
-    window.addEventListener('focus', refresh);
+    nextRefresh.current = loading ? Infinity : failed ? 0 : Date.now() + freshMs;
+  }, [loading, failed]);
+
+  useEffect(() => {
+    const refresh = async () => {
+      nextRefresh.current = Infinity;
+      try {
+        await refetch();
+        nextRefresh.current = Date.now() + freshMs;
+      } catch {
+        nextRefresh.current = 0;
+      }
+    };
+
+    const stop = refreshOnFocus(() => nextRefresh.current, refresh);
     window.addEventListener('shelves-updated', refresh);
 
     return () => {
-      window.removeEventListener('focus', refresh);
+      stop();
       window.removeEventListener('shelves-updated', refresh);
     };
   }, [refetch]);
@@ -64,7 +69,7 @@ function ShelfList({ userId, id }: { userId: string; id: string }) {
       fetchPolicy: 'no-cache',
     },
   );
-  useRefreshShelves(refetch);
+  useRefreshShelves(refetch, loading, !!error);
   const result = active ? data?.activeBooks : wanted ? data?.wantedBooks : data?.profileShelfBooks;
   const lastPage = Math.max(1, Math.ceil((result?.totalCount ?? 0) / 10));
   useEffect(() => {
@@ -83,7 +88,16 @@ function ShelfList({ userId, id }: { userId: string; id: string }) {
       <div className={styles.allShelfBooks}>
         {books.map((book) => (
           <div key={book.id}>
-            {book.coverUrl || book.openLibraryCoverId ? bookLink(book) : null}
+            {book.coverUrl || book.openLibraryCoverId ? (
+              <BookCoverLink
+                book={book}
+                fallback={
+                  <span style={{ display: 'block', width: 40, height: 60, overflow: 'hidden' }}>
+                    {book.title}
+                  </span>
+                }
+              />
+            ) : null}
             <Link to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`}>{book.title}</Link>
           </div>
         ))}
@@ -101,20 +115,14 @@ function ShelfList({ userId, id }: { userId: string; id: string }) {
   );
 }
 
-export default function ProfileBooks({
-  userId,
-  isOwner = false,
-}: {
-  userId: string;
-  isOwner?: boolean;
-}) {
+function ProfileBooks({ userId, isOwner = false }: { userId: string; isOwner?: boolean }) {
   const [selected, setSelected] = useState<string>();
   const [expanded, setExpanded] = useState(false);
   const { data, loading, error, refetch } = useQuery<Shelves>(GET_PROFILE_SHELVES, {
     variables: { userId },
     fetchPolicy: 'no-cache',
   });
-  useRefreshShelves(refetch);
+  useRefreshShelves(refetch, loading, !!error || !data);
   if (loading) return <Spin />;
   if (error || !data)
     return <Button onClick={() => void refetch()}>{translate('Try again')}</Button>;
@@ -177,7 +185,11 @@ export default function ProfileBooks({
                   />
                 ))}
             </div>
-            <div className={styles.shelfCovers}>{section.books.map(bookLink)}</div>
+            <div className={styles.shelfCovers}>
+              {section.books.map((book) => (
+                <BookCoverLink key={book.id} book={book} fallback={<span>{book.title}</span>} />
+              ))}
+            </div>
           </div>
         ))}
       </div>
@@ -202,3 +214,5 @@ export default function ProfileBooks({
     </section>
   );
 }
+
+export default memo(ProfileBooks);

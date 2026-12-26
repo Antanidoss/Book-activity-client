@@ -71,7 +71,7 @@ async function openDiary(page, isMobile, { current = 95, reading = 1, minutes = 
 
     return route.fulfill({ status: 204 });
   });
-  await page.route('**/api/diary', (route) => {
+  await page.route('**/api/diary?activeBookIds=active', (route) => {
     expect(goals.timeZone).toBeTruthy();
     const done = current === 100 || reading > 1;
     const history = [

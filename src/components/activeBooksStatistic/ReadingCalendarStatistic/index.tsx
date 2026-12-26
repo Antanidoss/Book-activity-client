@@ -1,5 +1,6 @@
 import { translate } from 'app/language';
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Select, Tooltip } from 'antd';
 import date from 'date-and-time';
 import './styles.css';
@@ -15,6 +16,51 @@ const colors = [
   'var(--level-3)',
   'var(--level-4)',
 ];
+
+function CalendarDays({ children, disabled }: { children: React.ReactNode; disabled: boolean }) {
+  const [hovered, setHovered] = useState<HTMLButtonElement>();
+  const [focused, setFocused] = useState<HTMLButtonElement>();
+  const active = hovered ?? focused;
+
+  function dismiss() {
+    setHovered(undefined);
+    setFocused(undefined);
+  }
+
+  return (
+    <tbody
+      onMouseOver={({ target }) => {
+        if (!disabled && target instanceof HTMLButtonElement) setHovered(target);
+      }}
+      onMouseOut={() => setHovered(undefined)}
+      onFocus={({ target }) => {
+        if (!disabled && target instanceof HTMLButtonElement) {
+          setHovered(undefined);
+          setFocused(target);
+        }
+      }}
+      onBlur={() => setFocused(undefined)}
+      onKeyDown={({ key }) => {
+        if (key === 'Escape') dismiss();
+      }}
+      onClick={dismiss}
+    >
+      {children}
+      {active &&
+        createPortal(
+          <Tooltip
+            open
+            trigger={[]}
+            title={active.getAttribute('aria-label')}
+            styles={{ root: { pointerEvents: 'none' } }}
+          >
+            <span aria-hidden style={{ display: 'block', height: '100%', pointerEvents: 'none' }} />
+          </Tooltip>,
+          active,
+        )}
+    </tbody>
+  );
+}
 
 const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({
   statistic,
@@ -155,7 +201,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                 })}
               </tr>
             </thead>
-            <tbody>
+            <CalendarDays key={year} disabled={!!day}>
               {Array.from({ length: 7 }, (_, weekday) => (
                 <tr key={weekday} style={{ height: 10 }}>
                   <th scope="row">{translate(weekdays[weekday])}</th>
@@ -169,38 +215,37 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                     const label = `${dayLabel.format(value)}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
 
                     return (
-                      <Tooltip key={week} title={label} open={day ? false : undefined}>
-                        <td
-                          className="calendarReading-day"
-                          data-date={key}
-                          style={{
-                            backgroundColor:
-                              colors[
-                                amount && amount > 0
-                                  ? amount <= 1
-                                    ? 1
-                                    : amount <= 3
-                                      ? 2
-                                      : amount <= 5
-                                        ? 3
-                                        : 4
-                                  : 0
-                              ],
-                          }}
-                        >
-                          <button
-                            className="calendarReading-button"
-                            type="button"
-                            aria-label={label}
-                            onClick={() => setDay(date.format(value, 'MM.DD.YYYY', true))}
-                          />
-                        </td>
-                      </Tooltip>
+                      <td
+                        key={week}
+                        className="calendarReading-day"
+                        data-date={key}
+                        style={{
+                          backgroundColor:
+                            colors[
+                              amount && amount > 0
+                                ? amount <= 1
+                                  ? 1
+                                  : amount <= 3
+                                    ? 2
+                                    : amount <= 5
+                                      ? 3
+                                      : 4
+                                : 0
+                            ],
+                        }}
+                      >
+                        <button
+                          className="calendarReading-button"
+                          type="button"
+                          aria-label={label}
+                          onClick={() => setDay(date.format(value, 'MM.DD.YYYY', true))}
+                        />
+                      </td>
                     );
                   })}
                 </tr>
               ))}
-            </tbody>
+            </CalendarDays>
           </table>
         </div>
         <div

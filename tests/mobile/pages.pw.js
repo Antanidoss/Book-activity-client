@@ -124,7 +124,7 @@ for (const [path, heading] of pages) {
       }),
     );
     if (path === '/profile') {
-      await page.route('**/api/diary', (route) =>
+      await page.route('**/api/diary?summary=true', (route) =>
         route.fulfill({
           json: {
             goals: { minutes: null, days: null, books: null, timeZone: 'UTC' },
@@ -233,6 +233,11 @@ for (const [path, heading] of pages) {
     }
 
     if (path === '/profile') {
+      for (const section of ['dna', 'goals', 'shelves', 'posts', 'reviews', 'quotes']) {
+        await page.locator('#profile-' + section).scrollIntoViewIfNeeded();
+        await expect(page.locator('#profile-' + section)).not.toHaveAttribute('tabindex', '0');
+      }
+
       await expect(page.locator('#reader-dna')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Мои цели' })).toBeVisible();
       const actions = await page.getByRole('button', { name: 'Действия с отзывом' }).boundingBox();

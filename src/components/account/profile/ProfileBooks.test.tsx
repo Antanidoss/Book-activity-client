@@ -46,6 +46,8 @@ import ProfileBooks from './ProfileBooks';
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   mocks.query.mockReset();
 });
 
@@ -122,7 +124,7 @@ it('shows only published custom shelves on a different profile', () => {
   expect(screen.queryByText('Показать все полки')).toBeNull();
 });
 
-it('refreshes both the cards and the open shelf when returning to the tab', () => {
+it('coalesces focus on both the cards and open shelf but honors shelf changes', async () => {
   const cards = vi.fn().mockResolvedValue({});
   const list = vi.fn().mockResolvedValue({});
   mocks.query.mockImplementation((query: string) =>
@@ -136,9 +138,54 @@ it('refreshes both the cards and the open shelf when returning to the tab', () =
     </MemoryRouter>,
   );
   fireEvent.click(screen.getAllByText('Все')[0]);
+  fireEvent.focus(window);
+  expect(cards).not.toHaveBeenCalled();
+  expect(list).not.toHaveBeenCalled();
+  fireEvent(window, new Event('shelves-updated'));
+  await Promise.resolve();
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_000);
   fireEvent(window, new Event('focus'));
-  expect(cards).toHaveBeenCalledOnce();
-  expect(list).toHaveBeenCalledOnce();
+  fireEvent(window, new Event('focus'));
+  expect(cards).toHaveBeenCalledTimes(2);
+  expect(list).toHaveBeenCalledTimes(2);
+});
+
+it('retries a failed shelf refresh on the next focus', async () => {
+  const refetch = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue({});
+  mocks.query.mockReturnValue({ data: shelves, refetch });
+  render(
+    <MemoryRouter>
+      <ProfileBooks userId="reader" />
+    </MemoryRouter>,
+  );
+  fireEvent(window, new Event('shelves-updated'));
+  await waitFor(() => expect(refetch).toHaveBeenCalledOnce());
+  fireEvent.focus(window);
+  fireEvent.focus(window);
+  expect(refetch).toHaveBeenCalledTimes(2);
+});
+
+it('defers profile covers until focus, preserving the text fallback', () => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const book = { id: 'a', title: 'Novel', coverUrl: '/cover' };
+  mocks.query.mockReturnValue({ data: { ...shelves, wanted: { totalCount: 1, items: [book] } } });
+  const { container } = render(
+    <MemoryRouter>
+      <ProfileBooks userId="reader" />
+    </MemoryRouter>,
+  );
+  const link = screen.getByRole('link', { name: book.title });
+  expect(container.querySelector('img[src]')).toBeNull();
+  fireEvent.focus(link);
+  const cover = screen.getByRole('img', { name: book.title });
+  fireEvent.error(cover);
+  expect(screen.getByText(book.title).closest('a')).toBe(link);
 });
 
 it('shows the three book shelves without category navigation', () => {

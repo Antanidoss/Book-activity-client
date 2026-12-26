@@ -2,6 +2,7 @@ import { outlineOptions, type DocumentProps, type ReaderFormat } from './BookVie
 import { Button, Input, Popover, type InputRef } from 'antd';
 import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   getDocument,
   GlobalWorkerOptions,
@@ -89,6 +90,7 @@ export function quoteRange(element: HTMLElement, start: number, end: number): Ra
 }
 
 const desktopScrollScale = 1.2;
+const estimatedPageHeight = 700;
 
 function PdfPage({
   document,
@@ -97,6 +99,7 @@ function PdfPage({
   fitWidth,
   fitHeight,
   scrollMargins,
+  slot,
   onVisible,
   onRendered,
   hidden = false,
@@ -108,6 +111,7 @@ function PdfPage({
   fitWidth: number;
   fitHeight: number;
   scrollMargins?: number;
+  slot?: HTMLElement;
   onVisible: (page: number) => void;
   onRendered?: (page: number) => void;
   hidden?: boolean;
@@ -121,7 +125,7 @@ function PdfPage({
     quoteEndPage = quote?.endPage,
     quoteEnd = quote?.end;
   // A page prepared behind the current one cannot intersect the viewport yet.
-  const [shouldRender, setShouldRender] = useState(hidden);
+  const [shouldRender, setShouldRender] = useState(hidden || !!slot);
   const [dimensions, setDimensions] = useState<{
     width: number;
     height: number;
@@ -133,8 +137,30 @@ function PdfPage({
   React.useLayoutEffect(() => {
     if (painted || renderError) onRendered?.(number);
   }, [painted, renderError, number, onRendered]);
+  React.useLayoutEffect(() => {
+    if (!slot || !dimensions || !container.current) return;
+    const element = container.current;
+    if (slot.dataset.pan) element.scrollLeft = Number(slot.dataset.pan);
+    const height = element.getBoundingClientRect().height || dimensions.height;
+    const previous = slot.getBoundingClientRect();
+    if (previous.height === height) return;
+    const host = scrollMargins === undefined ? null : slot.closest<HTMLElement>('.reader-document');
+    const viewport = host?.getBoundingClientRect();
+    const offset = (viewport?.top ?? 0) - previous.top;
+    const scrollTop = host?.scrollTop ?? window.scrollY;
+    slot.style.height = height + 'px';
+    if (offset > 1 && previous.height) {
+      // Anchor the visible bottom edge when scrolling back, or the reading point on a tall page.
+      const delta = height - previous.height;
+      const shift =
+        previous.bottom <= (viewport?.bottom ?? window.innerHeight)
+          ? Math.max(-offset, delta)
+          : (offset / previous.height) * delta;
+      (host ?? window).scrollTo({ top: scrollTop + shift });
+    }
+  }, [slot, dimensions, scrollMargins]);
   useEffect(() => {
-    if (hidden) return;
+    if (hidden || slot) return;
     const element = container.current;
     if (!element) return;
     const observer = new IntersectionObserver(
@@ -147,7 +173,7 @@ function PdfPage({
     observer.observe(element);
 
     return () => observer.disconnect();
-  }, [number, onVisible, hidden]);
+  }, [number, onVisible, hidden, slot]);
   useEffect(() => {
     let cancelled = false;
     let task: RenderTask | undefined;
@@ -306,18 +332,26 @@ function PdfPage({
   return (
     <div
       ref={container}
-      id={'pdf-page-' + number}
+      id={slot ? undefined : 'pdf-page-' + number}
       hidden={hidden}
       data-painted={hidden && painted ? true : undefined}
       aria-hidden={hidden || undefined}
-      data-reader-page={hidden ? undefined : number}
-      role="region"
+      data-reader-page={hidden || slot ? undefined : number}
+      data-reader-pan={slot ? true : undefined}
+      onScroll={
+        slot
+          ? (event) => {
+              slot.dataset.pan = String(event.currentTarget.scrollLeft);
+            }
+          : undefined
+      }
+      role={slot ? undefined : 'region'}
       style={{
         overflowX: 'auto',
         overscrollBehaviorX: 'none',
         touchAction: fitWidth && !fitHeight && scale <= 1 ? 'pan-y pinch-zoom' : 'auto',
       }}
-      aria-label={translate('Page') + ' ' + number}
+      aria-label={slot ? undefined : translate('Page') + ' ' + number}
     >
       {renderError && <div role="alert">{translate('Could not open this position.')}</div>}
       <div
@@ -328,7 +362,7 @@ function PdfPage({
             position: 'relative',
             width: dimensions?.width,
             height: dimensions?.height,
-            minHeight: dimensions ? undefined : 700,
+            minHeight: dimensions ? undefined : estimatedPageHeight,
             '--total-scale-factor': dimensions?.totalScale ?? scale,
             '--scale-round-x': '1px',
             '--scale-round-y': '1px',
@@ -427,8 +461,12 @@ function PdfDocument({
     quote && quote.page > 0 && Number.isSafeInteger(quote.page)
       ? quote.page
       : Math.max(1, Number(initialPosition?.replace('page:', '')) || 1);
+  const reportedPage = useRef<number>();
   const onPage = React.useCallback(
-    (page: number, total: number) => onLocation('page:' + page, page / total),
+    (page: number, total: number) => {
+      reportedPage.current = page;
+      onLocation('page:' + page, page / total);
+    },
     [onLocation],
   );
   const [doc, setDoc] = useState<PDFDocumentProxy>();
@@ -557,71 +595,59 @@ function PdfDocument({
     return () => observer.disconnect();
   }, [doc, fitPage]);
   const visible = React.useCallback(
-    (n: number) => {
-      if (!doc) return;
-      if (!scrollRef.current) {
-        if (n === pageRef.current) onPage(n, doc.numPages);
-
-        return;
-      }
-
-      const pages = Array.from(
-        reader.current?.querySelectorAll<HTMLElement>('[data-reader-page]') ?? [],
-      );
-      const viewportTop = Math.max(
-        0,
-        reader.current?.closest('.reader-document')?.getBoundingClientRect().top ?? 0,
-      );
-      const candidates = pages
-        .map((element) => ({ element, rect: element.getBoundingClientRect() }))
-        .filter(({ rect }) => rect.bottom > viewportTop && rect.top < window.innerHeight);
-      const top =
-        candidates
-          .filter(({ rect }) => rect.top <= viewportTop)
-          .sort((a, b) => b.rect.top - a.rect.top)[0] ??
-        candidates.sort((a, b) => a.rect.top - b.rect.top)[0];
-      if (top) {
-        const selected = Number(top.element.dataset.readerPage);
-        if (selected !== pageRef.current) outlineRequest.current++;
-        setPage(selected);
-        onPage(selected, doc.numPages);
-      }
+    (number: number) => {
+      if (doc && number === pageRef.current) onPage(number, doc.numPages);
     },
     [doc, onPage],
   );
-  const visibleRef = useRef(visible);
-  visibleRef.current = visible;
-  const visiblePage = useRef(page);
-  const frame = useRef<number | null>(null);
-  const scheduleVisible = React.useCallback((number: number) => {
-    visiblePage.current = number;
-    if (frame.current !== null) return;
-    frame.current = requestAnimationFrame(() => {
-      frame.current = null;
-      visibleRef.current(visiblePage.current);
+  // Stable, lightweight scroll targets keep navigation independent of PDF.js rendering.
+  const slots = React.useMemo(
+    () =>
+      scroll && doc
+        ? Array.from({ length: doc.numPages }, (_, index) => (
+            <div
+              key={index}
+              id={'pdf-page-' + (index + 1)}
+              data-reader-page={index + 1}
+              role="region"
+              aria-label={translate('Page') + ' ' + (index + 1)}
+              style={{ height: estimatedPageHeight }}
+            />
+          ))
+        : null,
+    [doc, scroll],
+  );
+  const [visibleSlots, setVisibleSlots] = useState<HTMLElement[]>([]);
+  React.useLayoutEffect(() => {
+    if (!doc || !scroll || !reader.current) return;
+    document
+      .getElementById('pdf-page-' + Math.min(pageRef.current, doc.numPages))
+      ?.scrollIntoView();
+    const active = new Set<HTMLElement>();
+    reportedPage.current = undefined;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const slot = entry.target as HTMLElement;
+        if (entry.isIntersecting) active.add(slot);
+        else active.delete(slot);
+      }
+
+      setVisibleSlots([...active]);
+      // Pages follow document order, regardless of intersection callback order.
+      let top = Infinity;
+      for (const slot of active) top = Math.min(top, Number(slot.dataset.readerPage));
+      if (!Number.isFinite(top) || top === reportedPage.current) return;
+      if (top !== pageRef.current) outlineRequest.current++;
+      setPage(top);
+      onPage(top, doc.numPages);
     });
-  }, []);
-  useEffect(() => {
-    if (!scroll || !doc) return;
-    const update = () => scheduleVisible(pageRef.current);
-    window.addEventListener('scroll', update, { passive: true, capture: true });
+    for (const slot of reader.current.children) observer.observe(slot);
 
     return () => {
-      window.removeEventListener('scroll', update, true);
+      observer.disconnect();
+      setVisibleSlots([]);
     };
-  }, [scroll, doc, scheduleVisible]);
-  useEffect(
-    () => () => {
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-    },
-    [],
-  );
-  useEffect(() => {
-    if (doc && scroll)
-      document
-        .getElementById(`pdf-page-${Math.min(pageRef.current, doc.numPages)}`)
-        ?.scrollIntoView();
-  }, [doc, scroll]);
+  }, [doc, scroll, onPage]);
   useEffect(() => {
     if (doc && targetPosition?.position.startsWith('page:')) {
       const target = Number(targetPosition.position.slice(5));
@@ -673,11 +699,23 @@ function PdfDocument({
   const displayed = renderedPage ?? page;
   const adjacent = displayed !== page ? page : preview;
   const showPreview = preview && adjacent && adjacent !== displayed;
-  const pages = scroll
-    ? Array.from({ length: doc.numPages }, (_, i) => i + 1)
-    : adjacent && adjacent !== displayed
-      ? [displayed, adjacent]
-      : [displayed];
+  const pages = adjacent && adjacent !== displayed ? [displayed, adjacent] : [displayed];
+  const renderPage = (number: number, slot?: HTMLElement) => (
+    <PdfPage
+      key={number}
+      document={doc}
+      number={number}
+      slot={slot}
+      hidden={!scroll && number !== displayed}
+      onRendered={!scroll && number === page ? pageRendered : undefined}
+      scale={scale}
+      fitWidth={readerSize.width}
+      fitHeight={fitPage ? readerSize.height : 0}
+      scrollMargins={!mobile && scroll ? margins : undefined}
+      onVisible={visible}
+      quote={quote}
+    />
+  );
 
   return children({
     opened: true,
@@ -773,21 +811,11 @@ function PdfDocument({
           data-fit-page={fitPage}
           data-preview={showPreview ? (adjacent < displayed ? 'left' : 'right') : undefined}
         >
-          {pages.map((number) => (
-            <PdfPage
-              key={number}
-              document={doc}
-              number={number}
-              hidden={!scroll && number !== displayed}
-              onRendered={!scroll && number === page ? pageRendered : undefined}
-              scale={scale}
-              fitWidth={readerSize.width}
-              fitHeight={fitPage ? readerSize.height : 0}
-              scrollMargins={!mobile && scroll ? margins : undefined}
-              onVisible={scheduleVisible}
-              quote={quote}
-            />
-          ))}
+          {slots ?? pages.map((number) => renderPage(number))}
+          {scroll &&
+            visibleSlots.map((slot) =>
+              createPortal(renderPage(Number(slot.dataset.readerPage), slot), slot, slot.id),
+            )}
         </div>
       </>
     ),

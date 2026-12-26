@@ -513,7 +513,9 @@ test.describe('desktop reader', () => {
     await expect(toolbar).toContainText('Страница 2 из 2');
     await page.locator('.reader-document').evaluate((el) => el.scrollTo(0, 0));
     await expect(toolbar).toContainText('Страница 1 из 2');
-    await last.evaluate((el) => el.scrollIntoView());
+    await expect(last).toHaveCount(0);
+    await page.locator('[data-reader-page="2"]').evaluate((el) => el.scrollIntoView());
+    await expect(last).toHaveCSS('height', '1584px');
     await expect(toolbar).toContainText('Страница 2 из 2');
   });
 });
@@ -933,6 +935,22 @@ test.describe('mobile PDF', () => {
     await expect(pages.first()).toHaveCSS('height', '645px');
   });
 
+  test('restores horizontal pan after a zoomed page scrolls out of view', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('reader-pdf-scale', '1.5'));
+    await openReader(page, 'pdf', true);
+    const first = page.locator('#pdf-page-1 [data-reader-pan]');
+    await expect(first.locator('canvas')).toHaveCSS('width', '585px');
+    await first.evaluate((el) => {
+      el.scrollLeft = 100;
+    });
+    await page.locator('#pdf-page-2').evaluate((el) => el.scrollIntoView());
+    await page.evaluate(() => window.scrollBy(0, 10));
+    await expect(first).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(first.locator('canvas')).toHaveCSS('width', '585px');
+    await expect.poll(() => first.evaluate((el) => el.scrollLeft)).toBe(100);
+  });
+
   test('keeps a painted page on screen throughout a turn', async ({ page }) => {
     await openReader(page, 'pdf', false);
     await expectRenderedPage(page, 'pdf', 1);
@@ -958,6 +976,19 @@ test.describe('mobile PDF', () => {
     });
     expect(frames).toBe('painted');
     await expectRenderedPage(page, 'pdf', 2);
+  });
+
+  test('keeps the page boundary steady when scrolling back to an unloaded short page', async ({
+    page,
+  }) => {
+    await openReader(page, 'pdf', true, { position: 'page:2', file: pdf(false, 1600) });
+    const first = page.locator('#pdf-page-1 canvas');
+    const last = page.locator('#pdf-page-2 canvas');
+    await expect(last).toHaveCSS('height', '585px');
+    await page.evaluate(() => window.scrollBy(0, -60));
+    await expect(first).toHaveCSS('height', '146.25px');
+    await expect.poll(async () => (await last.boundingBox()).y).toBeCloseTo(60, 0);
+    await expect(page.locator('.reader-viewer-toolbar')).toContainText('Страница 1 из 2');
   });
 
   test('restores a short final page at the top when reopening the book', async ({ page }) => {

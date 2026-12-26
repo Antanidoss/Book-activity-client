@@ -1,3 +1,4 @@
+import { freshMs, refreshOnFocus } from 'components/common/refreshOnFocus';
 import { ClockCircleOutlined, PauseCircleOutlined } from '@ant-design/icons';
 import { Button, Input, Modal, Popconfirm, Space, message } from 'antd';
 import { instanceAxios } from 'api';
@@ -61,19 +62,24 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>();
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
+  const nextRefresh = useRef(0);
   const load = useCallback(async () => {
     const request = ++generation.current;
+    nextRefresh.current = Infinity;
     try {
       const { data } = await instanceAxios.get<Snapshot>(base);
-      if (generation.current === request)
-        setSession(data ? { ...data, received: Date.now() } : null);
+      if (generation.current !== request) return;
+      nextRefresh.current = Date.now() + freshMs;
+      setSession(data ? { ...data, received: Date.now() } : null);
     } catch {
-      if (generation.current === request) setSession((previous) => previous ?? null);
+      if (generation.current !== request) return;
+      nextRefresh.current = 0;
+      setSession((previous) => previous ?? null);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    if (Date.now() >= nextRefresh.current) void load();
     const onStorage = (event: StorageEvent) => {
       if (event.key !== changed) return;
       void load();
@@ -81,12 +87,12 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     };
 
     window.addEventListener('storage', onStorage);
-    window.addEventListener('focus', load);
+    const stop = refreshOnFocus(() => nextRefresh.current, load);
     window.addEventListener('paper-progress-changed', load);
 
     return () => {
       window.removeEventListener('storage', onStorage);
-      window.removeEventListener('focus', load);
+      stop();
       window.removeEventListener('paper-progress-changed', load);
     };
   }, [load]);
@@ -98,6 +104,7 @@ export function TimerProvider({ children }: { children: ReactNode }) {
         params: session ? { version: session.version, ...page } : undefined,
       });
       generation.current++;
+      nextRefresh.current = Date.now() + freshMs;
       const finished = path.endsWith('/finish');
       setSession(!finished && data ? { ...data, received: Date.now() } : null);
       if (finished) {

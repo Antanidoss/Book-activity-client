@@ -404,9 +404,9 @@ test('exposes selectable text on the PDF page', async () => {
     'IntersectionObserver',
     class {
       constructor(private cb: IntersectionObserverCallback) {}
-      observe() {
+      observe(target: Element) {
         this.cb(
-          [{ isIntersecting: true } as IntersectionObserverEntry],
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
           {} as IntersectionObserver,
         );
       }
@@ -467,9 +467,9 @@ test('keeps scanned pages readable when no selectable text exists', async () => 
     'IntersectionObserver',
     class {
       constructor(private cb: IntersectionObserverCallback) {}
-      observe() {
+      observe(target: Element) {
         this.cb(
-          [{ isIntersecting: true } as IntersectionObserverEntry],
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
           {} as IntersectionObserver,
         );
       }
@@ -546,9 +546,9 @@ test('sizes rotated PDF text using unrotated page dimensions', async () => {
     'IntersectionObserver',
     class {
       constructor(private cb: IntersectionObserverCallback) {}
-      observe() {
+      observe(target: Element) {
         this.cb(
-          [{ isIntersecting: true } as IntersectionObserverEntry],
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
           {} as IntersectionObserver,
         );
       }
@@ -593,9 +593,9 @@ test('cancels the previous text layer when changing zoom', async () => {
     'IntersectionObserver',
     class {
       constructor(private cb: IntersectionObserverCallback) {}
-      observe() {
+      observe(target: Element) {
         this.cb(
-          [{ isIntersecting: true } as IntersectionObserverEntry],
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
           {} as IntersectionObserver,
         );
       }
@@ -643,92 +643,91 @@ test('cancels the previous text layer when changing zoom', async () => {
   expect(cancellations[0]).toHaveBeenCalledOnce();
 });
 
-test('keeps the measured height after a PDF page leaves the viewport', async () => {
-  localStorage.setItem('reader-scroll', 'true');
-  const callbacks: IntersectionObserverCallback[] = [];
+test('virtualizes a long PDF and reports only changes of the upper visible page', async () => {
+  type Callback = (entries: Pick<IntersectionObserverEntry, 'target' | 'isIntersecting'>[]) => void;
+  const callbacks: Callback[] = [];
+  const disconnect = vi.fn();
+  const observe = vi.fn();
   vi.stubGlobal(
     'IntersectionObserver',
     class {
-      constructor(cb: IntersectionObserverCallback) {
+      constructor(cb: Callback) {
         callbacks.push(cb);
       }
-      observe() {}
-      disconnect() {}
+      observe = observe;
+      disconnect = disconnect;
     },
   );
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
     {} as CanvasRenderingContext2D,
   );
-  const pdf = {
-    numPages: 1,
-    getPage: vi.fn().mockResolvedValue({
-      getViewport: () => ({ width: 600, height: 1200, scale: 1.2, userUnit: 1, rotation: 0 }),
-      streamTextContent: () => ({}),
-      render: () => ({ promise: Promise.resolve(), cancel() {} }),
+  const getPage = vi.fn(async (number: number) => ({
+    getViewport: () => ({
+      width: 600,
+      height: number === 750 ? 1200 : 400,
+      scale: 1.2,
+      userUnit: 1,
     }),
-  };
+    render: () => ({ promise: Promise.resolve(), cancel() {} }),
+  }));
   mocks.getDocument.mockReturnValue({
-    promise: Promise.resolve(pdf),
-    destroy: () => Promise.resolve(),
-  });
-  const { container } = render(<BookViewer {...pdfProps} />);
-  await screen.findByText(/Страница.*из.*1/);
-  act(() =>
-    callbacks[0](
-      [{ isIntersecting: true } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    ),
-  );
-  await waitFor(() =>
-    expect((container.querySelector('canvas')?.parentElement as HTMLElement).style.height).toBe(
-      '1200px',
-    ),
-  );
-  act(() =>
-    callbacks[0](
-      [{ isIntersecting: false } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    ),
-  );
-  expect((container.querySelector('canvas')?.parentElement as HTMLElement).style.height).toBe(
-    '1200px',
-  );
-});
-
-test('tracks the upper visible PDF page rather than the last observer callback', async () => {
-  localStorage.setItem('reader-scroll', 'true');
-  const callbacks: IntersectionObserverCallback[] = [];
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(cb: IntersectionObserverCallback) {
-        callbacks.push(cb);
-      }
-      observe() {}
-      disconnect() {}
-    },
-  );
-  mocks.getDocument.mockReturnValue({
-    promise: Promise.resolve({
-      numPages: 2,
-      getPage: vi.fn().mockRejectedValue(new Error('test')),
-    }),
-    destroy: () => Promise.resolve(),
+    promise: Promise.resolve({ numPages: 1000, getPage }),
+    destroy() {},
   });
   const onLocation = vi.fn();
-  render(<BookViewer {...pdfProps} onLocation={onLocation} />);
-  await screen.findByText(/Страница.*из.*2/);
-  const first = screen.getByRole('region', { name: 'Страница 1' });
-  const second = screen.getByRole('region', { name: 'Страница 2' });
-  vi.spyOn(first, 'getBoundingClientRect').mockReturnValue({ top: -200, bottom: 400 } as DOMRect);
-  vi.spyOn(second, 'getBoundingClientRect').mockReturnValue({ top: 400, bottom: 1000 } as DOMRect);
-  act(() =>
-    callbacks[1](
-      [{ isIntersecting: true } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    ),
+  const { container, rerender, unmount } = render(
+    <BookViewer {...pdfProps} initialPosition="page:750" onLocation={onLocation} />,
   );
-  await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith('page:1', 1 / 2));
+  await screen.findByText(/Страница.*750.*из.*1000/);
+  const slot = (number: number) => document.getElementById('pdf-page-' + number)!;
+  expect(callbacks).toHaveLength(1);
+  expect(observe).toHaveBeenCalledWith(slot(750));
+  expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts.at(-1)).toBe(slot(750));
+  const intersect = (...changes: number[]) =>
+    act(async () => {
+      callbacks[0](
+        changes.map((number) => ({
+          target: slot(Math.abs(number)),
+          isIntersecting: number > 0,
+        })),
+      );
+    });
+  await intersect(751, 750);
+  expect(onLocation).toHaveBeenLastCalledWith('page:750', 0.75);
+  expect(getPage).toHaveBeenCalledTimes(2);
+  expect(container.querySelectorAll('canvas')).toHaveLength(2);
+  expect(container.querySelectorAll('.reader-pdf-text')).toHaveLength(2);
+  const measure = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+  fireEvent.scroll(window);
+  await intersect(-751);
+  await intersect(751);
+  await act(async () => new Promise(requestAnimationFrame));
+  expect(measure.mock.calls.length).toBeLessThan(30);
+  expect(onLocation).toHaveBeenCalledOnce();
+  await intersect(-750);
+  expect(onLocation).toHaveBeenLastCalledWith('page:751', 0.751);
+  expect(slot(750).querySelector('canvas')).toBeNull();
+  expect(slot(750).style.height).toBe('1200px');
+  await intersect(-751, 4);
+  expect(slot(751).style.height).toBe('400px');
+  expect(onLocation).toHaveBeenLastCalledWith('page:4', 0.004);
+  expect(container.querySelectorAll('canvas')).toHaveLength(1);
+  rerender(
+    <BookViewer
+      {...pdfProps}
+      initialPosition="page:750"
+      targetPosition={{ position: 'page:1000' }}
+      onLocation={onLocation}
+    />,
+  );
+  expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts.at(-1)).toBe(slot(1000));
+  await intersect(-4, 1000);
+  expect(onLocation).toHaveBeenLastCalledWith('page:1000', 1);
+  expect(onLocation).toHaveBeenCalledTimes(4);
+  expect(slot(1000).querySelector('canvas')).toBeTruthy();
+  expect(callbacks).toHaveLength(1);
+  unmount();
+  expect(disconnect).toHaveBeenCalledOnce();
 });
 
 test('control wheel zooms the PDF and prevents browser zoom', async () => {

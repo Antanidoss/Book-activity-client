@@ -29,6 +29,30 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it('coalesces focus, retries errors and always checks explicit progress changes', async () => {
+  api.get.mockRejectedValueOnce(new Error()).mockResolvedValue({ data: session });
+  render(
+    <TimerProvider>
+      <TimerButton activeBookId="book" />
+    </TimerProvider>,
+  );
+  fireEvent.focus(window);
+  expect(api.get).toHaveBeenCalledOnce();
+  await screen.findByRole('button', { name: translate('Start reading timer') });
+  fireEvent.focus(window);
+  await screen.findByText('01:05');
+  fireEvent.focus(window);
+  expect(api.get).toHaveBeenCalledTimes(2);
+  fireEvent(window, new Event('paper-progress-changed'));
+  await act(async () => {});
+  expect(api.get).toHaveBeenCalledTimes(3);
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_000);
+  fireEvent.focus(window);
+  fireEvent.focus(window);
+  await act(async () => {});
+  expect(api.get).toHaveBeenCalledTimes(4);
+});
+
 it('restores one timer, pauses across tabs and finishes with the original page version', async () => {
   api.get.mockResolvedValueOnce({ data: session });
   const updated = vi.fn();

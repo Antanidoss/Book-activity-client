@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, it, expect, vi } from 'vitest';
 
 const getDay = vi.hoisted(() => vi.fn());
@@ -9,6 +9,42 @@ import ReadingCalendarStatistic from './index';
 afterEach(() => {
   cleanup();
   getDay.mockReset();
+});
+
+it('shows one day tooltip on keyboard focus or hover and hides it for the day dialog', async () => {
+  getDay.mockResolvedValue({ data: { result: [] } });
+  render(
+    <ReadingCalendarStatistic
+      userId="reader"
+      statistic={{
+        today: '2026-12-26',
+        readingProgressCalendar: [{ date: '11-12-2026', progress: 132.5 }],
+      }}
+    />,
+  );
+  const active = screen.getByLabelText('11.12.2026: 132.5 процентных пунктов');
+  const empty = screen.getByLabelText('12.12.2026: 0 процентных пунктов');
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  act(() => active.focus());
+  expect((await screen.findByRole('tooltip')).textContent).toContain('11.12.2026: 132.5');
+  fireEvent.mouseOver(empty);
+  expect(screen.getByRole('tooltip').textContent).toContain('12.12.2026: 0');
+  fireEvent.mouseOut(empty);
+  expect(screen.getByRole('tooltip').textContent).toContain('11.12.2026: 132.5');
+  expect(document.activeElement).toBe(active);
+  fireEvent.keyDown(active, { key: 'Escape' });
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  act(() => empty.focus());
+  expect(screen.getByRole('tooltip').textContent).toContain('12.12.2026: 0');
+  act(() => empty.blur());
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  fireEvent.mouseOver(active);
+  expect(screen.getByRole('tooltip').textContent).toContain('11.12.2026: 132.5');
+  fireEvent.click(active);
+  expect(await screen.findByRole('dialog', { name: /Чтение за день/ })).toBeTruthy();
+  expect(getDay).toHaveBeenCalledWith('12.11.2026', 'reader', expect.any(AbortSignal));
+  fireEvent.mouseOver(empty);
+  expect(screen.queryByRole('tooltip')).toBeNull();
 });
 
 it('opens today in UTC and switches days, months and years inside the calendar', async () => {

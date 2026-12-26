@@ -394,6 +394,30 @@ test('does not offer upload for an unverified book when both notes and file stat
   expect(screen.queryByText('Добавьте файл книги на странице активных книг.')).toBeNull();
 });
 
+test('skips duplicate PDF drafts and clears a pending turn only once when scrolling back', async () => {
+  open();
+  const next = await screen.findByText('Read page five');
+  const current = screen.getByText('Return to page two');
+  const write = vi.spyOn(Storage.prototype, 'setItem');
+  const remove = vi.spyOn(Storage.prototype, 'removeItem');
+  try {
+    fireEvent.click(current);
+    expect(remove).not.toHaveBeenCalledWith('reader-position:book-id');
+    fireEvent.click(next);
+    fireEvent.click(next);
+    const drafts = ([key]: [string, ...unknown[]]) => key === 'reader-position:book-id';
+    expect(write.mock.calls.filter(drafts)).toHaveLength(2);
+    fireEvent.click(current);
+    fireEvent.click(current);
+    expect(remove.mock.calls.filter(drafts)).toHaveLength(2);
+    fireEvent(window, new Event('pagehide'));
+    expect(mocks.position).not.toHaveBeenCalled();
+  } finally {
+    write.mockRestore();
+    remove.mockRestore();
+  }
+});
+
 test('saves a pending reading position when leaving the reader', async () => {
   const reader = open();
   fireEvent.click(await screen.findByText('Read page five'));
