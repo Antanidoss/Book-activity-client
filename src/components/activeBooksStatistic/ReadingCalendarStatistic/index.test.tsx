@@ -23,7 +23,7 @@ it('opens today in UTC and switches days, months and years inside the calendar',
     />,
   );
   expect(getDay).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Календарь' }));
+  fireEvent.click(screen.getByText('Календарь'));
   const calendar = within(await screen.findByRole('dialog', { name: 'Календарь чтения' }));
   const button = (name: string) => calendar.getByRole('button', { name });
   expect(getDay).toHaveBeenLastCalledWith('03.31.2024', 'reader', expect.any(AbortSignal));
