@@ -127,6 +127,7 @@ export default function ProfileReviews({
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 12,
+                      marginBottom: review.description ? 0 : 12,
                     }}
                   >
                     <Rate disabled allowHalf value={review.grade} style={{ fontSize: 16 }} />

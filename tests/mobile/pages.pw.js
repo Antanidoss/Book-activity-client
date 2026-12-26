@@ -75,6 +75,20 @@ for (const [path, heading] of pages) {
             users: { items: [popularReader], totalCount: 1 },
             notifications: { items: [], totalCount: 0 },
             quotes: { items: [], totalCount: 0 },
+            profileReviews: {
+              totalCount: 1,
+              items: [
+                {
+                  id: 'review',
+                  grade: 3,
+                  description: '',
+                  bookId: 'book',
+                  bookTitle: 'Алая чума',
+                  bookCoverUrl: null,
+                  bookOpenLibraryCoverId: null,
+                },
+              ],
+            },
             bookNotes: { items: [] },
             reading: { items: [], totalCount: 0 },
             finished: { items: [], totalCount: 0 },
@@ -221,6 +235,9 @@ for (const [path, heading] of pages) {
     if (path === '/profile') {
       await expect(page.locator('#reader-dna')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Мои цели' })).toBeVisible();
+      const actions = await page.getByRole('button', { name: 'Действия с отзывом' }).boundingBox();
+      const book = await page.getByRole('link', { name: 'Алая чума' }).boundingBox();
+      expect(book.y - (actions.y + actions.height)).toBeGreaterThanOrEqual(12);
       for (const name of ['Отзывы на книги', 'Цитаты']) {
         const heading = page.getByRole('heading', { name, exact: true });
         await expect.soft(heading.locator('..')).toHaveCSS('border-bottom-width', '1px');
