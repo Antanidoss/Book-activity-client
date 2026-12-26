@@ -91,7 +91,8 @@ function EpubDocument({
   });
   const original = translate('As in the book');
   const heightLabel = (value: number) => (value === 1 ? original : value.toLocaleString('ru'));
-  const rules = `body, body :is(p, span, div, section, article, blockquote, li, td, th, h1, h2, h3, h4, h5, h6, em, strong, a) {
+  const rules = `::highlight(reader-touch) { background-color: rgba(43, 139, 255, .35); }
+  body, body :is(p, span, div, section, article, blockquote, li, td, th, h1, h2, h3, h4, h5, h6, em, strong, a) {
     ${family ? 'font-family: ' + family + ' !important;' : ''}
     ${lineHeight > 1 ? 'line-height: ' + lineHeight + ' !important;' : ''}
   }`;
