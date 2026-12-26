@@ -165,6 +165,10 @@ test('calendar keeps the current month visible on resize until manually scrolled
   const table = page.locator('#calendarStatistics-table');
   const scroller = table.locator('..');
   const scrollLeft = () => scroller.evaluate((el) => el.scrollLeft);
+  const waitForRender = () =>
+    page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
   const isOverflowing = () => scroller.evaluate((el) => el.scrollWidth > el.clientWidth);
   const expectMonthVisible = async (label, month, lastDay) => {
     await expect(async () => {
@@ -224,9 +228,7 @@ test('calendar keeps the current month visible on resize until manually scrolled
         el.scrollLeft = position;
       }, position);
       await page.setViewportSize({ width, height: 800 });
-      await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-      );
+      await waitForRender();
       await expect(scroller).toHaveJSProperty('scrollLeft', position);
     }
   });
@@ -243,6 +245,9 @@ test('calendar keeps the current month visible on resize until manually scrolled
 
     const selectAdjacentYear = async (selectedYear, direction, nextYear) => {
       await yearSelect.press('Enter');
+      await expect(yearSelect).toHaveAttribute('aria-expanded', 'true');
+      // Ant Select restores the selected option asynchronously after opening.
+      await waitForRender();
       await expectActiveYear(selectedYear);
       await yearSelect.press(direction);
       await expectActiveYear(nextYear);
