@@ -355,6 +355,11 @@ const profilePageSize = 4;
 
 export function ProfilePosts({ userId }: { userId: string }) {
   const [items, setItems] = useState<Item[]>([]);
+  const [restore, setRestore] = useState<{ shown: number; href: string } | undefined>(() => {
+    const saved = history.state?.profilePosts;
+
+    return saved?.userId === userId ? saved : undefined;
+  });
   const [visible, setVisible] = useState(profilePageSize);
   const [nextCursor, setNextCursor] = useState<Item>();
   const deletedPosts = useRef(new Set<string>());
@@ -363,9 +368,9 @@ export function ProfilePosts({ userId }: { userId: string }) {
   const current = useAppSelector(userSelectors.curUser);
   const requestVersion = useRef(0);
   const load = useCallback(
-    (cursor?: Item, shown = 0, buffered = 0) => {
+    (cursor?: Item, shown = 0, buffered = 0, target = shown + profilePageSize) => {
       const version = ++requestVersion.current;
-      const take = buffered > 0 ? profilePageSize : profilePageSize + 1;
+      const take = Math.min(20, target - shown - buffered + 1);
       setLoading(true);
       void instanceAxios
         .get<Item[]>(`/api/feed/posts/${userId}`, {
@@ -381,7 +386,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
 
             return [...posts.values()];
           });
-          setVisible(shown + profilePageSize);
+          setVisible(target);
           // Older servers ignore take and return up to 20 posts.
           setNextCursor(
             data.length === take || data.length === 20 ? data[data.length - 1] : undefined,
@@ -396,18 +401,45 @@ export function ProfilePosts({ userId }: { userId: string }) {
     },
     [userId],
   );
+  const initialCount = useRef(restore?.shown);
   useEffect(() => {
-    load();
+    load(undefined, 0, 0, initialCount.current);
   }, [load]);
-
-  if (!items.length && current?.id !== userId && !firstPageFailed) return null;
 
   const shown = Math.min(visible, items.length);
   const buffered = items.length - shown;
+  const lastCursor = useRef<string>();
+  useEffect(() => {
+    if (!restore || loading || !items.length) return;
+    if (shown < restore.shown && nextCursor && lastCursor.current !== nextCursor.id) {
+      lastCursor.current = nextCursor.id;
+      load(nextCursor, shown, buffered, restore.shown);
+
+      return;
+    }
+
+    // Wait for long posts to collapse into excerpts before measuring their position.
+    const frame = requestAnimationFrame(() => {
+      const links = document.querySelectorAll<HTMLAnchorElement>('#profile-posts a');
+      const link = Array.from(links).find((element) => element.href === restore.href);
+      link?.scrollIntoView({ block: 'center' });
+      setRestore(undefined);
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [restore, loading, items.length, shown, buffered, nextCursor, load]);
+
+  if (!items.length && current?.id !== userId && !firstPageFailed) return null;
 
   return (
     <Space
       direction="vertical"
+      onClickCapture={(event) => {
+        const link = (event.target as Element).closest('a');
+        if (!link || !shown) return;
+        const profilePosts = { userId, shown, href: link.href };
+        history.replaceState({ ...history.state, profilePosts }, '');
+      }}
       style={{
         width: '100%',
         maxWidth: items.length ? 760 : undefined,

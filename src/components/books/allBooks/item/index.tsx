@@ -1,6 +1,6 @@
 import { sharedObserver } from 'components/common/sharedObserver';
 import BookCover from 'components/common/BookCover';
-import { translate } from 'app/language';
+import { ratingUnit, translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { Tooltip } from 'antd';
 import { Link } from 'react-router-dom';
@@ -90,7 +90,7 @@ const BookOfList: React.FC<{ book: GetBooksItem; onAdded: (id: string) => void }
             </strong>
             <span>
               ({book.bookOpinionsCount}
-              <span className={styles.unit}> {translate('ratings')}</span>)
+              <span className={styles.unit}> {ratingUnit(book.bookOpinionsCount)}</span>)
             </span>
           </>
         ) : (

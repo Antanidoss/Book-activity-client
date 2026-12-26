@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Empty, Pagination } from 'antd';
 import { BOOKS_PER_PAGE } from 'common/constants';
-import BookListLayout from '../../common/BookListLayout';
+import BookListLayout, { scrollToBookList } from '../../common/BookListLayout';
 import { ShelfButton } from 'components/shelves';
 import styles from './item/index.module.css';
 import BookCard from './BookCard';
@@ -104,7 +104,10 @@ export default function WantedBooks() {
       pageSize={BOOKS_PER_PAGE}
       total={data?.wantedBooks.totalCount}
       showSizeChanger={false}
-      onChange={setPage}
+      onChange={(value) => {
+        setPage(value);
+        scrollToBookList();
+      }}
     />
   );
 

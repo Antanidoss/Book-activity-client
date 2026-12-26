@@ -46,7 +46,11 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
             following: true,
             books: [
               { id: 'b1', title: 'First book', coverUrl: '/api/books/b1/cover?v=1' },
-              { id: 'b2', title: 'Second book', coverUrl: '/api/books/b2/cover?v=1' },
+              {
+                id: 'b2',
+                title: 'Second book ' + 'Сверхдлинноеназвание'.repeat(5),
+                coverUrl: '/api/books/b2/cover?v=1',
+              },
             ],
           },
           {
@@ -105,6 +109,14 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   );
   await expect(page.getByRole('img', { name: 'First book' })).toHaveJSProperty('naturalWidth', 1);
   await expect(page.getByRole('img', { name: 'Second book' })).toBeVisible();
+  const longTitle = page.getByRole('link', { name: /Second book/ });
+  await expect(longTitle).toBeVisible();
+  expect(await longTitle.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const mention = page.getByRole('link', { name: 'First book' });
+  const color = await mention.evaluate((e) => getComputedStyle(e).color);
+  await mention.hover();
+  await expect(mention).toHaveCSS('background-color', 'rgb(50, 72, 90)');
+  await expect(mention).toHaveCSS('color', color);
   await expect(page.getByText('A quote')).toHaveCSS('font-family', /Georgia/);
   await page.getByRole('button', { name: 'Создать пост' }).click();
   await expect(page.getByRole('dialog', { name: 'Новый пост' })).toBeVisible();

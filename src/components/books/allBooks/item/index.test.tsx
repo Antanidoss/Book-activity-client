@@ -154,3 +154,15 @@ it('shows existing membership without an add action', () => {
   expect(screen.getByRole('status').textContent).toContain('В ваших книгах');
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+it.each([
+  [1, 'оценка'],
+  [2, 'оценки'],
+  [5, 'оценок'],
+  [11, 'оценок'],
+  [21, 'оценка'],
+  [22, 'оценки'],
+] as const)('uses the correct rating unit for %i', (count, unit) => {
+  showBook({ bookOpinionsCount: count });
+  expect(screen.getByRole('article').textContent).toContain(`${count} ${unit}`);
+});

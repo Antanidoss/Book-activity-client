@@ -1,5 +1,6 @@
 import { postAssetVersion } from './postAssetVersion';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PostDraftContext } from './PostDraft';
 import {
   PictureOutlined,
   CommentOutlined,
@@ -70,6 +71,8 @@ export default function Composer({
   post?: PublishedPost;
   onClose?: () => void;
 }) {
+  const sharedDraft = useContext(PostDraftContext);
+  const draft = post ? undefined : sharedDraft;
   const selection = useRef<Range | null>(null);
   const checking = useRef(false);
   const [checkingImages, setCheckingImages] = useState(false);
@@ -79,6 +82,13 @@ export default function Composer({
   const originalMarkup = useRef<string>();
   const attachEditor = useCallback(
     (field: HTMLDivElement | null) => {
+      // Keep the original image nodes so their File associations survive navigation.
+      if (draft && !field && editor.current) draft.nodes = Array.from(editor.current.childNodes);
+      if (field && draft?.nodes) {
+        field.replaceChildren(...draft.nodes);
+        draft.nodes = undefined;
+      }
+
       editor.current = field;
       if (field && post) {
         const structured = restorePostDraft(
@@ -91,13 +101,13 @@ export default function Composer({
         originalMarkup.current = structured ? field.innerHTML : undefined;
       }
     },
-    [post],
+    [post, draft],
   );
   const [keepCover, setKeepCover] = useState(!!post?.hasCover);
-  const [title, setTitle] = useState(post?.title ?? '');
-  const [showPreview, setShowPreview] = useState(!!post?.preview);
-  const [preview, setPreview] = useState(post?.preview ?? '');
-  const [cover, setCover] = useState<File>();
+  const [title, setTitle] = useState(post?.title ?? draft?.title ?? '');
+  const [showPreview, setShowPreview] = useState(draft?.showPreview ?? !!post?.preview);
+  const [preview, setPreview] = useState(post?.preview ?? draft?.preview ?? '');
+  const [cover, setCover] = useState<File | undefined>(draft?.cover);
   const [coverCandidate, setCoverCandidate] = useState<File>();
   const [pendingImages, setPendingImages] = useState<{
     files: File[];
@@ -106,12 +116,16 @@ export default function Composer({
     insertionPoint: Range | null;
   }>();
   const [error, setError] = useState('');
-  const [books, setBooks] = useState<MentionedBook[]>(post?.books ?? []);
+  const [books, setBooks] = useState<MentionedBook[]>(post?.books ?? draft?.books ?? []);
   const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
   const [open, setOpen] = useState(!!post);
   const [bookPickerOpen, setBookPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, { data }] = useLazyQuery(GET_BOOKS);
+  useLayoutEffect(() => {
+    if (draft) Object.assign(draft, { title, preview, showPreview, books, cover });
+  }, [draft, title, preview, showPreview, books, cover]);
+
   const checkImages = async (files: File[], forCover: boolean) => {
     if (checking.current || saving || pendingImages) return;
     checking.current = true;
@@ -301,14 +315,19 @@ export default function Composer({
   const submit = async () => {
     if (checking.current || saving) return;
     setSubmitted(true);
-    const draft = readPostDraft(editor.current);
-    const { images, imageOrder, partCount, hasText } = draft;
+    const {
+      images,
+      imageOrder,
+      partCount,
+      hasText,
+      content: draftContent,
+    } = readPostDraft(editor.current);
     const content =
       post &&
       originalMarkup.current === editor.current?.innerHTML &&
       imageOrder.every((position, index) => position === index)
         ? post.content
-        : draft.content;
+        : draftContent;
     if (!title.trim() || !hasText) {
       setDraftPreview(null);
       setError(hasText ? '' : 'Введите текст поста.');

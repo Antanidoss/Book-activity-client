@@ -165,6 +165,12 @@ for (const [path, heading] of pages) {
       const search = page.getByLabel('Поиск читателей по имени, псевдониму или прочитанной книге');
       await search.fill('Дюна');
       await expect(page.getByText('42 подписчика')).toBeVisible();
+      await page.getByRole('link', { name: /user_012345/ }).click();
+      await expect(page).toHaveURL(/profile\?userId=/);
+      await expect(search).toHaveCount(0);
+      await page.goBack();
+      await expect(search).toHaveValue('Дюна');
+      await expect(page.getByText('42 подписчика')).toBeVisible();
       await search.clear();
       await expect(page.getByRole('tab', { name: 'Для вас' })).toHaveAttribute(
         'aria-selected',
@@ -288,8 +294,10 @@ for (const [path, heading] of pages) {
       await page.getByText('Подробная статистика', { exact: true }).click();
       const panel = page
         .locator('.ant-collapse-item')
-        .filter({ has: page.locator('#statistics-book') })
+        .filter({ hasText: 'Пока нет активных или прочитанных книг.' })
         .first();
+      await expect(panel).toBeVisible();
+      await expect(panel.locator('#statistics-book')).toHaveCount(0);
       const panelBox = await panel.boundingBox();
       for (const element of await panel
         .locator('section, .recharts-responsive-container, .ant-select')

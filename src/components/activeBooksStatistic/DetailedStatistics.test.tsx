@@ -87,5 +87,7 @@ it('retries details without reloading the calendar', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Подробная статистика/ }));
   fireEvent.click((await screen.findByRole('alert')).querySelector('button')!);
   await screen.findByText(/Прогресс измеряется/);
+  expect(screen.getByText('Пока нет активных или прочитанных книг.')).toBeTruthy();
+  expect(screen.queryByRole('combobox')).toBeNull();
   expect(getStatistics).toHaveBeenCalledTimes(2);
 });

@@ -133,25 +133,30 @@ export default function StatisticsContent({
         </div>
       </section>
       <section className={styles.bookSection}>
-        <label htmlFor="statistics-book" className={styles.sectionTitle}>
-          {translate('Select a book to view its statistics')}
-        </label>
-        <Select
-          className={styles.bookSelect}
-          id="statistics-book"
-          aria-label={translate('Select a book to view its statistics')}
-          value={bookId || undefined}
-          placeholder={translate('Select a book to view its statistics')}
-          showSearch
-          allowClear
-          optionFilterProp="label"
-          onChange={(value) => setBookId(value ?? '')}
-          options={books.map((item) => ({ value: item.bookId, label: item.bookTitle }))}
-        />
-        {book && userId && (
-          <BookStatistics key={book.bookId} book={book} userId={userId} isOwner={!!isOwner} />
+        {books.length ? (
+          <>
+            <label htmlFor="statistics-book" className={styles.sectionTitle}>
+              {translate('Select a book to view its statistics')}
+            </label>
+            <Select
+              className={styles.bookSelect}
+              id="statistics-book"
+              aria-label={translate('Select a book to view its statistics')}
+              value={bookId || undefined}
+              placeholder={translate('Choose a book')}
+              showSearch
+              allowClear
+              optionFilterProp="label"
+              onChange={(value) => setBookId(value ?? '')}
+              options={books.map((item) => ({ value: item.bookId, label: item.bookTitle }))}
+            />
+            {book && userId && (
+              <BookStatistics key={book.bookId} book={book} userId={userId} isOwner={!!isOwner} />
+            )}
+          </>
+        ) : (
+          <p>{translate('No active or completed books yet.')}</p>
         )}
-        {!books.length && <p>{translate('No active or completed books yet.')}</p>}
       </section>
     </div>
   );

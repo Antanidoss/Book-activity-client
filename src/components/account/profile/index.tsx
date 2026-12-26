@@ -499,7 +499,12 @@ const Profile: React.FC = () => {
         </ProfileSection>
       )}
       {profile && (
-        <ProfileSection id="profile-posts" label={'Посты'} height={240}>
+        <ProfileSection
+          id="profile-posts"
+          label={'Посты'}
+          height={240}
+          reveal={history.state?.profilePosts?.userId === profile.id}
+        >
           <ProfilePosts key={profile.id} userId={profile.id} />
         </ProfileSection>
       )}

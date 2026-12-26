@@ -6,6 +6,7 @@ import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-des
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import { ReadingTimeZoneProvider } from 'components/diary/ReadingTimeZone';
 import Notifications from 'components/notifications';
+import { PostDraftProvider } from 'components/feed/PostDraft';
 import { TimerButton, TimerProvider } from 'components/readingTimer';
 import { CustomSpin } from 'commonComponents';
 import {
@@ -298,7 +299,9 @@ export const AppShell: React.FC = () => {
 
   return (
     <TimerProvider key={currentUser?.id}>
-      <ReadingTimeZoneProvider>{content}</ReadingTimeZoneProvider>
+      <ReadingTimeZoneProvider>
+        <PostDraftProvider key={sessionVersion}>{content}</PostDraftProvider>
+      </ReadingTimeZoneProvider>
     </TimerProvider>
   );
 };

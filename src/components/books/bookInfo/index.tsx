@@ -1,6 +1,6 @@
 import BookDna from 'components/dna/BookDna';
 import BookCover from 'components/common/BookCover';
-import { translate } from 'app/language';
+import { ratingUnit, translate } from 'app/language';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Rate, Space, Tag, Typography } from 'antd';
 import { CheckOutlined, CommentOutlined } from '@ant-design/icons';
@@ -25,6 +25,24 @@ import { CustomSpin } from 'commonComponents';
 import styles from './index.module.css';
 
 const { Paragraph, Text, Title } = Typography;
+
+function descriptionWithLinks(description: string) {
+  const text = description.replace(/^---[ \t]*\r?$/gm, '').replace(/^- (?=\[)/gm, '• ');
+
+  return text.split(/(\[[^\]\n]+\]\(https?:\/\/[^\s()]+\))/gi).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const split = part.indexOf('](');
+    const href = part.slice(split + 2, -1);
+
+    return URL.canParse(href) ? (
+      <a key={i} href={href}>
+        {part.slice(1, split)}
+      </a>
+    ) : (
+      part
+    );
+  });
+}
 
 const BookInfo: React.FC = () => {
   const navigate = useNavigate();
@@ -179,7 +197,7 @@ const BookInfo: React.FC = () => {
                   <Text>{`${bookInfo.averageRating?.toFixed(1)} / 5`}</Text>
                 )}
                 <a href="#reviews">
-                  {bookInfo.bookOpinionsCount} {translate('community ratings')}
+                  {bookInfo.bookOpinionsCount} {ratingUnit(bookInfo.bookOpinionsCount)} читателей
                 </a>
               </div>
 
@@ -324,7 +342,9 @@ const BookInfo: React.FC = () => {
                     <Tag className={styles.translationTag}>{translate('Machine translation')}</Tag>
                   )}
                 </div>
-                <Paragraph style={{ whiteSpace: 'pre-line' }}>{bookInfo.description}</Paragraph>
+                <Paragraph style={{ whiteSpace: 'pre-line' }}>
+                  {descriptionWithLinks(bookInfo.description ?? '')}
+                </Paragraph>
               </div>
             </Space>
           </div>

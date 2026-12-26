@@ -194,3 +194,34 @@ test('profile pins fit alongside the overflow and the owner can edit them by key
   expect((await saved).postDataJSON()).toEqual({ ids: expected });
   await expect(section.getByRole('button', { name: 'Другие достижения (+2)' })).toBeVisible();
 });
+
+test('back restores the expanded profile and the post that was opened', async ({ page }) => {
+  const posts = Array.from({ length: 9 }, (_, i) => ({
+    type: 'post',
+    id: 'p' + i,
+    userId: 'me',
+    userName: 'Reader',
+    title: 'Запись ' + i,
+    content: 'Строка текста. '.repeat(60),
+    createdAt: '2026-12-10T12:00:00Z',
+  }));
+  await page.route('**/api/feed/posts/me?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const start = posts.findIndex((p) => p.id === params.get('afterId')) + 1;
+
+    return route.fulfill({ json: posts.slice(start, start + Number(params.get('take'))) });
+  });
+  await page.route('**/api/feed/post/p5', (route) => route.fulfill({ json: posts[5] }));
+  await page.reload();
+  const section = page.locator('#profile-posts');
+  await section.scrollIntoViewIfNeeded();
+  await section.getByRole('button', { name: 'Загрузить ещё' }).click();
+  const link = section.getByRole('link', { name: 'Запись 5' });
+  await link.click();
+  await expect(page).toHaveURL(/post\/p5/);
+  await expect(section).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Запись 5' })).toBeVisible();
+  await page.goBack();
+  await expect(link).toBeInViewport();
+  await expect(section.getByRole('article')).toHaveCount(8);
+});

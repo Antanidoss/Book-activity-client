@@ -3,15 +3,20 @@ import { useEffect, useState } from 'react';
 import { translate } from 'app/language';
 import { useLoginRedirect } from 'app/useLoginRedirect';
 import { userSelectors, useAppSelector } from 'store';
-import Directory from './Directory';
+import Directory, { type ReaderReturn } from './Directory';
 import ReaderPicks from './ReaderPicks';
 import styles from './index.module.css';
 
 function Readers({ viewer }: { viewer?: string }) {
   const login = useLoginRedirect();
-  const [tab, setTab] = useState(viewer ? 'picks' : 'all');
-  const [input, setInput] = useState('');
-  const [search, setSearch] = useState('');
+  const [saved, setSaved] = useState<ReaderReturn | undefined>(() => {
+    const entry = history.state?.readers;
+
+    return entry?.viewer === viewer ? entry : undefined;
+  });
+  const [tab, setTab] = useState(saved?.tab ?? (viewer ? 'picks' : 'all'));
+  const [input, setInput] = useState(saved?.search ?? '');
+  const [search, setSearch] = useState(input);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(input.trim()), 300);
@@ -21,6 +26,7 @@ function Readers({ viewer }: { viewer?: string }) {
 
   const changeTab = (key: string) => {
     if (key === 'picks' && !viewer) return login();
+    setSaved(undefined);
     setTab(key);
     setInput('');
     setSearch('');
@@ -40,6 +46,7 @@ function Readers({ viewer }: { viewer?: string }) {
           size="large"
           allowClear
           onChange={({ target }) => {
+            setSaved(undefined);
             setInput(target.value);
             if (!target.value.trim()) setSearch('');
           }}
@@ -59,7 +66,7 @@ function Readers({ viewer }: { viewer?: string }) {
           {
             key: 'all',
             label: translate('All readers'),
-            children: <Directory viewer={viewer} search={search} />,
+            children: <Directory viewer={viewer} search={search} tab={tab} saved={saved} />,
           },
         ]}
       />

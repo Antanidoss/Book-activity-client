@@ -1,4 +1,5 @@
 import { Pagination, PaginationProps } from 'antd';
+import { scrollToBookList } from 'commonComponents/BookListLayout';
 import { bookSelectors, updateBookAnchor, useAppDispatch, useAppSelector } from 'store';
 
 const BookPagination = ({ current, pageSize }: { current: number; pageSize: number }) => {
@@ -7,6 +8,7 @@ const BookPagination = ({ current, pageSize }: { current: number; pageSize: numb
 
   const onPaginationChange: PaginationProps['onChange'] = (page) => {
     dispatch(updateBookAnchor((page - 1) * pageSize));
+    scrollToBookList();
   };
 
   return (

@@ -16,14 +16,25 @@ const sorts = [
 ];
 const pageSize = 20;
 
+export type ReaderReturn = {
+  viewer?: string;
+  tab: string;
+  search: string;
+  sort: ReaderSort;
+  page: number;
+  top: number;
+};
+
 type DirectoryProps = {
+  tab?: string;
+  saved?: ReaderReturn;
   viewer?: string;
   search?: string;
   fallback?: boolean;
 };
 
 export default function Directory(props: DirectoryProps) {
-  const [sort, setSort] = useState<ReaderSort>('POPULAR');
+  const [sort, setSort] = useState<ReaderSort>(props.saved?.sort ?? 'POPULAR');
 
   return (
     <section className={styles.section}>
@@ -52,9 +63,12 @@ function ReaderList({
   viewer,
   search = '',
   sort,
+  tab,
+  saved,
   fallback,
 }: DirectoryProps & { sort: ReaderSort }) {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(saved?.sort === sort ? saved.page : 1);
+  const [restoreTop, setRestoreTop] = useState(saved?.sort === sort ? saved.top : undefined);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<GetUsers['users']>();
   const [error, setError] = useState(false);
@@ -114,6 +128,13 @@ function ReaderList({
     };
   }, [getUsers, attempt, page, viewer, search, sort, fallback]);
 
+  useEffect(() => {
+    if (result && restoreTop !== undefined) {
+      window.scrollTo({ top: restoreTop });
+      setRestoreTop(undefined);
+    }
+  }, [result, restoreTop]);
+
   if (error) return <LoadError retry={() => setAttempt((n) => n + 1)} />;
   if (!result) return <CustomSpin loading />;
 
@@ -124,7 +145,14 @@ function ReaderList({
   return (
     <>
       {readers.length ? (
-        <div className={styles.panel}>
+        <div
+          className={styles.panel}
+          onClickCapture={(event) => {
+            if (!tab || !(event.target as Element).closest('a')) return;
+            const readers: ReaderReturn = { viewer, tab, search, sort, page, top: window.scrollY };
+            history.replaceState({ ...history.state, readers }, '');
+          }}
+        >
           {readers.map((reader) => (
             <article className={styles.line} key={reader.id}>
               <Profile reader={reader} />
