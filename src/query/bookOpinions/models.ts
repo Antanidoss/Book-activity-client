@@ -14,7 +14,7 @@ export type Review = {
 export type ProfileReview = Review & {
   bookId: string;
   bookTitle: string;
-  bookImageDataBase64: string | null;
+  bookCoverUrl: string | null;
   bookOpenLibraryCoverId: number | null;
 };
 

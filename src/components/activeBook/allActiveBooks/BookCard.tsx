@@ -12,7 +12,7 @@ const BookCard: React.FC<{
   book: {
     id: string;
     title: string;
-    imageDataBase64: string | null;
+    coverUrl: string | null;
     openLibraryCoverId?: number | null;
   };
   compact?: boolean;
@@ -24,11 +24,11 @@ const BookCard: React.FC<{
     <Card
       className={compact ? styles.card + ' ' + styles.compact : styles.card}
       cover={
-        Boolean(book.imageDataBase64 || book.openLibraryCoverId) && (
+        Boolean(book.coverUrl || book.openLibraryCoverId) && (
           <Link to={bookUrl} className={styles.coverLink}>
             <BookCover
               className={styles.cover}
-              imageDataBase64={book.imageDataBase64}
+              coverUrl={book.coverUrl}
               openLibraryCoverId={book.openLibraryCoverId}
               alt={book.title}
             />

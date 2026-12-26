@@ -32,7 +32,7 @@ test('reading day shows covers, handles long titles and returns focus to the cal
     const { operationName, variables } = route.request().postDataJSON();
     if (operationName === 'BookCovers') {
       expect(variables.filter.id.in).toEqual(['a', 'b']);
-      const items = [{ id: 'b', openLibraryCoverId: 42, imageDataBase64: null }];
+      const items = [{ id: 'b', openLibraryCoverId: 42, coverUrl: null }];
 
       return route.fulfill({ json: { data: { books: { items } } } });
     }

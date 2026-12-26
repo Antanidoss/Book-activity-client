@@ -33,7 +33,7 @@ test('the shelf offers to read a file uploaded in another tab after the shelf re
                   id: 'b1',
                   title: 'Travels',
                   hasOpinion: false,
-                  imageDataBase64: null,
+                  coverUrl: null,
                   openLibraryCoverId: null,
                   averageRating: 0,
                 },

@@ -43,7 +43,7 @@ const review = (n: number) => ({
   id: 'r' + n,
   bookId: 'b' + n,
   bookTitle: 'Книга ' + n,
-  bookImageDataBase64: null,
+  bookCoverUrl: n === 5 ? '/api/books/b5/cover?v=1' : null,
   bookOpenLibraryCoverId: null,
   grade: 4.5,
   description: 'Отзыв ' + n,
@@ -94,6 +94,7 @@ it('loads four linked reviews at a time without exposing actions on another prof
   expect((await screen.findByRole('link', { name: 'Книга 5' })).getAttribute('href')).toBe(
     '/book?bookId=b5',
   );
+  expect(screen.getByAltText('Книга 5').getAttribute('src')).toContain('/api/books/b5/cover?v=1');
   expect(screen.getAllByText(/^Отзыв \d$/)).toHaveLength(4);
   expect(screen.queryByRole('button', { name: menu })).toBeNull();
   fireEvent.click(screen.getByText('Загрузить ещё'));

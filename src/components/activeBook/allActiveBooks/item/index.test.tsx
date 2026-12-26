@@ -28,7 +28,7 @@ afterEach(cleanup);
 test('shows the available external cover for a shelf book with no saved image', () => {
   const activeBook = {
     ...book,
-    book: { ...book.book, imageDataBase64: null, openLibraryCoverId: 345 },
+    book: { ...book.book, coverUrl: null, openLibraryCoverId: 345 },
   };
   render(
     <MemoryRouter>
@@ -47,7 +47,7 @@ test('shows percentage without page controls for an EPUB with no page count', ()
     book: {
       id: 'b',
       title: 'An EPUB',
-      imageDataBase64: '',
+      coverUrl: null,
       averageRating: 0,
       hasOpinion: false,
       bookOpinionCount: 0,
@@ -72,7 +72,7 @@ const book = {
   book: {
     id: 'b',
     title: 'Book',
-    imageDataBase64: '',
+    coverUrl: null,
     averageRating: 0,
     hasOpinion: false,
     bookOpinionCount: 0,

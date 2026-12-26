@@ -21,7 +21,7 @@ const book: GetBooksItem = {
   id: 'book-1',
   title: 'A very long book title that should remain available to readers',
   description: '',
-  imageDataBase64: 'cover',
+  coverUrl: '/api/books/book-1/cover?v=1',
   isActiveBook: false,
   averageRating: 4.6,
   bookOpinionsCount: 128,
@@ -74,8 +74,8 @@ it('keeps cover and full title linked to the book', () => {
   const links = screen.getAllByRole('link', { name: book.title });
   expect(links).toHaveLength(2);
   links.forEach((link) => expect(link.getAttribute('href')).toBe('/book?bookId=book-1'));
-  expect(screen.getByRole('img', { name: book.title }).getAttribute('src')).toBe(
-    'data:image/png;base64,cover',
+  expect(screen.getByRole('img', { name: book.title }).getAttribute('src')).toContain(
+    '/api/books/book-1/cover?v=1',
   );
 });
 

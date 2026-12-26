@@ -38,7 +38,7 @@ for (const [label, expected] of [
           id: title.slice(-1),
           title,
           hasOpinion: false,
-          imageDataBase64: null,
+          coverUrl: null,
           openLibraryCoverId: null,
           averageRating: 0,
         },

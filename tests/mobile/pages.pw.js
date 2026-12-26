@@ -22,7 +22,7 @@ const readerPick = {
   progress: 41,
   myProgress: 45,
   books: ['Дюна', '1984', 'Цветы для Элджернона'].map((title, id) => ({
-    book: { id, title, imageDataBase64: null, openLibraryCoverId: null },
+    book: { id, title, coverUrl: null, openLibraryCoverId: null },
     grade: 5,
     myGrade: 4,
   })),

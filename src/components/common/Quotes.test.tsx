@@ -341,7 +341,7 @@ it('shows a linked book cover below a profile quote', () => {
             userId: 'u1',
             bookId: 'b1',
             bookTitle: 'Book',
-            bookImageDataBase64: 'Aw==',
+            bookCoverUrl: '/api/books/b1/cover?v=1',
             likesCount: 0,
           },
         ],
@@ -356,7 +356,7 @@ it('shows a linked book cover below a profile quote', () => {
   );
   const link = screen.getByRole('link', { name: 'Book' });
   expect(link.getAttribute('href')).toBe('/book?bookId=b1');
-  expect(screen.getByAltText('Book').getAttribute('src')).toContain('Aw==');
+  expect(screen.getByAltText('Book').getAttribute('src')).toContain('/api/books/b1/cover?v=1');
   expect(
     screen.getByText('Passage').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
@@ -374,7 +374,7 @@ it('shows a book link when the cover is missing', () => {
             userId: 'u1',
             bookId: 'b1',
             bookTitle: 'Book',
-            bookImageDataBase64: null,
+            bookCoverUrl: null,
             likesCount: 0,
           },
         ],

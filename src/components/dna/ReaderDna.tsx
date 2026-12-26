@@ -71,7 +71,7 @@ function BookLink({ book }: { book: Book }) {
     <Link to={`${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`} className={styles.example}>
       <BookCover
         className={styles.cover}
-        imageDataBase64={book.imageDataBase64}
+        coverUrl={book.coverUrl}
         openLibraryCoverId={book.openLibraryCoverId}
         alt=""
       />

@@ -15,7 +15,7 @@ afterEach(() => {
 const book = {
   id: 'novel',
   title: 'Книга',
-  imageDataBase64: null,
+  coverUrl: null,
   openLibraryCoverId: null,
   authors: 'Автор',
   grade: 4.5,
