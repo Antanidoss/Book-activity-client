@@ -95,6 +95,10 @@
   flex: none;
 }
 
+.profile > span:last-child {
+  min-width: 0;
+}
+
 .card .profile :global(.ant-avatar) {
   border-radius: 16px;
 }
