@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  params: new URLSearchParams(),
   getBooks: vi.fn(),
   dispatch: vi.fn(),
   skip: 0,
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.getBooks] }));
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
-  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  useSearchParams: () => [mocks.params, vi.fn()],
 }));
 vi.mock('query', () => ({ GET_BOOKS: {}, GET_BOOKS_BY_TAG: {} }));
 vi.mock('store', () => ({
