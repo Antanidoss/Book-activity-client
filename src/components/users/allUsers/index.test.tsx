@@ -282,9 +282,13 @@ it('shows and updates the current reader’s subscriptions independently of foll
   expect(mocks.subscribe).toHaveBeenCalledWith('2');
 });
 
-function pick(id: string, title = 'Дюна') {
+function reader(id: string) {
+  return { id, userName: 'reader' + id, isSubscribed: false, avatarDataBase64: null };
+}
+
+function pick(readerId: string, title = 'Дюна') {
   return {
-    reader: { id, userName: 'reader' + id, isSubscribed: false },
+    readerId,
     match: 91,
     sharedCategory: 'Фантастика',
     similarRatings: 2,
@@ -299,7 +303,12 @@ function pick(id: string, title = 'Дюна') {
 function signIn(similar = [pick('1')]) {
   mocks.viewer = 'viewer';
   mocks.picks.mockReturnValue({
-    data: { readerPicks: [{ kind: 'SIMILAR', items: similar }] },
+    data: {
+      readerPicksPage: {
+        readers: similar.map((item) => reader(item.readerId)),
+        sections: [{ kind: 'SIMILAR', items: similar }],
+      },
+    },
     refetch: mocks.reload,
   });
 }
@@ -359,22 +368,26 @@ it('compares public grades including zero, links profiles and removes a successf
   signIn();
   mocks.picks.mockReturnValue({
     data: {
-      readerPicks: [
-        {
-          kind: 'SIMILAR',
-          items: [
-            pick('1'),
-            { ...pick('2'), reader: { id: '2', userName: 'subscribed', isSubscribed: true } },
-          ],
-        },
-        { kind: 'CIRCLE', items: [pick('1')] },
-      ],
+      readerPicksPage: {
+        readers: [
+          { ...reader('2'), userName: 'subscribed', isSubscribed: true },
+          { ...reader('1'), avatarDataBase64: 'AQID' },
+        ],
+        sections: [
+          { kind: 'SIMILAR', items: [pick('1'), pick('2')] },
+          { kind: 'CIRCLE', items: [pick('1')] },
+        ],
+      },
     },
   });
   mocks.get.mockResolvedValue({ data: { users: { totalCount: 0, items: [] } } });
   mocks.subscribe.mockResolvedValueOnce({ status: 500 }).mockResolvedValueOnce({ status: 200 });
   render(<AllUsers />);
   expect(screen.queryByText('subscribed')).toBeNull();
+  expect(screen.getAllByAltText('reader1').map((img) => img.getAttribute('src'))).toEqual([
+    'data:image/png;base64,AQID',
+    'data:image/png;base64,AQID',
+  ]);
   expect(screen.getAllByText('reader1')[0].closest('a')?.href).toContain('/profile?userId=1');
   fireEvent.click(screen.getAllByText('Сравнить')[0]);
   const dialog = within(screen.getByRole('dialog'));
@@ -394,20 +407,23 @@ it('groups co-readers by book and separates discovery books from shared grades',
   signIn();
   mocks.picks.mockReturnValue({
     data: {
-      readerPicks: [
-        { kind: 'SIMILAR', items: [] },
-        { kind: 'TOGETHER', items: [pick('1'), pick('2', 'Солярис')] },
-        {
-          kind: 'DISCOVER',
-          items: [
-            {
-              ...pick('3'),
-              match: null,
-              books: [{ book: { id: 'Новая', title: 'Новая' }, grade: 4.5 }],
-            },
-          ],
-        },
-      ],
+      readerPicksPage: {
+        readers: [reader('1'), reader('2'), reader('3')],
+        sections: [
+          { kind: 'SIMILAR', items: [] },
+          { kind: 'TOGETHER', items: [pick('1'), pick('2', 'Солярис')] },
+          {
+            kind: 'DISCOVER',
+            items: [
+              {
+                ...pick('3'),
+                match: null,
+                books: [{ book: { id: 'Новая', title: 'Новая' }, grade: 4.5 }],
+              },
+            ],
+          },
+        ],
+      },
     },
   });
   render(<AllUsers />);

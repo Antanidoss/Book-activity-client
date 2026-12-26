@@ -42,29 +42,32 @@ export const GET_USERS = gql`
 
 export const GET_READER_PICKS = gql`
   query ReaderPicks {
-    readerPicks {
-      kind
-      items {
-        reader {
-          ...ReaderFields
-        }
-        match
-        commonCount
-        similarRatings
-        mutualCount
-        sharedCategory
-        books {
-          book {
-            id
-            title
-            coverUrl
-            openLibraryCoverId
+    readerPicksPage {
+      readers {
+        ...ReaderFields
+      }
+      sections {
+        kind
+        items {
+          readerId
+          match
+          commonCount
+          similarRatings
+          mutualCount
+          sharedCategory
+          books {
+            book {
+              id
+              title
+              coverUrl
+              openLibraryCoverId
+            }
+            grade
+            myGrade
           }
-          grade
-          myGrade
+          progress
+          myProgress
         }
-        progress
-        myProgress
       }
     }
   }
