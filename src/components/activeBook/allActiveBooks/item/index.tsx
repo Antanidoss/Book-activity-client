@@ -5,7 +5,7 @@ import { TimerButton } from 'components/readingTimer';
 import { ShelfModal } from 'components/shelves';
 import { translate } from 'app/language';
 import { Button, Dropdown, Modal, Progress, message } from 'antd';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   CalendarOutlined,
   CommentOutlined,
@@ -34,13 +34,8 @@ const ActiveBookForList: React.FC<{
   entry?: DiaryEntry;
   today?: string;
   refreshBooks: () => void;
-  refreshVersion?: number;
-}> = ({ activeBook, refreshBooks, refreshVersion, entry, today }) => {
+}> = ({ activeBook, refreshBooks, entry, today }) => {
   const [activeBookState, setActiveBook] = useState(activeBook);
-  const [hasFile, setHasFile] = useState<boolean | null>(null);
-  const [fileError, setFileError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [dialog, setDialog] = useState<
     | { kind: DiaryDialog; number: number }
     | 'notes'
@@ -51,31 +46,6 @@ const ActiveBookForList: React.FC<{
     | 'feedback'
   >();
   const close = () => setDialog(undefined);
-  const fileCheck = useRef(0);
-
-  useEffect(() => {
-    const checks = fileCheck;
-    const check = ++checks.current;
-    setFileError('');
-    if (activeBook.paperPageCount != null) {
-      setHasFile(null);
-
-      return;
-    }
-
-    readerApi
-      .state(activeBook.id)
-      .then((state) => {
-        if (checks.current === check) setHasFile(!!state);
-      })
-      .catch(() => {
-        if (checks.current === check) setFileError('Could not check the book file.');
-      });
-
-    return () => {
-      checks.current++;
-    };
-  }, [activeBook.id, activeBook.paperPageCount, attempt, refreshVersion]);
 
   useEffect(() => {
     setActiveBook(activeBook);
@@ -93,19 +63,17 @@ const ActiveBookForList: React.FC<{
   }, [activeBookState.id, refreshBooks]);
 
   const onAddBookOpinion = () => {
-    setActiveBook({
-      ...activeBookState,
-      book: {
-        ...activeBookState.book,
-        hasOpinion: true,
-      },
-    });
+    setActiveBook((current) => ({
+      ...current,
+      book: { ...current.book, hasOpinion: true },
+    }));
+    refreshBooks();
   };
 
   const fraction = activeBookState.readingFraction ?? 0;
   const progressPercent = fraction >= 1 ? 100 : Math.min(99, Math.round(fraction * 100));
 
-  const { id, book, paperPageCount: total, timeOfUpdate } = activeBookState;
+  const { id, book, hasFile, paperPageCount: total, timeOfUpdate } = activeBookState;
   const page = total == null ? 0 : Math.round(fraction * total);
   const actionItems = [
     entry &&
@@ -210,7 +178,7 @@ const ActiveBookForList: React.FC<{
             >
               {translate('Update progress')}
             </Button>
-          ) : hasFile === true ? (
+          ) : hasFile ? (
             <Button
               type="primary"
               className={styles.main}
@@ -219,17 +187,15 @@ const ActiveBookForList: React.FC<{
             >
               {translate('Read', 'Read (action)')}
             </Button>
-          ) : hasFile === false ? (
-            <Button
-              type="primary"
-              className={styles.main}
-              loading={busy}
-              disabled={busy}
-              onClick={() => document.getElementById(`book-file-${id}`)?.click()}
-            >
-              {translate('Add book file')}
-            </Button>
-          ) : null}
+          ) : (
+            <UploadBookFile
+              id={id}
+              onUploaded={() => {
+                setActiveBook((current) => ({ ...current, hasFile: true }));
+                refreshBooks();
+              }}
+            />
+          )}
           {total != null && fraction < 1 && <TimerButton activeBookId={id} />}
           <Dropdown menu={{ items: actionItems }} trigger={['click']}>
             <Button aria-label={translate('More book actions')} icon={<EllipsisOutlined />} />
@@ -240,51 +206,6 @@ const ActiveBookForList: React.FC<{
             </Button>
           )}
         </div>
-        {fileError && (
-          <div role="alert">
-            {translate(fileError)}{' '}
-            {hasFile === null && (
-              <Button onClick={() => setAttempt((value) => value + 1)}>
-                {translate('Try again')}
-              </Button>
-            )}
-          </div>
-        )}
-        {hasFile === false && (
-          <input
-            id={`book-file-${id}`}
-            aria-label={translate('Add book file')}
-            type="file"
-            accept=".pdf,.epub"
-            hidden
-            onChange={async (event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              if (!file) return;
-              if (
-                !/\.(pdf|epub)$/i.test(file.name) ||
-                file.size <= 0 ||
-                file.size > 50 * 1024 * 1024
-              ) {
-                setFileError('Choose a PDF or EPUB file up to 50 MB.');
-
-                return;
-              }
-
-              setBusy(true);
-              setFileError('');
-              try {
-                await readerApi.upload(id, file);
-                fileCheck.current++;
-                setHasFile(true);
-              } catch {
-                setFileError('Upload failed. Check the file and try again.');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          />
-        )}
       </BookCard>
       {dialog === 'feedback' && <ReadingFeedback book={book} onClose={close} />}
       {dialog === 'notes' && <PrivateNotes activeBookId={id} open onClose={close} />}
@@ -309,5 +230,53 @@ const ActiveBookForList: React.FC<{
     </>
   );
 };
+
+function UploadBookFile({ id, onUploaded }: { id: string; onUploaded: () => void }) {
+  const [fileError, setFileError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <>
+      <Button
+        type="primary"
+        className={styles.main}
+        loading={busy}
+        disabled={busy}
+        onClick={() => document.getElementById(`book-file-${id}`)?.click()}
+      >
+        {translate('Add book file')}
+      </Button>
+      <input
+        id={`book-file-${id}`}
+        aria-label={translate('Add book file')}
+        type="file"
+        accept=".pdf,.epub"
+        hidden
+        onChange={async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file) return;
+          if (!/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024) {
+            setFileError('Choose a PDF or EPUB file up to 50 MB.');
+
+            return;
+          }
+
+          setBusy(true);
+          setFileError('');
+          try {
+            await readerApi.upload(id, file);
+            onUploaded();
+          } catch {
+            setFileError('Upload failed. Check the file and try again.');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      {fileError && <div role="alert">{translate(fileError)}</div>}
+    </>
+  );
+}
 
 export default ActiveBookForList;

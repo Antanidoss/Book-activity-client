@@ -4,7 +4,6 @@ type History = {
   day: string;
   previous: string[];
   seen: string[];
-  dismissed: string[];
   rotation: number;
 };
 
@@ -21,12 +20,11 @@ export function readHistory(viewer: string, day: string): History {
       day,
       previous: ids(today ? saved.previous : saved.seen),
       seen: today ? ids(saved.seen) : [],
-      dismissed: ids(saved.dismissed),
       rotation:
         today && Number.isSafeInteger(saved.rotation) && saved.rotation >= 0 ? saved.rotation : 0,
     };
   } catch {
-    return { day, previous: [], seen: [], dismissed: [], rotation: 0 };
+    return { day, previous: [], seen: [], rotation: 0 };
   }
 }
 

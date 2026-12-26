@@ -21,7 +21,7 @@ vi.mock('components/shelves/ShelfTabs', () => ({
 }));
 vi.mock('api', () => ({ SERVER_ADDRESS: '' }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
-vi.mock('query', () => ({ GET_ACTIVE_BOOKS: {}, Order: { ASC: 'ASC', DESC: 'DESC' } }));
+vi.mock('query', () => ({ GET_ACTIVE_BOOKS: {} }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./filter', () => ({ default: () => null }));
 vi.mock('./pagination', () => ({ default: () => null }));
@@ -47,8 +47,12 @@ vi.mock('antd', () => {
 });
 it('refreshes the reading filter after a book is finished', async () => {
   mocks.get
-    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } } })
-    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } } })
+    .mockResolvedValueOnce({
+      data: { activeBooks: { items: [{ id: 'book', hasFile: false }], totalCount: 1 } },
+    })
+    .mockResolvedValueOnce({
+      data: { activeBooks: { items: [{ id: 'book', hasFile: false }], totalCount: 1 } },
+    })
     .mockResolvedValueOnce({ data: { activeBooks: { items: [], totalCount: 0 } } });
   render(
     <Provider store={store}>
@@ -69,7 +73,7 @@ import AllActiveBooks from './index';
 
 it('omits mobile ads for a single active book', async () => {
   mocks.get.mockResolvedValue({
-    data: { activeBooks: { items: [{ id: 'book' }], totalCount: 1 } },
+    data: { activeBooks: { items: [{ id: 'book', hasFile: false }], totalCount: 1 } },
   });
   const { container } = render(
     <Provider store={store}>
@@ -83,7 +87,7 @@ it('omits mobile ads for a single active book', async () => {
 });
 
 it('keeps the same ad when the active books refresh', async () => {
-  const items = Array.from({ length: 5 }, (_, id) => ({ id: String(id) }));
+  const items = Array.from({ length: 5 }, (_, id) => ({ id: String(id), hasFile: false }));
   mocks.get.mockResolvedValue({
     data: { activeBooks: { items, totalCount: items.length } },
   });
@@ -130,10 +134,12 @@ afterEach(() => {
 it('returns to the last existing page after deleting its final book', async () => {
   store.dispatch(updateActiveBookPageNumber(2));
   mocks.get
-    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'last' }], totalCount: 41 } } })
+    .mockResolvedValueOnce({
+      data: { activeBooks: { items: [{ id: 'last', hasFile: false }], totalCount: 41 } },
+    })
     .mockResolvedValueOnce({ data: { activeBooks: { items: [], totalCount: 40 } } })
     .mockResolvedValueOnce({
-      data: { activeBooks: { items: [{ id: 'remaining' }], totalCount: 40 } },
+      data: { activeBooks: { items: [{ id: 'remaining', hasFile: false }], totalCount: 40 } },
     });
   render(
     <Provider store={store}>
@@ -151,8 +157,12 @@ it('returns to the last existing page after deleting its final book', async () =
 
 it('refreshes books when returning from the reader tab', async () => {
   mocks.get
-    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'before' }], totalCount: 1 } } })
-    .mockResolvedValueOnce({ data: { activeBooks: { items: [{ id: 'after' }], totalCount: 1 } } });
+    .mockResolvedValueOnce({
+      data: { activeBooks: { items: [{ id: 'before', hasFile: false }], totalCount: 1 } },
+    })
+    .mockResolvedValueOnce({
+      data: { activeBooks: { items: [{ id: 'after', hasFile: false }], totalCount: 1 } },
+    });
   render(
     <Provider store={store}>
       <MemoryRouter>
@@ -189,7 +199,10 @@ it('shows planned and active books on a personal shelf and refreshes after membe
   mocks.get.mockResolvedValue({
     data: {
       activeBooks: {
-        items: [{ id: 'active' }, { id: null, book: { id: 'wanted', title: 'Запланирована' } }],
+        items: [
+          { id: 'active', hasFile: false },
+          { id: null, hasFile: false, book: { id: 'wanted', title: 'Запланирована' } },
+        ],
         totalCount: 2,
       },
     },
@@ -204,7 +217,15 @@ it('shows planned and active books on a personal shelf and refreshes after membe
   await screen.findByText('Запланирована');
   fireEvent.click(screen.getByText('Лето'));
   await screen.findByText('Remove active');
-  expect(mocks.get.mock.calls.at(-1)?.[0].variables.shelfId).toBe('shelf-id');
+  expect(mocks.get.mock.calls.at(-1)?.[0].variables).toStrictEqual({
+    shelfId: 'shelf-id',
+    sort: 'CREATED_DESC',
+    title: undefined,
+    skip: 0,
+    take: 40,
+    completed: undefined,
+    withFullRead: true,
+  });
   fireEvent(window, new Event('shelves-updated'));
   await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(3));
 });

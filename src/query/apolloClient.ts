@@ -5,11 +5,6 @@ import { message } from 'antd';
 import { endSession, getSessionGeneration } from '../session';
 import { apiErrorMessage } from '../api/apiErrorMessage';
 
-export const Order = {
-  ASC: 'ASC',
-  DESC: 'DESC',
-};
-
 export const apolloClient = new ApolloClient({
   link: new ApolloLink((operation, forward) => {
     operation.setContext({ sessionGeneration: getSessionGeneration() });

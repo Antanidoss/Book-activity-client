@@ -47,12 +47,13 @@ async function openDiary(page, isMobile, { current = 95, reading = 1, minutes = 
               {
                 id: 'active',
                 paperPageCount: 100,
+                hasFile: false,
                 readingFraction: current / 100,
                 timeOfUpdate: timer.bookUpdatedAt,
                 book: {
                   id: 'book',
                   title: timer.title,
-                  imageDataBase64: null,
+                  coverUrl: null,
                   hasOpinion: false,
                   averageRating: 0,
                   openLibraryCoverId: 123,
@@ -206,6 +207,7 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   await expect(achievements.getByText('Вы достигли рубежа «Первая искра»!')).toBeVisible();
   await click('Другие действия с книгой');
   await page.getByRole('menuitem', { name: 'Перечитать' }).click();
+  await expect(dialog.locator(':focus')).toBeAttached();
   await click('Начать заново');
   await expect(page.getByText(/Прочтение № 2/)).toBeVisible();
   await expect(panel.getByText('Цель выполнена!')).toBeVisible();
@@ -215,6 +217,7 @@ test('a reader sets a goal and reaches it from My books without losing it on rer
   await expect(page.getByRole('menuitem', { name: 'Перечитать' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'История чтения' }).click();
   await expect(dialog.getByText(/Прочтение № 1/)).toBeVisible();
+  await expect(dialog.locator(':focus')).toBeAttached();
   await dialog.getByRole('button', { name: 'Закрыть' }).click();
   await expect(dialog).toBeHidden();
 });

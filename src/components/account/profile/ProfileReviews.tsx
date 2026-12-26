@@ -146,7 +146,7 @@ export default function ProfileReviews({
                     book={{
                       id: review.bookId,
                       title: review.bookTitle,
-                      imageDataBase64: review.bookImageDataBase64,
+                      coverUrl: review.bookCoverUrl,
                       openLibraryCoverId: review.bookOpenLibraryCoverId,
                     }}
                   />

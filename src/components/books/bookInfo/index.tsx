@@ -165,7 +165,7 @@ const BookInfo: React.FC = () => {
           <div className={styles.coverWrap}>
             <BookCover
               className={styles.cover}
-              imageDataBase64={bookInfo.imageDataBase64}
+              coverUrl={bookInfo.coverUrl}
               openLibraryCoverId={bookInfo.openLibraryCoverId}
               alt={bookInfo.title}
             />

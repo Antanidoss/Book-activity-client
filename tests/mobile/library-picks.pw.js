@@ -4,7 +4,7 @@ import { expectRoundedSelection } from './segmented.js';
 const items = Array.from({ length: 8 }, (_, i) => ({
   id: String(i),
   title: i === 0 ? 'Кража' : 'Мастер и Маргарита · ' + (i + 1),
-  imageDataBase64: null,
+  coverUrl: null,
   openLibraryCoverId: null,
   averageRating: 4.8,
   bookOpinionsCount: i === 7 ? 12345678 : 112,

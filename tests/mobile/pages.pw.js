@@ -22,7 +22,7 @@ const readerPick = {
   progress: 41,
   myProgress: 45,
   books: ['Дюна', '1984', 'Цветы для Элджернона'].map((title, id) => ({
-    book: { id, title, imageDataBase64: null, openLibraryCoverId: null },
+    book: { id, title, coverUrl: null, openLibraryCoverId: null },
     grade: 5,
     myGrade: 4,
   })),
@@ -186,7 +186,9 @@ for (const [path, heading] of pages) {
     }
 
     if (path === '/users') {
-      await page.getByRole('button', { name: 'Неинтересно · @annareads' }).first().click();
+      await expect(page.getByRole('button', { name: /Неинтересно/ })).toHaveCount(0);
+      await page.route('**/user/subscribeUser?*', (route) => route.fulfill({ status: 204 }));
+      await page.getByRole('button', { name: 'Подписаться' }).first().click();
       await expect(page.getByText('Популярные читатели')).toBeVisible();
       const profile = page.getByRole('link', { name: '@' + popularReader.userName });
       await expect(profile).toBeVisible();

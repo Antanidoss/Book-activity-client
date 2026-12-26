@@ -46,13 +46,13 @@ it('applies a URL tag on page one and removes only that filter from an empty res
   const expected = { skip: 0, search: 'Dune', ratingRange: { from: 4, to: 5 } };
   expect(getBooks.mock.calls[0][0].variables).toMatchObject({
     ...expected,
-    tag: 'Наука & техника',
+    tags: ['Наука & техника'],
   });
   fireEvent.click(screen.getByRole('button', { name: /Наука & техника/ }));
   await waitFor(() => expect(screen.queryByRole('button', { name: /Наука & техника/ })).toBeNull());
   const variables = getBooks.mock.lastCall![0].variables;
   expect(variables).toMatchObject(expected);
-  expect(variables).not.toHaveProperty('tag');
+  expect(variables).not.toHaveProperty('tags');
   expect(screen.getByRole('button', { name: 'Проза ×' })).toBeTruthy();
 });
 
@@ -77,10 +77,17 @@ it('submits an ISBN from the catalogue search and returns to page one', async ()
   );
 });
 
-it('applies the dedicated tag filter from page one', async () => {
+it('suggests tags by name and applies multiple selections from page one', async () => {
   const store = configureStore({ reducer: { books, users } });
   store.dispatch(updateBookAnchor(40));
-  getBooks.mockClear().mockResolvedValue({ data: { books: { items: [], totalCount: 80 } } });
+  getBooks.mockClear().mockImplementation(({ variables }) =>
+    Promise.resolve({
+      data:
+        variables.title !== undefined
+          ? { tagSuggestions: ['Маркетинг', 'Разбор кейсов'] }
+          : { books: { items: [], totalCount: 80 } },
+    }),
+  );
   render(
     <Provider store={store}>
       <MemoryRouter>
@@ -88,15 +95,27 @@ it('applies the dedicated tag filter from page one', async () => {
       </MemoryRouter>
     </Provider>,
   );
-  const input = screen.getByLabelText('Поиск книг по метке');
-  fireEvent.change(input, { target: { value: '  Маркетинг  ' } });
-  fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+  const input = screen.getByRole('combobox', { name: 'Метки' });
+  fireEvent.mouseDown(input);
+  fireEvent.change(input, { target: { value: 'мар' } });
+  fireEvent.click(
+    await screen.findByText('Маркетинг', { selector: '.ant-select-item-option-content' }),
+  );
+  expect(getBooks).toHaveBeenCalledWith({ variables: { title: 'мар', take: 20 } });
+  fireEvent.click(
+    screen.getByText('Разбор кейсов', { selector: '.ant-select-item-option-content' }),
+  );
   await waitFor(() =>
     expect(getBooks).toHaveBeenLastCalledWith({
-      variables: expect.objectContaining({ tag: 'Маркетинг', skip: 0 }),
+      variables: expect.objectContaining({ tags: ['Маркетинг', 'Разбор кейсов'], skip: 0 }),
     }),
   );
-  expect(screen.getByRole('button', { name: 'Убрать метку «Маркетинг»' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Убрать метку «Маркетинг»' }));
+  await waitFor(() =>
+    expect(getBooks).toHaveBeenLastCalledWith({
+      variables: expect.objectContaining({ tags: ['Разбор кейсов'] }),
+    }),
+  );
 });
 
 it('sorts from page one and applies a keyboard-selected rating range to the same search', async () => {

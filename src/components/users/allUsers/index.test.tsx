@@ -35,7 +35,6 @@ vi.mock('react-router-dom', () => ({
 }));
 vi.mock('@ant-design/icons', () => ({
   BookOutlined: () => null,
-  CloseOutlined: () => null,
   ReloadOutlined: () => null,
   UserOutlined: () => <span>Default avatar</span>,
 }));
@@ -426,22 +425,23 @@ it('groups co-readers by book and separates discovery books from shared grades',
   expect(screen.queryByText('91%')).toBeNull();
 });
 
-it('previews three readers, expands the daily dozen and remembers dismissals per viewer', () => {
+it('previews three readers and expands the daily dozen', () => {
   signIn(Array.from({ length: 15 }, (_, i) => pick(String(i))));
-  const { unmount } = render(<AllUsers />);
+  render(<AllUsers />);
   expect(screen.getAllByRole('article')).toHaveLength(3);
   fireEvent.click(screen.getByText('Показать ещё'));
   expect(screen.getAllByRole('article')).toHaveLength(12);
   expect(screen.queryByText('reader12')).toBeNull();
   fireEvent.click(screen.getByText('Показать ещё'));
   expect(screen.getByText('reader14')).toBeTruthy();
-  fireEvent.click(screen.getByLabelText('Неинтересно · @reader1'));
-  unmount();
-  const { rerender } = render(<AllUsers />);
-  expect(screen.queryByText('reader1')).toBeNull();
-  mocks.viewer = 'other';
-  rerender(<AllUsers />);
+});
+
+it('shows previously hidden readers without a dismiss action', () => {
+  signIn();
+  localStorage.setItem('readerPicks:viewer', JSON.stringify({ dismissed: ['1'] }));
+  render(<AllUsers />);
   expect(screen.getByText('reader1')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Неинтересно/ })).toBeNull();
 });
 
 it('retries errors without displaying server diagnostics', () => {
@@ -481,6 +481,7 @@ it('keeps daily order through reload, rotates manually and downranks only displa
 
 it('falls back to popular readers without suggesting self or subscriptions', async () => {
   signIn([]);
+  localStorage.setItem('readerPicks:viewer', JSON.stringify({ dismissed: ['3'] }));
   mocks.get.mockResolvedValue({
     data: {
       users: {
@@ -499,17 +500,14 @@ it('falls back to popular readers without suggesting self or subscriptions', asy
   expect(screen.queryByText('Followed')).toBeNull();
   expect(mocks.get).toHaveBeenCalledWith(
     expect.objectContaining({
-      variables: expect.objectContaining({ sort: 'POPULAR', onlyUnfollowed: true }),
+      variables: expect.objectContaining({
+        sort: 'POPULAR',
+        onlyUnfollowed: true,
+        filter: { id: { neq: 'viewer' } },
+      }),
     }),
   );
-  fireEvent.click(screen.getByLabelText('Неинтересно · @Popular'));
-  await vi.waitFor(() =>
-    expect(mocks.get).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        variables: expect.objectContaining({ filter: { id: { nin: ['3'] } } }),
-      }),
-    ),
-  );
+  expect(screen.queryByRole('button', { name: /Неинтересно/ })).toBeNull();
 });
 
 it('uses a fresh subscription after a new directory search', async () => {

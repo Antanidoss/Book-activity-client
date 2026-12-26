@@ -57,7 +57,7 @@ export const GET_READER_PICKS = gql`
           book {
             id
             title
-            imageDataBase64
+            coverUrl
             openLibraryCoverId
           }
           grade
@@ -119,7 +119,7 @@ export const GET_PROFILE_SHELVES = gql`
         books {
           id
           title
-          imageDataBase64
+          coverUrl
           openLibraryCoverId
         }
       }
@@ -130,7 +130,7 @@ export const GET_PROFILE_SHELVES = gql`
         book {
           id
           title
-          imageDataBase64
+          coverUrl
 
           openLibraryCoverId
         }
@@ -142,7 +142,7 @@ export const GET_PROFILE_SHELVES = gql`
         book {
           id
           title
-          imageDataBase64
+          coverUrl
 
           openLibraryCoverId
         }
@@ -153,7 +153,7 @@ export const GET_PROFILE_SHELVES = gql`
       items {
         id
         title
-        imageDataBase64
+        coverUrl
 
         openLibraryCoverId
       }
@@ -167,7 +167,7 @@ export const GET_PROFILE_SHELF_BOOKS = gql`
       items {
         id
         title
-        imageDataBase64
+        coverUrl
         openLibraryCoverId
       }
     }
@@ -180,7 +180,7 @@ export const GET_WANTED_BOOKS = gql`
       items {
         id
         title
-        imageDataBase64
+        coverUrl
 
         openLibraryCoverId
         isActiveBook
@@ -202,7 +202,7 @@ export const GET_PROFILE_ACTIVE_BOOKS = gql`
         book {
           id
           title
-          imageDataBase64
+          coverUrl
 
           openLibraryCoverId
         }

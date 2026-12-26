@@ -85,7 +85,7 @@ export default function ReadingMemory({ userId }: { userId: string }) {
         <BookCover
           className={styles.cover}
           alt={memory.book.title}
-          imageDataBase64={memory.book.imageDataBase64}
+          coverUrl={memory.book.coverUrl}
           openLibraryCoverId={memory.book.openLibraryCoverId}
         />
         <div>

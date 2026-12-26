@@ -40,9 +40,9 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
     const book = {
       id: 'plan',
       title: variables?.shelfId === id ? 'Летняя книга' : 'Вся библиотека',
-      imageDataBase64: null,
+      coverUrl: null,
     };
-    const items = [{ id: null, book }];
+    const items = [{ id: null, hasFile: false, book }];
 
     return route.fulfill({
       json: {

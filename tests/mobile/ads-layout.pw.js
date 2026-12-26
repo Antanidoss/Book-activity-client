@@ -5,7 +5,7 @@ test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 const books = Array.from({ length: 47 }, (_, index) => ({
   id: `book-${index + 1}`,
   title: `Book ${index + 1}`,
-  imageDataBase64: null,
+  coverUrl: null,
   openLibraryCoverId: null,
   averageRating: null,
   bookOpinionsCount: 0,
@@ -97,7 +97,12 @@ for (const path of ['/books', '/activeBooks']) {
           data: {
             books: { items, totalCount: results.length },
             activeBooks: {
-              items: items.map((book) => ({ id: `active-${book.id}`, readingFraction: 0.5, book })),
+              items: items.map((book) => ({
+                id: `active-${book.id}`,
+                readingFraction: 0.5,
+                hasFile: false,
+                book,
+              })),
               totalCount: results.length,
             },
             notifications: { items: [], totalCount: 0 },

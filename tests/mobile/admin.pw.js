@@ -33,12 +33,13 @@ test('administrator adds a category and selects it for a new book', async ({ pag
       json: { success: true, result: { id: 'admin', userName: 'Admin', roles: ['Admin'] } },
     }),
   );
+  let authors = [{ id: 'existing', firstName: 'Jane', surname: 'Smith' }];
   await page.route('**/graphql', (route) =>
     route.fulfill({
       json: {
         data: {
           notifications: { items: [], totalCount: 0 },
-          authors: { items: [{ id: 'author-id', firstName: 'Jane', surname: 'Austen' }] },
+          authors: { items: authors },
           categories: { items: [] },
         },
       },
@@ -61,7 +62,14 @@ test('administrator adds a category and selects it for a new book', async ({ pag
   await selectAdminSection(page, 'Добавить книгу');
   await expect(page.getByLabel('Название', { exact: true })).toHaveValue('A new book');
   await page.locator('#add-book_authors').click();
-  await page.locator('#add-book_authors').fill('Jane', { timeout: 4000 });
+  const author = page.locator('#add-book_authors');
+  await author.fill('Jane');
+  await expect(page.getByText('Jane Smith', { exact: true })).toBeVisible();
+  authors = [];
+  await author.fill('unknown');
+  await expect(page.getByText('Jane Smith', { exact: true })).toBeHidden();
+  authors = [{ id: 'author-id', firstName: 'Jane', surname: 'Austen' }];
+  await author.fill('Jane');
   await page.locator('.ant-select-item-option').getByText('Jane Austen').click({ timeout: 4000 });
   await page.locator('input[type=file]').setInputFiles({
     name: 'cover.png',

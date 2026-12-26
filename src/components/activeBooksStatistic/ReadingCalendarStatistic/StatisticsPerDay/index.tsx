@@ -23,7 +23,7 @@ type Props = {
   calendar?: ReactNode;
 };
 
-type Cover = Pick<GetBooksItem, 'id' | 'imageDataBase64' | 'openLibraryCoverId'>;
+type Cover = Pick<GetBooksItem, 'id' | 'coverUrl' | 'openLibraryCoverId'>;
 
 const numberFormat = new Intl.NumberFormat('ru-RU', {
   minimumFractionDigits: 1,
@@ -76,7 +76,7 @@ function BookList({ books }: { books: ActiveBookStatisticByDay[] }) {
               <span className={styles.cover} aria-hidden="true">
                 <BookCover
                   alt=""
-                  imageDataBase64={cover?.imageDataBase64}
+                  coverUrl={cover?.coverUrl}
                   openLibraryCoverId={cover?.openLibraryCoverId}
                 />
               </span>

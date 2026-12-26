@@ -4,7 +4,7 @@ test('catalog search updates the rating of a book already on screen', async ({ p
   const book = {
     id: 'b1',
     title: 'North Light',
-    imageDataBase64: null,
+    coverUrl: null,
     openLibraryCoverId: null,
     isActiveBook: false,
     averageRating: 3,

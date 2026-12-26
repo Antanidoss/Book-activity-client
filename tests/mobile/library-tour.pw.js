@@ -5,7 +5,7 @@ const book = {
   id: 'book',
   title: 'North Light',
   bookAuthors: [],
-  imageDataBase64: null,
+  coverUrl: null,
   openLibraryCoverId: null,
   isActiveBook: false,
   averageRating: 0,

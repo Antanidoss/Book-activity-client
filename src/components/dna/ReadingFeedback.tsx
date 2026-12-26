@@ -343,7 +343,7 @@ export default function ReadingFeedback({
           <BookCover
             className={styles.cover}
             alt=""
-            imageDataBase64={book.imageDataBase64}
+            coverUrl={book.coverUrl}
             openLibraryCoverId={book.openLibraryCoverId}
           />
           <h2>{book.title}</h2>

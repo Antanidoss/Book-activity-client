@@ -13,7 +13,7 @@ export default function BookMention({
   book: {
     id: string;
     title: string;
-    imageDataBase64?: string | null;
+    coverUrl?: string | null;
     openLibraryCoverId?: number | null;
   };
   children?: React.ReactNode;
@@ -22,7 +22,7 @@ export default function BookMention({
   const content = (
     <>
       <BookCover
-        imageDataBase64={book.imageDataBase64}
+        coverUrl={book.coverUrl}
         openLibraryCoverId={book.openLibraryCoverId}
         alt={book.title}
         style={{ width: 54, height: 76, objectFit: 'cover', borderRadius: 6 }}

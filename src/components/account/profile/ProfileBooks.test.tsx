@@ -17,13 +17,13 @@ vi.mock('@apollo/client', async (importOriginal) => ({
 const shelves = {
   reading: {
     totalCount: 1,
-    items: [{ book: { id: 'a', title: 'In progress', imageDataBase64: null } }],
+    items: [{ book: { id: 'a', title: 'In progress', coverUrl: null } }],
   },
   finished: {
     totalCount: 1,
-    items: [{ book: { id: 'b', title: 'Complete', imageDataBase64: null } }],
+    items: [{ book: { id: 'b', title: 'Complete', coverUrl: null } }],
   },
-  wanted: { totalCount: 1, items: [{ id: 'c', title: 'Planned', imageDataBase64: null }] },
+  wanted: { totalCount: 1, items: [{ id: 'c', title: 'Planned', coverUrl: null }] },
 };
 vi.mock('antd', () => ({
   Spin: () => <span>Loading</span>,
@@ -163,7 +163,7 @@ it('shows the three book shelves without category navigation', () => {
 });
 
 it('opens the same external-only cover on the shelf and in its full list', () => {
-  const book = { id: 'external', title: 'Solaris', imageDataBase64: null, openLibraryCoverId: 345 };
+  const book = { id: 'external', title: 'Solaris', coverUrl: null, openLibraryCoverId: 345 };
   const reading = { totalCount: 1, items: [{ book }] };
   mocks.query.mockImplementation((query: string) => ({
     data: query === 'shelves' ? { ...shelves, reading } : { activeBooks: reading },
@@ -187,7 +187,7 @@ it.each(['active', 'wanted'])('returns to the last page when %s books disappear'
     if (query === 'shelves') return { data: shelves, loading: false };
     const second = options.variables.skip === 10;
     if (second) deleted = true;
-    const book = { id: 'remaining', title: 'Remaining book', imageDataBase64: null };
+    const book = { id: 'remaining', title: 'Remaining book', coverUrl: null };
     const result = {
       totalCount: deleted ? 10 : 11,
       items: second ? [] : [query === 'wanted' ? book : { book }],
@@ -220,7 +220,7 @@ it('resets the selected shelf page when the profile changes', async () => {
         : {
             activeBooks: {
               totalCount: 21,
-              items: [{ book: { id: 'a', title: 'Book', imageDataBase64: null } }],
+              items: [{ book: { id: 'a', title: 'Book', coverUrl: null } }],
             },
           },
     loading: false,
@@ -256,7 +256,7 @@ it('resets to the first page when the shelf becomes empty', async () => {
       data: {
         activeBooks: {
           totalCount: deleted ? 0 : 11,
-          items: deleted ? [] : [{ book: { id: 'a', title: 'Book', imageDataBase64: null } }],
+          items: deleted ? [] : [{ book: { id: 'a', title: 'Book', coverUrl: null } }],
         },
       },
       loading: false,

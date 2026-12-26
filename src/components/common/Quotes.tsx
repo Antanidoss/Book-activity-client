@@ -21,7 +21,7 @@ const GET_QUOTES = gql`
         note
         bookId
         bookTitle
-        bookImageDataBase64
+        bookCoverUrl
         bookOpenLibraryCoverId
         userId
         userName
@@ -40,7 +40,7 @@ type Quote = {
   note: string;
   bookId: string;
   bookTitle: string;
-  bookImageDataBase64: string | null;
+  bookCoverUrl: string | null;
   bookOpenLibraryCoverId?: number | null;
   userId: string;
   userName: string;
@@ -178,7 +178,7 @@ export default function Quotes({
                         book={{
                           id: quote.bookId,
                           title: quote.bookTitle,
-                          imageDataBase64: quote.bookImageDataBase64,
+                          coverUrl: quote.bookCoverUrl,
                           openLibraryCoverId: quote.bookOpenLibraryCoverId,
                         }}
                       />

@@ -1001,10 +1001,19 @@ for (const acrossChapters of [false, true])
             changedTouches: [{ clientX: x, clientY: 200 }],
           }),
         );
-        do {
+        // Sample the same points on the animation timeline regardless of WebKit's frame rate.
+        const [animation] = frame.getAnimations();
+        animation.pause();
+        const duration = animation.effect.getComputedTiming().endTime;
+        for (let step = 0; step < 16; step++) {
+          animation.currentTime = (duration * step) / 16;
           await new Promise(requestAnimationFrame);
           positions.push(left());
-        } while (frame.getAnimations().length);
+        }
+
+        animation.finish();
+        await new Promise(requestAnimationFrame);
+        positions.push(left());
 
         return positions;
       }, to);
@@ -1317,34 +1326,64 @@ test('WebKit keeps EPUB word selection available while handling gestures', async
   const chapter = page.locator('.reader-epub-pages iframe').first();
   const frame = chapter.contentFrame();
   await expect(frame.locator('p')).toBeVisible();
-  const point = await frame.locator('p').evaluate((p) => {
-    const doc = p.ownerDocument;
-    const word = doc.createRange();
-    const text = doc.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode();
-    word.setStart(text, 1);
-    word.setEnd(text, 2);
-    const rect = word.getBoundingClientRect();
-    const offset = doc.defaultView.frameElement.getBoundingClientRect();
+  const pointAt = (offset) =>
+    frame.locator('p').evaluate((p, index) => {
+      const doc = p.ownerDocument;
+      const word = doc.createRange();
+      const text = doc.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode();
+      word.setStart(text, index);
+      word.setEnd(text, index + 1);
+      const rect = word.getBoundingClientRect();
+      const offset = doc.defaultView.frameElement.getBoundingClientRect();
 
-    return {
-      clientX: offset.x + rect.x + rect.width / 2,
-      clientY: offset.y + rect.y + rect.height / 2,
-    };
-  });
+      return {
+        clientX: offset.x + rect.x + rect.width / 4,
+        clientY: offset.y + rect.y + rect.height / 2,
+      };
+    }, offset);
   const surface = chapter.locator('..').locator('.reader-chapter-touch');
-  await surface.evaluate((target, point) => {
-    target.dispatchEvent(
-      Object.assign(new Event('touchstart', { bubbles: true }), { touches: [point] }),
+  const touch = async (type, offset) =>
+    surface.evaluate(
+      (target, { type, point }) => {
+        target.dispatchEvent(
+          Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+            touches: type === 'touchend' ? [] : [point],
+            changedTouches: [point],
+          }),
+        );
+      },
+      { type, point: await pointAt(offset) },
     );
-  }, point);
+  const highlighted = () =>
+    frame.locator('p').evaluate((p) => {
+      const highlights = p.ownerDocument.defaultView.CSS.highlights;
+
+      return Array.from(highlights.values())
+        .flatMap((ranges) => Array.from(ranges, String))
+        .join('')
+        .trim();
+    });
+  await touch('touchstart', 7);
   await expect(page.locator('.reader-selection')).toBeVisible();
-  await expect
-    .poll(() =>
-      frame.locator('p').evaluate((p) => p.ownerDocument.getSelection().toString().trim()),
-    )
-    .toBe('Текст');
+  const selected = () =>
+    frame.locator('p').evaluate((p) => p.ownerDocument.getSelection().toString().trim());
+  expect(await selected()).toBe('книги');
+  expect(await highlighted()).toBe('книги');
+  await expect(chapter).toBeFocused();
+  const left = (await chapter.boundingBox()).x;
+  await touch('touchmove', 0);
+  expect((await chapter.boundingBox()).x).toBe(left);
+  expect(await selected()).toBe('Текст книги');
+  expect(await highlighted()).toBe('Текст книги');
+  await touch('touchmove', 15);
+  await touch('touchend', 15);
+  expect(await selected()).toBe('книги для');
+  expect(await highlighted()).toBe('книги для');
+  await expect(page.locator('.reader-header')).toBeHidden();
   await frame.locator('p').evaluate((p) => p.ownerDocument.getSelection().removeAllRanges());
   await expect(surface).toBeVisible();
+  expect(await highlighted()).toBe('');
+  await expect(page.locator('.reader-selection')).toBeHidden();
 });
 
 for (const format of ['epub', 'pdf'])

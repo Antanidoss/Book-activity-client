@@ -8,7 +8,7 @@ const book = {
   isbn: null,
   isWanted: false,
   isActiveBook: true,
-  imageDataBase64: null,
+  coverUrl: null,
   openLibraryCoverId: null,
   hasOpinion: false,
   averageRating: 0,

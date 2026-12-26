@@ -35,7 +35,7 @@ type DraftPreview = { content: string; imageUrls: string[] };
 export type MentionedBook = {
   id: string;
   title: string;
-  imageDataBase64?: string;
+  coverUrl?: string | null;
   openLibraryCoverId?: number | null;
 };
 

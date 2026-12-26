@@ -26,7 +26,7 @@ const BookOfList: React.FC<{ book: GetBooksItem; onAdded: () => void }> = ({ boo
         <Link to={bookUrl} className={styles.coverLink}>
           <BookCover
             className={styles.cover}
-            imageDataBase64={book.imageDataBase64}
+            coverUrl={book.coverUrl}
             openLibraryCoverId={book.openLibraryCoverId}
             alt={book.title}
           />
