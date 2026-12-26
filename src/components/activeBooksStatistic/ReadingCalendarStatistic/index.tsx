@@ -1,12 +1,13 @@
 import { translate } from 'app/language';
 import React, { useState } from 'react';
-import { Col, Select, Tooltip } from 'antd';
+import { Select, Tooltip } from 'antd';
 import date from 'date-and-time';
 import './styles.css';
 import { ActiveBooksStatistic } from 'api';
 import StatisticsPerDay from './StatisticsPerDay';
+import MonthCalendar, { weekdays } from './MonthCalendar';
 
-const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const dayLabel = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' });
 const colors = [
   'var(--level-0)',
   'var(--level-1)',
@@ -48,9 +49,9 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
 
   return (
     <>
-      <Col style={{ textAlign: 'center', overflowX: 'auto' }}>
-        <div style={{ width: '100%', maxWidth: '1000px', margin: '0 auto', textAlign: 'left' }}>
-          <label htmlFor="calendar-year">{translate('Year')}</label>{' '}
+      <div className="calendarReading">
+        <div className="calendarReading-controls">
+          <label htmlFor="calendar-year">{translate('Year')}</label>
           <Select
             id="calendar-year"
             aria-label={translate('Year')}
@@ -58,15 +59,32 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
             onChange={setYear}
             options={years.map((value) => ({ value, label: String(value) }))}
           />
-          <div style={{ padding: '10px 0' }}>
-            {total === 0 ? (
-              translate('No reading activity in the selected year yet')
-            ) : (
-              <>
-                {total.toFixed(1)} {translate('percentage points in the selected year')}
-              </>
-            )}
-          </div>
+          <MonthCalendar
+            key={`${year}:${userId}`}
+            year={year}
+            today={now}
+            firstYear={firstYear}
+            progress={progress}
+            userId={userId}
+          />
+        </div>
+        <div className="calendarReading-total">
+          {total === 0 ? (
+            translate('No reading activity in the selected year yet')
+          ) : (
+            <>
+              <strong>
+                {total.toLocaleString('ru-RU', {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 1,
+                })}{' '}
+                {translate('pp')}
+              </strong>{' '}
+              {translate('for the year').replace('{year}', String(year))}
+            </>
+          )}
+        </div>
+        <div style={{ overflowX: 'auto' }}>
           <table id="calendarStatistics-table">
             <thead>
               <tr>
@@ -96,14 +114,9 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                     if (index < 0 || index >= days)
                       return <td key={week} className="calendarReading-empty" aria-hidden="true" />;
                     const value = new Date(start.getTime() + index * 86400000);
-                    const localDate = new Date(
-                      value.getUTCFullYear(),
-                      value.getUTCMonth(),
-                      value.getUTCDate(),
-                    );
-                    const key = date.format(localDate, 'DD-MM-YYYY');
+                    const key = date.format(value, 'DD-MM-YYYY', true);
                     const amount = progress.get(key);
-                    const label = `${localDate.toLocaleDateString('ru-RU')}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
+                    const label = `${dayLabel.format(value)}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
 
                     return (
                       <Tooltip key={week} title={label} open={day ? false : undefined}>
@@ -129,7 +142,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                             className="calendarReading-button"
                             type="button"
                             aria-label={label}
-                            onClick={() => setDay(date.format(localDate, 'MM.DD.YYYY'))}
+                            onClick={() => setDay(date.format(value, 'MM.DD.YYYY', true))}
                           />
                         </td>
                       </Tooltip>
@@ -139,24 +152,24 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
               ))}
             </tbody>
           </table>
-          <div
-            className="calendarReading-legend"
-            aria-label={translate('Daily progress in percentage points')}
-          >
-            {translate('Daily progress in percentage points')}:
-            {['0', '>0–1', '>1–3', '>3–5', '>5'].map((range, index) => (
-              <span key={range}>
-                <span
-                  className="calendarReading-swatch"
-                  style={{ backgroundColor: colors[index] }}
-                  aria-hidden="true"
-                />
-                {range}
-              </span>
-            ))}
-          </div>
         </div>
-      </Col>
+        <div
+          className="calendarReading-legend"
+          aria-label={translate('Daily progress in percentage points')}
+        >
+          <span>{translate('Daily progress in percentage points')}:</span>
+          {['0', '>0–1', '>1–3', '>3–5', '>5'].map((range, index) => (
+            <span key={range}>
+              <span
+                className="calendarReading-swatch"
+                style={{ backgroundColor: colors[index] }}
+                aria-hidden="true"
+              />
+              {range}
+            </span>
+          ))}
+        </div>
+      </div>
       <StatisticsPerDay day={day} show={!!day} userId={userId} onClose={() => setDay('')} />
     </>
   );

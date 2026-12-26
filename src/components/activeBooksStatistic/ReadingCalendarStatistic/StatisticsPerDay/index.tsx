@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import {
   BookOutlined,
@@ -20,6 +20,7 @@ type Props = {
   userId?: string;
   show: boolean;
   onClose: () => void;
+  calendar?: ReactNode;
 };
 
 type Cover = Pick<GetBooksItem, 'id' | 'imageDataBase64' | 'openLibraryCoverId'>;
@@ -125,19 +126,18 @@ function DayContent({
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     activeBooksStatisticApi
-      .getActiveBooksStatisticByDay(day, userId)
+      .getActiveBooksStatisticByDay(day, userId, controller.signal)
       .then(({ data }) => {
-        if (active) setBooks(data.result.filter((book) => (book.progress ?? 0) > 0));
+        if (!controller.signal.aborted)
+          setBooks(data.result.filter((book) => (book.progress ?? 0) > 0));
       })
       .catch(() => {
-        if (active) setError(true);
+        if (!controller.signal.aborted) setError(true);
       });
 
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [day, userId]);
 
   if (error)
@@ -166,14 +166,17 @@ function DayContent({
   return <BookList books={books} />;
 }
 
-export default function StatisticsPerDay({ day, userId, show, onClose }: Props) {
+export default function StatisticsPerDay({ day, userId, show, onClose, calendar }: Props) {
   const title = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [month, date, year] = day.split('.').map(Number);
   const label =
     day &&
     new Date(Date.UTC(year, month - 1, date)).toLocaleDateString('ru-RU', {
-      dateStyle: 'full',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: calendar ? undefined : 'numeric',
       timeZone: 'UTC',
     });
 
@@ -182,19 +185,32 @@ export default function StatisticsPerDay({ day, userId, show, onClose }: Props) 
       open={show}
       onCancel={onClose}
       centered
-      width={520}
+      wrapClassName={calendar ? styles.monthly : undefined}
+      width={calendar ? { xs: '100%', sm: 520 } : 520}
       footer={null}
       destroyOnHidden
       title={
-        <div className={styles.header} ref={title} tabIndex={-1}>
-          <CalendarOutlined aria-hidden="true" className={styles.calendar} />
-          <div>
-            {translate('Reading for the day')}
-            <div className={styles.date}>{label}</div>
+        calendar ? (
+          <div className={styles.header} ref={title} tabIndex={-1}>
+            {translate('Calendar statistics')}
           </div>
-        </div>
+        ) : (
+          <div className={styles.header} ref={title} tabIndex={-1}>
+            <CalendarOutlined aria-hidden="true" className={styles.calendar} />
+            <div>
+              {translate('Reading for the day')}
+              <div className={styles.date}>{label}</div>
+            </div>
+          </div>
+        )
       }
     >
+      {calendar}
+      {calendar && (
+        <h3 className={styles.selectedDate} aria-live="polite">
+          {label}
+        </h3>
+      )}
       {show && (
         <DayContent
           key={`${day}:${userId}:${attempt}`}
