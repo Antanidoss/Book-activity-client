@@ -1210,10 +1210,19 @@ for (const format of ['epub', 'pdf'])
         }
       };
 
+      const passage =
+        format === 'pdf'
+          ? page.locator('.reader-pdf-text span').first()
+          : page.frameLocator('iframe').first().locator('p');
+      await passage.evaluate((el) => {
+        const text = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+        el.ownerDocument.getSelection().setBaseAndExtent(text, 0, text, 5);
+      });
       await swipe(0.8, 0.2);
       await expect.poll(position).toBeGreaterThan(start);
       await swipe(0.2, 0.8);
       await expect.poll(position).toBe(start);
+      expect(await passage.evaluate((el) => el.ownerDocument.getSelection().toString())).toBe('');
     },
   );
 
@@ -1375,14 +1384,23 @@ test('WebKit keeps EPUB word selection available while handling gestures', async
   expect((await chapter.boundingBox()).x).toBe(left);
   expect(await selected()).toBe('Текст книги');
   expect(await highlighted()).toBe('Текст книги');
-  await touch('touchmove', 15);
-  await touch('touchend', 15);
-  expect(await selected()).toBe('книги для');
-  expect(await highlighted()).toBe('книги для');
+  await touch('touchmove', 24);
+  await touch('touchend', 24);
+  expect(await selected()).toBe('книги для проверки');
+  expect(await highlighted()).toBe('книги для проверки');
   await expect(page.locator('.reader-header')).toBeHidden();
-  await frame.locator('p').evaluate((p) => p.ownerDocument.getSelection().removeAllRanges());
-  await expect(surface).toBeVisible();
-  expect(await highlighted()).toBe('');
+  const receivesGestures = async (offset) =>
+    surface.evaluate(
+      (el, { clientX, clientY }) => document.elementsFromPoint(clientX, clientY).includes(el),
+      await pointAt(offset),
+    );
+  expect(await receivesGestures(6)).toBe(false);
+  expect(await receivesGestures(23)).toBe(false);
+  expect(await receivesGestures(15)).toBe(true);
+  await page.touchscreen.tap(350, 390);
+  await expectRenderedPage(page, 'epub', 2);
+  await expect.poll(selected).toBe('');
+  await expect.poll(highlighted).toBe('');
   await expect(page.locator('.reader-selection')).toBeHidden();
 });
 
