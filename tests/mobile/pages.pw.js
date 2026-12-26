@@ -186,7 +186,9 @@ for (const [path, heading] of pages) {
     }
 
     if (path === '/users') {
-      await page.getByRole('button', { name: 'Неинтересно · @annareads' }).first().click();
+      await expect(page.getByRole('button', { name: /Неинтересно/ })).toHaveCount(0);
+      await page.route('**/user/subscribeUser?*', (route) => route.fulfill({ status: 204 }));
+      await page.getByRole('button', { name: 'Подписаться' }).first().click();
       await expect(page.getByText('Популярные читатели')).toBeVisible();
       const profile = page.getByRole('link', { name: '@' + popularReader.userName });
       await expect(profile).toBeVisible();

@@ -5,13 +5,8 @@ import { formatReaderCount, translate } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
 import BookCover from 'commonComponents/BookCover';
 import type { ProfileBook, ReaderPick, ReaderSection } from 'query';
-import { Dismiss, Follow, Profile, OnFollow } from './Reader';
+import { Follow, Profile, OnFollow } from './Reader';
 import styles from './index.module.css';
-
-type Actions = {
-  onFollow: OnFollow;
-  onDismiss: (id: string) => void;
-};
 
 function Book({ book, showTitle }: { book: ProfileBook; showTitle?: boolean }) {
   return (
@@ -48,10 +43,10 @@ export function PickCard({
   item,
   kind,
   onFollow,
-  onDismiss,
-}: Actions & {
+}: {
   item: ReaderPick;
   kind: ReaderSection['kind'];
+  onFollow: OnFollow;
 }) {
   const [open, setOpen] = useState(false);
   const { reader, match, books, commonCount, similarRatings } = item;
@@ -63,7 +58,6 @@ export function PickCard({
           {match}%
         </span>
       )}
-      <Dismiss reader={reader} onDismiss={onDismiss} />
     </div>
   );
   const follow = <Follow reader={reader} onFollow={onFollow} />;
@@ -140,12 +134,12 @@ export function Together({
   selected,
   onSelect,
   onFollow,
-  onDismiss,
-}: Actions & {
+}: {
   items: ReaderPick[];
   books: ProfileBook[];
   selected: ProfileBook;
   onSelect: (id: string) => void;
+  onFollow: OnFollow;
 }) {
   const mine = items[0].myProgress;
 
@@ -186,7 +180,6 @@ export function Together({
                 <Progress className={styles.progress} percent={progress} size="small" />
               )}
               <Follow reader={reader} onFollow={onFollow} />
-              <Dismiss reader={reader} onDismiss={onDismiss} />
             </div>
           ))}
         </div>
