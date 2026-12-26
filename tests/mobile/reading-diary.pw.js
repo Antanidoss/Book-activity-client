@@ -17,7 +17,8 @@ async function openDiary(page, isMobile, { current = 95, reading = 1, minutes = 
     paperPageCount: 100,
     bookUpdatedAt: '2026-12-17T01:00:00Z',
   };
-  await page.emulateMedia({ colorScheme: isMobile ? 'light' : 'dark' });
+  if (isMobile)
+    await page.addInitScript(() => localStorage.setItem('book-activity-theme', 'light'));
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({
       json: { success: true, result: { id: 'reader', userName: 'Reader', roles: [] } },

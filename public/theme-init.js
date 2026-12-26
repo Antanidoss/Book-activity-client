@@ -4,12 +4,13 @@
   try {
     mode = globalThis.localStorage.getItem('book-activity-theme');
   } catch {
-    // Use the device preference when storage is unavailable.
+    // Keep the dark default when storage is unavailable.
   }
 
-  if (mode !== 'light' && mode !== 'dark') {
-    mode = globalThis.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  globalThis.document.documentElement.dataset.theme = mode === 'light' ? 'light' : 'dark';
+  if (mode === 'light') {
+    globalThis.document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', '#102542');
   }
-
-  globalThis.document.documentElement.dataset.theme = mode;
 })();

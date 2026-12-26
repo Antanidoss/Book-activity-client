@@ -19,7 +19,8 @@ test('reading day shows covers, handles long titles and returns focus to the cal
     { bookId: 'a', bookTitle: 'Мессия Дюны ; Дети Дюны', progress: 48.9 },
     { bookId: 'b', bookTitle: 'Пятьдесят оттенков свободы', progress: 83.6 },
   ];
-  await page.emulateMedia({ colorScheme: isMobile ? 'light' : 'dark' });
+  if (isMobile)
+    await page.addInitScript(() => localStorage.setItem('book-activity-theme', 'light'));
   await mockReaderDna(page);
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: reader } }),

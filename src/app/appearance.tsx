@@ -4,24 +4,19 @@ import { MoonOutlined, SunOutlined } from '@ant-design/icons';
 
 type Mode = 'light' | 'dark';
 const storageKey = 'book-activity-theme';
-const AppearanceContext = createContext({ mode: 'light' as Mode, toggle: () => {} });
+const AppearanceContext = createContext({ mode: 'dark' as Mode, toggle: () => {} });
 export const useAppearance = () => useContext(AppearanceContext);
 
-function readPreference(): Mode | null {
+function readPreference(): Mode {
   try {
-    const value = localStorage.getItem(storageKey);
-
-    return value === 'light' || value === 'dark' ? value : null;
+    return localStorage.getItem(storageKey) === 'light' ? 'light' : 'dark';
   } catch {
-    return null;
+    return 'dark';
   }
 }
 
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
-  const [preference, setPreference] = useState(readPreference);
-  const [system] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)'));
-  const [systemDark, setSystemDark] = useState(Boolean(system?.matches));
-  const mode = preference ?? (systemDark ? 'dark' : 'light');
+  const [mode, setMode] = useState(readPreference);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = mode;
@@ -31,24 +26,18 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
   }, [mode]);
 
   useEffect(() => {
-    const syncSystem = () => setSystemDark(Boolean(system?.matches));
     const syncPreference = (event: StorageEvent) => {
-      if (event.key === storageKey || event.key === null) setPreference(readPreference());
+      if (event.key === storageKey || event.key === null) setMode(readPreference());
     };
 
-    system?.addEventListener('change', syncSystem);
-    syncSystem();
     window.addEventListener('storage', syncPreference);
 
-    return () => {
-      system?.removeEventListener('change', syncSystem);
-      window.removeEventListener('storage', syncPreference);
-    };
-  }, [system]);
+    return () => window.removeEventListener('storage', syncPreference);
+  }, []);
 
   const toggle = () => {
     const next = mode === 'dark' ? 'light' : 'dark';
-    setPreference(next);
+    setMode(next);
     try {
       localStorage.setItem(storageKey, next);
     } catch {

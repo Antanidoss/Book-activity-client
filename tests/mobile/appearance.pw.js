@@ -9,12 +9,10 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test('system theme, manual override, navigation and reload', async ({ page }) => {
+test('dark by default, manual override, navigation and reload', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/books');
   const toggle = page.getByRole('button', { name: 'Тёмная тема' });
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await page.emulateMedia({ colorScheme: 'dark' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('header')).toHaveCSS('background-color', 'rgb(36, 49, 64)');
   if (page.viewportSize().width < 768) {
@@ -32,6 +30,7 @@ test('system theme, manual override, navigation and reload', async ({ page }) =>
   await toggle.focus();
   await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/login');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
@@ -52,7 +51,8 @@ test('switch works with unavailable browser storage', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/login');
   const toggle = page.getByRole('button', { name: 'Тёмная тема' });
-  await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Электронная почта')).toHaveCSS('color', 'rgb(237, 243, 248)');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
