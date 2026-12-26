@@ -1,19 +1,21 @@
 import { test, expect } from '@playwright/test';
 import { mockReaderDna } from './dna.js';
 
+const reader = {
+  __typename: 'AppUser',
+  id: '00000000-0000-0000-0000-000000000002',
+  firstName: 'Анна',
+  lastName: 'Смирнова',
+  userName: 'annareads',
+  isSubscribed: false,
+  avatarDataBase64: null,
+  subscribersCount: 42,
+  completedBookCount: 25,
+  bookOpinionCount: 4,
+};
+
 const readerPick = {
-  reader: {
-    __typename: 'AppUser',
-    id: '00000000-0000-0000-0000-000000000002',
-    firstName: 'Анна',
-    lastName: 'Смирнова',
-    userName: 'annareads',
-    isSubscribed: false,
-    avatarDataBase64: null,
-    subscribersCount: 42,
-    completedBookCount: 25,
-    bookOpinionCount: 4,
-  },
+  readerId: reader.id,
   match: 92,
   commonCount: 14,
   similarRatings: 11,
@@ -29,7 +31,7 @@ const readerPick = {
 };
 
 const popularReader = {
-  ...readerPick.reader,
+  ...reader,
   id: '00000000-0000-0000-0000-000000000003',
   firstName: null,
   lastName: null,
@@ -67,10 +69,13 @@ for (const [path, heading] of pages) {
           data: {
             books: { items: [], totalCount: 0 },
             libraryPicks: [],
-            readerPicks: [
-              { kind: 'SIMILAR', items: [readerPick] },
-              { kind: 'TOGETHER', items: [readerPick] },
-            ],
+            readerPicksPage: {
+              readers: [reader],
+              sections: [
+                { kind: 'SIMILAR', items: [readerPick] },
+                { kind: 'TOGETHER', items: [readerPick] },
+              ],
+            },
             activeBooks: { items: [], totalCount: 0 },
             users: { items: [popularReader], totalCount: 1 },
             notifications: { items: [], totalCount: 0 },

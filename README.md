@@ -32,6 +32,8 @@ The administrator app displays the same book icon in the browser tab as the read
 
 ## Notes
 
+- The Readers page loads personalized picks in one GraphQL request. `readerPicksPage.readers` contains one profile and avatar per reader. Cards in each section use `readerId` to show that profile alongside their own books and progress. Deploy the server with `readerPicksPage` before updating the client. Older clients can continue using `readerPicks`.
+
 - Book DNA shows signed-in readers five segments per scale. Fiction traits fill consecutive segments from the left. Nonfiction presentation highlights one position between two labels, with the middle segment indicating balance. Results come from the description or anonymous responses from at least three readers. Mixed books can show both presentation scales and fiction traits. Missing scales stay hidden even when older servers return nonfiction traits. Similarity by presentation (`styleMatch`) and by trait (`match`) appears below the scales on the book page only.
 
 - Reader DNA groups favorites rated 4–5 stars by reading category. Selecting a fiction trait or a nonfiction scale shows examples from those favorites with ratings and links to the books. Each nonfiction scale shows the weighted average from books with data for that scale. A started book contributes half weight until the first completion, then full weight even when rereading. Each book counts once. If the server returns no scales, the profile still shows available interests and fiction traits.
