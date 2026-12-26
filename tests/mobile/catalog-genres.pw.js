@@ -170,12 +170,12 @@ test('the dedicated tag filter is visible and applies an exact tag', async ({ pa
     await page.getByRole('button', { name: 'Фильтры книг' }).click();
   const search = page.getByLabel('Поиск книг по метке');
   await expect(search).toBeVisible();
-  await search.fill('Маркетинг');
+  await search.pressSequentially('Научная фантастика');
   await search.press('Enter');
   if (page.viewportSize().width < 768)
     await page.getByRole('button', { name: 'Показать книги' }).click();
   await expect(page.getByRole('heading', { name: 'Найдено по точной метке' })).toBeVisible();
-  await expect.poll(() => tags).toContain('Маркетинг');
+  await expect.poll(() => tags).toContain('Научная фантастика');
 });
 
 test('readers can select a genre from the catalogue filter', async ({ page }) => {
