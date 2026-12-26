@@ -506,6 +506,34 @@ test('explains controls once and supports keyboard, wheel and hidden panels', as
   expect(document.querySelector('.reader-panels-hidden')).toBeNull();
 });
 
+test('a swipe turns the page after selection but not while selecting text', async () => {
+  open();
+  const page = await screen.findByText('Selectable passage');
+  const selection = document.getSelection()!;
+  const start = () => fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 50 }] });
+  const finish = () => {
+    fireEvent.touchMove(page, { touches: [{ clientX: 150, clientY: 50 }] });
+    fireEvent.touchEnd(page, { changedTouches: [{ clientX: 100, clientY: 50 }] });
+  };
+
+  start();
+  selection.selectAllChildren(page);
+  finish();
+  expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
+  expect(selection.toString()).toBe('Selectable passage');
+
+  start();
+  selection.extend(page.firstChild!, 10);
+  finish();
+  expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
+  expect(selection.toString()).toBe('Selectable');
+
+  start();
+  finish();
+  expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
+  expect(selection.rangeCount).toBe(0);
+});
+
 test('horizontal swipes pan an enlarged PDF without turning the page', async () => {
   open();
   const page = await screen.findByText('Selectable passage');
