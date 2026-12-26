@@ -21,7 +21,9 @@ async function mockCatalog(page, book, bookTags = []) {
           bookTags,
           activeBooks: {
             totalCount: 1,
-            items: [{ id: 'active', paperPageCount: 100, readingFraction: 1, book }],
+            items: [
+              { id: 'active', paperPageCount: 100, readingFraction: 1, hasFile: false, book },
+            ],
           },
           quotes: empty,
           reading: empty,

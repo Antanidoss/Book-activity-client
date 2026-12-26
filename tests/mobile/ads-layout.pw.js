@@ -97,7 +97,12 @@ for (const path of ['/books', '/activeBooks']) {
           data: {
             books: { items, totalCount: results.length },
             activeBooks: {
-              items: items.map((book) => ({ id: `active-${book.id}`, readingFraction: 0.5, book })),
+              items: items.map((book) => ({
+                id: `active-${book.id}`,
+                readingFraction: 0.5,
+                hasFile: false,
+                book,
+              })),
               totalCount: results.length,
             },
             notifications: { items: [], totalCount: 0 },

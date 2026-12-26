@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
+  saveReview: vi.fn(),
   updatePaperPage: vi.fn(),
   state: vi.fn(),
   upload: vi.fn(),
@@ -18,7 +19,11 @@ beforeEach(() => {
 });
 vi.mock('./addBookNote', () => ({ default: () => null }));
 vi.mock('./BookNotes', () => ({ default: () => <div role="dialog">Quotes</div> }));
-vi.mock('../../../bookOpinion/addBookOpinion', () => ({ default: () => null }));
+vi.mock('../../../bookOpinion/addBookOpinion', () => ({
+  default: ({ onAddBookOpinion }: any) => (
+    <button onClick={() => mocks.saveReview().then(onAddBookOpinion)}>Save review</button>
+  ),
+}));
 vi.mock('../../../bookOpinion/bookOpinionView', () => ({ default: () => null }));
 import ActiveBookForList from './index';
 import { instanceAxios } from 'api/instanceAxios';
@@ -42,6 +47,7 @@ test('shows the available external cover for a shelf book with no saved image', 
 test('shows percentage without page controls for an EPUB with no page count', () => {
   const book = {
     id: 'id',
+    hasFile: true,
     readingFraction: 0.35,
     timeOfUpdate: '2026-01-01T00:00:00Z',
     book: {
@@ -67,6 +73,7 @@ test('shows percentage without page controls for an EPUB with no page count', ()
 
 const book = {
   id: 'id',
+  hasFile: false,
   readingFraction: 0.35,
   timeOfUpdate: '2026-01-01T00:00:00Z',
   book: {
@@ -78,10 +85,10 @@ const book = {
     bookOpinionCount: 0,
   },
 };
-const show = () =>
+const show = (hasFile = false, refreshBooks = vi.fn()) =>
   render(
     <MemoryRouter>
-      <ActiveBookForList activeBook={book} refreshBooks={() => {}} />
+      <ActiveBookForList activeBook={{ ...book, hasFile }} refreshBooks={refreshBooks} />
     </MemoryRouter>,
   );
 
@@ -106,8 +113,7 @@ test('shows a retry when private notes cannot be loaded', async () => {
 });
 
 test('keeps secondary actions in the menu and opens quotes on demand', async () => {
-  mocks.state.mockResolvedValue({ version: 'v1' });
-  show();
+  show(true);
   expect((await screen.findByRole('link', { name: 'Читать' })).getAttribute('href')).toBe(
     '/reader/id',
   );
@@ -149,15 +155,18 @@ function openEditor() {
   return screen.getByRole('spinbutton', { name: 'Текущая страница' });
 }
 
-test('uploads a file from the active book and then opens the reader', async () => {
-  show();
-  await screen.findByRole('button', { name: 'Добавить файл книги' });
+test('uploads a file from the active book and refreshes the shelf', async () => {
+  const refresh = vi.fn();
+  show(false, refresh);
+  expect(mocks.state).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Добавить файл книги' })).toBeTruthy();
   expect(screen.queryByText('Читать')).toBeNull();
   const file = new File(['pdf'], 'book.pdf', { type: 'application/pdf' });
   fireEvent.change(screen.getByLabelText('Добавить файл книги', { selector: 'input' }), {
     target: { files: [file] },
   });
   await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith('id', file));
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   expect((await screen.findByText('Читать')).closest('a')?.getAttribute('href')).toBe('/reader/id');
 });
 
@@ -175,10 +184,52 @@ test('rejects invalid files and reports upload failures', async () => {
 });
 
 test('opens the reader when a file is already attached', async () => {
-  mocks.state.mockResolvedValue({ version: 'v1' });
-  show();
-  expect(await screen.findByText('Читать')).toBeTruthy();
+  show(true);
+  expect(mocks.state).not.toHaveBeenCalled();
+  expect(screen.getByText('Читать')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Добавить файл книги' })).toBeNull();
+});
+
+test('clears upload errors when a refreshed shelf shows an attached file', () => {
+  const view = (hasFile: boolean) => (
+    <MemoryRouter>
+      <ActiveBookForList activeBook={{ ...book, hasFile }} refreshBooks={vi.fn()} />
+    </MemoryRouter>
+  );
+  const { rerender } = render(view(false));
+  const input = screen.getByLabelText('Добавить файл книги', { selector: 'input' });
+  fireEvent.change(input, { target: { files: [new File(['x'], 'book.txt')] } });
+  expect(screen.getByRole('alert')).toBeTruthy();
+  rerender(view(true));
+  expect(screen.getByRole('link', { name: 'Читать' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  rerender(view(false));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Добавить файл книги' })).toBeTruthy();
+});
+
+test('saving a review cannot restore outdated file and progress data', async () => {
+  const refresh = vi.fn();
+  let finish!: () => void;
+  mocks.saveReview.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+  const view = (hasFile: boolean, readingFraction: number) => (
+    <MemoryRouter>
+      <ActiveBookForList
+        activeBook={{ ...book, hasFile, readingFraction }}
+        refreshBooks={refresh}
+      />
+    </MemoryRouter>
+  );
+  const { rerender } = render(view(false, 0.35));
+  fireEvent.click(screen.getByRole('button', { name: 'Другие действия с книгой' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Добавить отзыв' }));
+  fireEvent.click(screen.getByText('Save review'));
+  rerender(view(true, 0.8));
+  finish();
+  await waitFor(() => expect(screen.queryByText('Save review')).toBeNull());
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(screen.getByText('80%')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Читать' })).toBeTruthy();
 });
 
 test('tracks paper pages on the shelf and refreshes the list after saving', async () => {

@@ -34,6 +34,7 @@ test('adds a paper book and resumes its saved page from My books', async ({ page
               {
                 id: 'active',
                 paperPageCount: 200,
+                hasFile: false,
                 readingFraction: currentPage / 200,
                 timeOfUpdate,
                 book,

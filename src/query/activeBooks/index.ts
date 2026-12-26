@@ -7,22 +7,23 @@ export const GET_ACTIVE_BOOKS = gql`
     $withFullRead: Boolean!
     $completed: Boolean
     $shelfId: UUID
-    $filter: LibraryBookFilterInput
-    $order: [LibraryBookSortInput!]
+    $title: String
+    $sort: LibraryPageSort!
   ) {
-    activeBooks: libraryBooks(
+    activeBooks: libraryPage(
       shelfId: $shelfId
       skip: $skip
       take: $take
       withFullRead: $withFullRead
       completed: $completed
-      order: $order
-      where: $filter
+      title: $title
+      sort: $sort
     ) {
       totalCount
       items {
         id
         readingFraction
+        hasFile
         paperPageCount
         timeOfUpdate
         book {

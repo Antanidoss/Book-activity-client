@@ -1,7 +1,7 @@
 export enum SortBy {
-  CreateDate,
-  CreateDateDescending,
-  UpdateDateDescending,
+  CreateDate = 'CREATED_ASC',
+  CreateDateDescending = 'CREATED_DESC',
+  UpdateDateDescending = 'UPDATED_DESC',
 }
 
 export type ActiveBookFilterType = {

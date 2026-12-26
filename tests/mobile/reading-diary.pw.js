@@ -47,6 +47,7 @@ async function openDiary(page, isMobile, { current = 95, reading = 1, minutes = 
               {
                 id: 'active',
                 paperPageCount: 100,
+                hasFile: false,
                 readingFraction: current / 100,
                 timeOfUpdate: timer.bookUpdatedAt,
                 book: {
