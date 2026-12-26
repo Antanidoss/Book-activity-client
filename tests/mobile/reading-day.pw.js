@@ -11,7 +11,7 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   page,
   isMobile,
 }) => {
-  const year = new Date().getUTCFullYear();
+  const year = 2026;
   const date = `11-12-${year}`;
   const reader = { id: 'me', userName: 'Reader', roles: [] };
   const empty = { items: [], totalCount: 0 };
@@ -57,7 +57,9 @@ test('reading day shows covers, handles long titles and returns focus to the cal
     }),
   );
   await page.route('**/activeBookStatistic/getActiveBooksStatic?**', (route) =>
-    route.fulfill({ json: { readingProgressCalendar: [{ date, progress: 132.5 }] } }),
+    route.fulfill({
+      json: { today: '2026-12-26', readingProgressCalendar: [{ date, progress: 132.5 }] },
+    }),
   );
   const details = '**/activeBookStatistic/getActiveBooksStatisticByDay?**';
   await page.route(details, (route) => route.fulfill({ status: 503, json: {} }));
@@ -97,4 +99,37 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   await expect(dialog.getByText('132,5 п. п.')).toBeVisible();
   await expect(dialog).toHaveCSS('opacity', '1');
   await expect(dateTooltip).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.route(details, (route) => {
+    const selected = new URL(route.request().url()).searchParams.get('day');
+
+    return route.fulfill({
+      json: { success: true, result: selected === '12.11.2026' ? books : [] },
+    });
+  });
+  const open = page.getByRole('button', { name: 'Календарь', exact: true });
+  await open.click();
+  const calendar = page.getByRole('dialog', { name: 'Календарь чтения' });
+  await expect(calendar.getByText('За этот день нет записей о чтении')).toBeVisible();
+  const eleventh = calendar.getByRole('button', { name: /11 декабря 2026.*чтении/ });
+  await expect(eleventh).toHaveCSS('height', '44px');
+  if (isMobile) await eleventh.tap();
+  else await eleventh.click();
+  await expect(calendar.getByText('132,5 п. п.')).toBeVisible();
+  await expect(calendar.getByRole('link', { name: /Мессия Дюны/ })).toBeInViewport({ ratio: 1 });
+  await expect(eleventh).toHaveAttribute('aria-pressed', 'true');
+  await expect(calendar).toHaveCSS('opacity', '1');
+  if (isMobile) {
+    await expect
+      .poll(() => calendar.evaluate((el) => Math.round(el.getBoundingClientRect().bottom)))
+      .toBe(page.viewportSize().height);
+  }
+
+  expect(await calendar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await calendar.getByRole('button', { name: 'Сегодня' }).click();
+  await expect(calendar.getByText('За этот день нет записей о чтении')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
 });

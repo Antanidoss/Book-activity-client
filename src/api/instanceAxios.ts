@@ -95,6 +95,8 @@ instanceAxios.interceptors.response.use(
     return response;
   },
   (error) => {
+    if (axios.isCancel(error)) return Promise.reject(error);
+
     if (error.response?.status === 401) {
       const requestSession = error.config?.sessionGeneration;
       if (
