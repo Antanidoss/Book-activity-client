@@ -1,5 +1,5 @@
 import { translate } from 'app/language';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Checkbox, Input, Modal, Space, Spin, message } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -140,7 +140,7 @@ function ReaderForBook({
   const swipe = useRef<PageSwipe>(null);
   const controls = useRef<(doc: Document) => void>(() => {});
   const activity = useRef<ReaderActivityState>({});
-  useEffect(() => {
+  useLayoutEffect(() => {
     let lastWheel = 0;
     let touch: {
       x: number;
@@ -329,7 +329,18 @@ function ReaderForBook({
 
     controls.current(document);
 
+    // Safari can keep its selection handles after the chapter iframe is detached.
+    const clearRanges = () => documents.forEach((doc) => doc.getSelection()?.removeAllRanges());
+    const hide = () => {
+      clearRanges();
+      setSelection(null);
+    };
+
+    window.addEventListener('pagehide', hide);
+
     return () => {
+      window.removeEventListener('pagehide', hide);
+      clearRanges();
       documents.forEach(detach);
       controls.current = () => {};
     };

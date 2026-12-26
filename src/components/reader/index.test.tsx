@@ -31,18 +31,21 @@ vi.mock('./BookViewer', () => ({
     targetPosition,
     onLocation,
     onSelection,
+    onDocument,
   }: {
     children: React.ReactNode;
     format: { name: string };
     targetPosition: { position: string } | null;
     onLocation: (position: string, fraction: number) => void;
     onSelection: (text: string, rect: DOMRect) => void;
+    onDocument: (doc: Document) => void;
   }) {
     const [scroll, setScroll] = React.useState(false);
     if (format.name === 'epub')
       return (
         <>
           {children}
+          <iframe title="Chapter" ref={(frame) => frame && onDocument(frame.contentDocument!)} />
           <button onClick={() => onLocation('epub:1:3', 0.4)}>Read EPUB passage</button>
         </>
       );
@@ -1054,6 +1057,28 @@ test('opens saved notes from the header and closes the panel', async () => {
   expect(screen.getByRole('region', { name: 'Личные заметки' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Личные заметки' })).toBeNull());
+});
+
+test('clears the chapter selection before leaving the reader', async () => {
+  mocks.state.mockResolvedValue({ version: 'v1', fileName: 'book.epub' });
+  const { unmount } = open();
+  const frame = (await screen.findByTitle('Chapter')) as HTMLIFrameElement;
+  const chapter = frame.contentDocument!;
+  chapter.body.textContent = 'Selected passage';
+  const selection = chapter.getSelection()!;
+  selection.selectAllChildren(chapter.body);
+  expect(selection.toString()).toBe('Selected passage');
+  unmount();
+  expect(selection.rangeCount).toBe(0);
+});
+
+test('clears the PDF selection when the browser hides the page', async () => {
+  open();
+  const passage = await screen.findByText('Selectable passage');
+  const selection = document.getSelection()!;
+  selection.selectAllChildren(passage);
+  fireEvent(window, new Event('pagehide'));
+  expect(selection.rangeCount).toBe(0);
 });
 
 test('saves selected text without opening the notes list', async () => {
