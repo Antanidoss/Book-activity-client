@@ -972,16 +972,16 @@ it('keeps all 20 legacy posts and retries from the last one after a failed next 
   );
   const more = await screen.findByRole('button', { name: 'Загрузить ещё' });
   for (let i = 0; i < 4; i++) fireEvent.click(more);
-  const visiblePosts = () => screen.getAllByRole('link', { name: /^Profile post / }).length;
-  expect(visiblePosts()).toBe(20);
+  const postLinks = () => screen.getAllByText(/^Profile post /, { selector: 'a[href]' });
+  expect(postLinks()).toHaveLength(20);
   await act(async () => fireEvent.click(more));
   expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/posts/u1', {
     params: { take: 5, before: posts[19].createdAt, afterId: 'p19' },
   });
-  expect(visiblePosts()).toBe(20);
+  expect(postLinks()).toHaveLength(20);
   await act(async () => fireEvent.click(more));
   expect(mocks.get.mock.calls[1]).toEqual(mocks.get.mock.calls[2]);
-  expect(visiblePosts()).toBe(24);
+  expect(postLinks()).toHaveLength(24);
   fireEvent.click(more);
   fireEvent.click(more);
   expect(
