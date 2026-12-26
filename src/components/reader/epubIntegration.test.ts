@@ -2,6 +2,7 @@
 import { expect, test, vi } from 'vitest';
 import JSZip from 'jszip';
 import ePub from 'epubjs';
+import { advanceSessionGeneration } from '../../session';
 import {
   addLegacyMarkers,
   generateLocations,
@@ -56,12 +57,25 @@ test.each(['a.xhtml', 'a.html'])(
       const expected = await book.locations.generate(1600);
       book.locations.load('[]');
       frame.mockClear();
-      await generateLocations(book);
+      await generateLocations(book, chapterName);
       expect(JSON.parse(book.locations.save())).toEqual(expected);
       expect(book.locations.cfiFromPercentage(0)).toMatch(/^epubcfi\(/);
       expect(frame).not.toHaveBeenCalled();
+      book.locations.load('[]');
+      const load = vi.spyOn(book, 'load');
+      await generateLocations(book, chapterName);
+      expect(load).not.toHaveBeenCalled();
+      expect(JSON.parse(book.locations.save())).toEqual(expected);
+      advanceSessionGeneration();
+      await generateLocations(book, chapterName);
+      expect(load).toHaveBeenCalledOnce();
       const section = book.spine.get(0);
       await section.load(book.load.bind(book));
+      const doc = section.document;
+      book.locations.load('[]');
+      await generateLocations(book, chapterName + '-new-version');
+      expect(section.document).toBe(doc);
+      expect(JSON.parse(book.locations.save())).toEqual(expected);
       const marker = section.document.getElementById('reader-file-0-2');
       expect(marker?.nextSibling?.textContent).toBe('Second');
       const cfi = section.cfiFromElement(marker!);

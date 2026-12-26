@@ -141,6 +141,8 @@ GitHub Actions runs `npm run test:coverage` and `npm run test:mobile` on every p
 
 ## Search discovery
 
+Deploy the API with the GraphQL `notificationInbox` field and notification avatar endpoint before deploying this client. Both the old and new clients can use that API. The reverse proxy should forward `Range` and `Content-Range` for PDF downloads.
+
 The reader site uses [book-activity.app](https://book-activity.app). Set the Render client build variable `VITE_SERVER_ADDRESS=/api` and rewrite `/api/*` to the server before the SPA fallback. Render redirects `www` to the root domain. The HTML entry point forwards old `book-activity-client.onrender.com` links to the new site, preserving the path, query and fragment. Readers need to sign in again because cookies belong to the original host.
 
 The public catalog is listed in `public/sitemap.xml` and advertised in `public/robots.txt`. The initial HTML contains a Russian title and description for search engines. The interface language can still be changed in the app. The sitemap uses the production origin `https://book-activity.app`; update both files when the public origin changes, and keep them accessible with HTTP 200 without SPA rewrites. The sitemap deliberately lists only the public catalog; individual book pages are loaded by JavaScript and are not generated in the sitemap.

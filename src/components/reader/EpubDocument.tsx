@@ -73,6 +73,7 @@ function EpubDocument({
   quoteLocation,
   targetPosition,
   onLocation,
+  onPosition,
   onSelection,
   onDocument,
   onSelectionClear,
@@ -104,7 +105,8 @@ function EpubDocument({
     renditionRef.current?.themes.select(chapterTheme);
   }, [chapterTheme]);
   const ready = useRef(false);
-  const [progress, setProgress] = useState(0);
+  const [indexed, setIndexed] = useState(false);
+  const [progress, setProgress] = useState<number>();
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const restoredPage = useRef<{
@@ -120,7 +122,10 @@ function EpubDocument({
       (location?.atEnd ? location.end?.cfi : location?.start?.cfi) ??
       location?.start?.cfi;
     if (position && ready.current)
-      restoredPage.current = { position, fraction: progressRef.current / 100 };
+      restoredPage.current = {
+        position,
+        fraction: progressRef.current === undefined ? undefined : progressRef.current / 100,
+      };
 
     return position;
   }, []);
@@ -234,11 +239,13 @@ function EpubDocument({
     const initialPosition = initialPositionRef.current;
     const quoteLocation = quoteLocationRef.current;
     let live = true;
+    let locationsReady = false;
     let book: Book | undefined;
     let rendition: Rendition | undefined;
     let observer: ResizeObserver | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const start = async () => {
+      if (!live) return;
       try {
         const safeArchive = await validateArchive(data);
         if (!live || !host.current) return;
@@ -261,11 +268,19 @@ function EpubDocument({
             section.output = blocked();
           }
         });
-        await generateLocations(book);
-        if (!live || !host.current) return;
         bookRef.current = book;
-        const items = outline(book.navigation?.toc ?? []);
-        setToc(items);
+        // EPUB.js can finish opening the book before it parses the table of contents.
+        let items: ReturnType<typeof outline> = [];
+        void book.loaded.navigation
+          .then((navigation) => {
+            if (!live) return;
+            items = outline(navigation.toc);
+            setToc(items);
+            if (ready.current) void rendition?.reportLocation();
+          })
+          .catch(() => {
+            // A missing outline must not prevent reading the chapters.
+          });
         const layout = {
           width: '100%',
           height: '100%',
@@ -397,20 +412,25 @@ function EpubDocument({
           )
             restoredPage.current = undefined;
           const saved = restoredPage.current;
+          // A different screen width can put the saved passage halfway down a page.
+          if (saved && !saved.start) saved.start = location.start.cfi;
+          const position =
+            saved?.position ??
+            (location.atEnd ? location.end?.cfi : location.start.cfi) ??
+            location.start.cfi;
+          if (!locationsReady) {
+            onPosition?.(position);
+
+            return;
+          }
+
           const fraction =
             saved?.fraction ??
             (location.atEnd ? 1 : book.locations.percentageFromCfi(location.start.cfi));
           if (Number.isFinite(fraction)) {
             const value = Math.max(0, Math.min(1, fraction));
             setProgress(value * 100);
-            // A different screen width can put the saved passage halfway down a page.
-            if (saved && !saved.start) saved.start = location.start.cfi;
-            callback.current(
-              saved?.position ??
-                (location.atEnd ? location.end?.cfi : location.start.cfi) ??
-                location.start.cfi,
-              value,
-            );
+            callback.current(position, value);
           }
         });
         const startPosition = quoteLocation?.startsWith('epubcfi(')
@@ -431,18 +451,22 @@ function EpubDocument({
           restoredPage.current = { position: initialPosition };
         ready.current = !startPosition || restored;
         setOpened(true);
-        if (ready.current) void rendition.reportLocation();
         setStatus(
           startPosition && !restored
             ? 'Could not restore this position. Navigate to a chapter to resume saving progress.'
             : '',
         );
+        await generateLocations(book, version);
+        if (!live) return;
+        locationsReady = true;
+        setIndexed(true);
+        if (ready.current) void rendition.reportLocation();
       } catch {
         if (live) setStatus('Could not open this EPUB. It may be damaged or protected.');
       }
     };
 
-    void start();
+    queueMicrotask(start);
 
     return () => {
       live = false;
@@ -454,7 +478,7 @@ function EpubDocument({
       renditionRef.current = undefined;
       if (book) book.destroy();
     };
-  }, [data, version, token, onWheel, preservePosition]);
+  }, [data, version, token, onWheel, onPosition, preservePosition]);
   useEffect(() => {
     const book = bookRef.current,
       rendition = renditionRef.current;
@@ -548,10 +572,11 @@ function EpubDocument({
     },
     content: <div ref={host} className="reader-epub-pages" />,
     progress: {
+      disabled: !indexed,
       min: 0,
       max: 100,
       step: 0.1,
-      value: progress,
+      value: progress ?? 0,
       format: (value) => `${Math.round(value)}%`,
       onChange: (value) => {
         const book = bookRef.current,

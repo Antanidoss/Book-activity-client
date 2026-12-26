@@ -34,6 +34,7 @@
 
 .card .titleLink h4 {
   min-height: 0;
+  font-weight: 600;
   font-size: 14px !important;
 }
 
@@ -62,18 +63,19 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0 4px;
-}
-
-.metaRow :global(.ant-typography) {
   font-size: 12px;
   line-height: 18px;
-}
-
-.metaRow :global(.ant-typography-secondary) {
   color: var(--muted);
 }
 
+.metaRow strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .star {
+  display: inline-block;
+  width: 1em;
   color: var(--gold);
 }
 
@@ -83,7 +85,7 @@
   right: 4px;
 }
 
-.action :global(.ant-btn),
+.action button,
 .membership {
   display: grid;
   place-items: center;
@@ -96,7 +98,20 @@
   color: var(--accent-strong);
 }
 
-.action :global(.ant-btn)::after {
+.action button {
+  position: relative;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0;
+}
+
+.action button:hover,
+.action button:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.action button::after {
   position: absolute;
   inset: -5px;
   content: '';

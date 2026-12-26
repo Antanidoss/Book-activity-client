@@ -12,6 +12,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
 import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
+import { FeedSlot, observeView } from './FeedSlot';
 import { FeedActions } from './FeedActions';
 import BookMention from 'components/common/BookMention';
 import YandexAd from 'components/common/YandexAd';
@@ -28,6 +29,8 @@ type Item = {
   userId: string;
   userName: string;
   avatarDataBase64?: string;
+  likesCount?: number;
+  hasLike?: boolean;
   commentCount?: number;
   viewCount?: number;
   content: string;
@@ -53,7 +56,7 @@ function feedItemsWithAds(items: Item[], renderItem: (item: Item) => React.React
 
     return (
       <React.Fragment key={`${item.type}:${item.id}`}>
-        {renderItem(item)}
+        <FeedSlot>{renderItem(item)}</FeedSlot>
         {showAd && (
           <div className="feed-ad">
             <YandexAd blockId="R-A-20647493-4" placement={item.id} />
@@ -108,7 +111,9 @@ function PostInFeed({ item }: { item: Item }) {
   );
 }
 
-export function FeedCard({
+const pluralRules = new Intl.PluralRules('ru');
+
+export const FeedCard = React.memo(function FeedCard({
   item,
   onSeen,
   currentUserId,
@@ -122,7 +127,7 @@ export function FeedCard({
   startEditing?: boolean;
   onSeen?: (key: Key) => void;
   currentUserId?: string;
-  onDeleted?: () => void;
+  onDeleted?: (id: string) => void;
   onEdited?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -135,40 +140,8 @@ export function FeedCard({
   useEffect(() => {
     const element = ref.current;
     if (!element || !onSeen) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const check = () => {
-      const r = element.getBoundingClientRect();
-      const visible = Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(0, r.top));
-      const enough =
-        !document.hidden &&
-        r.height > 0 &&
-        visible > 0 &&
-        visible >= Math.min(r.height, window.innerHeight) / 2;
-      if (enough && !timer)
-        timer = setTimeout(() => {
-          timer = undefined;
-          onSeen({ type: item.type, id: item.id });
-        }, 2000);
-      if (!enough && timer) {
-        clearTimeout(timer);
-        timer = undefined;
-      }
-    };
 
-    const observer = new IntersectionObserver(check, { threshold: [0, 0.5, 1] });
-    observer.observe(element);
-    window.addEventListener('scroll', check);
-    window.addEventListener('resize', check);
-    document.addEventListener('visibilitychange', check);
-    check();
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', check);
-      window.removeEventListener('resize', check);
-      document.removeEventListener('visibilitychange', check);
-      if (timer) clearTimeout(timer);
-    };
+    return observeView(element, () => onSeen({ type: item.type, id: item.id }));
   }, [item.id, item.type, onSeen]);
   const books =
     item.type === 'post'
@@ -179,7 +152,7 @@ export function FeedCard({
           ? [{ id: item.bookId, title: item.bookTitle }]
           : [];
   const hiddenBooks = item.type === 'post' && !fullPost ? Math.max(0, books.length - 4) : 0;
-  const plural = new Intl.PluralRules('ru').select(hiddenBooks);
+  const plural = pluralRules.select(hiddenBooks);
   const bookWord = plural === 'one' ? 'книга' : plural === 'few' ? 'книги' : 'книг';
 
   return (
@@ -230,7 +203,7 @@ export function FeedCard({
                         onOk: async () => {
                           try {
                             await instanceAxios.delete(`/api/feed/posts/${item.id}`);
-                            onDeleted?.();
+                            onDeleted?.(item.id);
                           } catch {
                             /* API reports the error. */
                           }
@@ -335,7 +308,7 @@ export function FeedCard({
       </Card>
     </div>
   );
-}
+});
 
 export function PostPage() {
   const { id } = useParams();
@@ -642,6 +615,11 @@ export default function Feed() {
     }
   };
 
+  const removePost = useCallback((id: string) => {
+    deletedPosts.current.add(id);
+    setItems((previous) => previous.filter((entry) => entry.type !== 'post' || entry.id !== id));
+  }, []);
+
   const loadRef = useRef(load);
   loadRef.current = load;
   useEffect(() => {
@@ -710,12 +688,7 @@ export default function Feed() {
           item={item}
           onSeen={seenMode ? undefined : mark}
           currentUserId={current.id}
-          onDeleted={() => {
-            deletedPosts.current.add(item.id);
-            setItems((previous) =>
-              previous.filter((entry) => entry.type !== 'post' || entry.id !== item.id),
-            );
-          }}
+          onDeleted={removePost}
         />
       ))}
       {failed ? (

@@ -6,6 +6,9 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ getDocument: vi.fn(), TextLayer: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({
   getDocument: mocks.getDocument,
+  PDFDataRangeTransport: class {
+    onDataRange = vi.fn();
+  },
   OutputScale: class {
     sx = 1;
     sy = 1;
@@ -101,7 +104,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
 });
-test('ignores cancellation of the first load in StrictMode', async () => {
+test('transfers the original PDF only once in StrictMode', async () => {
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -109,18 +112,6 @@ test('ignores cancellation of the first load in StrictMode', async () => {
       disconnect() {}
     },
   );
-  let rejectFirst!: (error: Error) => void;
-  const first = new Promise((_, reject) => {
-    rejectFirst = reject;
-  });
-  mocks.getDocument.mockReturnValueOnce({
-    promise: first,
-    destroy: () => {
-      rejectFirst(new Error('cancelled'));
-
-      return Promise.resolve();
-    },
-  });
   mocks.getDocument.mockReturnValue({
     promise: Promise.resolve({ numPages: 2 }),
     destroy: () => Promise.resolve(),
@@ -131,7 +122,27 @@ test('ignores cancellation of the first load in StrictMode', async () => {
     </StrictMode>,
   );
   expect(await screen.findByText(/Страница.*из.*2/)).toBeTruthy();
+  expect(mocks.getDocument).toHaveBeenCalledOnce();
+  expect(mocks.getDocument.mock.calls[0][0].data).toBe(pdfProps.data);
   expect(screen.queryByText('Не удалось открыть PDF.')).toBeNull();
+});
+
+test('fetches PDF ranges on demand, reports failures and cancels outstanding reads', async () => {
+  const read = vi.fn().mockResolvedValueOnce(new ArrayBuffer(4)).mockRejectedValueOnce(new Error());
+  const onRangeError = vi.fn();
+  mocks.getDocument.mockReturnValue({ promise: new Promise(() => {}), destroy: vi.fn() });
+  const viewer = render(
+    <BookViewer {...pdfProps} range={{ length: 12, read }} onRangeError={onRangeError} />,
+  );
+  await waitFor(() => expect(mocks.getDocument).toHaveBeenCalledOnce());
+  const options = mocks.getDocument.mock.calls[0][0];
+  expect(options).toMatchObject({ disableAutoFetch: true, disableStream: true, rangeChunkSize: 4 });
+  options.range.requestDataRange(4, 8);
+  await waitFor(() => expect(options.range.onDataRange).toHaveBeenCalledWith(4, new Uint8Array(4)));
+  options.range.requestDataRange(8, 12);
+  await waitFor(() => expect(onRangeError).toHaveBeenCalledOnce());
+  viewer.unmount();
+  expect(read.mock.calls[1][2].aborted).toBe(true);
 });
 
 test('navigates again when the same saved note is selected twice', async () => {

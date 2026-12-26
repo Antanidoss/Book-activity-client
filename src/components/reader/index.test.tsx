@@ -12,6 +12,8 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   state: vi.fn(),
+  pdf: vi.fn(),
+  epub: vi.fn(),
   file: vi.fn(),
   notes: vi.fn(),
   upload: vi.fn(),
@@ -22,20 +24,36 @@ const mocks = vi.hoisted(() => ({
   deleteNote: vi.fn(),
 }));
 vi.mock('./api', () => ({ readerApi: mocks }));
-vi.mock('./EpubDocument', () => ({ epubFormat: { name: 'epub' } }));
-vi.mock('./PdfDocument', () => ({ pdfFormat: { name: 'pdf' } }));
+vi.mock('./EpubDocument', () => ({
+  get epubFormat() {
+    mocks.epub();
+
+    return { name: 'epub' };
+  },
+}));
+vi.mock('./PdfDocument', () => ({
+  get pdfFormat() {
+    mocks.pdf();
+
+    return { name: 'pdf' };
+  },
+}));
 vi.mock('./BookViewer', () => ({
   default: function MockBookViewer({
     children,
     format,
     targetPosition,
     onLocation,
+    onPosition,
+    onRangeError,
     onSelection,
   }: {
     children: React.ReactNode;
     format: { name: string };
     targetPosition: { position: string } | null;
     onLocation: (position: string, fraction: number) => void;
+    onPosition: (position: string) => void;
+    onRangeError: () => void;
     onSelection: (text: string, rect: DOMRect) => void;
   }) {
     const [scroll, setScroll] = React.useState(false);
@@ -44,6 +62,12 @@ vi.mock('./BookViewer', () => ({
         <>
           {children}
           <iframe title="Chapter" />
+          <button onClick={() => onPosition('epubcfi(/6/4!/4/2)')}>Turn while indexing</button>
+          {targetPosition && (
+            <button onClick={() => onLocation(targetPosition.position, 0.6)}>
+              Finish indexing
+            </button>
+          )}
           <button onClick={() => onLocation('epub:1:3', 0.4)}>Read EPUB passage</button>
         </>
       );
@@ -76,6 +100,7 @@ vi.mock('./BookViewer', () => ({
           Selectable passage
         </div>
         <button onClick={() => onPage(5, 10)}>Read page five</button>
+        <button onClick={onRangeError}>Fail range</button>
         <button onClick={() => onPage(2, 10)}>Return to page two</button>
       </>
     );
@@ -97,7 +122,7 @@ beforeEach(() => {
     position: 'page:2',
     positionVersion: 'position-v1',
   });
-  mocks.file.mockResolvedValue(new ArrayBuffer(1));
+  mocks.file.mockResolvedValue({ data: new ArrayBuffer(1) });
   mocks.notes.mockResolvedValue([]);
   mocks.position.mockResolvedValue({ positionVersion: 'position-v2' });
   mocks.addNote.mockResolvedValue({});
@@ -120,6 +145,92 @@ test('keeps the generic header when an older server omits the book title', async
   expect(screen.getByText('Читалка')).toBeTruthy();
   expect(screen.queryByText('book.pdf')).toBeNull();
   expect(document.querySelector('.reader-status')).toBeNull();
+});
+
+test.each(['pdf', 'epub'] as const)(
+  'loads only the %s viewer while the file is still in flight',
+  async (format) => {
+    mocks.state.mockResolvedValue({ version: 'v1', fileName: 'book.' + format });
+    mocks.file.mockReturnValueOnce(new Promise(() => {}));
+    open();
+    await waitFor(() => expect(mocks[format]).toHaveBeenCalledOnce());
+    expect(mocks[format === 'pdf' ? 'epub' : 'pdf']).not.toHaveBeenCalled();
+    expect(mocks.file).toHaveBeenCalledWith('book-id', 'v1', format === 'pdf');
+  },
+);
+
+test('recovers a turn before EPUB indexing and saves only the calculated progress', async () => {
+  mocks.state.mockResolvedValue({ version: 'v1', fileName: 'book.epub', readingNumber: 2 });
+  const reader = open();
+  fireEvent.click(await screen.findByText('Turn while indexing'));
+  reader.unmount();
+  expect(JSON.parse(localStorage.getItem('reader-position:book-id')!)).toEqual({
+    position: 'epubcfi(/6/4!/4/2)',
+    fileVersion: 'v1',
+    readingNumber: 2,
+  });
+  sessionStorage.clear();
+  open();
+  fireEvent.click(await screen.findByText('Использовать несохранённую позицию'));
+  const ready = await screen.findByText('Finish indexing');
+  expect(mocks.position).not.toHaveBeenCalled();
+  fireEvent.click(ready);
+  fireEvent(window, new Event('pagehide'));
+  await waitFor(() =>
+    expect(mocks.position).toHaveBeenCalledWith(
+      'book-id',
+      expect.objectContaining({ version: 'v1' }),
+      'epubcfi(/6/4!/4/2)',
+      0.6,
+    ),
+  );
+});
+
+test('retrying the same PDF waits for a decision before saving the previous page', async () => {
+  open();
+  fireEvent.click(await screen.findByText('Read page five'));
+  fireEvent.click(screen.getByText('Fail range'));
+  fireEvent.click(screen.getByText('Повторить загрузку'));
+  await screen.findByText('Использовать несохранённую позицию');
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 850)));
+  expect(mocks.position).not.toHaveBeenCalled();
+  expect(localStorage.getItem('reader-position:book-id')).toContain('page:5');
+});
+
+test('a late response from the failed PDF viewer cannot discard a newer draft', async () => {
+  let complete!: () => void;
+  mocks.position.mockReturnValueOnce(
+    new Promise((resolve) => {
+      complete = () => resolve({ positionVersion: 'position-v2' });
+    }),
+  );
+  open();
+  fireEvent.click(await screen.findByText('Read page five'));
+  fireEvent(window, new Event('pagehide'));
+  expect(mocks.position).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByText('Next'));
+  fireEvent.click(screen.getByText('Fail range'));
+  mocks.state.mockResolvedValue({
+    version: 'file-v1',
+    fileName: 'book.pdf',
+    position: 'page:5',
+    positionVersion: 'position-v2',
+  });
+  fireEvent.click(screen.getByText('Повторить загрузку'));
+  await screen.findByText('Использовать несохранённую позицию');
+  await act(async () => complete());
+  expect(localStorage.getItem('reader-position:book-id')).toContain('page:3');
+  expect(mocks.position).toHaveBeenCalledOnce();
+});
+
+test('rechecks the version and selects the new format after interrupted PDF loading', async () => {
+  open();
+  fireEvent.click(await screen.findByText('Fail range'));
+  expect(screen.queryByText('Read page five')).toBeNull();
+  mocks.state.mockResolvedValue({ version: 'v2', fileName: 'book.EPUB' });
+  fireEvent.click(screen.getByText('Повторить загрузку'));
+  expect(await screen.findByText('Read EPUB passage')).toBeTruthy();
+  expect(mocks.file).toHaveBeenLastCalledWith('book-id', 'v2', false);
 });
 
 test.each(['pdf', 'epub'])(
@@ -590,7 +701,7 @@ test('saves page progress with the file version', async () => {
       ),
     { timeout: 2500 },
   );
-  expect(mocks.file).toHaveBeenCalledWith('book-id', 'file-v1');
+  expect(mocks.file).toHaveBeenCalledWith('book-id', 'file-v1', true);
   expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
 });
 

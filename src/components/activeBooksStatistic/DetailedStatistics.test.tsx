@@ -6,15 +6,20 @@ import DetailedStatistics from './DetailedStatistics';
 vi.mock('./BookStatistics', () => ({
   default: ({ book }: any) => <div>{book.readingPercentage.toFixed(1)}</div>,
 }));
-vi.mock('recharts', () => ({
-  ResponsiveContainer: ({ children }: any) => <div>{children}</div>,
-  BarChart: ({ children }: any) => <div>{children}</div>,
-  Bar: () => null,
-  XAxis: () => null,
-  YAxis: () => null,
-  Tooltip: () => null,
-  CartesianGrid: () => null,
-}));
+const charts = vi.hoisted(() => ({ loaded: false }));
+vi.mock('recharts', () => {
+  charts.loaded = true;
+
+  return {
+    ResponsiveContainer: ({ children }: any) => <div>{children}</div>,
+    BarChart: ({ children }: any) => <div>{children}</div>,
+    Bar: () => null,
+    XAxis: () => null,
+    YAxis: () => null,
+    Tooltip: () => null,
+    CartesianGrid: () => null,
+  };
+});
 
 describe('detailed statistics', () => {
   it('reveals averages and the selected book totals', async () => {
@@ -48,11 +53,13 @@ describe('detailed statistics', () => {
     );
     const toggle = screen.getByRole('button', { name: /Подробная статистика/i });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(charts.loaded).toBe(false);
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    const select = screen.getByRole('combobox', {
+    const select = await screen.findByRole('combobox', {
       name: 'Выберите книгу, чтобы посмотреть её статистику',
     });
+    expect(charts.loaded).toBe(true);
     expect(screen.getByText(/Прогресс измеряется в процентных пунктах/)).toBeTruthy();
     fireEvent.mouseDown(select);
     fireEvent.change(select, { target: { value: 'oo' } });

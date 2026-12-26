@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
+import { FeedSlotContext } from './FeedSlot';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -31,7 +33,78 @@ import { FeedActions } from './FeedActions';
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+});
+
+it('uses embedded likes for every feed type, including zero, and retries a failed toggle', async () => {
+  api.get.mockResolvedValue({ data: { count: 99, liked: false } });
+  api.post.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
+  api.delete.mockResolvedValue({});
+  const post = { type: 'post', id: 'p1', userId: 'writer', likesCount: 1, hasLike: true };
+  const quote = { type: 'quote', id: 'q1', userId: 'writer', likesCount: 0, hasLike: false };
+  const review = { ...post, type: 'review', id: 'r1', bookId: 'b1', likesCount: 3 };
+  render(
+    <MemoryRouter>
+      <FeedActions item={post} userId="me" />
+      <FeedActions item={quote} userId="me" />
+      <FeedActions item={review} userId="me" />
+    </MemoryRouter>,
+  );
+  expect(api.get).not.toHaveBeenCalled();
+  const [unlikePost, unlikeReview] = screen.getAllByRole('button', { name: 'Убрать лайк' });
+  expect(unlikePost.textContent).toContain('1');
+  expect(unlikeReview.textContent).toContain('3');
+  const likeQuote = screen.getByRole('button', { name: 'Нравится' });
+  fireEvent.click(likeQuote);
+  await waitFor(() => expect(likeQuote.hasAttribute('disabled')).toBe(false));
+  expect(likeQuote.textContent).toContain('0');
+  expect(likeQuote.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(likeQuote);
+  await waitFor(() => expect(likeQuote.getAttribute('aria-pressed')).toBe('true'));
+  expect(likeQuote.textContent).toContain('1');
+  expect(api.post).toHaveBeenCalledWith('/bookNote/q1/like');
+  fireEvent.click(unlikePost);
+  await waitFor(() => expect(unlikePost.textContent).toContain('0'));
+  expect(api.delete).toHaveBeenCalledWith('/api/feed/posts/p1/like');
+  expect(api.get).not.toHaveBeenCalled();
+});
+
+it('keeps restored likes through strict mode effect replay', () => {
+  const item = { type: 'post', id: 'p1', userId: 'writer', likesCount: 0, hasLike: false };
+  const summary = {
+    current: { item, userId: 'me', likes: { count: 1, liked: true }, commentCount: 2 },
+  };
+  render(
+    <StrictMode>
+      <MemoryRouter>
+        <FeedSlotContext.Provider value={{ summary, setPinned: vi.fn() }}>
+          <FeedActions item={item} userId="me" />
+        </FeedSlotContext.Provider>
+      </MemoryRouter>
+    </StrictMode>,
+  );
+  expect(screen.getByRole('button', { name: 'Убрать лайк' }).textContent).toContain('1');
+  expect(screen.getByRole('button', { name: 'Комментарии' }).textContent).toContain('2');
+});
+
+it('reloads a retained card if the viewer changes', async () => {
+  api.get.mockResolvedValue({ data: { count: 1, liked: false } });
+  const item = { type: 'post', id: 'p1', userId: 'writer', likesCount: 1, hasLike: true };
+  const card = (viewer: string) => (
+    <MemoryRouter>
+      <FeedActions item={item} userId={viewer} />
+    </MemoryRouter>
+  );
+  const { rerender } = render(card('me'));
+  expect(screen.getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+  rerender(card('another'));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Нравится' }).textContent).toContain('1'),
+  );
+  expect(api.get).toHaveBeenCalledTimes(1);
+  rerender(card('me'));
+  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole('button', { name: 'Нравится' }).textContent).toContain('1');
 });
 
 it('likes a post and sends a nested reply to the selected comment', async () => {

@@ -3,18 +3,16 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Button, Card, Checkbox, Input, Modal, Space, Spin, message } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { readerApi, type ReaderNote, type ReaderState } from './api';
-import BookViewer from './BookViewer';
+import { readerApi, type ReaderFile, type ReaderNote, type ReaderState } from './api';
+import BookViewer, { type ReaderFormat } from './BookViewer';
 import type { PageSwipe } from './usePageTurnAnimation';
-import { pdfFormat } from './PdfDocument';
-import { epubFormat } from './EpubDocument';
 import { ToolbarHost } from './ReaderToolbar';
 import { ReaderActivity, type ReaderActivityState, TimerButton } from 'components/readingTimer';
 import './reader.css';
 import AddBookNote from 'components/activeBook/allActiveBooks/item/addBookNote';
 
 type Location = { position: string; fraction: number };
-type Draft = Location & { fileVersion: string; readingNumber?: number };
+type Draft = { position: string; fraction?: number; fileVersion: string; readingNumber?: number };
 
 const isMobileReader = () =>
   window.innerWidth <= 700 ||
@@ -398,7 +396,12 @@ function ReaderForBook({
 
   const [state, setState] = useState<ReaderState | null>(null);
   const stateRef = useRef<ReaderState | null>(null);
-  const [data, setData] = useState<ArrayBuffer>();
+  const [data, setData] = useState<ReaderFile & { format: ReaderFormat }>();
+  const [rangeError, setRangeError] = useState(false);
+  const onRangeError = useCallback(() => {
+    setData(undefined);
+    setRangeError(true);
+  }, []);
   const [notes, setNotes] = useState<ReaderNote[]>([]);
   const [notesError, setNotesError] = useState(false);
   const [notesLoading, setNotesLoading] = useState(true);
@@ -440,6 +443,7 @@ function ReaderForBook({
   const [recovery, setRecovery] = useState<Draft | null>(null);
   const [remotePosition, setRemotePosition] = useState<ReaderState | null>(null);
   const recoveryRef = useRef(false);
+  const indexingPosition = useRef(false);
   const draftKey = 'reader-position:' + activeBookId;
   const pending = useRef<(Location & { sessionId?: string }) | null>(null);
   const saving = useRef<ReturnType<typeof readerApi.position> | null>(null);
@@ -449,6 +453,15 @@ function ReaderForBook({
   const loadRequest = useRef(0);
   const load = useCallback(async () => {
     const request = ++loadRequest.current;
+    // The local draft must be confirmed again, even when retrying the same file.
+    clearTimeout(timer.current);
+    pending.current = null;
+    indexingPosition.current = false;
+    stateRef.current = null;
+    recoveryRef.current = false;
+    setRecovery(null);
+    setRemotePosition(null);
+    setRangeError(false);
     setStatus('Loading…');
     setNoFile(false);
     let bookExists = false;
@@ -479,10 +492,14 @@ function ReaderForBook({
       });
     try {
       const next = await readerApi.state(activeBookId);
+      if (denied || request !== loadRequest.current) return;
       if (!next) {
         const verified = await notesLoaded;
         if (denied || request !== loadRequest.current) return;
         if (!verified) throw new Error('Unable to verify active book');
+        stateRef.current = null;
+        setState(null);
+        setData(undefined);
         setNoFile(true);
         setNotesOpen(true);
         setStatus('');
@@ -491,15 +508,19 @@ function ReaderForBook({
       }
 
       bookExists = true;
-      const bytes = await readerApi.file(activeBookId, next.version);
+      const pdf = next.fileName.toLowerCase().endsWith('.pdf');
+      const [file, format] = await Promise.all([
+        readerApi.file(activeBookId, next.version, pdf),
+        pdf
+          ? import('./PdfDocument').then((module) => module.pdfFormat)
+          : import('./EpubDocument').then((module) => module.epubFormat),
+      ]);
       if (denied || request !== loadRequest.current) return;
       stateRef.current = next;
       setTargetPosition(null);
       setState(next);
-      setData(bytes);
-      setCurrent(
-        next.position ?? (next.fileName.toLowerCase().endsWith('.pdf') ? 'page:1' : 'epub:0:0'),
-      );
+      setData({ ...file, format });
+      setCurrent(next.position ?? (pdf ? 'page:1' : 'epub:0:0'));
       const draft = draftStorage.read(draftKey);
       if (draft) {
         try {
@@ -517,9 +538,8 @@ function ReaderForBook({
           if (
             typeof saved.position === 'string' &&
             saved.position.length <= 2048 &&
-            Number.isFinite(saved.fraction) &&
-            saved.fraction >= 0 &&
-            saved.fraction <= 1 &&
+            ((Number.isFinite(saved.fraction) && saved.fraction >= 0 && saved.fraction <= 1) ||
+              (!pdf && saved.fraction === undefined && /^epubcfi\(.+\)$/.test(saved.position))) &&
             typeof saved.fileVersion === 'string'
           ) {
             if ((saved.readingNumber ?? 1) !== (next.readingNumber ?? 1)) {
@@ -560,10 +580,15 @@ function ReaderForBook({
     }
   }, [activeBookId, draftKey, draftStorage, quoteFileVersion, quoteLocation, refreshNotes]);
   useEffect(() => {
+    const requests = loadRequest;
     void load();
+
+    return () => {
+      requests.current++;
+    };
   }, [load]);
   const save = useCallback(async () => {
-    if (saving.current || !pending.current || !stateRef.current) return;
+    if (recoveryRef.current || saving.current || !pending.current || !stateRef.current) return;
     const requestState = stateRef.current;
     const item = pending.current;
     pending.current = null;
@@ -577,11 +602,7 @@ function ReaderForBook({
         item.fraction,
       );
       const result = await saving.current;
-      if (
-        activeBookRef.current !== activeBookId ||
-        stateRef.current?.version !== requestState.version
-      )
-        return;
+      if (activeBookRef.current !== activeBookId || stateRef.current !== requestState) return;
       stateRef.current = {
         ...stateRef.current,
         position: item.position,
@@ -591,11 +612,7 @@ function ReaderForBook({
       if (!pending.current) draftStorage.remove(draftKey);
       setStatus('');
     } catch (error: any) {
-      if (
-        activeBookRef.current !== activeBookId ||
-        stateRef.current?.version !== requestState.version
-      )
-        return;
+      if (activeBookRef.current !== activeBookId || stateRef.current !== requestState) return;
       failed = true;
       pending.current = pending.current ?? item;
       if (error.response?.status === 409 && stateRef.current) {
@@ -625,7 +642,7 @@ function ReaderForBook({
     }
   }, [activeBookId, draftKey, draftStorage]);
   const saveBeforeFinish = async () => {
-    if (recoveryRef.current) return false;
+    if (recoveryRef.current || indexingPosition.current) return false;
     clearTimeout(timer.current);
     await save();
     try {
@@ -645,7 +662,8 @@ function ReaderForBook({
       if (!recoveryRef.current) void save();
     };
 
-    const busy = () => recoveryRef.current || pending.current || saving.current;
+    const busy = () =>
+      recoveryRef.current || indexingPosition.current || pending.current || saving.current;
     const resume = async () => {
       const request = ++check;
       // The browser may have suspended the response to the save on hide.
@@ -710,9 +728,10 @@ function ReaderForBook({
     return () => window.removeEventListener('online', retry);
   }, [save]);
   const onLocation = useCallback(
-    (position: string, fraction: number) => {
+    (position: string, fraction?: number) => {
       setCurrent(position);
       if (!stateRef.current || recoveryRef.current) return;
+      indexingPosition.current = false;
       if (
         !saving.current &&
         !stateRef.current.progressRestorePending &&
@@ -726,7 +745,6 @@ function ReaderForBook({
         return;
       }
 
-      pending.current = { position, fraction, sessionId: activity.current.sessionId };
       draftStorage.write(
         draftKey,
         JSON.stringify({
@@ -738,6 +756,14 @@ function ReaderForBook({
       );
       setStatus('');
       clearTimeout(timer.current);
+      // EPUB can report a real position before the percentage index is ready.
+      if (fraction === undefined) {
+        indexingPosition.current = true;
+
+        return;
+      }
+
+      pending.current = { position, fraction, sessionId: activity.current.sessionId };
       if (stateRef.current.progressRestorePending) void save();
       else
         timer.current = setTimeout(() => {
@@ -835,7 +861,7 @@ function ReaderForBook({
           )}
         </header>
         <div className="reader-toolbar-host" ref={setToolbarHost} />
-        {(status || noFile || recovery) && (
+        {(status || rangeError || noFile || recovery) && (
           <div className="reader-status">
             <div role="status">
               {!notesOpen &&
@@ -847,7 +873,8 @@ function ReaderForBook({
               {status.includes('Retry') && (
                 <Button onClick={() => void save()}>{translate('Retry')}</Button>
               )}
-              {status === 'Could not load the reader.' && (
+              {rangeError && translate('Could not load the reader.')}
+              {(rangeError || status === 'Could not load the reader.') && (
                 <Button onClick={() => void load()}>{translate('Retry loading')}</Button>
               )}
             </div>
@@ -875,11 +902,18 @@ function ReaderForBook({
                         stateRef.current = latest;
                         recoveryRef.current = false;
                         setRecovery(null);
+                        setTargetPosition({ position: recovery.position });
+                        if (recovery.fraction === undefined) {
+                          indexingPosition.current = true;
+                          setStatus('');
+
+                          return;
+                        }
+
                         pending.current = {
                           position: recovery.position,
                           fraction: recovery.fraction,
                         };
-                        setTargetPosition({ position: recovery.position });
                         void save();
                       } catch {
                         setStatus('Could not resolve the conflict. Try again.');
@@ -958,16 +992,17 @@ function ReaderForBook({
           >
             {state && data && (
               <BookViewer
-                format={state.fileName.toLowerCase().endsWith('.pdf') ? pdfFormat : epubFormat}
+                {...data}
+                onRangeError={onRangeError}
                 mobile={mobile}
                 swipe={swipe}
                 key={state.version}
                 version={state.version}
-                data={data}
                 initialPosition={state.position}
                 quoteLocation={state.version === quoteFileVersion ? quoteLocation : null}
                 targetPosition={targetPosition}
                 onLocation={onLocation}
+                onPosition={onLocation}
                 onSelection={showSelection}
                 onSelectionClear={() => setSelection(null)}
                 onDocument={(doc) => controls.current(doc)}

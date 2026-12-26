@@ -12,6 +12,7 @@ import {
 import { instanceAxios } from 'api/instanceAxios';
 import { bookNoteApi } from 'api/bookNotes';
 import { bookOpinionApi } from 'api/bookOpinions';
+import { FeedSlotContext } from './FeedSlot';
 import './comments.css';
 
 type Item = {
@@ -21,6 +22,8 @@ type Item = {
   bookId?: string;
   commentCount?: number;
   viewCount?: number;
+  likesCount?: number;
+  hasLike?: boolean;
 };
 type Comment = {
   id: string;
@@ -41,9 +44,9 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   const location = useLocation();
   const signIn = () =>
     navigate('/login', { state: { returnTo: location.pathname + location.search } });
-  const [likes, setLikes] = useState({ count: 0, liked: false });
+  const [likes, setLikes] = useState<{ count: number; liked: boolean }>();
+  const likeSource = useRef({ item, userId });
   const [busy, setBusy] = useState(false);
-  const [likeLoaded, setLikeLoaded] = useState(false);
   const [likeError, setLikeError] = useState(false);
   const [likeAttempt, setLikeAttempt] = useState(0);
   const [open, setOpen] = useState(false);
@@ -58,6 +61,12 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   const loadingComments = useRef<PageRequest | null>(null);
   const scrolledTo = useRef<string | null>(null);
   const [error, setError] = useState(false);
+  const slot = React.useContext(FeedSlotContext);
+  const pinned = !!(busy || open || loading || draft.text || draft.reply || pendingLikes.length);
+  React.useLayoutEffect(() => {
+    slot?.setPinned(pinned);
+  }, [slot, pinned]);
+
   const likeUrl =
     item.type === 'post'
       ? `/api/feed/posts/${item.id}/like`
@@ -65,30 +74,55 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   const commentsUrl = `/api/feed/posts/${item.id}/comments`;
 
   useEffect(() => {
-    let active = true;
-    setLikeLoaded(false);
     setLikeError(false);
-    if (userId)
-      void instanceAxios
-        .get(likeUrl)
-        .then((r) => {
-          if (active && typeof r.data?.count === 'number') {
-            setLikes(r.data);
-            setLikeLoaded(true);
-          }
-        })
-        .catch(() => {
-          if (active) setLikeError(true);
-        });
+    setLikes(undefined);
+
+    // A profile or post can stay mounted when the signed-in viewer changes.
+    if (likeSource.current.item !== item) likeSource.current = { item, userId };
+    else if (likeSource.current.userId !== userId) likeSource.current.userId = undefined;
+    if (!userId) return;
+    const saved = slot?.summary.current;
+    if (saved?.item === item && saved.userId === userId && saved.likes) {
+      setLikes(saved.likes);
+
+      return;
+    }
+
+    if (
+      likeSource.current.userId === userId &&
+      typeof item.likesCount === 'number' &&
+      typeof item.hasLike === 'boolean'
+    ) {
+      setLikes({ count: item.likesCount, liked: item.hasLike });
+
+      return;
+    }
+
+    let active = true;
+    void instanceAxios
+      .get(likeUrl)
+      .then(({ data }) => {
+        if (!active) return;
+        if (typeof data?.count === 'number' && typeof data.liked === 'boolean') setLikes(data);
+        else setLikeError(true);
+      })
+      .catch(() => {
+        if (active) setLikeError(true);
+      });
 
     return () => {
       active = false;
     };
-  }, [likeUrl, userId, likeAttempt]);
+  }, [item, likeUrl, userId, likeAttempt, slot]);
 
   useEffect(() => {
-    setCommentCount(item.commentCount ?? 0);
-  }, [item.id, item.commentCount]);
+    const saved = slot?.summary.current;
+    setCommentCount(saved?.item === item ? saved.commentCount : (item.commentCount ?? 0));
+  }, [item, slot]);
+
+  useEffect(() => {
+    if (slot && (likes || !userId)) slot.summary.current = { item, userId, likes, commentCount };
+  }, [slot, item, userId, likes, commentCount]);
 
   const loadComments = useCallback(
     async (params: PageRequest) => {
@@ -168,7 +202,7 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
       return;
     }
 
-    if (busy) return;
+    if (busy || !likes) return;
     setBusy(true);
     try {
       if (item.type === 'post') {
@@ -181,10 +215,11 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
         if (likes.liked) await bookOpinionApi.removeLike(item.bookId, item.userId, item.id);
         else await bookOpinionApi.addLike(item.bookId, item.userId, item.id);
       } else return;
-      setLikes((old) => ({
-        liked: !old.liked,
-        count: Math.max(0, old.count + (old.liked ? -1 : 1)),
-      }));
+      setLikes((current) =>
+        current === likes
+          ? { liked: !likes.liked, count: Math.max(0, likes.count + (likes.liked ? -1 : 1)) }
+          : current,
+      );
     } catch {
       /* API reports the error. */
     } finally {
@@ -319,12 +354,12 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
   return (
     <div className="feed-actions">
       <Button
-        aria-label={likes.liked ? 'Убрать лайк' : 'Нравится'}
-        disabled={busy || (!!userId && !likeLoaded)}
-        aria-pressed={likes.liked}
+        aria-label={likes?.liked ? 'Убрать лайк' : 'Нравится'}
+        disabled={busy || (!!userId && !likes)}
+        aria-pressed={likes?.liked ?? false}
         onClick={toggleLike}
       >
-        {likes.liked ? <LikeTwoTone /> : <LikeOutlined />} {userId ? likes.count : null}
+        {likes?.liked ? <LikeTwoTone /> : <LikeOutlined />} {userId ? likes?.count : null}
       </Button>
       {likeError && (
         <Button type="link" onClick={() => setLikeAttempt((n) => n + 1)}>

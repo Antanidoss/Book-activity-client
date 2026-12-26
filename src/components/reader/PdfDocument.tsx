@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   getDocument,
   GlobalWorkerOptions,
+  PDFDataRangeTransport,
   OutputScale,
   TextLayer,
   type PDFDocumentProxy,
@@ -364,6 +365,8 @@ export const pdfFormat: ReaderFormat = {
 
 function PdfDocument({
   data,
+  range,
+  onRangeError,
   mobile = false,
   initialPosition,
   targetPosition,
@@ -447,26 +450,54 @@ function PdfDocument({
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
   useEffect(() => {
-    let live = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let task: ReturnType<typeof getDocument> | undefined;
     setError(false);
-    const task = getDocument({ data: data.slice(0), enableXfa: false });
-    task.promise
-      .then((value) => {
-        if (live) {
-          setRenderedPage(undefined);
-          setPage(Math.max(1, Math.min(initialPage, value.numPages)));
-          setDoc(value);
-        }
-      })
-      .catch(() => {
-        if (live) setError(true);
-      });
+    const open = async () => {
+      // StrictMode runs cleanup and mounts again before PDF.js can take ownership of the buffer.
+      if (signal.aborted) return;
+      try {
+        if (range) {
+          const transport = new PDFDataRangeTransport(range.length, new Uint8Array(data), true);
+          transport.requestDataRange = (begin, end) => {
+            void range
+              .read(begin, end, signal)
+              .then((bytes) => {
+                if (!signal.aborted) transport.onDataRange(begin, new Uint8Array(bytes));
+              })
+              .catch(() => {
+                if (!signal.aborted) onRangeError?.();
+              });
+          };
+
+          task = getDocument({
+            range: transport,
+            rangeChunkSize: data.byteLength,
+            disableStream: true,
+            disableAutoFetch: true,
+            enableXfa: false,
+          });
+        } else task = getDocument({ data, enableXfa: false });
+        const value = await task.promise;
+        if (!signal.aborted) setDoc(value);
+      } catch {
+        if (!signal.aborted) setError(true);
+      }
+    };
+
+    queueMicrotask(open);
 
     return () => {
-      live = false;
-      void task.destroy();
+      controller.abort();
+      void task?.destroy();
     };
-  }, [data, initialPage]);
+  }, [data, range, onRangeError]);
+  useEffect(() => {
+    if (!doc) return;
+    setRenderedPage(undefined);
+    setPage(Math.max(1, Math.min(initialPage, doc.numPages)));
+  }, [doc, initialPage]);
   useEffect(() => {
     setPageInput(String(page));
     setPageError(false);

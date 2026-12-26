@@ -17,6 +17,7 @@ vi.mock('components/common/ImageCropModal', () => ({
     ) : null,
 }));
 // @vitest-environment jsdom
+import { observeView } from './FeedSlot';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -220,6 +221,8 @@ Object.defineProperty(window, 'matchMedia', {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   localStorage.clear();
   mocks.user = { id: 'me' };
   vi.clearAllMocks();
@@ -463,12 +466,141 @@ it('renders suggested posts safely and offers the viewed history when caught up'
   );
 });
 
-it('marks a visible card only after two seconds', () => {
-  vi.useFakeTimers();
+it('unmounts distant cards and restores them without losing an open discussion', async () => {
+  const events: { emit: IntersectionObserverCallback; nodes: Element[] }[] = [];
   vi.stubGlobal(
     'IntersectionObserver',
     class {
+      nodes: Element[] = [];
+      constructor(emit: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        if (options?.rootMargin && options.rootMargin !== '300px')
+          events.push({ emit, nodes: this.nodes });
+      }
+      observe(node: Element) {
+        this.nodes.push(node);
+      }
+      disconnect() {}
+    },
+  );
+  const items = Array.from({ length: 20 }, (_, i) => ({
+    type: 'post',
+    id: String(i),
+    title: 'Post ' + i,
+    userId: 'other',
+    userName: 'Reader',
+    content: 'Text',
+    createdAt: '2026-01-01',
+    following: true,
+    likesCount: 0,
+    hasLike: false,
+  }));
+  mocks.get.mockResolvedValue({ data: { items: [], totalCount: 0 } });
+  mocks.post.mockResolvedValue({ data: { items } });
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
+  await screen.findByText('Post 0');
+  expect(events).toHaveLength(1);
+  const { emit, nodes } = events[0];
+  expect(nodes).toHaveLength(20);
+  const change = (isIntersecting: boolean) =>
+    act(() =>
+      emit(
+        nodes.map(
+          (target) =>
+            ({
+              target,
+              isIntersecting,
+              boundingClientRect: { height: 200 },
+            }) as IntersectionObserverEntry,
+        ),
+        {} as IntersectionObserver,
+      ),
+    );
+  const comments = screen.getAllByRole('button', { name: 'Комментарии' })[0];
+  await act(async () => fireEvent.click(comments));
+  change(false);
+  expect(screen.queryByText('Post 1')).toBeNull();
+  expect(screen.getByText('Post 0')).toBeTruthy();
+  change(true);
+  expect(screen.getByText('Post 1')).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: 'Комментарии' })[0]).toBe(comments);
+  await act(async () => fireEvent.click(comments));
+  await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Нравится' })[0]));
+  expect(screen.getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+  change(false);
+  expect(screen.queryByText('Post 0')).toBeNull();
+  change(true);
+  expect(screen.getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+});
+
+it('restarts the view timer when layout shifts move a tall card across half the viewport', () => {
+  vi.useFakeTimers();
+  let resize!: () => void;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
       observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal('innerHeight', 800);
+  const target = document.createElement('div');
+  let top = 500;
+  vi.spyOn(target, 'getBoundingClientRect').mockImplementation(
+    () => ({ top, bottom: top + 2000, height: 2000 }) as DOMRect,
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        this.callback(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      }
+      disconnect() {}
+    },
+  );
+  const mark = vi.fn();
+  const stop = observeView(target, mark);
+  try {
+    top = 350;
+    resize();
+    vi.advanceTimersByTime(1500);
+    top = 500;
+    resize();
+    top = 350;
+    resize();
+    vi.advanceTimersByTime(1999);
+    expect(mark).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(mark).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+    vi.useRealTimers();
+  }
+});
+
+it('marks a visible card only after two continuous seconds', () => {
+  vi.useFakeTimers();
+  let emit!: IntersectionObserverCallback;
+  let target!: Element;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        emit = callback;
+      }
+      observe(element: Element) {
+        target = element;
+      }
       disconnect() {}
     },
   );
@@ -490,6 +622,21 @@ it('marks a visible card only after two seconds', () => {
       <FeedCard item={item} onSeen={onSeen} />
     </MemoryRouter>,
   );
+  const change = (isIntersecting: boolean) =>
+    emit(
+      [
+        {
+          target,
+          isIntersecting,
+          boundingClientRect: target.getBoundingClientRect(),
+        } as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver,
+    );
+  change(true);
+  act(() => vi.advanceTimersByTime(1500));
+  change(false);
+  change(true);
   act(() => vi.advanceTimersByTime(1999));
   expect(onSeen).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(1));

@@ -2,11 +2,20 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ current: vi.fn(), auth: vi.fn(), logout: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  loaded: false,
+  current: vi.fn(),
+  auth: vi.fn(),
+  logout: vi.fn(),
+}));
 vi.mock('api', () => ({
   userApi: { getCurrentUser: mocks.current, auth: mocks.auth, logout: mocks.logout },
 }));
-vi.mock('components/administration', () => ({ default: () => <div>Catalog administration</div> }));
+vi.mock('components/administration', () => {
+  mocks.loaded = true;
+
+  return { default: () => <div>Catalog administration</div> };
+});
 import AdminApp from './AdminApp';
 import { SESSION_ENDED } from '../session';
 
@@ -18,6 +27,13 @@ Object.defineProperty(window, 'matchMedia', {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+});
+
+it('loads the administration module only after role verification', async () => {
+  mocks.current.mockResolvedValue({ success: true, result: null });
+  render(<AdminApp />);
+  expect(await screen.findByLabelText('Электронная почта')).toBeTruthy();
+  expect(mocks.loaded).toBe(false);
 });
 
 it('allows an existing admin session', async () => {

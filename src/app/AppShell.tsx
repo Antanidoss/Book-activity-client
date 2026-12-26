@@ -5,7 +5,6 @@ import { Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import { ReadingTimeZoneProvider } from 'components/diary/ReadingTimeZone';
-import Navbar from 'components/navbar';
 import Notifications from 'components/notifications';
 import { TimerButton, TimerProvider } from 'components/readingTimer';
 import { CustomSpin } from 'commonComponents';
@@ -19,7 +18,7 @@ import {
   userSelectors,
 } from 'store';
 import { userApi } from 'api';
-import { appRoutes } from './routes';
+import { appRoutes, preloadRoute } from './routes';
 import styles from './AppShell.module.css';
 import { ROLE_NAME, ROUT_PAGE_NAME } from 'common';
 import { apolloClient } from 'query/apolloClient';
@@ -31,6 +30,7 @@ import {
   SESSION_RECHECK,
 } from '../session';
 
+const Navbar = React.lazy(() => import('components/navbar'));
 const { Sider, Header, Content } = Layout;
 
 export const AppShell: React.FC = () => {
@@ -38,6 +38,7 @@ export const AppShell: React.FC = () => {
   const authenticated = useAppSelector(userSelectors.isAuthenticated);
   const currentUser = useAppSelector(userSelectors.curUser);
   const location = useLocation();
+  const initialPath = useRef(location.pathname);
   const dispatch = useAppDispatch();
   const screens = Grid.useBreakpoint();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -92,8 +93,13 @@ export const AppShell: React.FC = () => {
     let active = true;
     const generation = getSessionGeneration();
 
-    userApi
-      .getCurrentUser()
+    const session = userApi.getCurrentUser();
+    if (sessionVersion === 0) {
+      // Start the session request first so parsing the route cannot delay it.
+      void preloadRoute(initialPath.current)?.catch(() => {});
+    }
+
+    session
       .then((res) => {
         if (!active || generation !== getSessionGeneration()) return;
         if (res.success && res.result) {
@@ -179,7 +185,11 @@ export const AppShell: React.FC = () => {
       </Routes>
     </Suspense>
   );
-  const navigation = <Navbar onNavigate={() => setMenuOpen(false)} />;
+  const navigation = (
+    <Suspense fallback={<CustomSpin loading />}>
+      <Navbar onNavigate={() => setMenuOpen(false)} />
+    </Suspense>
+  );
 
   const content = matchPath(ROUT_PAGE_NAME.READER, location.pathname) ? (
     routeContent

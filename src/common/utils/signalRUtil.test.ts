@@ -35,12 +35,19 @@ beforeEach(() => {
   mocks.connection.connectionId = 'first';
 });
 
+it('does not start a connection if the session ends while the module loads', async () => {
+  const disconnect = signalRUtil.connectToUserNotificationHub(vi.fn());
+  disconnect();
+  await import('@microsoft/signalr');
+  expect(mocks.connection.start).not.toHaveBeenCalled();
+});
+
 it('uses the cookie session without sending a client-selected identity and stops on cleanup', async () => {
   const disconnect = signalRUtil.connectToUserNotificationHub(vi.fn());
+  await vi.waitFor(() => expect(mocks.connection.start).toHaveBeenCalledOnce());
   expect(mocks.builder.withUrl).toHaveBeenCalledWith('http://server/notificationsHub', {
     transport: 4,
   });
-  await vi.waitFor(() => expect(mocks.connection.start).toHaveBeenCalledOnce());
   expect(mocks.connection.send).not.toHaveBeenCalled();
   disconnect();
   await vi.waitFor(() => expect(mocks.connection.stop).toHaveBeenCalledOnce());
