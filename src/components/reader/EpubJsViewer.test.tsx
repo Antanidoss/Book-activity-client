@@ -107,6 +107,21 @@ afterEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
 });
+test('saves the first manual scroll after restoring an EPUB passage', async () => {
+  localStorage.setItem('reader-scroll', 'true');
+  mocks.display.mockResolvedValue(undefined);
+  const initialPosition = 'epubcfi(/6/2!/4/2/1:120)';
+  const onLocation = vi.fn();
+  render(<BookViewer {...epubProps} initialPosition={initialPosition} onLocation={onLocation} />);
+  await waitFor(() => expect(mocks.report).toHaveBeenCalled());
+  const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
+  act(() => relocated({ start: { cfi: 'epubcfi(/6/2!/4/2/1:100)' } }));
+  expect(onLocation).toHaveBeenLastCalledWith(initialPosition, 0.5);
+  const next = 'epubcfi(/6/2!/4/2/1:900)';
+  act(() => relocated({ start: { cfi: next } }));
+  expect(onLocation).toHaveBeenLastCalledWith(next, 0.5);
+});
+
 test('keeps a requested note position while the book is still opening', async () => {
   let finish!: () => void;
   mocks.validate.mockResolvedValue(undefined);
@@ -140,6 +155,8 @@ test('converts a saved old paragraph to CFI and preserves settings', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Настройки чтения' }));
   fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
   expect(mocks.flow).toHaveBeenCalledWith('scrolled-continuous');
+  const resized = mocks.on.mock.calls.find(([event]) => event === 'resized')![1];
+  act(() => resized());
   await waitFor(() => expect(mocks.display).toHaveBeenLastCalledWith('current-cfi'));
   fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
   await waitFor(() => expect(mocks.display).toHaveBeenLastCalledWith('current-cfi'));
