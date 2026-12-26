@@ -358,6 +358,23 @@ test('staying keeps the local page without overwriting the other device until na
   );
 });
 
+test('saves a different page reached while the previous position is still saving', async () => {
+  let finish!: (result: { positionVersion: string }) => void;
+  mocks.position.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  open();
+  fireEvent.click(await screen.findByText('Next'));
+  fireEvent(window, new Event('pagehide'));
+  fireEvent.click(screen.getByText('Return to page two'));
+  await act(async () => finish({ positionVersion: 'saved' }));
+  expect(mocks.position).toHaveBeenCalledTimes(2);
+  expect(mocks.position).toHaveBeenLastCalledWith(
+    'book-id',
+    expect.objectContaining({ positionVersion: 'saved' }),
+    'page:2',
+    0.2,
+  );
+});
+
 test('checks for a newer position after a suspended save completes on resume', async () => {
   let finish!: (result: { positionVersion: string }) => void;
   mocks.position.mockReturnValueOnce(
@@ -438,7 +455,7 @@ test('recovers a position after its tab closes while offline', async () => {
   reader.unmount();
   sessionStorage.clear();
   open();
-  expect(await screen.findByText('Использовать несохранённую позицию')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'С этого устройства · стр. 5' })).toBeTruthy();
 });
 
 test('clears a saved durable draft when session storage is unavailable', async () => {
@@ -618,7 +635,7 @@ test('does not restore an old reading after a reread starts in another tab', asy
     JSON.stringify({ position: 'page:7', fraction: 0.7, fileVersion: 'file-v1' }),
   );
   open();
-  const recover = await screen.findByText('Использовать несохранённую позицию');
+  const recover = await screen.findByRole('button', { name: 'С этого устройства · стр. 7' });
   mocks.state.mockResolvedValue({
     fileName: 'book.pdf',
     version: 'file-v1',
@@ -626,7 +643,36 @@ test('does not restore an old reading after a reread starts in another tab', asy
     readingNumber: 2,
   });
   fireEvent.click(recover);
+  expect(recover).toHaveProperty('disabled', true);
+  const account = screen.getByRole('button', { name: /Из аккаунта/ });
+  expect(account).toHaveProperty('disabled', true);
   expect(await screen.findByText(/предыдущему прочтению/)).toBeTruthy();
+  expect(account).toHaveProperty('disabled', false);
+  expect(mocks.position).not.toHaveBeenCalled();
+});
+
+test('clears a draft already saved for the same file and reading without asking again', async () => {
+  localStorage.setItem(
+    'reader-position:book-id',
+    JSON.stringify({ position: 'page:2', fraction: 0.2, fileVersion: 'file-v1' }),
+  );
+  open();
+  await screen.findByText('Selectable passage');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(localStorage.getItem('reader-position:book-id')).toBeNull();
+  expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
+  expect(mocks.position).not.toHaveBeenCalled();
+});
+
+test('shows EPUB draft progress without exposing the internal position', async () => {
+  mocks.state.mockResolvedValue({ version: 'v1', fileName: 'book.epub', position: null });
+  sessionStorage.setItem(
+    'reader-position:book-id',
+    JSON.stringify({ position: 'epubcfi(/6/2)', fraction: 0.427, fileVersion: 'v1' }),
+  );
+  open();
+  expect(await screen.findByRole('button', { name: 'С этого устройства · 43%' })).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).not.toContain('epubcfi');
   expect(mocks.position).not.toHaveBeenCalled();
 });
 
@@ -636,9 +682,12 @@ test('recovers an unsaved position only after the user chooses it', async () => 
     JSON.stringify({ position: 'page:7', fraction: 0.7, fileVersion: 'file-v1' }),
   );
   open();
-  expect(await screen.findByText('Использовать несохранённую позицию')).toBeTruthy();
+  const recover = await screen.findByRole('button', { name: 'С этого устройства · стр. 7' });
+  expect(screen.getByRole('button', { name: 'Из аккаунта · стр. 2' })).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('Где продолжить чтение?');
+  expect(screen.queryByText(/Найдена несохранённая позиция/)).toBeNull();
   expect(mocks.position).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Использовать несохранённую позицию'));
+  fireEvent.click(recover);
   await waitFor(() =>
     expect(mocks.position).toHaveBeenCalledWith(
       'book-id',
@@ -649,12 +698,13 @@ test('recovers an unsaved position only after the user chooses it', async () => 
   );
 });
 test('offers conflict resolution without discarding the local position', async () => {
-  mocks.position.mockRejectedValue({ response: { status: 409 } });
+  mocks.position.mockResolvedValue(null);
   open();
   fireEvent.click(await screen.findByText('Read page five'));
   expect(
-    await screen.findByText('Использовать несохранённую позицию', {}, { timeout: 2500 }),
+    await screen.findByRole('button', { name: 'С этого устройства · стр. 5' }, { timeout: 2500 }),
   ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Из аккаунта' })).toBeTruthy();
   expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:5');
 });
 

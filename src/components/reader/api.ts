@@ -80,21 +80,25 @@ export const readerApi = {
     state: ReaderState & { sessionId?: string },
     position: string,
     fraction: number,
-  ) =>
-    (
-      await instanceAxios.put<{ positionVersion: string }>(
-        `${base(id)}/position`,
-        {
-          fileVersion: state.version,
-          sessionId: state.sessionId,
-          positionVersion: state.positionVersion,
-          position,
-          fraction,
-          page: position.startsWith('page:') ? Number(position.slice(5)) : undefined,
-        },
-        state.sessionId ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : undefined,
-      )
-    ).data,
+  ) => {
+    const response = await instanceAxios.put<{ positionVersion: string }>(
+      `${base(id)}/position`,
+      {
+        fileVersion: state.version,
+        sessionId: state.sessionId,
+        positionVersion: state.positionVersion,
+        position,
+        fraction,
+        page: position.startsWith('page:') ? Number(position.slice(5)) : undefined,
+      },
+      {
+        ...(state.sessionId && { adapter: 'fetch', fetchOptions: { keepalive: true } }),
+        validateStatus: (status) => status === 409 || (status >= 200 && status < 300),
+      },
+    );
+
+    return response.status === 409 ? null : response.data;
+  },
   notes: async (id: string) => (await instanceAxios.get<ReaderNote[]>(`${base(id)}/notes`)).data,
   addNote: async (id: string, text: string, version: string | null, position: string | null) =>
     instanceAxios.post(`${base(id)}/notes`, { text, fileVersion: version, position }),

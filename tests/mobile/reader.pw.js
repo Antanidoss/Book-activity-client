@@ -114,8 +114,57 @@ async function openReader(page, format, scroll, options = {}) {
   await page.goto('/reader/book');
 }
 
+test('a position conflict offers one choice without a generic error on mobile', async ({
+  page,
+}) => {
+  await openReader(page, 'pdf', false, { position: 'page:1' });
+  await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+  await page.route('**/api/reader/book/position', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ status: 409 }) : route.fallback(),
+  );
+  await page.touchscreen.tap(310, 350);
+  const notice = page.getByRole('alert');
+  await expect(notice).toBeVisible();
+  expect(await page.getByText('Что-то пошло не так. Попробуйте ещё раз.').count()).toBe(0);
+  await fits(notice, 320);
+  await fits(notice.getByRole('button', { name: 'С этого устройства · стр. 2' }), 320);
+  await notice.getByRole('button', { name: 'Из аккаунта' }).tap();
+  await expect(notice).toBeHidden();
+  expect(await page.evaluate(() => sessionStorage.getItem('reader-position:book'))).toBeNull();
+});
+
 test.describe('desktop reader', () => {
   test.use({ isMobile: false, hasTouch: false, viewport: { width: 1440, height: 800 } });
+
+  test('restoring a local PDF position saves the selected page once', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'reader-position:book',
+        JSON.stringify({ position: 'page:2', fraction: 1, fileVersion: 'v1' }),
+      );
+    });
+    await openReader(page, 'pdf', false, { position: 'page:1' });
+    const writes = [];
+    await page.route('**/api/reader/book/position', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      writes.push(route.request().postDataJSON().position);
+      await expect(page.locator('[data-reader-turn=next]')).toBeDisabled();
+
+      return route.fulfill({ json: { positionVersion: 'saved' } });
+    });
+    const notice = page.getByRole('alert');
+    await expect(notice).toBeVisible();
+    await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+    expect(await page.getByText('Что-то пошло не так. Попробуйте ещё раз.').count()).toBe(0);
+    await notice.getByRole('button', { name: 'С этого устройства · стр. 2' }).click();
+    await expect(notice).toBeHidden();
+    await expect(page.locator('[data-reader-turn=next]')).toBeDisabled();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('reader-position:book')))
+      .toBeNull();
+    expect(writes).toEqual(['page:2']);
+  });
 
   test('returns to the same page in the middle of an EPUB after toggling scroll', async ({
     page,
