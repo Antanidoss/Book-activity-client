@@ -125,7 +125,7 @@ test.describe('desktop reader', () => {
     expect(initial.width).toBeGreaterThan(900);
     await expect(page.locator('.reader-status')).toHaveCount(0);
     const chapters = await page.locator('.reader-viewer-toolbar .ant-select').boundingBox();
-    expect(chapters.width).toBe(256);
+    expect(chapters.width).toBe(384);
     expect(chapters.height).toBe(40);
     await expect(page.getByRole('button', { name: 'Назад', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Вперёд', exact: true })).toHaveCount(0);

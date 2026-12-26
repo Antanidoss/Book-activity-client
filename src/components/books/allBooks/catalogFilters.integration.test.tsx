@@ -77,6 +77,28 @@ it('submits an ISBN from the catalogue search and returns to page one', async ()
   );
 });
 
+it('applies the dedicated tag filter from page one', async () => {
+  const store = configureStore({ reducer: { books, users } });
+  store.dispatch(updateBookAnchor(40));
+  getBooks.mockClear().mockResolvedValue({ data: { books: { items: [], totalCount: 80 } } });
+  render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <AllBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  const input = screen.getByLabelText('Поиск книг по метке');
+  fireEvent.change(input, { target: { value: '  Маркетинг  ' } });
+  fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+  await waitFor(() =>
+    expect(getBooks).toHaveBeenLastCalledWith({
+      variables: expect.objectContaining({ tag: 'Маркетинг', skip: 0 }),
+    }),
+  );
+  expect(screen.getByRole('button', { name: 'Убрать метку «Маркетинг»' })).toBeTruthy();
+});
+
 it('sorts from page one and applies a keyboard-selected rating range to the same search', async () => {
   const store = configureStore({ reducer: { books, users } });
   store.dispatch(
