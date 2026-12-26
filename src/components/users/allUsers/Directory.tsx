@@ -4,7 +4,7 @@ import { Empty, Pagination, Select } from 'antd';
 import { formatBookCount, formatFollowCount, formatReaderCount, translate } from 'app/language';
 import { CustomSpin } from 'commonComponents';
 import { GET_USERS, GetUsers, ReaderSort } from 'query';
-import { Dismiss, Follow, LoadError, Profile } from './Reader';
+import { Follow, LoadError, Profile } from './Reader';
 import styles from './index.module.css';
 
 const sorts = [
@@ -19,7 +19,7 @@ const pageSize = 20;
 type DirectoryProps = {
   viewer?: string;
   search?: string;
-  fallback?: { dismissed: string[]; dismiss: (id: string) => void };
+  fallback?: boolean;
 };
 
 export default function Directory(props: DirectoryProps) {
@@ -60,7 +60,6 @@ function ReaderList({
   const [error, setError] = useState(false);
   const [getUsers] = useLazyQuery<GetUsers>(GET_USERS, { fetchPolicy: 'network-only' });
 
-  const dismissed = fallback?.dismissed;
   const onFollow = (id: string, followed: boolean) => {
     if (fallback) {
       setAttempt((n) => n + 1);
@@ -95,12 +94,8 @@ function ReaderList({
         take: pageSize,
         search,
         sort,
-        onlyUnfollowed: dismissed ? true : undefined,
-        filter: dismissed?.length
-          ? { id: { nin: dismissed } }
-          : viewer
-            ? { id: { neq: viewer } }
-            : undefined,
+        onlyUnfollowed: fallback,
+        filter: viewer ? { id: { neq: viewer } } : undefined,
       },
     })
       .then(({ data, error }) => {
@@ -117,15 +112,13 @@ function ReaderList({
     return () => {
       active = false;
     };
-  }, [getUsers, attempt, page, viewer, search, sort, dismissed]);
+  }, [getUsers, attempt, page, viewer, search, sort, fallback]);
 
   if (error) return <LoadError retry={() => setAttempt((n) => n + 1)} />;
   if (!result) return <CustomSpin loading />;
 
   const readers = result.items.filter(
-    (reader) =>
-      reader.id !== viewer &&
-      (!fallback || (!reader.isSubscribed && !fallback.dismissed.includes(reader.id))),
+    (reader) => reader.id !== viewer && (!fallback || !reader.isSubscribed),
   );
 
   return (
@@ -143,7 +136,6 @@ function ReaderList({
                 <span>{formatReaderCount(reader.bookOpinionCount, 'reviews')}</span>
               </div>
               <Follow reader={reader} onFollow={onFollow} />
-              {fallback && <Dismiss reader={reader} onDismiss={fallback.dismiss} />}
             </article>
           ))}
         </div>
