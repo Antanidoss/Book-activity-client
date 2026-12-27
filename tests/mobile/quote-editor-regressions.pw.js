@@ -138,7 +138,7 @@ test('post preview preserves a single blank line between paragraphs', async ({ p
   await page.route('**/graphql', (route) =>
     route.fulfill({ json: { data: { notifications: { totalCount: 0, items: [] } } } }),
   );
-  await page.route('**/api/feed/list', (route) =>
+  await page.route('**/api/feed/list?avatarUrls=true', (route) =>
     route.fulfill({ json: { items: [], before: null } }),
   );
   await page.goto('/feed');

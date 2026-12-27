@@ -120,8 +120,12 @@ test('reloading a post after closing its editor keeps the post in reading mode',
     content: 'Мне понравилась эта книга',
     createdAt: '2026-12-10T12:00:00Z',
   };
-  await page.route('**/api/feed/posts/me?take=5', (route) => route.fulfill({ json: [post] }));
-  await page.route('**/api/feed/post/mine', (route) => route.fulfill({ json: post }));
+  await page.route('**/api/feed/posts/me?take=5&avatarUrls=true', (route) =>
+    route.fulfill({ json: [post] }),
+  );
+  await page.route('**/api/feed/post/mine?avatarUrls=true', (route) =>
+    route.fulfill({ json: post }),
+  );
   await page.reload();
   await page.locator('#profile-posts').scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: 'Действия с постом' }).click();
@@ -211,7 +215,9 @@ test('back restores the expanded profile and the post that was opened', async ({
 
     return route.fulfill({ json: posts.slice(start, start + Number(params.get('take'))) });
   });
-  await page.route('**/api/feed/post/p5', (route) => route.fulfill({ json: posts[5] }));
+  await page.route('**/api/feed/post/p5?avatarUrls=true', (route) =>
+    route.fulfill({ json: posts[5] }),
+  );
   await page.reload();
   const section = page.locator('#profile-posts');
   await section.scrollIntoViewIfNeeded();

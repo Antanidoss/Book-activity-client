@@ -14,6 +14,7 @@ import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { FeedSlot, observeView } from './FeedSlot';
 import { FeedActions } from './FeedActions';
+import { feedAvatarSrc, type FeedAvatar } from './feedAvatar';
 import BookMention from 'components/common/BookMention';
 import YandexAd from 'components/common/YandexAd';
 
@@ -22,13 +23,12 @@ import ReadingMemory from './ReadingMemory';
 import PostText from './PostText';
 import './posts.css';
 
-type Item = {
+type Item = FeedAvatar & {
   version?: string;
   type: string;
   id: string;
   userId: string;
   userName: string;
-  avatarDataBase64?: string;
   likesCount?: number;
   hasLike?: boolean;
   commentCount?: number;
@@ -163,14 +163,7 @@ export const FeedCard = React.memo(function FeedCard({
         <div className="feed-card-header">
           <Space align="center">
             <Link to={`/profile?userId=${item.userId}`} aria-label={item.userName}>
-              <Avatar
-                src={
-                  item.avatarDataBase64
-                    ? `data:image/png;base64,${item.avatarDataBase64}`
-                    : undefined
-                }
-                icon={<UserOutlined />}
-              />
+              <Avatar src={feedAvatarSrc(item)} icon={<UserOutlined />} />
             </Link>
             <Link to={`/profile?userId=${item.userId}`}>{item.userName}</Link>
           </Space>
@@ -327,7 +320,7 @@ export function PostPage() {
     let active = true;
     setError(false);
     void instanceAxios
-      .get<Item>(`/api/feed/post/${id}`)
+      .get<Item>(`/api/feed/post/${id}`, { params: { avatarUrls: true } })
       .then((r) => {
         if (active) setItem(r.data);
       })
@@ -380,7 +373,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
       setLoading(true);
       void instanceAxios
         .get<Item[]>(`/api/feed/posts/${userId}`, {
-          params: cursor ? { take, before: cursor.createdAt, afterId: cursor.id } : { take },
+          params: { take, avatarUrls: true, before: cursor?.createdAt, afterId: cursor?.id },
         })
         .then(({ data }) => {
           if (version !== requestVersion.current) return;
@@ -508,9 +501,12 @@ function GuestFeed() {
     setLoading(true);
     setFailed(false);
     try {
-      const params = cursor
-        ? { before: cursor.createdAt, afterId: cursor.id, afterType: cursor.type }
-        : {};
+      const params = {
+        avatarUrls: true,
+        before: cursor?.createdAt,
+        afterId: cursor?.id,
+        afterType: cursor?.type,
+      };
       const response = await instanceAxios.get<Item[]>('/api/feed/guest', { params });
       setItems((previous) => (cursor ? [...previous, ...response.data] : response.data));
       setFinished(response.data.length < 20);
@@ -651,6 +647,7 @@ export default function Feed() {
       const response = await instanceAxios.post<{ items: Item[]; before: string }>(
         '/api/feed/list',
         { seen: mode, exclude, sessionId: feedSession.current, before: snapshot.current },
+        { params: { avatarUrls: true } },
       );
       if (generation !== sessionGeneration.current) return;
       snapshot.current = response.data.before;

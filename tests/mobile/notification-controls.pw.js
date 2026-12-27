@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('opening a post from a notification dismisses the notification panel', async ({ page }) => {
   const postId = '11111111-1111-1111-1111-111111111111';
-  await page.route('**/api/feed/post/' + postId, (route) =>
+  await page.route('**/api/feed/post/' + postId + '?avatarUrls=true', (route) =>
     route.fulfill({
       json: {
         type: 'post',

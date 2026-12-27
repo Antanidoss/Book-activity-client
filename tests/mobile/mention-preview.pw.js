@@ -12,7 +12,7 @@ test('a new post keeps its text and book mentions across navigation and preview'
       json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } },
     }),
   );
-  await page.route('**/api/feed/list', (route) =>
+  await page.route('**/api/feed/list?avatarUrls=true', (route) =>
     route.fulfill({ json: { items: [], before: null } }),
   );
   await page.route('**/graphql', (route) => {

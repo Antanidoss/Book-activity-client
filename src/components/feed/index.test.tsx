@@ -381,7 +381,7 @@ it('shows public activity to guests without saving views', async () => {
   expect(
     screen.getByRole('link', { name: 'Войдите, чтобы подписываться и публиковать посты' }),
   ).toBeTruthy();
-  expect(mocks.get).toHaveBeenCalledWith('/api/feed/guest', { params: {} });
+  expect(mocks.get).toHaveBeenCalledWith('/api/feed/guest', { params: { avatarUrls: true } });
   expect(mocks.get.mock.calls.some(([url]) => url === '/api/feed/memory')).toBe(false);
   expect(mocks.post).not.toHaveBeenCalled();
 });
@@ -414,7 +414,7 @@ it('loads the next guest page using the last public item as a cursor', async () 
   fireEvent.click(await screen.findByRole('button', { name: 'Показать ещё' }));
   await waitFor(() =>
     expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/guest', {
-      params: { before: items[19].createdAt, afterId: 'p19', afterType: 'post' },
+      params: { avatarUrls: true, before: items[19].createdAt, afterId: 'p19', afterType: 'post' },
     }),
   );
   expect(await screen.findByText('Пока больше публикаций нет')).toBeTruthy();
@@ -462,6 +462,7 @@ it('renders suggested posts safely and offers the viewed history when caught up'
         before: null,
         sessionId: expect.any(String),
       }),
+      { params: { avatarUrls: true } },
     ),
   );
 });
@@ -852,6 +853,18 @@ it('shows author avatar and clickable book covers below a post and styles quotes
     </MemoryRouter>,
   );
   expect(screen.getByAltText('avatar').getAttribute('src')).toContain('AQI=');
+  for (const version of ['first', 'changed']) {
+    const avatarUrl = '/api/feed/avatars/u1?v=' + version;
+    view.rerender(
+      <MemoryRouter>
+        <FeedCard item={{ ...post, avatarUrl }} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByAltText('avatar').getAttribute('src')).toBe(
+      'https://api.example' + avatarUrl,
+    );
+  }
+
   expect(screen.getByRole('link', { name: 'First' }).textContent).toContain('First');
   expect(screen.getByText('Text').closest<HTMLDivElement>('div[style]')?.style.fontSize).toBe(
     '18px',
@@ -943,7 +956,9 @@ it('can retry posts on another reader’s profile after the initial load fails',
     </MemoryRouter>,
   );
   await waitFor(() =>
-    expect(mocks.get).toHaveBeenCalledWith('/api/feed/posts/u1', { params: { take: 5 } }),
+    expect(mocks.get).toHaveBeenCalledWith('/api/feed/posts/u1', {
+      params: { take: 5, avatarUrls: true },
+    }),
   );
   fireEvent.click(await screen.findByRole('button', { name: /повторить|попробовать снова/i }));
   expect(await screen.findByRole('link', { name: 'Recovered post' })).toBeTruthy();
@@ -976,7 +991,7 @@ it('keeps all 20 legacy posts and retries from the last one after a failed next 
   expect(postLinks()).toHaveLength(20);
   await act(async () => fireEvent.click(more));
   expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/posts/u1', {
-    params: { take: 5, before: posts[19].createdAt, afterId: 'p19' },
+    params: { take: 5, avatarUrls: true, before: posts[19].createdAt, afterId: 'p19' },
   });
   expect(postLinks()).toHaveLength(20);
   await act(async () => fireEvent.click(more));
@@ -1050,14 +1065,14 @@ it('shows four profile posts and reveals more in batches', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
   expect(await screen.findByText('Post text 7')).toBeTruthy();
   expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/posts/u1', {
-    params: { take: 4, before: items[4].createdAt, afterId: 'p4' },
+    params: { take: 4, avatarUrls: true, before: items[4].createdAt, afterId: 'p4' },
   });
   expect(screen.getByText('Post text 4')).toBeTruthy();
   expect(screen.queryByText('Post text 8')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
   expect(await screen.findByText('Post text 8')).toBeTruthy();
   expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/posts/u1', {
-    params: { take: 4, before: items[8].createdAt, afterId: 'p8' },
+    params: { take: 4, avatarUrls: true, before: items[8].createdAt, afterId: 'p8' },
   });
   expect(screen.queryByRole('button', { name: 'Загрузить ещё' })).toBeNull();
 });
@@ -1097,7 +1112,7 @@ it('keeps the expanded profile and its cursor when deleting a post consumes the 
   fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
   expect(await screen.findByText('Body 9')).toBeTruthy();
   expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/posts/me', {
-    params: { take: 5, before: posts[8].createdAt, afterId: 'p8' },
+    params: { take: 5, avatarUrls: true, before: posts[8].createdAt, afterId: 'p8' },
   });
   expect(screen.getByText('Body 8')).toBeTruthy();
   expect(screen.queryByText('Body 6')).toBeNull();
