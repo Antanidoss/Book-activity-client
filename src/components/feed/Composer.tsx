@@ -29,8 +29,11 @@ import BookMention from 'components/common/BookMention';
 import { quoteStyle } from 'components/common/quoteStyle';
 import ImageCropModal from 'components/common/ImageCropModal';
 import { useLazyQuery } from '@apollo/client';
-import { GET_BOOKS } from 'query/books';
+import { GET_BOOKS, type GetBooks } from 'query/books';
+import { useDebouncedOptions } from 'commonComponents/DebounceSelect';
 import { apiErrorMessage, instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
+
+const bookSuggestionLimit = 10;
 
 type DraftPreview = { content: string; imageUrls: string[] };
 export type MentionedBook = {
@@ -125,10 +128,24 @@ function ComposerForm({ onCreated, post, onClose }: ComposerProps) {
   const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
   const [open, setOpen] = useState(!!post);
   const [bookPickerOpen, setBookPickerOpen] = useState(false);
+  const bookSearch = useRef('');
   const [editing, setEditing] = useState(false);
   const saving = session?.publishing ?? editing;
   const setSaving = session?.setPublishing ?? setEditing;
-  const [search, { data }] = useLazyQuery(GET_BOOKS);
+  const [search, { data }] = useLazyQuery<GetBooks>(GET_BOOKS, { context: { silent: true } });
+  const bookOptions = useDebouncedOptions({
+    debounceTimeout: 300,
+    async fetchOptions(title) {
+      const filter = title ? { title: { contains: title } } : undefined;
+      const result = await search({
+        variables: { skip: 0, take: bookSuggestionLimit + books.length, filter },
+      });
+      if (result.error || !result.data) throw new Error();
+
+      return result.data.books.items;
+    },
+    transformToOptions: (items) => items.map((book) => ({ value: book.id, label: book.title })),
+  });
   useLayoutEffect(() => {
     if (draft) Object.assign(draft, { title, preview, showPreview, books, cover });
   }, [draft, title, preview, showPreview, books, cover]);
@@ -721,9 +738,26 @@ function ComposerForm({ onCreated, post, onClose }: ComposerProps) {
               showSearch
               allowClear
               filterOption={false}
+              onSearch={(title) => {
+                bookSearch.current = title;
+                if (bookPickerOpen) bookOptions.onSearch(title);
+              }}
+              notFoundContent={bookOptions.notFoundContent ?? 'Книги не найдены'}
+              options={bookOptions.options
+                .filter((option) => !books.some((book) => book.id === option.value))
+                .slice(0, bookSuggestionLimit)}
               open={bookPickerOpen}
-              onOpenChange={setBookPickerOpen}
-              onSelect={() => setBookPickerOpen(false)}
+              onOpenChange={(open) => {
+                setBookPickerOpen(open);
+                if (open) bookOptions.onSearch(bookSearch.current);
+              }}
+              onBlur={() => {
+                bookSearch.current = '';
+              }}
+              onSelect={() => {
+                bookSearch.current = '';
+                setBookPickerOpen(false);
+              }}
               labelInValue
               value={books.map((book) => ({ value: book.id, label: book.title }))}
               onChange={(selected: { value: string; label: string }[]) => {
@@ -738,18 +772,6 @@ function ComposerForm({ onCreated, post, onClose }: ComposerProps) {
               placeholder={'Упомянуть книги'}
               aria-label={'Упомянуть книги'}
               style={{ minWidth: 230, maxWidth: '100%' }}
-              onFocus={() => search({ variables: { skip: 0, take: 10 } })}
-              onSearch={(value) =>
-                search({ variables: { skip: 0, take: 10, filter: { title: { contains: value } } } })
-              }
-              options={Array.from(
-                new Map<string, MentionedBook>(
-                  [...books, ...(data?.books?.items ?? [])].map((b: MentionedBook) => [b.id, b]),
-                ).values(),
-              ).map((b: { id: string; title: string }) => ({
-                value: b.id,
-                label: b.title,
-              }))}
             />
           )}
           <Button

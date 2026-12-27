@@ -87,7 +87,7 @@ export const FeedSlotContext = createContext<{
   setPinned: (value: boolean) => void;
 } | null>(null);
 
-export function FeedSlot({ children }: { children: ReactNode }) {
+export function FeedSlot({ id, children }: { id: string; children: ReactNode }) {
   const node = useRef<HTMLDivElement>(null);
   const summary = useRef<Summary>();
   const [pinned, setPinned] = useState(false);
@@ -107,6 +107,7 @@ export function FeedSlot({ children }: { children: ReactNode }) {
 
   return (
     <div
+      id={id}
       ref={node}
       style={hidden ? { height } : undefined}
       tabIndex={hidden ? 0 : undefined}

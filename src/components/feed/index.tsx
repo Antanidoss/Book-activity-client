@@ -56,7 +56,7 @@ function feedItemsWithAds(items: Item[], renderItem: (item: Item) => React.React
 
     return (
       <React.Fragment key={`${item.type}:${item.id}`}>
-        <FeedSlot>{renderItem(item)}</FeedSlot>
+        <FeedSlot id={`feed-item-${item.type}-${item.id}`}>{renderItem(item)}</FeedSlot>
         {showAd && (
           <div className="feed-ad">
             <YandexAd blockId="R-A-20647493-4" placement={item.id} />
@@ -320,9 +320,14 @@ export function PostPage() {
     let active = true;
     setError(false);
     void instanceAxios
-      .get<Item>(`/api/feed/post/${id}`, { params: { avatarUrls: true } })
+      .get<Item>(`/api/feed/post/${id}`, {
+        params: { avatarUrls: true },
+        validateStatus: (status) => status === 200 || status === 404,
+      })
       .then((r) => {
-        if (active) setItem(r.data);
+        if (!active) return;
+        if (r.status === 404) setError(true);
+        else setItem(r.data);
       })
       .catch(() => {
         if (active) setError(true);
@@ -332,7 +337,13 @@ export function PostPage() {
       active = false;
     };
   }, [id, revision]);
-  if (error) return <Card>{'Пост недоступен'}</Card>;
+  if (error)
+    return (
+      <Card>
+        <Typography.Paragraph>Пост недоступен</Typography.Paragraph>
+        <Link to="/feed">Перейти в ленту</Link>
+      </Card>
+    );
   if (!item || item.id.toLowerCase() !== id?.toLowerCase()) return <Card>{'Загрузка…'}</Card>;
 
   return (
@@ -572,6 +583,7 @@ export default function Feed() {
   const current = useAppSelector(userSelectors.curUser);
   const [items, setItems] = useState<Item[]>([]);
   const [seenMode, setSeenMode] = useState(false);
+  const restore = useRef<{ id: string; top: number; shown: number }>();
   const [loading, setLoading] = useState(false);
   const [finished, setFinished] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -656,7 +668,13 @@ export default function Feed() {
         (item) => item.type !== 'post' || !deletedPosts.current.has(item.id),
       );
       setItems((previous) => (reset ? incoming : [...previous, ...incoming]));
-      if (reset) setSeenMode(mode);
+      if (reset) {
+        setSeenMode(mode);
+        if (!mode && history.state?.seenFeed) {
+          history.replaceState({ ...history.state, seenFeed: undefined }, '');
+        }
+      }
+
       setFinished(response.data.items.length < 20);
     } catch {
       if (generation === sessionGeneration.current) setFailed(true);
@@ -702,7 +720,9 @@ export default function Feed() {
         /* Keep any views already recovered. */
       }
 
-      void loadRef.current(true);
+      const saved = history.state?.seenFeed;
+      restore.current = saved?.userId === current.id ? saved : undefined;
+      void loadRef.current(true, !!restore.current);
     }
 
     return () => {
@@ -711,6 +731,24 @@ export default function Feed() {
       if (timer.current) clearTimeout(timer.current);
     };
   }, [current?.id, storageKey]);
+  useLayoutEffect(() => {
+    const saved = restore.current;
+    if (!saved || !seenMode || loading || failed || loadingRef.current) return;
+    const card = document.getElementById(saved.id);
+    // Reordering can move a card into the page just beyond the previous list.
+    if (!card && !finished && items.length <= saved.shown) {
+      void loadRef.current();
+
+      return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+      restore.current = undefined;
+      if (card) window.scrollBy(0, card.getBoundingClientRect().top - saved.top);
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [seenMode, loading, failed, finished, items]);
   useEffect(() => {
     if (!current?.id || finished || loading || failed || !more.current) return;
     const observer = new IntersectionObserver(
@@ -729,6 +767,19 @@ export default function Feed() {
     <Space
       direction="vertical"
       size="middle"
+      onClickCapture={(event) => {
+        if (!seenMode || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const link = (event.target as Element).closest('a');
+        const card = link?.closest('[id^="feed-item-"]');
+        if (!card || link?.target === '_blank') return;
+        const seenFeed = {
+          userId: current.id,
+          id: card.id,
+          top: card.getBoundingClientRect().top,
+          shown: items.length,
+        };
+        history.replaceState({ ...history.state, seenFeed }, '');
+      }}
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
       <Typography.Title level={2}>{'Лента'}</Typography.Title>
