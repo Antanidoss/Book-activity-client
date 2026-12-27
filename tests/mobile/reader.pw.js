@@ -227,6 +227,60 @@ test.describe('desktop reader', () => {
     expect((await selected()).trim()).toBe('Текст');
   });
 
+  test('dragging down across EPUB paragraphs never selects the page before them', async ({
+    page,
+  }) => {
+    const archive = await JSZip.loadAsync(await book(40));
+    const chapter = await archive.file('OEBPS/a.xhtml').async('string');
+    archive.file(
+      'OEBPS/a.xhtml',
+      chapter.replace(
+        '</body>',
+        '<div style="break-before:column"><h3>Above</h3><p>First</p><p>Second</p><p>Third</p>' +
+          '<h3 style="margin-top:32px">Next heading</h3></div></body>',
+      ),
+    );
+    await openReader(page, 'epub', false, { file: archive.generateAsync({ type: 'nodebuffer' }) });
+    const frame = page.locator('.epub-container iframe').first().contentFrame();
+    const first = frame.getByText('First', { exact: true });
+    await expect(first).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(first).toBeInViewport({ ratio: 1 });
+    const start = await first.boundingBox();
+    const second = await frame.getByText('Second', { exact: true }).boundingBox();
+    const end = await frame.getByText('Third', { exact: true }).boundingBox();
+    const heading = await frame.getByText('Next heading').boundingBox();
+    const session = await page.context().newCDPSession(page);
+    const drag = (y, x = start.x + 120) =>
+      session.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        button: 'left',
+        buttons: 1,
+        x,
+        y,
+      });
+    const selected = () =>
+      first.evaluate((p) => p.ownerDocument.getSelection().toString().trim().replace(/\s+/g, ' '));
+    await page.mouse.move(start.x + 1, start.y + start.height / 2);
+    await page.mouse.down();
+    await drag(second.y + second.height / 2);
+    expect(await selected()).toBe('First Second');
+    await drag(end.y + 4);
+    expect(await selected()).toBe('First Second Third');
+    for (const gap of [2, 10, 20, 28]) {
+      await drag(end.y + end.height + gap);
+      expect(await selected()).toBe('First Second Third');
+    }
+
+    await drag(heading.y + heading.height / 2);
+    expect(await selected()).toBe('First Second Third Next heading');
+    // The clipped part of the same iframe contains the preceding page.
+    await drag(heading.y + heading.height / 2 + 1, start.x - 45);
+    expect(await selected()).toBe('First Second Third Next heading');
+    await page.mouse.up();
+    await expect(page.locator('.reader-selection')).toBeInViewport();
+  });
+
   test('keeps a slow mouse selection in the gap between PDF words', async ({ page }) => {
     const file = pdf(
       false,
