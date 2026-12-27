@@ -31,7 +31,7 @@ test('opening a post from a notification dismisses the notification panel', asyn
               {
                 id: 'n1',
                 description: 'social:' + JSON.stringify({ kind: 'postLike', name: 'Анна', postId }),
-                fromUser: { id: 'reader', avatarDataBase64: null },
+                fromUser: { id: 'reader', avatarUrl: null },
               },
             ],
           },

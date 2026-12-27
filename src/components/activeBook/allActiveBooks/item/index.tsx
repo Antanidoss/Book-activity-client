@@ -34,7 +34,8 @@ const ActiveBookForList: React.FC<{
   entry?: DiaryEntry;
   today?: string;
   refreshBooks: () => void;
-}> = ({ activeBook, refreshBooks, entry, today }) => {
+  refreshReading?: () => void;
+}> = ({ activeBook, refreshBooks, refreshReading = refreshBooks, entry, today }) => {
   const [activeBookState, setActiveBook] = useState(activeBook);
   const [dialog, setDialog] = useState<
     | { kind: DiaryDialog; number: number }
@@ -56,11 +57,11 @@ const ActiveBookForList: React.FC<{
       if (isBadStatusCode(res.status)) {
         message.error(translate('The active book could not be deleted, please try again'), 6);
       } else {
-        refreshBooks();
+        refreshReading();
         message.success(translate('Active book has been successfully deleted'), 6);
       }
     });
-  }, [activeBookState.id, refreshBooks]);
+  }, [activeBookState.id, refreshReading]);
 
   const onAddBookOpinion = () => {
     setActiveBook((current) => ({
@@ -162,7 +163,7 @@ const ActiveBookForList: React.FC<{
               entry={entry}
               today={today}
               fraction={fraction}
-              refresh={refreshBooks}
+              refresh={refreshReading}
               dialog={diaryDialog}
               onClose={close}
             />
@@ -192,7 +193,7 @@ const ActiveBookForList: React.FC<{
               id={id}
               onUploaded={() => {
                 setActiveBook((current) => ({ ...current, hasFile: true }));
-                refreshBooks();
+                refreshReading();
               }}
             />
           )}
@@ -223,7 +224,7 @@ const ActiveBookForList: React.FC<{
           total={total}
           page={page}
           timeOfUpdate={timeOfUpdate}
-          refresh={refreshBooks}
+          refresh={refreshReading}
           onClose={close}
         />
       )}
@@ -279,4 +280,4 @@ function UploadBookFile({ id, onUploaded }: { id: string; onUploaded: () => void
   );
 }
 
-export default ActiveBookForList;
+export default React.memo(ActiveBookForList);

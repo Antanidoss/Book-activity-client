@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GetBooksItem } from 'query';
 
 vi.mock('../../../activeBook/addActiveBook', () => ({
@@ -9,11 +9,13 @@ vi.mock('../../../activeBook/addActiveBook', () => ({
     <button onClick={onAddActiveBookSuccess}>Добавить в мои книги</button>
   ),
 }));
-vi.stubGlobal('matchMedia', () => ({
-  matches: false,
-  addListener: vi.fn(),
-  removeListener: vi.fn(),
-}));
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  }));
+});
 
 import BookOfList from './index';
 
@@ -37,7 +39,55 @@ const showBook = (overrides: Partial<GetBooksItem> = {}, onAdded = vi.fn()) =>
     </MemoryRouter>,
   );
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function deferCard() {
+  let intersect!: (visible: boolean) => void;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(
+        private callback: (entries: { target: Element; isIntersecting: boolean }[]) => void,
+      ) {}
+      observe(target: Element) {
+        intersect = (isIntersecting) => this.callback([{ target, isIntersecting }]);
+      }
+      disconnect() {}
+    },
+  );
+
+  return (visible: boolean) => act(() => intersect(visible));
+}
+
+it('waits for the card to approach the viewport before requesting its cover', () => {
+  const intersect = deferCard();
+  const { container } = showBook({ openLibraryCoverId: 123 });
+  expect(container.querySelector('img[src]')).toBeNull();
+  expect(screen.getAllByRole('link', { name: book.title })).toHaveLength(2);
+  expect(container.querySelector('[data-tour="add"] button')).toBeTruthy();
+  intersect(false);
+  expect(container.querySelector('img[src]')).toBeNull();
+  intersect(true);
+  const cover = screen.getByRole('img', { name: book.title });
+  expect(cover.getAttribute('src')).toContain('/123-M.jpg');
+  fireEvent.error(cover);
+  expect(cover.getAttribute('src')).toContain('/api/books/book-1/cover?v=1');
+});
+
+it('loads the cover immediately on keyboard focus without replacing the focused link', () => {
+  deferCard();
+  const { container } = showBook();
+  const link = screen.getAllByRole('link', { name: book.title })[0];
+  expect(container.querySelector('img[src]')).toBeNull();
+  act(() => link.focus());
+  expect(document.activeElement).toBe(link);
+  expect(screen.getByRole('img', { name: book.title }).getAttribute('src')).toContain(
+    '/api/books/book-1/cover',
+  );
+});
 
 it('shows authors below the title', () => {
   showBook();
@@ -96,11 +146,23 @@ it('reports successful addition to the catalogue', () => {
   const onAdded = vi.fn();
   showBook({}, onAdded);
   fireEvent.click(screen.getByRole('button', { name: 'Добавить в мои книги' }));
-  expect(onAdded).toHaveBeenCalledOnce();
+  expect(onAdded).toHaveBeenCalledWith(book.id);
 });
 
 it('shows existing membership without an add action', () => {
   showBook({ isActiveBook: true });
   expect(screen.getByRole('status').textContent).toContain('В ваших книгах');
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it.each([
+  [1, 'оценка'],
+  [2, 'оценки'],
+  [5, 'оценок'],
+  [11, 'оценок'],
+  [21, 'оценка'],
+  [22, 'оценки'],
+] as const)('uses the correct rating unit for %i', (count, unit) => {
+  showBook({ bookOpinionsCount: count });
+  expect(screen.getByRole('article').textContent).toContain(`${count} ${unit}`);
 });

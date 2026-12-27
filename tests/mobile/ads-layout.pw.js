@@ -295,3 +295,43 @@ for (const path of ['/books', '/activeBooks']) {
     }
   });
 }
+
+for (const path of ['/books?view=all', '/activeBooks'])
+  test('changing pages reveals the first new result on ' + path, async ({ page }) => {
+    await page.route('**/user/getCurrentUser', (route) =>
+      route.fulfill({
+        json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } },
+      }),
+    );
+    await page.route('**/ads/system/context.js', (route) => route.abort());
+    await page.route('**/graphql', (route) => {
+      const { skip = 0, take = 40 } = route.request().postDataJSON().variables ?? {};
+      const items = books
+        .slice(0, take)
+        .map((book, i) => ({ ...book, id: String(skip + i), title: 'Result ' + (skip + i) }));
+
+      return route.fulfill({
+        json: {
+          data: {
+            books: { items, totalCount: take * 2 },
+            activeBooks: {
+              items: items.map((book) => ({
+                id: 'active-' + book.id,
+                readingFraction: 0.5,
+                hasFile: false,
+                book,
+              })),
+              totalCount: take * 2,
+            },
+            notifications: { items: [], totalCount: 0 },
+          },
+        },
+      });
+    });
+    await page.goto(path);
+    const first = page.locator(path === '/activeBooks' ? '.ant-card' : 'article').first();
+    await expect(first).toContainText('Result 0');
+    await page.locator('.ant-pagination-item-2').click();
+    await expect(first).not.toContainText('Result 0');
+    await expect(first).toBeInViewport();
+  });

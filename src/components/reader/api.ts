@@ -17,6 +17,14 @@ export type ReaderNote = {
   position: string | null;
   updatedAt: string;
 };
+export type ReaderFile = {
+  data: ArrayBuffer;
+  range?: {
+    length: number;
+    read: (begin: number, end: number, signal: AbortSignal) => Promise<ArrayBuffer>;
+  };
+};
+const pdfChunkSize = 512 * 1024;
 const base = (id: string) => `/api/reader/${encodeURIComponent(id)}`;
 const shelfParams = (shelfIds?: string[]) => ({
   params: { shelfIds },
@@ -60,13 +68,47 @@ export const readerApi = {
 
     return response.status === 404 ? null : response.data;
   },
-  file: async (id: string, version: string) =>
-    (
-      await instanceAxios.get<ArrayBuffer>(`${base(id)}/file`, {
+  file: async (id: string, version: string, pdf: boolean): Promise<ReaderFile> => {
+    const request = (begin: number, end: number, signal?: AbortSignal) =>
+      instanceAxios.get<ArrayBuffer>(`${base(id)}/file`, {
         responseType: 'arraybuffer',
         params: { version },
-      })
-    ).data,
+        headers: pdf ? { Range: `bytes=${begin}-${end - 1}` } : undefined,
+        signal,
+      });
+    const first = await request(0, pdfChunkSize);
+    const { data } = first;
+    if (first.status === 200) return { data };
+    const length = Number(/^bytes 0-\d+\/(\d+)$/.exec(first.headers['content-range'])?.[1]);
+    if (
+      !pdf ||
+      first.status !== 206 ||
+      !Number.isSafeInteger(length) ||
+      length <= 0 ||
+      data.byteLength !== Math.min(length, pdfChunkSize) ||
+      first.headers['content-range'] !== `bytes 0-${data.byteLength - 1}/${length}`
+    )
+      throw new Error('Invalid PDF range');
+    if (data.byteLength === length) return { data };
+
+    return {
+      data,
+      range: {
+        length,
+        async read(begin, end, signal) {
+          const part = await request(begin, end, signal);
+          if (
+            part.status !== 206 ||
+            part.data.byteLength !== end - begin ||
+            part.headers['content-range'] !== `bytes ${begin}-${end - 1}/${length}`
+          )
+            throw new Error('Invalid PDF range');
+
+          return part.data;
+        },
+      },
+    };
+  },
   upload: async (id: string, file: File) => {
     const body = new FormData();
     body.append('file', file);
@@ -80,21 +122,25 @@ export const readerApi = {
     state: ReaderState & { sessionId?: string },
     position: string,
     fraction: number,
-  ) =>
-    (
-      await instanceAxios.put<{ positionVersion: string }>(
-        `${base(id)}/position`,
-        {
-          fileVersion: state.version,
-          sessionId: state.sessionId,
-          positionVersion: state.positionVersion,
-          position,
-          fraction,
-          page: position.startsWith('page:') ? Number(position.slice(5)) : undefined,
-        },
-        state.sessionId ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : undefined,
-      )
-    ).data,
+  ) => {
+    const response = await instanceAxios.put<{ positionVersion: string }>(
+      `${base(id)}/position`,
+      {
+        fileVersion: state.version,
+        sessionId: state.sessionId,
+        positionVersion: state.positionVersion,
+        position,
+        fraction,
+        page: position.startsWith('page:') ? Number(position.slice(5)) : undefined,
+      },
+      {
+        ...(state.sessionId && { adapter: 'fetch', fetchOptions: { keepalive: true } }),
+        validateStatus: (status) => status === 409 || (status >= 200 && status < 300),
+      },
+    );
+
+    return response.status === 409 ? null : response.data;
+  },
   notes: async (id: string) => (await instanceAxios.get<ReaderNote[]>(`${base(id)}/notes`)).data,
   addNote: async (id: string, text: string, version: string | null, position: string | null) =>
     instanceAxios.post(`${base(id)}/notes`, { text, fileVersion: version, position }),

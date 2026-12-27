@@ -12,7 +12,12 @@ import { apolloClient } from '../query/apolloClient';
 import { endSession, notifyOtherTabs, recheckSession } from '../session';
 import { LanguageProvider } from './language';
 
-const mocks = vi.hoisted(() => ({ current: vi.fn(), logout: vi.fn(), desktop: true }));
+const mocks = vi.hoisted(() => ({
+  current: vi.fn(),
+  preload: vi.fn(),
+  logout: vi.fn(),
+  desktop: true,
+}));
 vi.mock('api', () => ({
   userApi: { getCurrentUser: mocks.current, logout: mocks.logout },
   instanceAxios: { get: async () => ({ status: 204, data: '' }) },
@@ -21,6 +26,7 @@ vi.mock('components/navbar', () => ({ default: () => null }));
 vi.mock('components/notifications', () => ({ default: () => null }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./routes', () => ({
+  preloadRoute: mocks.preload,
   appRoutes: [
     { path: '/registration', element: <input aria-label="Account" /> },
     { path: '/login', element: <input aria-label="Account" /> },
@@ -154,6 +160,22 @@ it('keeps administrator content blocked when automatic logout fails', async () =
   await vi.waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce());
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByText('Private activity')).toBeNull();
+});
+
+it('starts the session request before loading route code and keeps private data gated', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  mocks.current.mockReturnValueOnce(new Promise(() => {}));
+  mocks.preload.mockRejectedValueOnce(new Error('offline'));
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/reader/book-id']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  expect(mocks.current).toHaveBeenCalledBefore(mocks.preload);
+  expect(mocks.preload).toHaveBeenCalledWith('/reader/book-id');
+  expect(screen.queryByText('Private reader')).toBeNull();
 });
 
 it('signs out an administrator returned during session initialization', async () => {

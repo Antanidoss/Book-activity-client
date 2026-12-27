@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   renditionContent: vi.fn(),
   cfiFromPercentage: vi.fn(),
   highlight: vi.fn(),
+  navigation: vi.fn(),
   toc: [] as any[],
 }));
 vi.mock('./epubAdapter', () => ({
@@ -38,7 +39,7 @@ vi.mock('epubjs', () => ({
       percentageFromCfi: () => 0.5,
       cfiFromPercentage: mocks.cfiFromPercentage,
     },
-    navigation: { toc: mocks.toc },
+    loaded: { navigation: mocks.navigation() ?? Promise.resolve({ toc: mocks.toc }) },
     load: vi.fn(),
     renderTo: () => ({
       hooks: { content: { register: mocks.renditionContent } },
@@ -122,7 +123,7 @@ test('saves the first manual scroll after restoring an EPUB passage', async () =
   expect(onLocation).toHaveBeenLastCalledWith(next, 0.5);
 });
 
-test('keeps a requested note position while the book is still opening', async () => {
+test('opens before indexing finishes and reports the latest location without saving a placeholder', async () => {
   let finish!: () => void;
   mocks.validate.mockResolvedValue(undefined);
   mocks.generate.mockReturnValue(
@@ -131,14 +132,38 @@ test('keeps a requested note position while the book is still opening', async ()
     }),
   );
   mocks.display.mockResolvedValue(undefined);
-  const view = render(<BookViewer {...epubProps} />);
+  const onLocation = vi.fn();
+  const onPosition = vi.fn();
+  const view = render(
+    <BookViewer {...epubProps} onLocation={onLocation} onPosition={onPosition} />,
+  );
   await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
-  view.rerender(<BookViewer {...epubProps} targetPosition={{ position: 'epubcfi(/6/2!/4/2)' }} />);
+  expect(mocks.display).toHaveBeenCalled();
+  expect(document.querySelector('.reader-epub')?.getAttribute('data-opened')).toBe('true');
+  const slider = await screen.findByLabelText('Позиция в книге');
+  expect(slider.getAttribute('aria-disabled')).toBe('true');
+  const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
+  act(() => relocated({ atEnd: true, start: { cfi: 'epubcfi(/6/4!/4/2)' } }));
+  expect(onLocation).not.toHaveBeenCalled();
+  expect(onPosition).toHaveBeenCalledWith('epubcfi(/6/4!/4/2)');
+  const position = 'epubcfi(/6/2!/4/2)';
+  view.rerender(
+    <BookViewer
+      {...epubProps}
+      onLocation={onLocation}
+      onPosition={onPosition}
+      targetPosition={{ position }}
+    />,
+  );
+  await waitFor(() => expect(mocks.display).toHaveBeenCalledWith(position));
+  mocks.report.mockClear();
   await act(async () => {
     finish();
   });
-  await waitFor(() => expect(mocks.display).toHaveBeenCalledWith('epubcfi(/6/2!/4/2)'));
   expect(mocks.report).toHaveBeenCalled();
+  expect(slider.getAttribute('aria-disabled')).toBe('false');
+  act(() => relocated({ start: { cfi: position } }));
+  expect(onLocation).toHaveBeenCalledWith(position, 0.5);
 });
 test('converts a saved old paragraph to CFI and preserves settings', async () => {
   const marker = document.createElement('span');
@@ -225,6 +250,26 @@ test('dismisses selection when pressing inside an EPUB chapter', async () => {
   mocks.renditionContent.mock.calls[1][0]({ document: chapter });
   act(() => chapter.dispatchEvent(new Event('pointerdown')));
   expect(onSelectionClear).toHaveBeenCalledTimes(1);
+});
+
+test('shows chapters that arrive after the EPUB is already visible', async () => {
+  let finish!: () => void;
+  mocks.navigation.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve({ toc: [{ href: 'one.xhtml', label: 'Late chapter', subitems: [] }] });
+    }),
+  );
+  mocks.validate.mockResolvedValue(undefined);
+  mocks.generate.mockResolvedValue(undefined);
+  mocks.display.mockResolvedValue(undefined);
+  render(<BookViewer {...epubProps} />);
+  await waitFor(() => expect(mocks.report).toHaveBeenCalled());
+  mocks.report.mockClear();
+  await act(async () => finish());
+  expect(mocks.report).toHaveBeenCalledOnce();
+  const relocated = mocks.on.mock.calls.find(([event]) => event === 'relocated')![1];
+  act(() => relocated({ start: { cfi: 'epubcfi(/6/2!/4/2)', href: 'one.xhtml' } }));
+  expect(screen.getByText('Late chapter')).toBeTruthy();
 });
 
 test('updates the chapter selector as the reading location changes', async () => {

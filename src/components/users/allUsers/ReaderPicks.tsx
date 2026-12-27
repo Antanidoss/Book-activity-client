@@ -4,7 +4,7 @@ import { useQuery } from '@apollo/client';
 import { Button } from 'antd';
 import { translate } from 'app/language';
 import { CustomSpin } from 'commonComponents';
-import { GET_READER_PICKS, ReaderSection } from 'query';
+import { GET_READER_PICKS, GetReaderPicks, ReaderSection } from 'query';
 import Directory from './Directory';
 import { LoadError } from './Reader';
 import { PickCard, Together } from './PickCard';
@@ -23,19 +23,27 @@ const previews = { ...sizes, SIMILAR: 3 };
 type Props = { viewer: string };
 
 export default function ReaderPicks(props: Props) {
-  const { data, loading, error, refetch } = useQuery<{ readerPicks: ReaderSection[] }>(
-    GET_READER_PICKS,
-    {
-      fetchPolicy: 'network-only',
-      notifyOnNetworkStatusChange: true,
-    },
-  );
+  const { data, loading, error, refetch } = useQuery<GetReaderPicks>(GET_READER_PICKS, {
+    fetchPolicy: 'network-only',
+    notifyOnNetworkStatusChange: true,
+  });
   const reload = () => refetch();
   if (loading && !data) return <CustomSpin loading />;
-  if (error || !data?.readerPicks) return <LoadError retry={() => void reload().catch(() => {})} />;
+  if (error || !data?.readerPicksPage)
+    return <LoadError retry={() => void reload().catch(() => {})} />;
+
+  const readers = new Map(data.readerPicksPage.readers.map((reader) => [reader.id, reader]));
+  const sections = data.readerPicksPage.sections.map(({ kind, items }) => ({
+    kind,
+    items: items.flatMap(({ readerId, ...pick }) => {
+      const reader = readers.get(readerId);
+
+      return reader ? [{ ...pick, reader }] : [];
+    }),
+  }));
   const day = new Date().toISOString().slice(0, 10);
 
-  return <Picks key={day} {...props} day={day} sections={data.readerPicks} reload={reload} />;
+  return <Picks key={day} {...props} day={day} sections={sections} reload={reload} />;
 }
 
 function Picks({

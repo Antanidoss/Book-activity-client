@@ -30,8 +30,11 @@ async function book(repeats = 50, paragraphStyle = '', direction = 'ltr') {
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-function pdf(withOutline = false, width = 400) {
-  const content = 'BT /F1 20 Tf 40 520 Td (A selected passage in this book) Tj ET';
+function pdf(
+  withOutline = false,
+  width = 400,
+  content = 'BT /F1 20 Tf 40 520 Td (A selected passage in this book) Tj ET',
+) {
   const objects = [
     `<< /Type /Catalog /Pages 2 0 R ${withOutline ? '/Outlines 8 0 R' : ''} >>`,
     '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
@@ -114,8 +117,57 @@ async function openReader(page, format, scroll, options = {}) {
   await page.goto('/reader/book');
 }
 
+test('a position conflict offers one choice without a generic error on mobile', async ({
+  page,
+}) => {
+  await openReader(page, 'pdf', false, { position: 'page:1' });
+  await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+  await page.route('**/api/reader/book/position', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ status: 409 }) : route.fallback(),
+  );
+  await page.touchscreen.tap(310, 350);
+  const notice = page.getByRole('alert');
+  await expect(notice).toBeVisible();
+  expect(await page.getByText('Что-то пошло не так. Попробуйте ещё раз.').count()).toBe(0);
+  await fits(notice, 320);
+  await fits(notice.getByRole('button', { name: 'С этого устройства · стр. 2' }), 320);
+  await notice.getByRole('button', { name: 'Из аккаунта' }).tap();
+  await expect(notice).toBeHidden();
+  expect(await page.evaluate(() => sessionStorage.getItem('reader-position:book'))).toBeNull();
+});
+
 test.describe('desktop reader', () => {
   test.use({ isMobile: false, hasTouch: false, viewport: { width: 1440, height: 800 } });
+
+  test('restoring a local PDF position saves the selected page once', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'reader-position:book',
+        JSON.stringify({ position: 'page:2', fraction: 1, fileVersion: 'v1' }),
+      );
+    });
+    await openReader(page, 'pdf', false, { position: 'page:1' });
+    const writes = [];
+    await page.route('**/api/reader/book/position', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      writes.push(route.request().postDataJSON().position);
+      await expect(page.locator('[data-reader-turn=next]')).toBeDisabled();
+
+      return route.fulfill({ json: { positionVersion: 'saved' } });
+    });
+    const notice = page.getByRole('alert');
+    await expect(notice).toBeVisible();
+    await expect(page.locator('[data-reader-turn=next]')).toBeEnabled();
+    expect(await page.getByText('Что-то пошло не так. Попробуйте ещё раз.').count()).toBe(0);
+    await notice.getByRole('button', { name: 'С этого устройства · стр. 2' }).click();
+    await expect(notice).toBeHidden();
+    await expect(page.locator('[data-reader-turn=next]')).toBeDisabled();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('reader-position:book')))
+      .toBeNull();
+    expect(writes).toEqual(['page:2']);
+  });
 
   test('returns to the same page in the middle of an EPUB after toggling scroll', async ({
     page,
@@ -136,6 +188,64 @@ test.describe('desktop reader', () => {
     await expect.poll(offset).toBe(start);
     await expect(page.locator('.reader-epub-pages iframe').first()).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem('reader-position:book'))).toBeNull();
+  });
+
+  test('keeps a slow mouse selection on the intended line in paginated EPUB', async ({ page }) => {
+    await openReader(page, 'epub', false, {
+      file: book(3, 'font: 16px/20px monospace; width: 58ch'),
+    });
+    const paragraph = page.locator('.epub-container iframe').first().contentFrame().locator('p');
+    await expect(paragraph).toBeVisible();
+    const box = await paragraph.boundingBox();
+    const x = (column) => box.x + (box.width * column) / 58;
+    const selected = () => paragraph.evaluate((p) => p.ownerDocument.getSelection().toString());
+    // Playwright's drag detection waits for a script timer blocked by the EPUB sandbox.
+    const session = await page.context().newCDPSession(page);
+    const drag = (column, y) =>
+      session.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        button: 'left',
+        buttons: 1,
+        x: x(column),
+        y: box.y + y,
+      });
+    await page.mouse.move(x(6), box.y + 22);
+    await page.mouse.down();
+    await drag(7, 18);
+    expect(await selected()).toBe('к');
+    await drag(11, 19);
+    expect(await selected()).toBe('книги');
+    await drag(0, 20);
+    expect(await selected()).toBe('Текст ');
+    await drag(0, 10);
+    expect(await selected()).toMatch(/^Текст книги .*экране\. Текст $/);
+    await drag(11, 50);
+    expect(await selected()).toMatch(/^книги .*экране\. Текст книги$/);
+    await page.mouse.up();
+    await expect(page.locator('.reader-selection')).toBeVisible();
+    await paragraph.dblclick({ position: { x: 10, y: 10 } });
+    expect((await selected()).trim()).toBe('Текст');
+  });
+
+  test('keeps a slow mouse selection in the gap between PDF words', async ({ page }) => {
+    const file = pdf(
+      false,
+      400,
+      'BT /F1 20 Tf 40 520 Td (Upper line here) Tj 0 -30 Td (Middle) Tj 84 0 Td (line here) Tj -84 -30 Td (Lower line here) Tj ET',
+    );
+    await openReader(page, 'pdf', false, { file });
+    const layer = page.locator('.reader-pdf-text');
+    const first = await layer.getByText('Middle').boundingBox();
+    const next = await layer.getByText('line here', { exact: true }).boundingBox();
+    const y = first.y + first.height / 2;
+    await page.mouse.move(first.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(first.x + first.width - 1, y);
+    await page.mouse.move(next.x - 6, y);
+    expect(await page.evaluate(() => getSelection().toString().trim())).toBe('Middle');
+    await page.mouse.move(next.x + next.width - 1, y);
+    await page.mouse.up();
+    expect(await page.evaluate(() => getSelection().toString())).toBe('Middle line here');
   });
 
   test('selecting text in an EPUB chapter clears highlighting in the chapter above', async ({
@@ -403,7 +513,9 @@ test.describe('desktop reader', () => {
     await expect(toolbar).toContainText('Страница 2 из 2');
     await page.locator('.reader-document').evaluate((el) => el.scrollTo(0, 0));
     await expect(toolbar).toContainText('Страница 1 из 2');
-    await last.evaluate((el) => el.scrollIntoView());
+    await expect(last).toHaveCount(0);
+    await page.locator('[data-reader-page="2"]').evaluate((el) => el.scrollIntoView());
+    await expect(last).toHaveCSS('height', '1584px');
     await expect(toolbar).toContainText('Страница 2 из 2');
   });
 });
@@ -823,6 +935,22 @@ test.describe('mobile PDF', () => {
     await expect(pages.first()).toHaveCSS('height', '645px');
   });
 
+  test('restores horizontal pan after a zoomed page scrolls out of view', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('reader-pdf-scale', '1.5'));
+    await openReader(page, 'pdf', true);
+    const first = page.locator('#pdf-page-1 [data-reader-pan]');
+    await expect(first.locator('canvas')).toHaveCSS('width', '585px');
+    await first.evaluate((el) => {
+      el.scrollLeft = 100;
+    });
+    await page.locator('#pdf-page-2').evaluate((el) => el.scrollIntoView());
+    await page.evaluate(() => window.scrollBy(0, 10));
+    await expect(first).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(first.locator('canvas')).toHaveCSS('width', '585px');
+    await expect.poll(() => first.evaluate((el) => el.scrollLeft)).toBe(100);
+  });
+
   test('keeps a painted page on screen throughout a turn', async ({ page }) => {
     await openReader(page, 'pdf', false);
     await expectRenderedPage(page, 'pdf', 1);
@@ -848,6 +976,19 @@ test.describe('mobile PDF', () => {
     });
     expect(frames).toBe('painted');
     await expectRenderedPage(page, 'pdf', 2);
+  });
+
+  test('keeps the page boundary steady when scrolling back to an unloaded short page', async ({
+    page,
+  }) => {
+    await openReader(page, 'pdf', true, { position: 'page:2', file: pdf(false, 1600) });
+    const first = page.locator('#pdf-page-1 canvas');
+    const last = page.locator('#pdf-page-2 canvas');
+    await expect(last).toHaveCSS('height', '585px');
+    await page.evaluate(() => window.scrollBy(0, -60));
+    await expect(first).toHaveCSS('height', '146.25px');
+    await expect.poll(async () => (await last.boundingBox()).y).toBeCloseTo(60, 0);
+    await expect(page.locator('.reader-viewer-toolbar')).toContainText('Страница 1 из 2');
   });
 
   test('restores a short final page at the top when reopening the book', async ({ page }) => {

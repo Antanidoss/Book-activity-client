@@ -1,6 +1,7 @@
 import type { Book } from 'epubjs';
 import JSZip from 'jszip';
 import zipUtils from 'jszip/lib/utils.js';
+import { getSessionGeneration } from '../../session';
 import { sanitizeMarkup, sanitizeStylesheet } from './epubSanitize';
 
 // WebKit can take a full frame per JSZip message. Yield between short batches instead.
@@ -15,31 +16,48 @@ zipUtils.delay = (callback, args, context) => {
     }, 0);
 };
 
-export async function generateLocations(book: Book) {
+let lastIndex: { version: string; session: number; json: string } | undefined;
+
+export async function generateLocations(book: Book, version: string) {
   // Use EPUB.js's parser without its extra animation frame and timer per chapter.
   const { locations, spine } = book;
+  const session = getSessionGeneration();
+  if (lastIndex?.version === version && lastIndex.session === session) {
+    locations.load(lastIndex.json);
+
+    return;
+  }
+
   if (typeof locations['parse'] !== 'function') {
     await locations.generate(1600);
 
     return;
   }
 
-  const load = book.load.bind(book);
   const positions: string[] = [];
+  // Let the first displayed chapter paint before walking the rest of the spine.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  if (!book.spine) return;
   for (let index = 0; ; index++) {
     const section = spine.get(index);
     if (!section) break;
     if (!section.linear) continue;
-    const contents = await section.load(load);
-    if (!book.spine) return;
-    try {
-      for (const cfi of locations['parse'](contents, section.cfiBase, 1600)) positions.push(cfi);
-    } finally {
-      section.unload();
+    // The rendition owns live sections. Index missing chapters separately, with the same legacy markers.
+    let contents = section.contents;
+    if (!contents) {
+      const doc = (await book.load(section.url)) as Document;
+      if (!book.spine) return;
+      await spine.hooks.content.trigger(doc, section);
+      if (!book.spine) return;
+      contents = doc.documentElement;
     }
+
+    for (const cfi of locations['parse'](contents, section.cfiBase, 1600)) positions.push(cfi);
   }
 
-  locations.load(JSON.stringify(positions));
+  const json = JSON.stringify(positions);
+  locations.load(json);
+  if (json.length <= 2_000_000) lastIndex = { version, session, json };
 }
 
 // EPUB.js unpacks resources itself, so reject archives whose expanded size is unsafe first.
@@ -53,12 +71,19 @@ export async function validateArchive(data: ArrayBuffer): Promise<ArrayBuffer> {
     if (entry.dir) continue;
     if (entry.unsafeOriginalName && entry.unsafeOriginalName !== entry.name)
       throw new Error('Invalid EPUB path');
-    const size = (entry as unknown as { _data?: { uncompressedSize?: number } })._data
-      ?.uncompressedSize;
+    const compressed = (
+      entry as unknown as {
+        _data?: { uncompressedSize?: number; compression?: { magic: string } };
+      }
+    )._data;
+    const size = compressed?.uncompressedSize;
     if (!Number.isSafeInteger(size) || size! < 0 || size! > 50 * 1024 * 1024)
       throw new Error('Invalid EPUB entry size');
     total += size!;
     if (total > 200 * 1024 * 1024) throw new Error('EPUB contents too large');
+    const isText = /\.(?:xhtml|html|htm|xml|opf|ncx|svg|css)$/i.test(entry.name);
+    if (isText && size! > 10 * 1024 * 1024) throw new Error('EPUB text resource too large');
+    const bytes = isText ? new Uint8Array(size!) : undefined;
     await new Promise<void>((resolve, reject) => {
       let count = 0;
       const stream = (
@@ -73,7 +98,7 @@ export async function validateArchive(data: ArrayBuffer): Promise<ArrayBuffer> {
         if (count > size!) {
           stream.pause();
           reject(new Error('Invalid EPUB entry size'));
-        }
+        } else bytes?.set(chunk, count - chunk.length);
       });
       stream.on('error', reject);
       stream.on('end', () =>
@@ -81,9 +106,8 @@ export async function validateArchive(data: ArrayBuffer): Promise<ArrayBuffer> {
       );
       stream.resume();
     });
-    if (/\.(?:xhtml|html|htm|xml|opf|ncx|svg|css)$/i.test(entry.name)) {
-      if (size! > 10 * 1024 * 1024) throw new Error('EPUB text resource too large');
-      const text = await entry.async('string');
+    if (bytes) {
+      const text = new TextDecoder().decode(bytes);
       const cleaned = /\.css$/i.test(entry.name)
         ? sanitizeStylesheet(text)
         : sanitizeMarkup(
@@ -92,6 +116,9 @@ export async function validateArchive(data: ArrayBuffer): Promise<ArrayBuffer> {
             /\.(?:html?|xhtml)$/i.test(entry.name),
           );
       zip.file(entry.name, cleaned);
+    } else if (compressed?.compression?.magic === '\x08\x00') {
+      // Matching the original method lets JSZip reuse the validated compressed bytes.
+      entry.options.compression = 'DEFLATE';
     }
   }
 

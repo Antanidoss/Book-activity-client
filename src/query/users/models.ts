@@ -58,3 +58,13 @@ export type ReaderSection = {
   kind: 'SIMILAR' | 'TOGETHER' | 'DISCOVER' | 'CIRCLE';
   items: ReaderPick[];
 };
+
+export type GetReaderPicks = {
+  readerPicksPage: {
+    readers: GetUsersItem[];
+    sections: {
+      kind: ReaderSection['kind'];
+      items: (Omit<ReaderPick, 'reader'> & { readerId: string })[];
+    }[];
+  };
+};

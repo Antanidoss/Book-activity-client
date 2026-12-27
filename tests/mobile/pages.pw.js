@@ -1,19 +1,21 @@
 import { test, expect } from '@playwright/test';
 import { mockReaderDna } from './dna.js';
 
+const reader = {
+  __typename: 'AppUser',
+  id: '00000000-0000-0000-0000-000000000002',
+  firstName: 'Анна',
+  lastName: 'Смирнова',
+  userName: 'annareads',
+  isSubscribed: false,
+  avatarDataBase64: null,
+  subscribersCount: 42,
+  completedBookCount: 25,
+  bookOpinionCount: 4,
+};
+
 const readerPick = {
-  reader: {
-    __typename: 'AppUser',
-    id: '00000000-0000-0000-0000-000000000002',
-    firstName: 'Анна',
-    lastName: 'Смирнова',
-    userName: 'annareads',
-    isSubscribed: false,
-    avatarDataBase64: null,
-    subscribersCount: 42,
-    completedBookCount: 25,
-    bookOpinionCount: 4,
-  },
+  readerId: reader.id,
   match: 92,
   commonCount: 14,
   similarRatings: 11,
@@ -29,7 +31,7 @@ const readerPick = {
 };
 
 const popularReader = {
-  ...readerPick.reader,
+  ...reader,
   id: '00000000-0000-0000-0000-000000000003',
   firstName: null,
   lastName: null,
@@ -67,14 +69,31 @@ for (const [path, heading] of pages) {
           data: {
             books: { items: [], totalCount: 0 },
             libraryPicks: [],
-            readerPicks: [
-              { kind: 'SIMILAR', items: [readerPick] },
-              { kind: 'TOGETHER', items: [readerPick] },
-            ],
+            readerPicksPage: {
+              readers: [reader],
+              sections: [
+                { kind: 'SIMILAR', items: [readerPick] },
+                { kind: 'TOGETHER', items: [readerPick] },
+              ],
+            },
             activeBooks: { items: [], totalCount: 0 },
             users: { items: [popularReader], totalCount: 1 },
             notifications: { items: [], totalCount: 0 },
             quotes: { items: [], totalCount: 0 },
+            profileReviews: {
+              totalCount: 1,
+              items: [
+                {
+                  id: 'review',
+                  grade: 3,
+                  description: '',
+                  bookId: 'book',
+                  bookTitle: 'Алая чума',
+                  bookCoverUrl: null,
+                  bookOpenLibraryCoverId: null,
+                },
+              ],
+            },
             bookNotes: { items: [] },
             reading: { items: [], totalCount: 0 },
             finished: { items: [], totalCount: 0 },
@@ -110,7 +129,7 @@ for (const [path, heading] of pages) {
       }),
     );
     if (path === '/profile') {
-      await page.route('**/api/diary', (route) =>
+      await page.route('**/api/diary?summary=true', (route) =>
         route.fulfill({
           json: {
             goals: { minutes: null, days: null, books: null, timeZone: 'UTC' },
@@ -145,6 +164,12 @@ for (const [path, heading] of pages) {
       await expect(dialog).toBeHidden();
       const search = page.getByLabel('Поиск читателей по имени, псевдониму или прочитанной книге');
       await search.fill('Дюна');
+      await expect(page.getByText('42 подписчика')).toBeVisible();
+      await page.getByRole('link', { name: /user_012345/ }).click();
+      await expect(page).toHaveURL(/profile\?userId=/);
+      await expect(search).toHaveCount(0);
+      await page.goBack();
+      await expect(search).toHaveValue('Дюна');
       await expect(page.getByText('42 подписчика')).toBeVisible();
       await search.clear();
       await expect(page.getByRole('tab', { name: 'Для вас' })).toHaveAttribute(
@@ -219,8 +244,16 @@ for (const [path, heading] of pages) {
     }
 
     if (path === '/profile') {
+      for (const section of ['dna', 'goals', 'shelves', 'posts', 'reviews', 'quotes']) {
+        await page.locator('#profile-' + section).scrollIntoViewIfNeeded();
+        await expect(page.locator('#profile-' + section)).not.toHaveAttribute('tabindex', '0');
+      }
+
       await expect(page.locator('#reader-dna')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Мои цели' })).toBeVisible();
+      const actions = await page.getByRole('button', { name: 'Действия с отзывом' }).boundingBox();
+      const book = await page.getByRole('link', { name: 'Алая чума' }).boundingBox();
+      expect(book.y - (actions.y + actions.height)).toBeGreaterThanOrEqual(12);
       for (const name of ['Отзывы на книги', 'Цитаты']) {
         const heading = page.getByRole('heading', { name, exact: true });
         await expect.soft(heading.locator('..')).toHaveCSS('border-bottom-width', '1px');
@@ -261,8 +294,10 @@ for (const [path, heading] of pages) {
       await page.getByText('Подробная статистика', { exact: true }).click();
       const panel = page
         .locator('.ant-collapse-item')
-        .filter({ has: page.locator('#statistics-book') })
+        .filter({ hasText: 'Пока нет активных или прочитанных книг.' })
         .first();
+      await expect(panel).toBeVisible();
+      await expect(panel.locator('#statistics-book')).toHaveCount(0);
       const panelBox = await panel.boundingBox();
       for (const element of await panel
         .locator('section, .recharts-responsive-container, .ant-select')

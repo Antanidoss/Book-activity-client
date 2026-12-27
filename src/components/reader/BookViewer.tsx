@@ -5,9 +5,10 @@ import { createPortal } from 'react-dom';
 import { ReaderOverlayContent, ReaderToolbar, ToolbarHost } from './ReaderToolbar';
 import { readSetting, writeSetting } from './readerSettings';
 import { usePageTurnAnimation, type PageSwipe } from './usePageTurnAnimation';
+import type { ReaderFile } from './api';
 
-type BookProps = {
-  data: ArrayBuffer;
+type BookProps = ReaderFile & {
+  onRangeError?: () => void;
   version: string;
   mobile?: boolean;
   swipe?: React.Ref<PageSwipe>;
@@ -15,6 +16,7 @@ type BookProps = {
   quoteLocation?: string | null;
   targetPosition: { position: string } | null;
   onLocation: (position: string, fraction: number) => void;
+  onPosition?: (position: string) => void;
   onSelection?: (text: string, rect: DOMRect, location?: string) => void;
   onDocument?: (doc: Document) => void;
   onSelectionClear?: () => void;
@@ -34,6 +36,7 @@ type ViewerState = {
   chapter?: string;
   onChapter?: (value: string) => void;
   progress?: {
+    disabled?: boolean;
     value: number;
     min: number;
     max: number;
@@ -339,7 +342,7 @@ export default function BookViewer({
           >
             {content}
             {progress && progress.max > progress.min && (
-              <PositionSlider progress={progress} disabled={!opened} />
+              <PositionSlider progress={progress} disabled={!opened || !!progress.disabled} />
             )}
           </div>
         </section>

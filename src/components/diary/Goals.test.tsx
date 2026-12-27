@@ -38,6 +38,37 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it('requests only totals for a profile and refreshes on changes or stale focus', async () => {
+  vi.mocked(getDiary).mockResolvedValue(diary);
+  render(<DiaryPanel profile />);
+  await screen.findByText(/5 минут в день/);
+  expect(getDiary).toHaveBeenCalledWith('summary=true');
+  fireEvent.focus(window);
+  expect(getDiary).toHaveBeenCalledOnce();
+  fireEvent(window, new Event('reading-updated'));
+  await waitFor(() => expect(getDiary).toHaveBeenCalledTimes(2));
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_000);
+  fireEvent.focus(window);
+  fireEvent.focus(window);
+  await waitFor(() => expect(getDiary).toHaveBeenCalledTimes(3));
+});
+
+it('waits for page ids and ignores a late diary response after changing pages', async () => {
+  const first = Promise.withResolvers<Diary>();
+  const onLoad = vi.fn();
+  vi.mocked(getDiary).mockReturnValueOnce(first.promise).mockResolvedValue(diary);
+  const { rerender } = render(<DiaryPanel onLoad={onLoad} pending />);
+  expect(getDiary).not.toHaveBeenCalled();
+  rerender(<DiaryPanel onLoad={onLoad} activeBookIds={['a', 'b']} />);
+  expect(getDiary).toHaveBeenCalledWith('activeBookIds=a&activeBookIds=b');
+  rerender(<DiaryPanel onLoad={onLoad} activeBookIds={['c']} />);
+  await waitFor(() => expect(onLoad).toHaveBeenCalledWith(diary));
+  rerender(<DiaryPanel onLoad={onLoad} activeBookIds={['c']} />);
+  await act(async () => first.resolve({ ...diary, days: 0 }));
+  expect(getDiary).toHaveBeenCalledTimes(2);
+  expect(onLoad).toHaveBeenCalledOnce();
+});
+
 it('waits for the latest device zone before loading the diary and falls back on rejection', async () => {
   const options = Intl.DateTimeFormat().resolvedOptions();
   const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');

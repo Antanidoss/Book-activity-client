@@ -44,8 +44,8 @@ export interface Diary {
 
 const url = '/api/diary';
 
-export async function getDiary() {
-  const { data } = await instanceAxios.get<Diary>(url);
+export async function getDiary(query: string) {
+  const { data } = await instanceAxios.get<Diary>(url + '?' + query);
 
   return data;
 }

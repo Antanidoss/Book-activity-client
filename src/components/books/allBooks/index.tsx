@@ -39,6 +39,11 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [books, setBooks] = useState<GetBooksItem[]>();
+  const onAdded = React.useCallback((id: string) => {
+    setBooks((current) =>
+      current?.map((book) => (book.id === id ? { ...book, isActiveBook: true } : book)),
+    );
+  }, []);
   const hasFilters = !isBookDefaultFilter(bookFilter);
 
   const requestButton = React.useRef<HTMLButtonElement>(null);
@@ -303,19 +308,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         <BookListLayout list="catalog" onPageSizeChange={setPageSize}>
           {error
             ? null
-            : books?.map((item) => (
-                <BookOfList
-                  key={item.id}
-                  book={item}
-                  onAdded={() =>
-                    setBooks((current) =>
-                      current?.map((book) =>
-                        book.id === item.id ? { ...book, isActiveBook: true } : book,
-                      ),
-                    )
-                  }
-                />
-              ))}
+            : books?.map((item) => <BookOfList key={item.id} book={item} onAdded={onAdded} />)}
         </BookListLayout>
       )}
       {showPicks ? (

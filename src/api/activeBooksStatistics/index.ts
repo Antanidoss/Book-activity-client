@@ -2,9 +2,9 @@ import { instanceAxios, ResponseType } from '../instanceAxios';
 import { ActiveBookStatisticByDay, ActiveBooksStatistic } from './models';
 
 export const activeBooksStatisticApi = {
-  getActiveBooksStatistic(userId?: string) {
+  getActiveBooksStatistic(userId: string, calendarOnly = false) {
     return instanceAxios.get<ActiveBooksStatistic>(
-      `/activeBookStatistic/getActiveBooksStatic?userId=${userId}`,
+      `/activeBookStatistic/getActiveBooksStatic?userId=${encodeURIComponent(userId)}${calendarOnly ? '&calendarOnly=true' : ''}`,
     );
   },
   getActiveBooksStatisticByDay(day: string, userId?: string, signal?: AbortSignal) {

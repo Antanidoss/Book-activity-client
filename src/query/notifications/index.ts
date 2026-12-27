@@ -1,15 +1,23 @@
 import { gql } from '@apollo/client';
 
+export const GET_NOTIFICATION_COUNT = gql`
+  query NotificationCount {
+    notifications: notificationInbox {
+      totalCount
+    }
+  }
+`;
+
 export const GET_NOTIFICATIONS = gql`
-  query ($skip: Int!, $take: Int!) {
-    notifications(skip: $skip, take: $take, order: [{ timeOfCreation: DESC }, { id: ASC }]) {
+  query NotificationPage($skip: Int!, $take: Int!) {
+    notifications: notificationInbox(skip: $skip, take: $take) {
       totalCount
       items {
         id
         description
         fromUser {
           id
-          avatarDataBase64
+          avatarUrl
         }
       }
     }

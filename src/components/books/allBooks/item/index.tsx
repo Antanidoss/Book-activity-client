@@ -1,7 +1,8 @@
+import { sharedObserver } from 'components/common/sharedObserver';
 import BookCover from 'components/common/BookCover';
-import { translate } from 'app/language';
-import React from 'react';
-import { Tooltip, Typography } from 'antd';
+import { ratingUnit, translate } from 'app/language';
+import React, { useEffect, useRef, useState } from 'react';
+import { Tooltip } from 'antd';
 import { Link } from 'react-router-dom';
 import { CheckOutlined, StarFilled } from '@ant-design/icons';
 import { ROUT_PAGE_NAME } from 'common';
@@ -10,10 +11,23 @@ import AddActiveBook from '../../../activeBook/addActiveBook';
 import titleStyles from 'components/common/bookTitle.module.css';
 import styles from './index.module.css';
 
-const { Text, Title } = Typography;
+const watchCover = sharedObserver({ rootMargin: '150px 0px' });
 const maxVisibleAuthors = 2;
 
-const BookOfList: React.FC<{ book: GetBooksItem; onAdded: () => void }> = ({ book, onAdded }) => {
+const BookOfList: React.FC<{ book: GetBooksItem; onAdded: (id: string) => void }> = ({
+  book,
+  onAdded,
+}) => {
+  const card = useRef<HTMLElement>(null);
+  const [ready, setReady] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (ready || !card.current) return;
+
+    return watchCover(card.current, (entry) => {
+      if (entry.isIntersecting) setReady(true);
+    });
+  }, [ready]);
+
   const bookUrl = `${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`;
   const rating = book.averageRating?.toFixed(1) ?? '0.0';
   const authors = book.bookAuthors.map(({ author }) =>
@@ -21,67 +35,70 @@ const BookOfList: React.FC<{ book: GetBooksItem; onAdded: () => void }> = ({ boo
   );
 
   return (
-    <article className={styles.card}>
+    <article ref={card} className={styles.card} onFocus={() => setReady(true)}>
       <div className={styles.artwork}>
-        <Link to={bookUrl} className={styles.coverLink}>
-          <BookCover
-            className={styles.cover}
-            coverUrl={book.coverUrl}
-            openLibraryCoverId={book.openLibraryCoverId}
-            alt={book.title}
-          />
+        <Link to={bookUrl} className={styles.coverLink} aria-label={book.title}>
+          {ready && (
+            <BookCover
+              className={styles.cover}
+              coverUrl={book.coverUrl}
+              openLibraryCoverId={book.openLibraryCoverId}
+              alt={book.title}
+            />
+          )}
         </Link>
         <div className={styles.action} data-tour={book.isActiveBook ? undefined : 'add'}>
           {book.isActiveBook ? (
             <span role="status" className={styles.membership} title={translate('In your books')}>
-              <CheckOutlined aria-hidden="true" />
+              {ready && <CheckOutlined aria-hidden="true" />}
               <span>{translate('In your books')}</span>
             </span>
           ) : (
             <AddActiveBook
               compactTitle={book.title}
               bookId={book.id}
-              onAddActiveBookSuccess={onAdded}
+              onAddActiveBookSuccess={() => onAdded(book.id)}
             />
           )}
         </div>
       </div>
 
       <Link to={bookUrl} className={styles.titleLink} title={book.title}>
-        <Title level={4} className={titleStyles.title}>
-          {book.title}
-        </Title>
+        <h4 className={titleStyles.title}>{book.title}</h4>
       </Link>
 
       {authors.length > maxVisibleAuthors ? (
         <Tooltip title={authors.join(', ')} trigger={['hover', 'focus']}>
-          <Text className={styles.authors} type="secondary" tabIndex={0}>
+          <span className={styles.authors} tabIndex={0}>
             {authors.slice(0, maxVisibleAuthors).join(', ')}...
-          </Text>
+          </span>
         </Tooltip>
       ) : (
-        <Text className={styles.authors} title={authors.join(', ')} type="secondary">
+        <span className={styles.authors} title={authors.join(', ')}>
           {authors.join(', ')}
-        </Text>
+        </span>
       )}
 
       <div className={styles.metaRow}>
         {book.bookOpinionsCount ? (
           <>
-            <Text strong aria-label={`${rating} ${translate('out of 5')}`}>
-              <StarFilled aria-hidden="true" className={styles.star} /> {rating}
-            </Text>
-            <Text type="secondary">
+            <strong aria-label={`${rating} ${translate('out of 5')}`}>
+              <span aria-hidden="true" className={styles.star}>
+                {ready && <StarFilled />}
+              </span>{' '}
+              {rating}
+            </strong>
+            <span>
               ({book.bookOpinionsCount}
-              <span className={styles.unit}> {translate('ratings')}</span>)
-            </Text>
+              <span className={styles.unit}> {ratingUnit(book.bookOpinionsCount)}</span>)
+            </span>
           </>
         ) : (
-          <Text type="secondary">Нет оценок</Text>
+          <span>Нет оценок</span>
         )}
       </div>
     </article>
   );
 };
 
-export default BookOfList;
+export default React.memo(BookOfList);

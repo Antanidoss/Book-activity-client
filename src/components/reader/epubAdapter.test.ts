@@ -10,6 +10,36 @@ test('rejects paths that escape the EPUB archive', async () => {
     'Invalid EPUB path',
   );
 });
+
+test('sanitizes multibyte text and preserves compressed binary resources', async () => {
+  const zip = new JSZip();
+  const text = 'Книга 📘'.repeat(5000);
+  const image = new Uint8Array(100000).fill(42);
+  zip.file(
+    'chapter.xhtml',
+    `<html><head/><body><p>${text}</p><script>evil()</script></body></html>`,
+  );
+  zip.file('image.png', image);
+  const safe = await validateArchive(
+    await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' }),
+  );
+  const cleaned = await JSZip.loadAsync(safe);
+  const chapter = await cleaned.file('chapter.xhtml')!.async('string');
+  expect(chapter).toContain(text);
+  expect(chapter).not.toContain('evil');
+  expect(safe.byteLength).toBeLessThan(image.length);
+  expect(await cleaned.file('image.png')!.async('uint8array')).toEqual(image);
+});
+
+test('rejects compressed text exceeding its declared expanded size before sanitizing it', async () => {
+  const zip = new JSZip();
+  zip.file('chapter.xhtml', 'x'.repeat(20000));
+  const data = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+  const view = new DataView(data);
+  const directory = view.getUint32(data.byteLength - 6, true);
+  view.setUint32(directory + 24, 1, true);
+  await expect(validateArchive(data)).rejects.toThrow('Invalid EPUB entry size');
+});
 test('removes remote resources and active content before EPUB.js parses the archive', async () => {
   const zip = new JSZip();
   zip.file(
