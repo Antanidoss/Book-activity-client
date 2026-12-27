@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import users from 'store/users/slice';
 import Login from './index';
 import { userApi } from 'api';
+import { SessionPending } from 'app/sessionPending';
 
 vi.mock('api', () => ({
   userApi: { auth: vi.fn(), verifyYandexEmail: vi.fn().mockResolvedValue({}) },
@@ -43,22 +44,27 @@ it('finishes signing in without leaving the page the reader opened during the re
     }),
   );
   const store = configureStore({ reducer: { users } });
-  render(
+  const view = (pending: boolean) => (
     <Provider store={store}>
       <MemoryRouter initialEntries={['/login?returnTo=/activeBooks']}>
         <Link to="/books">Библиотека</Link>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/books" element={<h2>Каталог</h2>} />
-          <Route path="/activeBooks" element={<h2>Мои книги</h2>} />
-        </Routes>
+        <SessionPending.Provider value={pending}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/books" element={<h2>Каталог</h2>} />
+            <Route path="/activeBooks" element={<h2>Мои книги</h2>} />
+          </Routes>
+        </SessionPending.Provider>
       </MemoryRouter>
-    </Provider>,
+    </Provider>
   );
+  const { rerender } = render(view(true));
   fireEvent.change(screen.getByLabelText('Электронная почта'), {
     target: { value: 'reader@example.com' },
   });
   fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'example-password' } });
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Войти' }).disabled).toBe(true);
+  rerender(view(false));
   fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
   await waitFor(() => expect(userApi.auth).toHaveBeenCalledTimes(1));
   fireEvent.click(screen.getByRole('link', { name: 'Библиотека' }));

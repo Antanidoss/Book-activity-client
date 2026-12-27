@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-test('opening a post from a notification dismisses the notification panel', async ({ page }) => {
+test('opening a post from a notification dismisses the notification panel', async ({
+  page,
+  isMobile,
+}) => {
   const postId = '11111111-1111-1111-1111-111111111111';
-  await page.route('**/api/feed/post/' + postId, (route) =>
+  await page.route('**/api/feed/post/' + postId + '?avatarUrls=true', (route) =>
     route.fulfill({
       json: {
         type: 'post',
@@ -40,7 +43,9 @@ test('opening a post from a notification dismisses the notification panel', asyn
     }),
   );
   await page.goto('/activeBooks');
-  await page.getByRole('button', { name: 'Уведомления' }).click();
+  const updates = page.getByRole('button', { name: 'Уведомления' });
+  if (isMobile) await updates.tap();
+  else await updates.click();
   const notification = page.getByRole('link', { name: /Анна.*ваш пост/ });
   await notification.click();
   await expect(page.getByRole('heading', { name: 'Пост читателя' })).toBeVisible();

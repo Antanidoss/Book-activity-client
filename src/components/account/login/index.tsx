@@ -1,6 +1,7 @@
 import { translate } from 'app/language';
 import { Form, Input, Checkbox, Button, Card, Typography } from 'antd';
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
+import { SessionPending } from 'app/sessionPending';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'antd/es/form/Form';
 import { ROUT_PAGE_NAME } from 'common';
@@ -30,6 +31,7 @@ const Login: React.FC = () => {
   const [form] = useForm();
 
   const signIn = useSignIn();
+  const checking = useContext(SessionPending);
 
   const [loading, setLoading] = useState(false);
 
@@ -72,6 +74,7 @@ const Login: React.FC = () => {
               type="primary"
               block
               loading={loading}
+              disabled={checking}
               onClick={async () => {
                 setLoading(true);
                 try {
@@ -102,6 +105,7 @@ const Login: React.FC = () => {
   };
 
   const onFinish = (values: LoginDataType) => {
+    if (checking) return;
     setLoading(true);
 
     signIn(values.email, values.password, values.rememberMe, location.state?.registered)
@@ -129,7 +133,7 @@ const Login: React.FC = () => {
               )}
         </Paragraph>
 
-        {(errorCode || (externalSuccess && !isAuthenticated)) && (
+        {(errorCode || (externalSuccess && !checking && !isAuthenticated)) && (
           <Paragraph role="alert">
             {translate(apiErrorKey({ errorCode: Number(errorCode ?? 1003) }))}
           </Paragraph>
@@ -175,6 +179,7 @@ const Login: React.FC = () => {
               type="primary"
               htmlType="submit"
               shape="round"
+              disabled={checking}
               loading={loading}
               block
               size="large"
@@ -189,7 +194,7 @@ const Login: React.FC = () => {
             </Link>
           </Form.Item>
         </Form>
-        <ExternalLoginButtons rememberMe={rememberMe} returnTo={returnTo} />
+        <ExternalLoginButtons disabled={checking} rememberMe={rememberMe} returnTo={returnTo} />
       </Card>
     </div>
   );

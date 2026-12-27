@@ -7,14 +7,16 @@ import Directory, { type ReaderReturn } from './Directory';
 import ReaderPicks from './ReaderPicks';
 import styles from './index.module.css';
 
-function Readers({ viewer }: { viewer?: string }) {
+export default function AllUsers() {
+  const viewer = useAppSelector(userSelectors.userId);
   const login = useLoginRedirect();
   const [saved, setSaved] = useState<ReaderReturn | undefined>(() => {
     const entry = history.state?.readers;
 
     return entry?.viewer === viewer ? entry : undefined;
   });
-  const [tab, setTab] = useState(saved?.tab ?? (viewer ? 'picks' : 'all'));
+  const [selected, setTab] = useState(saved?.tab);
+  const tab = selected ?? (viewer ? 'picks' : 'all');
   const [input, setInput] = useState(saved?.search ?? '');
   const [search, setSearch] = useState(input);
 
@@ -66,16 +68,18 @@ function Readers({ viewer }: { viewer?: string }) {
           {
             key: 'all',
             label: translate('All readers'),
-            children: <Directory viewer={viewer} search={search} tab={tab} saved={saved} />,
+            children: (
+              <Directory
+                key={viewer}
+                viewer={viewer}
+                search={search}
+                tab={tab}
+                saved={saved?.viewer === viewer ? saved : undefined}
+              />
+            ),
           },
         ]}
       />
     </div>
   );
-}
-
-export default function AllUsers() {
-  const viewer = useAppSelector(userSelectors.userId);
-
-  return <Readers key={viewer} viewer={viewer} />;
 }

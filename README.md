@@ -78,6 +78,8 @@ SignalR notifications use HTTP long polling so they can connect through the Rend
 
 ## Reading and community updates
 
+The guest and personal feeds, profile posts, individual posts and discussions request `avatarUrls=true`. The client resolves each versioned `avatarUrl` against the API address. The browser revalidates cached images, and reloading the list after an avatar change picks up the new URL. Missing or unavailable avatars fall back to the reader icon. Older API versions can still supply `avatarDataBase64`.
+
 Processing the last request on a queue page returns the administrator to the nearest preceding page with requests. While a book file is uploading, its file picker stays disabled. Choosing the current section in mobile navigation closes the menu.
 
 When confirming an existing catalogue book for a request, the selected edition, search and pagination are locked until the server responds. A failed confirmation lets the administrator choose again.

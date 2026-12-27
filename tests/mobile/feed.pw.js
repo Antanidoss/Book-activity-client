@@ -25,7 +25,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
       },
     }),
   );
-  await page.route('**/api/feed/list', (route) =>
+  await page.route('**/api/feed/list?avatarUrls=true', (route) =>
     route.fulfill({
       json: {
         before: '2026-01-02T00:00:00Z',
@@ -359,7 +359,7 @@ test('authors can preview and publish numbered and bulleted lists', async ({ pag
     route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
   );
   let published = null;
-  await page.route('**/api/feed/list', (route) =>
+  await page.route('**/api/feed/list?avatarUrls=true', (route) =>
     route.fulfill({ json: { items: published ? [published] : [], before: null } }),
   );
   await page.route('**/api/feed/posts', async (route) => {
@@ -449,7 +449,9 @@ test('authors can preview and publish numbered and bulleted lists', async ({ pag
   const confirm = page.getByRole('dialog').filter({ hasText: 'Удалить пост?' });
   await confirm.getByRole('button', { name: 'Отмена' }).click();
   await expect(card).toBeVisible();
-  await page.route('**/api/feed/post/post', (route) => route.fulfill({ json: published }));
+  await page.route('**/api/feed/post/post?avatarUrls=true', (route) =>
+    route.fulfill({ json: published }),
+  );
   await actions.click();
   await edit.click();
   await expect(page.getByRole('dialog', { name: 'Редактировать пост' })).toBeVisible();

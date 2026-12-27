@@ -120,8 +120,12 @@ test('reloading a post after closing its editor keeps the post in reading mode',
     content: 'Мне понравилась эта книга',
     createdAt: '2026-12-10T12:00:00Z',
   };
-  await page.route('**/api/feed/posts/me?take=5', (route) => route.fulfill({ json: [post] }));
-  await page.route('**/api/feed/post/mine', (route) => route.fulfill({ json: post }));
+  await page.route('**/api/feed/posts/me?take=5&avatarUrls=true', (route) =>
+    route.fulfill({ json: [post] }),
+  );
+  await page.route('**/api/feed/post/mine?avatarUrls=true', (route) =>
+    route.fulfill({ json: post }),
+  );
   await page.reload();
   await page.locator('#profile-posts').scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: 'Действия с постом' }).click();
@@ -211,17 +215,26 @@ test('back restores the expanded profile and the post that was opened', async ({
 
     return route.fulfill({ json: posts.slice(start, start + Number(params.get('take'))) });
   });
-  await page.route('**/api/feed/post/p5', (route) => route.fulfill({ json: posts[5] }));
+  await page.route('**/api/feed/post/p5?avatarUrls=true', (route) =>
+    route.fulfill({ json: posts[5] }),
+  );
   await page.reload();
   const section = page.locator('#profile-posts');
   await section.scrollIntoViewIfNeeded();
-  await section.getByRole('button', { name: 'Загрузить ещё' }).click();
+  const more = section.getByRole('button', { name: 'Загрузить ещё' });
+  await more.click();
+  const slots = section.locator('[data-post-id], [aria-label="Показать публикацию"]');
+  await expect(slots).toHaveCount(8);
+  await more.scrollIntoViewIfNeeded();
   const link = section.getByRole('link', { name: 'Запись 5' });
-  await section.getByRole('button', { name: 'Действия с постом' }).nth(5).click();
+  await section
+    .locator('[data-post-id="p5"]')
+    .getByRole('button', { name: 'Действия с постом' })
+    .click();
   await page.getByRole('menuitem', { name: /Редактировать/ }).click();
   await expect(page.getByRole('dialog', { name: 'Редактировать пост' })).toBeVisible();
   await page.goBack();
-  await expect(section.getByRole('article')).toHaveCount(8);
+  await expect(slots).toHaveCount(8);
   await expect(link).toBeInViewport();
   await link.click();
   await expect(page).toHaveURL(/post\/p5/);
@@ -229,5 +242,7 @@ test('back restores the expanded profile and the post that was opened', async ({
   await expect(page.getByRole('heading', { name: 'Запись 5' })).toBeVisible();
   await page.goBack();
   await expect(link).toBeInViewport();
-  await expect(section.getByRole('article')).toHaveCount(8);
+  await expect(slots).toHaveCount(8);
+  await more.scrollIntoViewIfNeeded();
+  await expect(section.getByRole('link', { name: 'Запись 7' })).toBeVisible();
 });

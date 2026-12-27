@@ -87,6 +87,24 @@ it('ends the session when a private query reports unauthenticated', async () => 
   expect(showError).not.toHaveBeenCalled();
 });
 
+it('ignores a 401 from a query sent without a session cookie', async () => {
+  const target = new EventTarget();
+  vi.stubGlobal('window', target);
+  const ended = vi.fn();
+  target.addEventListener('session-ended', ended);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 401 })));
+  const { apolloClient } = await import('./apolloClient');
+  await expect(
+    apolloClient.query({
+      query: GET_BOOK_TAGS,
+      variables: { bookId: 'book' },
+      fetchPolicy: 'no-cache',
+      context: { credentials: 'omit' },
+    }),
+  ).rejects.toThrow();
+  expect(ended).not.toHaveBeenCalled();
+});
+
 it('ends the current session for an HTTP 401', async () => {
   const target = new EventTarget();
   vi.stubGlobal('window', target);

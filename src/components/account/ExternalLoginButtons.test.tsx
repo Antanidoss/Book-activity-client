@@ -21,12 +21,14 @@ it('submits only enabled providers with the selected session and destination', a
     'fetch',
     vi.fn().mockResolvedValue(new Response(JSON.stringify(['Google', 'unknown']))),
   );
-  render(<ExternalLoginButtons rememberMe returnTo="/activeBooks" />);
+  const { rerender } = render(<ExternalLoginButtons disabled rememberMe returnTo="/activeBooks" />);
   post.mockRejectedValue(new Error('offline'));
   const button = await screen.findByRole('button', { name: 'Войти через Google' });
   expect(fetch).toHaveBeenCalledWith('https://books.example/api/user/external', expect.anything());
   expect(button.textContent).toBe('');
   expect(button.querySelector('img')?.alt).toBe('');
+  expect((button as HTMLButtonElement).disabled).toBe(true);
+  rerender(<ExternalLoginButtons rememberMe returnTo="/activeBooks" />);
   fireEvent.click(button);
   expect(post.mock.calls[0][0]).toBe('/user/external/Google/login');
   expect(Object.fromEntries(post.mock.calls[0][1])).toEqual({

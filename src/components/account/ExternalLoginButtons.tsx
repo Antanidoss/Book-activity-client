@@ -16,12 +16,18 @@ async function enabledProviders(signal: AbortSignal): Promise<unknown> {
 }
 
 type Props = {
+  disabled?: boolean;
   link?: boolean;
   rememberMe?: boolean;
   returnTo?: string;
 };
 
-export default function ExternalLoginButtons({ link = false, rememberMe, returnTo }: Props) {
+export default function ExternalLoginButtons({
+  link = false,
+  rememberMe,
+  returnTo,
+  disabled,
+}: Props) {
   const [providers, setProviders] = useState<{ provider: Provider; linked: boolean }[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -140,7 +146,7 @@ export default function ExternalLoginButtons({ link = false, rememberMe, returnT
                   />
                 }
                 loading={pending === provider}
-                disabled={!!pending}
+                disabled={disabled || !!pending}
                 onClick={() => void start(provider)}
               />
             </Tooltip>
