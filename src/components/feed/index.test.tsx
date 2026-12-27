@@ -914,6 +914,7 @@ it('loads unseen items during view delivery and shares that delivery with histor
   expect(mocks.post).toHaveBeenCalledWith(
     '/api/feed/list',
     expect.objectContaining({ seen: false, exclude: [{ type: 'post', id: 'previous' }] }),
+    { params: { avatarUrls: true } },
   );
   fireEvent.click(historyButton);
   expect(mocks.post).toHaveBeenCalledTimes(2);
@@ -923,6 +924,7 @@ it('loads unseen items during view delivery and shares that delivery with histor
   expect(mocks.post).toHaveBeenLastCalledWith(
     '/api/feed/list',
     expect.objectContaining({ seen: true, exclude: [] }),
+    { params: { avatarUrls: true } },
   );
   expect(localStorage.getItem('feed-pending:me:post:previous')).toBeNull();
 });
@@ -984,6 +986,7 @@ it('delivers views added during an earlier batch before asking for history', asy
     4,
     '/api/feed/list',
     expect.objectContaining({ seen: true }),
+    { params: { avatarUrls: true } },
   );
 });
 
