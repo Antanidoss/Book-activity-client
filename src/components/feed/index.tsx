@@ -12,6 +12,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
 import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
+import { FeedSlot, observeView } from './FeedSlot';
 import { FeedActions } from './FeedActions';
 import BookMention from 'components/common/BookMention';
 import YandexAd from 'components/common/YandexAd';
@@ -28,6 +29,8 @@ type Item = {
   userId: string;
   userName: string;
   avatarDataBase64?: string;
+  likesCount?: number;
+  hasLike?: boolean;
   commentCount?: number;
   viewCount?: number;
   content: string;
@@ -53,7 +56,7 @@ function feedItemsWithAds(items: Item[], renderItem: (item: Item) => React.React
 
     return (
       <React.Fragment key={`${item.type}:${item.id}`}>
-        {renderItem(item)}
+        <FeedSlot>{renderItem(item)}</FeedSlot>
         {showAd && (
           <div className="feed-ad">
             <YandexAd blockId="R-A-20647493-4" placement={item.id} />
@@ -108,12 +111,15 @@ function PostInFeed({ item }: { item: Item }) {
   );
 }
 
-export function FeedCard({
+const pluralRules = new Intl.PluralRules('ru');
+
+export const FeedCard = React.memo(function FeedCard({
   item,
   onSeen,
   currentUserId,
   onDeleted,
   onEdited,
+  onOpenPost,
   fullPost = false,
   startEditing = false,
 }: {
@@ -122,8 +128,9 @@ export function FeedCard({
   startEditing?: boolean;
   onSeen?: (key: Key) => void;
   currentUserId?: string;
-  onDeleted?: () => void;
+  onDeleted?: (id: string) => void;
   onEdited?: () => void;
+  onOpenPost?: (href: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -135,40 +142,8 @@ export function FeedCard({
   useEffect(() => {
     const element = ref.current;
     if (!element || !onSeen) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const check = () => {
-      const r = element.getBoundingClientRect();
-      const visible = Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(0, r.top));
-      const enough =
-        !document.hidden &&
-        r.height > 0 &&
-        visible > 0 &&
-        visible >= Math.min(r.height, window.innerHeight) / 2;
-      if (enough && !timer)
-        timer = setTimeout(() => {
-          timer = undefined;
-          onSeen({ type: item.type, id: item.id });
-        }, 2000);
-      if (!enough && timer) {
-        clearTimeout(timer);
-        timer = undefined;
-      }
-    };
 
-    const observer = new IntersectionObserver(check, { threshold: [0, 0.5, 1] });
-    observer.observe(element);
-    window.addEventListener('scroll', check);
-    window.addEventListener('resize', check);
-    document.addEventListener('visibilitychange', check);
-    check();
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', check);
-      window.removeEventListener('resize', check);
-      document.removeEventListener('visibilitychange', check);
-      if (timer) clearTimeout(timer);
-    };
+    return observeView(element, () => onSeen({ type: item.type, id: item.id }));
   }, [item.id, item.type, onSeen]);
   const books =
     item.type === 'post'
@@ -179,7 +154,7 @@ export function FeedCard({
           ? [{ id: item.bookId, title: item.bookTitle }]
           : [];
   const hiddenBooks = item.type === 'post' && !fullPost ? Math.max(0, books.length - 4) : 0;
-  const plural = new Intl.PluralRules('ru').select(hiddenBooks);
+  const plural = pluralRules.select(hiddenBooks);
   const bookWord = plural === 'one' ? 'книга' : plural === 'few' ? 'книги' : 'книг';
 
   return (
@@ -213,7 +188,11 @@ export function FeedCard({
                     label: 'Редактировать',
                     onClick: () => {
                       if (fullPost && onEdited) setEditing(true);
-                      else navigate('/post/' + item.id, { state: { editPost: true } });
+                      else {
+                        const path = '/post/' + item.id;
+                        onOpenPost?.(new URL(path, window.location.origin).href);
+                        navigate(path, { state: { editPost: true } });
+                      }
                     },
                   },
                   {
@@ -230,7 +209,7 @@ export function FeedCard({
                         onOk: async () => {
                           try {
                             await instanceAxios.delete(`/api/feed/posts/${item.id}`);
-                            onDeleted?.();
+                            onDeleted?.(item.id);
                           } catch {
                             /* API reports the error. */
                           }
@@ -335,7 +314,7 @@ export function FeedCard({
       </Card>
     </div>
   );
-}
+});
 
 export function PostPage() {
   const { id } = useParams();
@@ -378,9 +357,16 @@ export function PostPage() {
   );
 }
 
+const profilePageSize = 4;
+
 export function ProfilePosts({ userId }: { userId: string }) {
   const [items, setItems] = useState<Item[]>([]);
-  const [visible, setVisible] = useState(4);
+  const [restore, setRestore] = useState<{ shown: number; href: string } | undefined>(() => {
+    const saved = history.state?.profilePosts;
+
+    return saved?.userId === userId ? saved : undefined;
+  });
+  const [visible, setVisible] = useState(profilePageSize);
   const [nextCursor, setNextCursor] = useState<Item>();
   const deletedPosts = useRef(new Set<string>());
   const [firstPageFailed, setFirstPageFailed] = useState(false);
@@ -388,20 +374,29 @@ export function ProfilePosts({ userId }: { userId: string }) {
   const current = useAppSelector(userSelectors.curUser);
   const requestVersion = useRef(0);
   const load = useCallback(
-    (cursor?: Item) => {
+    (cursor?: Item, shown = 0, buffered = 0, target = shown + profilePageSize) => {
       const version = ++requestVersion.current;
+      const take = Math.min(20, target - shown - buffered + 1);
       setLoading(true);
       void instanceAxios
         .get<Item[]>(`/api/feed/posts/${userId}`, {
-          params: cursor ? { before: cursor.createdAt, afterId: cursor.id } : {},
+          params: cursor ? { take, before: cursor.createdAt, afterId: cursor.id } : { take },
         })
-        .then((r) => {
+        .then(({ data }) => {
           if (version !== requestVersion.current) return;
           setFirstPageFailed(false);
-          const page = r.data.filter((post) => !deletedPosts.current.has(post.id));
-          setItems((previous) => (cursor ? [...previous, ...page] : page));
-          setVisible((count) => (cursor ? count + 4 : 4));
-          setNextCursor(r.data.length === 20 ? r.data[r.data.length - 1] : undefined);
+          const page = data.filter((post) => !deletedPosts.current.has(post.id));
+          setItems((previous) => {
+            const posts = new Map((cursor ? previous : []).map((post) => [post.id, post]));
+            for (const post of page) posts.set(post.id, post);
+
+            return [...posts.values()];
+          });
+          setVisible(target);
+          // Older servers ignore take and return up to 20 posts.
+          setNextCursor(
+            data.length === take || data.length === 20 ? data[data.length - 1] : undefined,
+          );
         })
         .catch(() => {
           if (version === requestVersion.current && !cursor) setFirstPageFailed(true);
@@ -412,15 +407,48 @@ export function ProfilePosts({ userId }: { userId: string }) {
     },
     [userId],
   );
+  const initialCount = useRef(restore?.shown);
   useEffect(() => {
-    load();
+    load(undefined, 0, 0, initialCount.current);
   }, [load]);
 
+  const shown = Math.min(visible, items.length);
+  const buffered = items.length - shown;
+  const lastCursor = useRef<string>();
+  useEffect(() => {
+    if (!restore || loading || !items.length) return;
+    if (shown < restore.shown && nextCursor && lastCursor.current !== nextCursor.id) {
+      lastCursor.current = nextCursor.id;
+      load(nextCursor, shown, buffered, restore.shown);
+
+      return;
+    }
+
+    // Wait for long posts to collapse into excerpts before measuring their position.
+    const frame = requestAnimationFrame(() => {
+      const links = document.querySelectorAll<HTMLAnchorElement>('#profile-posts a');
+      const link = Array.from(links).find((element) => element.href === restore.href);
+      link?.scrollIntoView({ block: 'center' });
+      setRestore(undefined);
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [restore, loading, items.length, shown, buffered, nextCursor, load]);
+
   if (!items.length && current?.id !== userId && !firstPageFailed) return null;
+
+  const rememberPosition = (href: string) => {
+    if (!shown) return;
+    history.replaceState({ ...history.state, profilePosts: { userId, shown, href } }, '');
+  };
 
   return (
     <Space
       direction="vertical"
+      onClickCapture={(event) => {
+        const link = (event.target as Element).closest('a');
+        if (link) rememberPosition(link.href);
+      }}
       style={{
         width: '100%',
         maxWidth: items.length ? 760 : undefined,
@@ -442,6 +470,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
         <FeedCard
           key={item.id}
           item={item}
+          onOpenPost={rememberPosition}
           currentUserId={current?.id}
           onDeleted={() => {
             deletedPosts.current.add(item.id);
@@ -449,14 +478,14 @@ export function ProfilePosts({ userId }: { userId: string }) {
           }}
         />
       ))}
-      {(visible < items.length || nextCursor) && (
+      {(buffered > 0 || nextCursor) && (
         <Button
           block
           icon={<DownOutlined />}
           loading={loading}
           onClick={() => {
-            if (visible < items.length) setVisible((n) => n + 4);
-            else if (nextCursor) load(nextCursor);
+            if (nextCursor && buffered < profilePageSize) load(nextCursor, shown, buffered);
+            else setVisible(shown + profilePageSize);
           }}
         >
           {'Загрузить ещё'}
@@ -642,6 +671,11 @@ export default function Feed() {
     }
   };
 
+  const removePost = useCallback((id: string) => {
+    deletedPosts.current.add(id);
+    setItems((previous) => previous.filter((entry) => entry.type !== 'post' || entry.id !== id));
+  }, []);
+
   const loadRef = useRef(load);
   loadRef.current = load;
   useEffect(() => {
@@ -710,12 +744,7 @@ export default function Feed() {
           item={item}
           onSeen={seenMode ? undefined : mark}
           currentUserId={current.id}
-          onDeleted={() => {
-            deletedPosts.current.add(item.id);
-            setItems((previous) =>
-              previous.filter((entry) => entry.type !== 'post' || entry.id !== item.id),
-            );
-          }}
+          onDeleted={removePost}
         />
       ))}
       {failed ? (

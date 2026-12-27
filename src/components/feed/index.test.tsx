@@ -17,6 +17,7 @@ vi.mock('components/common/ImageCropModal', () => ({
     ) : null,
 }));
 // @vitest-environment jsdom
+import { observeView } from './FeedSlot';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -220,6 +221,8 @@ Object.defineProperty(window, 'matchMedia', {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   localStorage.clear();
   mocks.user = { id: 'me' };
   vi.clearAllMocks();
@@ -463,12 +466,141 @@ it('renders suggested posts safely and offers the viewed history when caught up'
   );
 });
 
-it('marks a visible card only after two seconds', () => {
-  vi.useFakeTimers();
+it('unmounts distant cards and restores them without losing an open discussion', async () => {
+  const events: { emit: IntersectionObserverCallback; nodes: Element[] }[] = [];
   vi.stubGlobal(
     'IntersectionObserver',
     class {
+      nodes: Element[] = [];
+      constructor(emit: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        if (options?.rootMargin && options.rootMargin !== '300px')
+          events.push({ emit, nodes: this.nodes });
+      }
+      observe(node: Element) {
+        this.nodes.push(node);
+      }
+      disconnect() {}
+    },
+  );
+  const items = Array.from({ length: 20 }, (_, i) => ({
+    type: 'post',
+    id: String(i),
+    title: 'Post ' + i,
+    userId: 'other',
+    userName: 'Reader',
+    content: 'Text',
+    createdAt: '2026-01-01',
+    following: true,
+    likesCount: 0,
+    hasLike: false,
+  }));
+  mocks.get.mockResolvedValue({ data: { items: [], totalCount: 0 } });
+  mocks.post.mockResolvedValue({ data: { items } });
+  render(
+    <MemoryRouter>
+      <Feed />
+    </MemoryRouter>,
+  );
+  await screen.findByText('Post 0');
+  expect(events).toHaveLength(1);
+  const { emit, nodes } = events[0];
+  expect(nodes).toHaveLength(20);
+  const change = (isIntersecting: boolean) =>
+    act(() =>
+      emit(
+        nodes.map(
+          (target) =>
+            ({
+              target,
+              isIntersecting,
+              boundingClientRect: { height: 200 },
+            }) as IntersectionObserverEntry,
+        ),
+        {} as IntersectionObserver,
+      ),
+    );
+  const comments = screen.getAllByRole('button', { name: 'Комментарии' })[0];
+  await act(async () => fireEvent.click(comments));
+  change(false);
+  expect(screen.queryByText('Post 1')).toBeNull();
+  expect(screen.getByText('Post 0')).toBeTruthy();
+  change(true);
+  expect(screen.getByText('Post 1')).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: 'Комментарии' })[0]).toBe(comments);
+  await act(async () => fireEvent.click(comments));
+  await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Нравится' })[0]));
+  expect(screen.getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+  change(false);
+  expect(screen.queryByText('Post 0')).toBeNull();
+  change(true);
+  expect(screen.getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+});
+
+it('restarts the view timer when layout shifts move a tall card across half the viewport', () => {
+  vi.useFakeTimers();
+  let resize!: () => void;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
       observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal('innerHeight', 800);
+  const target = document.createElement('div');
+  let top = 500;
+  vi.spyOn(target, 'getBoundingClientRect').mockImplementation(
+    () => ({ top, bottom: top + 2000, height: 2000 }) as DOMRect,
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        this.callback(
+          [{ target, isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      }
+      disconnect() {}
+    },
+  );
+  const mark = vi.fn();
+  const stop = observeView(target, mark);
+  try {
+    top = 350;
+    resize();
+    vi.advanceTimersByTime(1500);
+    top = 500;
+    resize();
+    top = 350;
+    resize();
+    vi.advanceTimersByTime(1999);
+    expect(mark).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(mark).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+    vi.useRealTimers();
+  }
+});
+
+it('marks a visible card only after two continuous seconds', () => {
+  vi.useFakeTimers();
+  let emit!: IntersectionObserverCallback;
+  let target!: Element;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        emit = callback;
+      }
+      observe(element: Element) {
+        target = element;
+      }
       disconnect() {}
     },
   );
@@ -490,6 +622,21 @@ it('marks a visible card only after two seconds', () => {
       <FeedCard item={item} onSeen={onSeen} />
     </MemoryRouter>,
   );
+  const change = (isIntersecting: boolean) =>
+    emit(
+      [
+        {
+          target,
+          isIntersecting,
+          boundingClientRect: target.getBoundingClientRect(),
+        } as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver,
+    );
+  change(true);
+  act(() => vi.advanceTimersByTime(1500));
+  change(false);
+  change(true);
   act(() => vi.advanceTimersByTime(1999));
   expect(onSeen).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(1));
@@ -795,12 +942,14 @@ it('can retry posts on another reader’s profile after the initial load fails',
       <ProfilePosts userId="u1" />
     </MemoryRouter>,
   );
-  await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/api/feed/posts/u1', { params: {} }));
+  await waitFor(() =>
+    expect(mocks.get).toHaveBeenCalledWith('/api/feed/posts/u1', { params: { take: 5 } }),
+  );
   fireEvent.click(await screen.findByRole('button', { name: /повторить|попробовать снова/i }));
   expect(await screen.findByRole('link', { name: 'Recovered post' })).toBeTruthy();
 });
 
-it('reveals four more profile posts after retrying a failed next page', async () => {
+it('keeps all 20 legacy posts and retries from the last one after a failed next page', async () => {
   const posts = Array.from({ length: 30 }, (_, i) => ({
     type: 'post',
     id: 'p' + i,
@@ -823,13 +972,22 @@ it('reveals four more profile posts after retrying a failed next page', async ()
   );
   const more = await screen.findByRole('button', { name: 'Загрузить ещё' });
   for (let i = 0; i < 4; i++) fireEvent.click(more);
-  const visiblePosts = () => screen.getAllByRole('link', { name: /^Profile post / }).length;
-  expect(visiblePosts()).toBe(20);
+  const postLinks = () => screen.getAllByText(/^Profile post /, { selector: 'a[href]' });
+  expect(postLinks()).toHaveLength(20);
   await act(async () => fireEvent.click(more));
-  expect(visiblePosts()).toBe(20);
+  expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/posts/u1', {
+    params: { take: 5, before: posts[19].createdAt, afterId: 'p19' },
+  });
+  expect(postLinks()).toHaveLength(20);
   await act(async () => fireEvent.click(more));
   expect(mocks.get.mock.calls[1]).toEqual(mocks.get.mock.calls[2]);
-  expect(visiblePosts()).toBe(24);
+  expect(postLinks()).toHaveLength(24);
+  fireEvent.click(more);
+  fireEvent.click(more);
+  expect(
+    screen.getAllByRole('link', { name: /^Profile post / }).map((link) => link.textContent),
+  ).toEqual(posts.map((post) => post.title));
+  expect(screen.queryByRole('button', { name: 'Загрузить ещё' })).toBeNull();
 });
 
 it('hides an empty posts section in another reader’s profile', async () => {
@@ -870,10 +1028,15 @@ it('shows four profile posts and reveals more in batches', async () => {
     content: `Post text ${i}`,
     title: `Post title ${i}`,
     imageCount: 2,
+    likesCount: 0,
+    hasLike: false,
     createdAt: '2026-01-01',
     following: true,
   }));
-  mocks.get.mockResolvedValue({ data: items });
+  mocks.get
+    .mockResolvedValueOnce({ data: items.slice(0, 5) })
+    .mockResolvedValueOnce({ data: items.slice(5) })
+    .mockResolvedValueOnce({ data: [] });
   render(
     <MemoryRouter>
       <ProfilePosts userId="u1" />
@@ -885,43 +1048,60 @@ it('shows four profile posts and reveals more in batches', async () => {
   expect(screen.getByText('Посты').parentElement?.style.maxWidth).toBe('760px');
   expect(screen.queryByText('Post text 4')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
-  expect(screen.getByText('Post text 7')).toBeTruthy();
+  expect(await screen.findByText('Post text 7')).toBeTruthy();
+  expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/posts/u1', {
+    params: { take: 4, before: items[4].createdAt, afterId: 'p4' },
+  });
+  expect(screen.getByText('Post text 4')).toBeTruthy();
   expect(screen.queryByText('Post text 8')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
-  expect(screen.getByText('Post text 8')).toBeTruthy();
+  expect(await screen.findByText('Post text 8')).toBeTruthy();
+  expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/posts/u1', {
+    params: { take: 4, before: items[8].createdAt, afterId: 'p8' },
+  });
   expect(screen.queryByRole('button', { name: 'Загрузить ещё' })).toBeNull();
 });
 
-it('keeps the expanded profile visible after a post in the second group is deleted', async () => {
-  let posts = Array.from({ length: 8 }, (_, i) => ({
+it('keeps the expanded profile and its cursor when deleting a post consumes the spare row', async () => {
+  const posts = Array.from({ length: 10 }, (_, i) => ({
     id: `p${i}`,
     type: 'post',
     userId: 'me',
     userName: 'Jane',
     title: `Title ${i}`,
     content: `Body ${i}`,
+    likesCount: 0,
+    hasLike: false,
     createdAt: '2026-01-01',
     following: true,
   }));
-  mocks.get.mockImplementation(async (url: string) => ({
-    data: url === '/api/feed/posts/me' ? posts : { count: 0, liked: false },
-  }));
-  mocks.delete.mockImplementation(async (url: string) => {
-    posts = posts.filter((post) => url !== '/api/feed/posts/' + post.id);
-  });
+  mocks.get
+    .mockResolvedValueOnce({ data: posts.slice(0, 5) })
+    .mockResolvedValueOnce({ data: posts.slice(5, 9) })
+    .mockResolvedValueOnce({ data: [posts[6], posts[8], posts[9]] });
+  mocks.delete.mockResolvedValueOnce({});
   render(
     <MemoryRouter>
       <ProfilePosts userId="me" />
     </MemoryRouter>,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Загрузить ещё' }));
-  expect(screen.getByText('Body 7')).toBeTruthy();
+  expect(await screen.findByText('Body 7')).toBeTruthy();
   fireEvent.click(screen.getAllByRole('button', { name: 'Действия с постом' })[6]);
   fireEvent.click(await screen.findByRole('menuitem', { name: /Удалить/ }));
   await act(async () => mocks.confirm.mock.calls[0][0].onOk());
   expect(mocks.delete).toHaveBeenCalledWith('/api/feed/posts/p6');
   expect(screen.queryByText('Body 6')).toBeNull();
   expect(screen.queryByText('Body 7')).toBeTruthy();
+  expect(screen.getByText('Body 8')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить ещё' }));
+  expect(await screen.findByText('Body 9')).toBeTruthy();
+  expect(mocks.get).toHaveBeenLastCalledWith('/api/feed/posts/me', {
+    params: { take: 5, before: posts[8].createdAt, afterId: 'p8' },
+  });
+  expect(screen.getByText('Body 8')).toBeTruthy();
+  expect(screen.queryByText('Body 6')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Загрузить ещё' })).toBeNull();
 });
 
 it('publishes and displays a heading with formatted text', async () => {

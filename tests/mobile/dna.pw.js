@@ -56,7 +56,7 @@ test('reader interests open a filtered catalogue without any DNA traits', async 
       json: { completed: 1, favorites: 1, traits: [], sections: [], interests: ['История науки'] },
     }),
   );
-  await page.goto('/profile');
+  await page.goto('/profile#reader-dna');
   const panel = page.locator('#reader-dna');
   await expect(panel.getByRole('heading', { name: 'Ваши интересы' })).toBeVisible();
   await panel.getByRole('link', { name: 'История науки' }).click();
@@ -137,7 +137,7 @@ test('reader opens a favorite example and sees shared traits on the book page', 
       },
     }),
   );
-  await page.goto('/profile');
+  await page.goto('/profile#reader-dna');
   const profile = page.locator('#reader-dna');
   await expect(
     profile
@@ -214,7 +214,7 @@ test('reader switches scales, opens a favorite and follows its format tag', asyn
       },
     }),
   );
-  await page.goto('/profile');
+  await page.goto('/profile#reader-dna');
   const profile = page.locator('#reader-dna');
   const axis = profile.getByRole('button', { name: 'Рассуждения — Примеры, 5 из 5' });
   await expect(axis).toHaveAttribute('aria-pressed', 'false');

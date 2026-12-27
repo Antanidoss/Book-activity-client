@@ -1,6 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-
-vi.mock('common', () => ({ SortBy: { CreateDateDescending: 1 } }));
+import { describe, it, expect } from 'vitest';
+import { isActiveBookDefaultFilter, SortBy } from 'common/models/activeBooks';
 import books, { updateBookAnchor, clearBookFilter } from './books/slice';
 import activeBooks, {
   updateActiveBookPageNumber,
@@ -14,12 +13,22 @@ describe('filter pagination', () => {
       books(books(undefined, updateBookAnchor(80)), clearBookFilter()).allBooksPage.anchorIndex,
     ).toBe(0);
   });
-  it('returns active books to the first page when filters change or clear', () => {
+  it('restores most recently updated books first when clearing a custom sort', () => {
     const page = activeBooks(undefined, updateActiveBookPageNumber(3));
-    expect(
-      activeBooks(page, updateActiveBookFilter(page.allActiveBooksPage.activeBookFilter))
-        .allActiveBooksPage.pageNumber,
-    ).toBe(1);
-    expect(activeBooks(page, clearActiveBookFilter()).allActiveBooksPage.pageNumber).toBe(1);
+    const filter = page.allActiveBooksPage.activeBookFilter;
+    expect(filter.sortBy).toBe(SortBy.UpdateDateDescending);
+    expect(isActiveBookDefaultFilter(filter)).toBe(true);
+
+    const sorted = activeBooks(
+      page,
+      updateActiveBookFilter({ ...filter, sortBy: SortBy.CreateDateDescending }),
+    );
+    expect(sorted.allActiveBooksPage.pageNumber).toBe(1);
+    expect(isActiveBookDefaultFilter(sorted.allActiveBooksPage.activeBookFilter)).toBe(false);
+
+    const nextPage = activeBooks(sorted, updateActiveBookPageNumber(2));
+    const reset = activeBooks(nextPage, clearActiveBookFilter()).allActiveBooksPage;
+    expect(reset.pageNumber).toBe(1);
+    expect(reset.activeBookFilter).toEqual(filter);
   });
 });

@@ -1,47 +1,44 @@
-import BookCover from 'components/common/BookCover';
-import React from 'react';
-import { Card, Typography } from 'antd';
+import BookCoverLink, { watchBook } from './BookCoverLink';
+import React, { useEffect, useRef, useState } from 'react';
+import { Card } from 'antd';
 import { Link } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
+import type { ProfileBook } from 'query/users/models';
 import titleStyles from 'components/common/bookTitle.module.css';
 import styles from './item/index.module.css';
 
-const { Title } = Typography;
-
 const BookCard: React.FC<{
-  book: {
-    id: string;
-    title: string;
-    coverUrl: string | null;
-    openLibraryCoverId?: number | null;
-  };
+  book: ProfileBook;
   compact?: boolean;
   children?: React.ReactNode;
 }> = ({ book, children, compact }) => {
   const bookUrl = `${ROUT_PAGE_NAME.BOOK_INFO}?bookId=${book.id}`;
 
+  const card = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (ready || !card.current) return;
+
+    return watchBook(card.current, (entry) => {
+      if (entry.isIntersecting) setReady(true);
+    });
+  }, [ready]);
+
   return (
     <Card
+      ref={card}
+      onFocusCapture={() => setReady(true)}
       className={compact ? styles.card + ' ' + styles.compact : styles.card}
       cover={
         Boolean(book.coverUrl || book.openLibraryCoverId) && (
-          <Link to={bookUrl} className={styles.coverLink}>
-            <BookCover
-              className={styles.cover}
-              coverUrl={book.coverUrl}
-              openLibraryCoverId={book.openLibraryCoverId}
-              alt={book.title}
-            />
-          </Link>
+          <BookCoverLink book={book} className={styles.coverLink} coverClassName={styles.cover} />
         )
       }
     >
-      <Link to={bookUrl}>
-        <Title level={4} ellipsis={{ rows: 2 }} className={titleStyles.title}>
-          {book.title}
-        </Title>
+      <Link to={bookUrl} title={book.title}>
+        <h4 className={titleStyles.title}>{book.title}</h4>
       </Link>
-      {children}
+      {ready ? children : <div aria-hidden style={{ height: 72 }} />}
     </Card>
   );
 };

@@ -9,10 +9,16 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 const russianPlural = new Intl.PluralRules('ru');
 
-function formatCount(count: number, forms: string[]) {
+function countUnit(count: number, forms: string[]) {
   const plural = russianPlural.select(count);
 
-  return `${count} ${forms[plural === 'one' ? 0 : plural === 'few' ? 1 : 2]}`;
+  return forms[plural === 'one' ? 0 : plural === 'few' ? 1 : 2];
+}
+
+export const ratingUnit = (count: number) => countUnit(count, ['оценка', 'оценки', 'оценок']);
+
+function formatCount(count: number, forms: string[]) {
+  return `${count} ${countUnit(count, forms)}`;
 }
 
 export const formatFollowCount = (count: number, kind: 'followers' | 'following') =>

@@ -1,5 +1,6 @@
 import { Pagination, PaginationProps } from 'antd';
 import React from 'react';
+import { scrollToBookList } from 'commonComponents/BookListLayout';
 import {
   updateActiveBookPageNumber,
   activeBookSelectors,
@@ -15,6 +16,7 @@ const ActiveBookPagination: React.FC = () => {
 
   const onPaginationChange: PaginationProps['onChange'] = (page) => {
     dispatch(updateActiveBookPageNumber(page));
+    scrollToBookList();
   };
 
   return (

@@ -14,12 +14,22 @@ test('old Render links keep the requested book, query and fragment on the new do
   await expect(page).toHaveURL('https://book-activity.app' + path);
 });
 
-test('a saved dark theme paints before the application starts', async ({ page }) => {
+test('the default dark theme paints before the application starts', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.addInitScript(() => localStorage.setItem('book-activity-theme', 'dark'));
   await page.route('**/assets/*.js', (route) => route.abort());
   await page.goto('/login');
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(23, 33, 43)');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#17212b');
+  await expect(page.locator('#root')).toBeEmpty();
+});
+
+test('a saved light theme paints before the application starts', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => localStorage.setItem('book-activity-theme', 'light'));
+  await page.route('**/assets/*.js', (route) => route.abort());
+  await page.goto('/login');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#102542');
   await expect(page.locator('#root')).toBeEmpty();
 });
 

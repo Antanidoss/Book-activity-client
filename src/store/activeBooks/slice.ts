@@ -1,6 +1,6 @@
 import { PayloadAction, createSlice } from '@reduxjs/toolkit';
 import { BOOKS_PER_PAGE } from 'common/constants';
-import { ActiveBookFilterType, SortBy } from 'common';
+import { ActiveBookFilterType, defaultActiveBookFilter } from 'common/models/activeBooks';
 
 type InitialActiveBookStateType = {
   allActiveBooksPage: {
@@ -11,17 +11,12 @@ type InitialActiveBookStateType = {
   };
 };
 
-const defaultFiler: ActiveBookFilterType = {
-  withFullRead: true,
-  sortBy: SortBy.CreateDateDescending,
-};
-
 const initialState: InitialActiveBookStateType = {
   allActiveBooksPage: {
     pageSize: BOOKS_PER_PAGE,
     pageNumber: 1,
     totalCount: 0,
-    activeBookFilter: defaultFiler,
+    activeBookFilter: defaultActiveBookFilter,
   },
 };
 
@@ -37,7 +32,7 @@ export const activeBookSlice = createSlice({
       state.allActiveBooksPage.pageNumber = 1;
     },
     clearActiveBookFilter: (state) => {
-      state.allActiveBooksPage.activeBookFilter = defaultFiler;
+      state.allActiveBooksPage.activeBookFilter = defaultActiveBookFilter;
       state.allActiveBooksPage.pageNumber = 1;
     },
     updateActiveBookTotalCount: (state, action: PayloadAction<number>) => {

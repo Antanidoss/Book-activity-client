@@ -84,7 +84,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const setup = (tags: string[] | null = []) => {
+const setup = (tags: string[] | null = [], description = 'A book description') => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       match: null,
@@ -121,7 +121,7 @@ const setup = (tags: string[] | null = []) => {
                   __typename: 'Book',
                   id: operation.variables.bookId,
                   title: operation.variables.bookId,
-                  description: 'A book description',
+                  description,
                   isDescriptionMachineTranslated: operation.variables.bookId === 'First',
                   isbn: '9780306406157',
                   isWanted: false,
@@ -229,7 +229,7 @@ it('refreshes review flags and ratings after a successful write', async () => {
   expect(screen.queryByText('Пока нет оценок')).toBeNull();
   fireEvent.click((await screen.findAllByText('Save review'))[1]);
   expect(await screen.findAllByText('Посмотреть отзыв')).toHaveLength(2);
-  expect(screen.getByText('1 оценок читателей')).toBeTruthy();
+  expect(screen.getByText('1 оценка читателей')).toBeTruthy();
   expect(screen.getByText('5.0 / 5')).toBeTruthy();
 });
 it('loads a new book when only its query parameter changes', async () => {
@@ -288,4 +288,20 @@ it('opens the catalogue with the chosen author', async () => {
       author: { value: 'author-2', label: 'Charlotte Brontë' },
     },
   });
+});
+
+it('shows imported book links as text links without interpreting HTML or unsafe URLs', async () => {
+  vi.spyOn(URL, 'canParse').mockImplementation(() => {
+    throw new Error('URL.canParse is unavailable in Chrome 109');
+  });
+  setup(
+    [],
+    'Текст\n---\n- [Сборник](https://openlibrary.org/works/OL1W)\n[Другой](javascript:alert)\n[Ошибка](https://%)\n<img src=x>',
+  );
+  const link = await screen.findByRole('link', { name: 'Сборник' });
+  expect(link.getAttribute('href')).toBe('https://openlibrary.org/works/OL1W');
+  expect(screen.queryByRole('link', { name: 'Другой' })).toBeNull();
+  expect(link.parentElement?.textContent).toContain('[Ошибка](https://%)');
+  expect(link.parentElement?.textContent).not.toContain('---');
+  expect(screen.getByText(/<img src=x>/)).toBeTruthy();
 });

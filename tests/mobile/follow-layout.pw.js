@@ -67,6 +67,7 @@ test.beforeEach(async ({ page }) => {
 
 test('follow lists do not duplicate shelves on a public profile', async ({ page }) => {
   await page.goto('/profile?userId=other');
+  await page.locator('#profile-shelves').scrollIntoViewIfNeeded();
   const shelves = page.getByRole('region', { name: 'Статус чтения' });
   const dialog = page.getByRole('dialog');
   await expect(shelves).toBeVisible();
@@ -119,9 +120,10 @@ test('reloading a post after closing its editor keeps the post in reading mode',
     content: 'Мне понравилась эта книга',
     createdAt: '2026-12-10T12:00:00Z',
   };
-  await page.route('**/api/feed/posts/me', (route) => route.fulfill({ json: [post] }));
+  await page.route('**/api/feed/posts/me?take=5', (route) => route.fulfill({ json: [post] }));
   await page.route('**/api/feed/post/mine', (route) => route.fulfill({ json: post }));
   await page.reload();
+  await page.locator('#profile-posts').scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: 'Действия с постом' }).click();
   await page.getByRole('menuitem', { name: /Редактировать/ }).click();
   const editor = page.getByRole('dialog', { name: 'Редактировать пост' });
@@ -191,4 +193,41 @@ test('profile pins fit alongside the overflow and the owner can edit them by key
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
   expect((await saved).postDataJSON()).toEqual({ ids: expected });
   await expect(section.getByRole('button', { name: 'Другие достижения (+2)' })).toBeVisible();
+});
+
+test('back restores the expanded profile and the post that was opened', async ({ page }) => {
+  const posts = Array.from({ length: 9 }, (_, i) => ({
+    type: 'post',
+    id: 'p' + i,
+    userId: 'me',
+    userName: 'Reader',
+    title: 'Запись ' + i,
+    content: 'Строка текста. '.repeat(60),
+    createdAt: '2026-12-10T12:00:00Z',
+  }));
+  await page.route('**/api/feed/posts/me?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const start = posts.findIndex((p) => p.id === params.get('afterId')) + 1;
+
+    return route.fulfill({ json: posts.slice(start, start + Number(params.get('take'))) });
+  });
+  await page.route('**/api/feed/post/p5', (route) => route.fulfill({ json: posts[5] }));
+  await page.reload();
+  const section = page.locator('#profile-posts');
+  await section.scrollIntoViewIfNeeded();
+  await section.getByRole('button', { name: 'Загрузить ещё' }).click();
+  const link = section.getByRole('link', { name: 'Запись 5' });
+  await section.getByRole('button', { name: 'Действия с постом' }).nth(5).click();
+  await page.getByRole('menuitem', { name: /Редактировать/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Редактировать пост' })).toBeVisible();
+  await page.goBack();
+  await expect(section.getByRole('article')).toHaveCount(8);
+  await expect(link).toBeInViewport();
+  await link.click();
+  await expect(page).toHaveURL(/post\/p5/);
+  await expect(section).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Запись 5' })).toBeVisible();
+  await page.goBack();
+  await expect(link).toBeInViewport();
+  await expect(section.getByRole('article')).toHaveCount(8);
 });

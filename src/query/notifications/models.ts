@@ -1,7 +1,7 @@
 export type GetNotifications = {
   notifications: {
     totalCount: number;
-    items: GetNotificationsItem[];
+    items?: GetNotificationsItem[];
   };
 };
 
@@ -10,6 +10,6 @@ export type GetNotificationsItem = {
   description: string;
   fromUser?: {
     id: string;
-    avatarDataBase64: string | null;
+    avatarUrl: string | null;
   } | null;
 };

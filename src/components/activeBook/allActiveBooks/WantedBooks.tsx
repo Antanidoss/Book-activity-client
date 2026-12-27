@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Empty, Pagination } from 'antd';
 import { BOOKS_PER_PAGE } from 'common/constants';
-import BookListLayout from '../../common/BookListLayout';
+import BookListLayout, { scrollToBookList } from '../../common/BookListLayout';
 import { ShelfButton } from 'components/shelves';
 import styles from './item/index.module.css';
 import BookCard from './BookCard';
@@ -16,7 +16,7 @@ import { GET_WANTED_BOOKS } from 'query';
 import { ProfileBook } from 'query/users/models';
 import { userSelectors, useAppSelector } from 'store';
 
-export function PlannedBook({
+export const PlannedBook = memo(function PlannedBook({
   book,
   refresh,
 }: {
@@ -38,7 +38,7 @@ export function PlannedBook({
       </div>
     </BookCard>
   );
-}
+});
 
 export default function WantedBooks() {
   const user = useAppSelector(userSelectors.curUser);
@@ -53,6 +53,7 @@ export default function WantedBooks() {
     fetchPolicy: 'network-only',
   });
   const lastPage = Math.max(1, Math.ceil((data?.wantedBooks.totalCount ?? 0) / BOOKS_PER_PAGE));
+  const refresh = useCallback(() => void refetch().catch(() => {}), [refetch]);
   useEffect(() => {
     if (pageUser.current !== user?.id) {
       pageUser.current = user?.id;
@@ -103,7 +104,10 @@ export default function WantedBooks() {
       pageSize={BOOKS_PER_PAGE}
       total={data?.wantedBooks.totalCount}
       showSizeChanger={false}
-      onChange={setPage}
+      onChange={(value) => {
+        setPage(value);
+        scrollToBookList();
+      }}
     />
   );
 
@@ -120,7 +124,7 @@ export default function WantedBooks() {
             <ShelfButton bookId={book.id} />
           </BookCard>
         ) : (
-          <PlannedBook key={book.id} book={book} refresh={() => void refetch().catch(() => {})} />
+          <PlannedBook key={book.id} book={book} refresh={refresh} />
         ),
       )}
     </BookListLayout>

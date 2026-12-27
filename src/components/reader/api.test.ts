@@ -20,6 +20,48 @@ it('treats a missing reader file as an empty reader', async () => {
   expect(await readerApi.state('book/one')).toBeNull();
 });
 
+it('requests authenticated PDF ranges of one file version and rejects mismatched bytes', async () => {
+  const size = 512 * 1024;
+  const calls: string[] = [];
+  instanceAxios.defaults.adapter = async (config) => {
+    expect(config.url).toBe('/api/reader/book%2Fone/file');
+    expect(config.params).toEqual({ version: 'v1' });
+    expect(config.withCredentials).toBe(true);
+    calls.push(String(config.headers.Range));
+    const first = calls.length === 1;
+
+    return {
+      config,
+      status: 206,
+      statusText: 'Partial Content',
+      headers: {
+        'content-range': `bytes ${first ? '0-' + (size - 1) : size + '-' + (size + 1)}/${size + 2}`,
+      },
+      data: new ArrayBuffer(first ? size : 2),
+    };
+  };
+
+  const { data, range } = await readerApi.file('book/one', 'v1', true);
+  expect(data.byteLength).toBe(size);
+  expect(range?.length).toBe(size + 2);
+  const { signal } = new AbortController();
+  expect((await range!.read(size, size + 2, signal)).byteLength).toBe(2);
+  expect(calls).toEqual([`bytes=0-${size - 1}`, `bytes=${size}-${size + 1}`]);
+  await expect(range!.read(0, 2, signal)).rejects.toThrow();
+});
+
+it('accepts a complete PDF from an older server and downloads EPUB without a range', async () => {
+  const data = new ArrayBuffer(8);
+  instanceAxios.defaults.adapter = async (config) => {
+    if (config.params.version === 'epub') expect(config.headers.Range).toBeUndefined();
+
+    return { config, status: 200, statusText: 'OK', headers: {}, data };
+  };
+
+  expect(await readerApi.file('book', 'pdf', true)).toEqual({ data });
+  expect(await readerApi.file('book', 'epub', false)).toEqual({ data });
+});
+
 it('sends the file and position versions when saving progress', async () => {
   instanceAxios.defaults.adapter = async (config) => {
     expect(config.method).toBe('put');

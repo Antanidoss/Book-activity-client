@@ -4,7 +4,7 @@ import { translate } from 'app/language';
 import { CustomSpin } from 'commonComponents';
 import BookListLayout from 'commonComponents/BookListLayout';
 import { GET_LIBRARY_PICKS, GetBooksItem } from 'query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import BookOfList from './item';
 import LibraryTour from './LibraryTour';
 import styles from './index.module.css';
@@ -24,6 +24,7 @@ function BookSection({ kind, items }: Section) {
   const [canExpand, setCanExpand] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [added, setAdded] = useState<string[]>([]);
+  const onAdded = useCallback((id: string) => setAdded((ids) => [...ids, id]), []);
   const title = titles[kind];
   const action = expanded ? 'Свернуть' : 'Все';
 
@@ -67,7 +68,7 @@ function BookSection({ kind, items }: Section) {
           <BookOfList
             key={book.id}
             book={added.includes(book.id) ? { ...book, isActiveBook: true } : book}
-            onAdded={() => setAdded((ids) => [...ids, book.id])}
+            onAdded={onAdded}
           />
         ))}
       </div>

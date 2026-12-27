@@ -1,5 +1,6 @@
 .bookMention {
   display: flex;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 14px;
   padding: 12px;
@@ -12,8 +13,9 @@
     background-color 180ms ease;
 }
 
-.bookMention:hover,
-.bookMention:focus-visible {
+a.bookMention:hover,
+a.bookMention:focus-visible {
+  color: var(--text);
   background: var(--hover);
   box-shadow: 0 4px 12px rgb(41 39 33 / 12%);
   transform: translateY(-2px);
@@ -29,8 +31,8 @@
     transition: none;
   }
 
-  .bookMention:hover,
-  .bookMention:focus-visible {
+  a.bookMention:hover,
+  a.bookMention:focus-visible {
     transform: none;
   }
 }

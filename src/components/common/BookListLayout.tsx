@@ -20,6 +20,10 @@ const adBlocks = {
 };
 const mobileThresholds = { picks: 3, catalog: 16, active: 5 };
 
+export function scrollToBookList() {
+  document.querySelector('.' + styles.layout)?.scrollIntoView?.({ block: 'start' });
+}
+
 function initialSidebarCount() {
   return window.matchMedia?.('(min-width: 992px)').matches ? 1 : null;
 }

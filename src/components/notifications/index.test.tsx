@@ -4,13 +4,17 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
+  count: vi.fn(),
   connect: vi.fn(),
   disconnect: vi.fn(),
   remove: vi.fn(),
 }));
-vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));
-vi.mock('query', () => ({ GET_NOTIFICATIONS: {} }));
+vi.mock('@apollo/client', () => ({
+  useLazyQuery: (query: string) => [query === 'count' ? mocks.count : mocks.get],
+}));
+vi.mock('query', () => ({ GET_NOTIFICATION_COUNT: 'count', GET_NOTIFICATIONS: 'page' }));
 vi.mock('api', () => ({
+  SERVER_ADDRESS: 'https://api.example/',
   notificationApi: { removeNotification: mocks.remove },
   isBadStatusCode: (status: number) => status > 204,
 }));
@@ -53,8 +57,12 @@ vi.mock('antd', () => {
   );
 
   return {
-    Avatar: ({ src, icon, children }: any) =>
-      src ? <img src={src} alt="avatar" /> : <div>{children || icon}</div>,
+    Avatar: ({ src, crossOrigin, icon, children }: any) =>
+      src ? (
+        <img src={src} crossOrigin={crossOrigin} alt="avatar" />
+      ) : (
+        <div>{children || icon}</div>
+      ),
     Badge: ({ count, children }: any) => (
       <div>
         <span>Total: {count}</span>
@@ -75,10 +83,10 @@ vi.mock('antd', () => {
       </button>
     ),
     List,
-    Popover: ({ children, content }: any) => (
+    Popover: ({ children, content, open, onOpenChange }: any) => (
       <div>
-        {children}
-        {content}
+        <div onClick={() => onOpenChange(!open)}>{children}</div>
+        {open && content}
       </div>
     ),
     Space: Box,
@@ -87,6 +95,12 @@ vi.mock('antd', () => {
   };
 });
 import Notifications from './index';
+
+function toggleInbox() {
+  fireEvent.click(screen.getByRole('button', { name: 'Уведомления' }));
+}
+
+mocks.count.mockResolvedValue({ data: { notifications: { totalCount: 0 } } });
 
 afterEach(() => {
   cleanup();
@@ -99,18 +113,24 @@ it('shows the sender avatar or a default icon when no avatar is available', asyn
       notifications: {
         totalCount: 3,
         items: [
-          { id: '1', description: 'With avatar', fromUser: { id: 'a', avatarDataBase64: 'AQID' } },
-          { id: '2', description: 'Without avatar', fromUser: { id: 'b', avatarDataBase64: null } },
+          {
+            id: '1',
+            description: 'With avatar',
+            fromUser: { id: 'a', avatarUrl: '/userNotification/a/avatar' },
+          },
+          { id: '2', description: 'Without avatar', fromUser: { id: 'b', avatarUrl: null } },
           { id: '3', description: 'Without sender', fromUser: null },
         ],
       },
     },
   });
   render(<Notifications />);
+  toggleInbox();
   await screen.findByText('With avatar');
   expect(screen.getAllByRole('img', { name: 'avatar' })).toHaveLength(1);
+  expect(screen.getByRole('img').getAttribute('crossorigin')).toBe('use-credentials');
   expect((screen.getByRole('img', { name: 'avatar' }) as HTMLImageElement).src).toBe(
-    'data:image/png;base64,AQID',
+    'https://api.example/userNotification/a/avatar',
   );
   expect(screen.getAllByText('Default avatar')).toHaveLength(2);
 });
@@ -128,6 +148,7 @@ it('keeps live notifications received before the initial list and disconnects on
     }),
   );
   const { unmount } = render(<Notifications />);
+  toggleInbox();
   act(() => received({ NotificationId: '1', MessageNotification: 'Live event' }));
   await act(async () =>
     resolve({
@@ -166,6 +187,7 @@ it('loads later notifications and reports the server total', async () => {
     }),
   );
   render(<Notifications />);
+  toggleInbox();
   await screen.findByText('Latest notification');
   expect(screen.getByText('Total: 21')).toBeTruthy();
   fireEvent.click(screen.getByText('Next page'));
@@ -193,12 +215,29 @@ it('returns to an existing page after deleting the last notification on a page',
       },
     });
   render(<Notifications />);
+  toggleInbox();
   await screen.findByText('First page');
   fireEvent.click(screen.getByText('Next page'));
   await screen.findByText('Last page');
   fireEvent.click(screen.getByRole('button', { name: 'Удалить уведомление' }));
   expect(await screen.findByText('First page')).toBeTruthy();
   expect(screen.getByText('Total: 20')).toBeTruthy();
+});
+
+it('retries a failed page and loads fresh details when reopened', async () => {
+  mocks.connect.mockReturnValue(mocks.disconnect);
+  mocks.get.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({
+    data: { notifications: { totalCount: 1, items: [{ id: '1', description: 'Recovered' }] } },
+  });
+  render(<Notifications />);
+  toggleInbox();
+  fireEvent.click(await screen.findByRole('button', { name: 'Повторить' }));
+  await screen.findByText('Recovered');
+  toggleInbox();
+  expect(mocks.count).toHaveBeenCalledOnce();
+  toggleInbox();
+  await screen.findByText('Recovered');
+  expect(mocks.get).toHaveBeenCalledTimes(3);
 });
 
 it('shows an accessible notification button without visible text', async () => {
@@ -208,4 +247,5 @@ it('shows an accessible notification button without visible text', async () => {
   const button = screen.getByRole('button', { name: 'Уведомления' });
   expect(button.textContent).toBe('');
   await screen.findByText('Total: 0');
+  expect(mocks.get).not.toHaveBeenCalled();
 });

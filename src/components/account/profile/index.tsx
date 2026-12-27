@@ -1,10 +1,11 @@
 import { formatFollowCount, translate } from 'app/language';
 import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 'antd';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
 import { setTourStatus } from 'app/libraryTour';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
+import { sharedObserver } from 'components/common/sharedObserver';
 import Quotes from 'components/common/Quotes';
 import { ProfilePosts } from 'components/feed';
 import { useQuery } from '../../../hoc/useQuery';
@@ -30,6 +31,51 @@ import styles from './index.module.css';
 import ImageCropModal from 'components/common/ImageCropModal';
 
 const { Paragraph, Title } = Typography;
+
+const observeSection = sharedObserver({ rootMargin: '180px 0px' });
+
+function ProfileSection({
+  id,
+  label,
+  height,
+  reveal,
+  children,
+}: React.PropsWithChildren<{
+  id: string;
+  label: string;
+  height: number;
+  reveal?: boolean;
+}>) {
+  const section = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(() => !!reveal || typeof IntersectionObserver === 'undefined');
+
+  useEffect(() => {
+    if (shown || !section.current) return;
+    if (reveal) {
+      setShown(true);
+
+      return;
+    }
+
+    return observeSection(section.current, (entry) => {
+      if (entry.isIntersecting) setShown(true);
+    });
+  }, [shown, reveal]);
+
+  return (
+    <div
+      id={id}
+      ref={section}
+      tabIndex={shown ? undefined : 0}
+      role={shown ? undefined : 'group'}
+      aria-label={shown ? undefined : label}
+      onFocus={shown ? undefined : () => setShown(true)}
+      style={shown ? undefined : { minHeight: height }}
+    >
+      {shown && children}
+    </div>
+  );
+}
 
 const Profile: React.FC = () => {
   const query = useQuery();
@@ -70,7 +116,7 @@ const Profile: React.FC = () => {
     setStatisticsFailed(false);
     if (userId && !isSettings) {
       void activeBooksStatisticApi
-        .getActiveBooksStatistic(userId)
+        .getActiveBooksStatistic(userId, true)
         .then(({ data }) => {
           if (active) setActiveBooksStatistic(data);
         })
@@ -271,7 +317,7 @@ const Profile: React.FC = () => {
     );
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} key={`${profile?.id}:${currentUser?.id}`}>
       <ImageCropModal
         file={
           avatarCandidate &&
@@ -390,6 +436,9 @@ const Profile: React.FC = () => {
           </div>
         </Card>
 
+        {!statisticsFailed && !activeBooksStatistic && (
+          <div aria-busy="true" style={{ minHeight: 420 }} />
+        )}
         {statisticsFailed && (
           <Card className="page-card">
             <p role="alert" style={{ marginTop: 0 }}>
@@ -400,7 +449,7 @@ const Profile: React.FC = () => {
             </Button>
           </Card>
         )}
-        {activeBooksStatistic && (
+        {activeBooksStatistic && profile && (
           <Card className="page-card">
             <Space direction="vertical" size={16} style={{ width: '100%' }}>
               <div>
@@ -413,46 +462,63 @@ const Profile: React.FC = () => {
               </div>
 
               <ReadingCalendarStatistic statistic={activeBooksStatistic} userId={profile?.id} />
-              <DetailedStatistics
-                key={profile?.id}
-                statistic={activeBooksStatistic}
-                userId={profile?.id}
-                isOwner={currentUser?.id === profile?.id}
-              />
+              <DetailedStatistics userId={profile.id} isOwner={currentUser?.id === profile.id} />
             </Space>
           </Card>
         )}
       </div>
 
       {profile && currentUser?.id === profile.id && userId === profile.id && !isSettings && (
-        <ReaderDna key={`${profile.id}:${dnaVersion}`} />
+        <ProfileSection
+          id="profile-dna"
+          label={'ДНК читателя'}
+          height={340}
+          reveal={location.hash === '#reader-dna'}
+        >
+          <ReaderDna key={`${profile.id}:${dnaVersion}`} />
+        </ProfileSection>
       )}
       {profile && currentUser?.id === profile.id && (
-        <Card className="page-card">
-          <DiaryPanel
-            key={profile.id}
-            profile
-            onGoalsSaved={() => setStatisticsAttempt((n) => n + 1)}
-          />
-        </Card>
+        <ProfileSection id="profile-goals" label={translate('My goals')} height={300}>
+          <Card className="page-card">
+            <DiaryPanel
+              key={profile.id}
+              profile
+              onGoalsSaved={() => setStatisticsAttempt((n) => n + 1)}
+            />
+          </Card>
+        </ProfileSection>
       )}
       {profile && (
-        <ProfileBooks
-          key={`${profile.id}:${currentUser?.id}`}
-          userId={profile.id}
-          isOwner={currentUser?.id === profile.id}
-        />
+        <ProfileSection id="profile-shelves" label={translate('Reading status')} height={350}>
+          <ProfileBooks
+            key={`${profile.id}:${currentUser?.id}`}
+            userId={profile.id}
+            isOwner={currentUser?.id === profile.id}
+          />
+        </ProfileSection>
       )}
-      {profile && <ProfilePosts key={profile.id} userId={profile.id} />}
+      {profile && (
+        <ProfileSection
+          id="profile-posts"
+          label={'Посты'}
+          height={240}
+          reveal={history.state?.profilePosts?.userId === profile.id}
+        >
+          <ProfilePosts key={profile.id} userId={profile.id} />
+        </ProfileSection>
+      )}
 
       {profile && (
-        <Card className="page-card">
-          <ProfileReviews
-            key={profile.id}
-            userId={profile.id}
-            onChanged={() => setDnaVersion((n) => n + 1)}
-          />
-        </Card>
+        <ProfileSection id="profile-reviews" label={'Отзывы на книги'} height={240}>
+          <Card className="page-card">
+            <ProfileReviews
+              key={profile.id}
+              userId={profile.id}
+              onChanged={() => setDnaVersion((n) => n + 1)}
+            />
+          </Card>
+        </ProfileSection>
       )}
 
       {followList && profile && (
@@ -465,9 +531,11 @@ const Profile: React.FC = () => {
         />
       )}
 
-      <Card className="page-card">
-        {profile && <Quotes key={profile.id} userId={profile.id} loadMore />}
-      </Card>
+      <ProfileSection id="profile-quotes" label={translate('Quotes')} height={180}>
+        <Card className="page-card">
+          {profile && <Quotes key={profile.id} userId={profile.id} loadMore />}
+        </Card>
+      </ProfileSection>
     </div>
   );
 };

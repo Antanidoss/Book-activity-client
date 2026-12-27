@@ -10,10 +10,15 @@ export type ActiveBookFilterType = {
   sortBy: SortBy;
 };
 
+export const defaultActiveBookFilter: ActiveBookFilterType = {
+  withFullRead: true,
+  sortBy: SortBy.UpdateDateDescending,
+};
+
 export const isActiveBookDefaultFilter = (filter: ActiveBookFilterType) => {
   return (
     (filter.bookTitle === undefined || filter.bookTitle === '') &&
-    filter.sortBy === SortBy.CreateDateDescending &&
-    filter.withFullRead
+    filter.sortBy === defaultActiveBookFilter.sortBy &&
+    filter.withFullRead === defaultActiveBookFilter.withFullRead
   );
 };

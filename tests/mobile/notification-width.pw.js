@@ -15,7 +15,7 @@ test('notification sender and remove action both fit within the viewport', async
               {
                 id: 'n1',
                 description: 'Reading update',
-                fromUser: { id: 'sender', avatarDataBase64: null },
+                fromUser: { id: 'sender', avatarUrl: null },
               },
             ],
           },

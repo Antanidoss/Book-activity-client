@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { translate } from 'app/language';
+import { ConfigProvider } from 'antd';
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), completed: vi.fn(), paper: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  completed: vi.fn(),
+  paper: vi.fn(),
+  authenticated: true,
+}));
 const shelves = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('api', async () => ({
   instanceAxios: shelves,
@@ -12,7 +18,7 @@ vi.mock('api', async () => ({
 }));
 vi.mock('store', () => ({
   userSelectors: { isAuthenticated: () => true },
-  useAppSelector: () => true,
+  useAppSelector: () => mocks.authenticated,
 }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 import AddActiveBook from './index';
@@ -30,6 +36,7 @@ beforeEach(() => {
     }),
   });
   vi.clearAllMocks();
+  mocks.authenticated = true;
   shelves.get.mockResolvedValue({ data: [] });
   mocks.create.mockResolvedValue({ activeBookId: 'active-id' });
   mocks.completed.mockResolvedValue({ activeBookId: 'active-id' });
@@ -39,7 +46,9 @@ function open() {
   const done = vi.fn();
   render(
     <MemoryRouter>
-      <AddActiveBook bookId="book-id" onAddActiveBookSuccess={done} />
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <AddActiveBook bookId="book-id" onAddActiveBookSuccess={done} />
+      </ConfigProvider>
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByText('Добавить в мои книги'));
@@ -50,6 +59,46 @@ function open() {
 function toggleShelves() {
   fireEvent.click(screen.getByRole('button', { name: /Выбрать полки/ }));
 }
+
+test('unmounts the cancelled form and reopens it with the original defaults', async () => {
+  const done = open();
+  fireEvent.click(screen.getByRole('radio', { name: 'На бумаге' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+  await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  expect(done).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Добавить в мои книги'));
+  expect(screen.getByRole('radio', { name: 'Файл' })).toHaveProperty('checked', true);
+});
+
+test('sends a guest to login with a resumable action for the selected book', () => {
+  mocks.authenticated = false;
+
+  function Login() {
+    const { state } = useLocation();
+
+    return <output>{state.returnTo}</output>;
+  }
+
+  const { unmount } = render(
+    <MemoryRouter initialEntries={['/books']}>
+      <Routes>
+        <Route path="/books" element={<AddActiveBook bookId="book-id" compactTitle="Solaris" />} />
+        <Route path="/login" element={<Login />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Войдите, чтобы добавить · Solaris' }));
+  const url = new URL(screen.getByRole('status').textContent!, 'https://example.test');
+  expect(url.pathname + url.search).toBe('/book?bookId=book-id');
+  unmount();
+  mocks.authenticated = true;
+  render(
+    <MemoryRouter initialEntries={[url.pathname + url.search + url.hash]}>
+      <AddActiveBook bookId="book-id" />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('radio', { name: 'На бумаге' })).toHaveProperty('checked', true);
+});
 
 test('keeps existing shelves and adds selections including an inline creation across format changes', async () => {
   shelves.get.mockResolvedValueOnce({
@@ -242,13 +291,16 @@ test('shows the file upload flow in Russian', async () => {
 });
 
 test('adds an already read book without a file', async () => {
-  open();
+  const done = open();
   fireEvent.click(screen.getByRole('radio', { name: 'Прочитана' }));
   expect(document.querySelector('input[type="file"]')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
   expect(await screen.findByText('Книга добавлена как прочитанная.')).toBeTruthy();
   expect(mocks.completed).toHaveBeenCalledWith('book-id', []);
   expect(mocks.create).not.toHaveBeenCalled();
+  expect(done).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Закрыть'));
+  await waitFor(() => expect(done).toHaveBeenCalledOnce());
 });
 
 test('retries adding a read book after an error', async () => {

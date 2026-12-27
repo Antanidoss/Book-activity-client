@@ -1,13 +1,14 @@
 import { ThemeButton } from 'app/appearance';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Button, Card, Checkbox, Form, Input, Spin, Typography } from 'antd';
 import { userApi } from 'api';
 import { ROLE_NAME } from 'common';
 import { store } from 'store/redux-store';
 import { clearCurrentUser, setCurrentUser } from 'store';
-import Administration from 'components/administration';
 import { SESSION_CHANGED, SESSION_ENDED, SESSION_RECHECK } from '../session';
 import './AdminApp.css';
+
+const Administration = lazy(() => import('components/administration'));
 
 type Session = 'loading' | 'signedOut' | 'admin' | 'denied' | 'error';
 
@@ -151,7 +152,9 @@ export default function AdminApp() {
           <Button style={{ marginBottom: 24 }} loading={busy} onClick={() => void logout()}>
             {'Выйти'}
           </Button>
-          <Administration />
+          <Suspense fallback={<Spin />}>
+            <Administration />
+          </Suspense>
         </>
       )}
     </main>

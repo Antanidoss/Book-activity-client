@@ -1,5 +1,5 @@
 import { notificationLink, translate, translateNotification } from 'app/language';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Avatar,
   Badge,
@@ -14,37 +14,46 @@ import {
 } from 'antd';
 import { BellOutlined, CloseOutlined, UserOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
-import { notificationApi, isBadStatusCode } from 'api';
-import { GetNotifications, GetNotificationsItem, GET_NOTIFICATIONS } from 'query';
+import { notificationApi, isBadStatusCode, SERVER_ADDRESS } from 'api';
+import {
+  GetNotifications,
+  GetNotificationsItem,
+  GET_NOTIFICATIONS,
+  GET_NOTIFICATION_COUNT,
+} from 'query';
 import { useLazyQuery } from '@apollo/client';
 import { commonSelectors, userSelectors, useAppSelector } from 'store';
 import { SignalRNotification, signalRUtil } from 'common';
 
 const Notifications: React.FC = () => {
+  const currentUserId = useAppSelector(userSelectors.userId);
+  const appInitialized = useAppSelector(commonSelectors.initialized);
+  const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
+  const recipient = appInitialized && isAuthenticated ? currentUserId : undefined;
+
+  return <NotificationBell key={recipient} authenticated={!!recipient} />;
+};
+
+const NotificationBell: React.FC<{ authenticated: boolean }> = ({ authenticated }) => {
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<GetNotificationsItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const loadedAttempt = useRef(-1);
   const [removing, setRemoving] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
 
-  const currentUserId = useAppSelector(userSelectors.userId);
-  const appInitialized = useAppSelector(commonSelectors.initialized);
-  const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
-
+  const [getCount] = useLazyQuery<GetNotifications>(GET_NOTIFICATION_COUNT, {
+    fetchPolicy: 'no-cache',
+  });
   const [getNotifications] = useLazyQuery<GetNotifications>(GET_NOTIFICATIONS, {
-    fetchPolicy: 'network-only',
+    fetchPolicy: 'no-cache',
   });
 
   useEffect(() => {
-    setNotifications([]);
-    setTotalCount(0);
-    setPage(1);
-    setLoading(false);
-    setError(false);
-    if (!appInitialized || !isAuthenticated || !currentUserId) return;
+    if (!authenticated) return;
     let active = true;
     const disconnect = signalRUtil.connectToUserNotificationHub((data: SignalRNotification) => {
       if (!active) return;
@@ -75,23 +84,27 @@ const Notifications: React.FC = () => {
       active = false;
       disconnect();
     };
-  }, [appInitialized, currentUserId, isAuthenticated]);
+  }, [authenticated]);
 
   useEffect(() => {
-    if (!appInitialized || !isAuthenticated || !currentUserId) return;
+    if (!authenticated) return;
+    if (!open && loadedAttempt.current === attempt) return;
     let active = true;
-    setLoading(true);
+    setLoading(open);
     setError(false);
-    getNotifications({
-      variables: { skip: (page - 1) * 20, take: 20 },
-      // A live event must not reuse a snapshot requested before that event.
-      context: { queryDeduplication: false },
-    })
+    // A live event must not reuse a snapshot requested before that event.
+    const context = { queryDeduplication: false };
+    const request = open
+      ? getNotifications({ variables: { skip: (page - 1) * 20, take: 20 }, context })
+      : getCount({ context });
+    request
       .then((res) => {
         if (!active) return;
         if (res.error) throw res.error;
+        loadedAttempt.current = attempt;
         const total = res.data?.notifications.totalCount ?? 0;
         setTotalCount(total);
+        if (!open) return;
         const lastPage = Math.max(1, Math.ceil(total / 20));
         if (page > lastPage) {
           setPage(lastPage);
@@ -112,7 +125,7 @@ const Notifications: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [appInitialized, currentUserId, isAuthenticated, getNotifications, page, attempt]);
+  }, [authenticated, getCount, getNotifications, page, attempt, open]);
 
   const removeNotification = (notificationId: string) => {
     if (removing.includes(notificationId)) return;
@@ -169,9 +182,10 @@ const Notifications: React.FC = () => {
                 item.fromUser ? (
                   <Link to={`/profile?userId=${item.fromUser.id}`} onClick={() => setOpen(false)}>
                     <Avatar
+                      crossOrigin="use-credentials"
                       src={
-                        item.fromUser.avatarDataBase64
-                          ? `data:image/png;base64,${item.fromUser.avatarDataBase64}`
+                        item.fromUser.avatarUrl
+                          ? `${SERVER_ADDRESS?.replace(/\/$/, '') ?? ''}${item.fromUser.avatarUrl}`
                           : undefined
                       }
                       icon={<UserOutlined />}
@@ -210,8 +224,12 @@ const Notifications: React.FC = () => {
 
   return (
     <Popover
+      destroyOnHidden
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        if (next && authenticated) setLoading(true);
+        setOpen(next);
+      }}
       trigger="click"
       placement="bottomRight"
       content={content}

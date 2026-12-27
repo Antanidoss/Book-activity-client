@@ -54,7 +54,7 @@ for (const [label, expected] of [
     });
     await page.goto('/activeBooks');
     const titles = page.getByRole('heading', { level: 4, name: /^Shelf / });
-    await expect(titles).toHaveCount(3);
+    await expect(titles).toHaveText(['Shelf A', 'Shelf C', 'Shelf B']);
     const mobile = page.viewportSize().width < 768;
     if (mobile) await page.getByRole('button', { name: 'Фильтры моих книг' }).click();
     const controls = mobile ? page.getByRole('dialog') : page.locator('main');

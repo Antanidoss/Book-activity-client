@@ -1,5 +1,6 @@
 import { translate } from 'app/language';
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Select, Tooltip } from 'antd';
 import date from 'date-and-time';
 import './styles.css';
@@ -16,6 +17,51 @@ const colors = [
   'var(--level-4)',
 ];
 
+function CalendarDays({ children, disabled }: { children: React.ReactNode; disabled: boolean }) {
+  const [hovered, setHovered] = useState<HTMLButtonElement>();
+  const [focused, setFocused] = useState<HTMLButtonElement>();
+  const active = hovered ?? focused;
+
+  function dismiss() {
+    setHovered(undefined);
+    setFocused(undefined);
+  }
+
+  return (
+    <tbody
+      onMouseOver={({ target }) => {
+        if (!disabled && target instanceof HTMLButtonElement) setHovered(target);
+      }}
+      onMouseOut={() => setHovered(undefined)}
+      onFocus={({ target }) => {
+        if (!disabled && target instanceof HTMLButtonElement) {
+          setHovered(undefined);
+          setFocused(target);
+        }
+      }}
+      onBlur={() => setFocused(undefined)}
+      onKeyDown={({ key }) => {
+        if (key === 'Escape') dismiss();
+      }}
+      onClick={dismiss}
+    >
+      {children}
+      {active &&
+        createPortal(
+          <Tooltip
+            open
+            trigger={[]}
+            title={active.getAttribute('aria-label')}
+            styles={{ root: { pointerEvents: 'none' } }}
+          >
+            <span aria-hidden style={{ display: 'block', height: '100%', pointerEvents: 'none' }} />
+          </Tooltip>,
+          active,
+        )}
+    </tbody>
+  );
+}
+
 const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({
   statistic,
   userId,
@@ -24,6 +70,52 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   const currentYear = now.getUTCFullYear();
   const [year, setYear] = useState(currentYear);
   const [day, setDay] = useState('');
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const monthLabelRef = useRef<HTMLTableCellElement>(null);
+  const initialMonth = year === currentYear ? now.getUTCMonth() : 0;
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const alignToMonth = () => {
+      const monthLabel = monthLabelRef.current;
+      if (!monthLabel || initialMonth === 0) {
+        scroller.scrollLeft = 0;
+      } else {
+        const stickyColumnWidth = scroller.querySelector('th')?.getBoundingClientRect().width ?? 0;
+        scroller.scrollLeft = Math.floor(
+          scroller.scrollLeft +
+            monthLabel.getBoundingClientRect().left -
+            scroller.getBoundingClientRect().left -
+            stickyColumnWidth,
+        );
+      }
+
+      return scroller.scrollLeft;
+    };
+
+    let automaticScrollLeft = alignToMonth();
+    if (typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(() => {
+      // Widening can clamp the previous automatic position before the observer runs.
+      const maxScrollLeft = scroller.scrollWidth - scroller.clientWidth;
+      if (scroller.scrollLeft !== Math.min(automaticScrollLeft, maxScrollLeft)) {
+        observer.disconnect();
+
+        return;
+      }
+
+      automaticScrollLeft = alignToMonth();
+    });
+    observer.observe(scroller);
+    const table = scroller.querySelector('table');
+    if (table) observer.observe(table);
+
+    return () => observer.disconnect();
+  }, [year, initialMonth]);
+
   const firstYear = Math.min(
     currentYear - 9,
     ...(statistic.readingProgressCalendar ?? [])
@@ -84,7 +176,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
             </>
           )}
         </div>
-        <div style={{ overflowX: 'auto' }}>
+        <div ref={scrollerRef} style={{ overflowX: 'auto' }}>
           <table id="calendarStatistics-table">
             <thead>
               <tr>
@@ -101,11 +193,15 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                         ? lastDate.getUTCMonth()
                         : -1;
 
-                  return <td key={week}>{month >= 0 ? months[month] : ''}</td>;
+                  return (
+                    <td key={week} ref={month === initialMonth ? monthLabelRef : undefined}>
+                      {month >= 0 ? months[month] : ''}
+                    </td>
+                  );
                 })}
               </tr>
             </thead>
-            <tbody>
+            <CalendarDays key={year} disabled={!!day}>
               {Array.from({ length: 7 }, (_, weekday) => (
                 <tr key={weekday} style={{ height: 10 }}>
                   <th scope="row">{translate(weekdays[weekday])}</th>
@@ -119,38 +215,37 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
                     const label = `${dayLabel.format(value)}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
 
                     return (
-                      <Tooltip key={week} title={label} open={day ? false : undefined}>
-                        <td
-                          className="calendarReading-day"
-                          data-date={key}
-                          style={{
-                            backgroundColor:
-                              colors[
-                                amount && amount > 0
-                                  ? amount <= 1
-                                    ? 1
-                                    : amount <= 3
-                                      ? 2
-                                      : amount <= 5
-                                        ? 3
-                                        : 4
-                                  : 0
-                              ],
-                          }}
-                        >
-                          <button
-                            className="calendarReading-button"
-                            type="button"
-                            aria-label={label}
-                            onClick={() => setDay(date.format(value, 'MM.DD.YYYY', true))}
-                          />
-                        </td>
-                      </Tooltip>
+                      <td
+                        key={week}
+                        className="calendarReading-day"
+                        data-date={key}
+                        style={{
+                          backgroundColor:
+                            colors[
+                              amount && amount > 0
+                                ? amount <= 1
+                                  ? 1
+                                  : amount <= 3
+                                    ? 2
+                                    : amount <= 5
+                                      ? 3
+                                      : 4
+                                : 0
+                            ],
+                        }}
+                      >
+                        <button
+                          className="calendarReading-button"
+                          type="button"
+                          aria-label={label}
+                          onClick={() => setDay(date.format(value, 'MM.DD.YYYY', true))}
+                        />
+                      </td>
                     );
                   })}
                 </tr>
               ))}
-            </tbody>
+            </CalendarDays>
           </table>
         </div>
         <div

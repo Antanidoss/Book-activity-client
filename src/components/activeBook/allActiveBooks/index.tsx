@@ -1,6 +1,7 @@
+import { freshMs, refreshOnFocus } from 'components/common/refreshOnFocus';
 import { translate } from 'app/language';
 import { Button, Empty, Space, Typography } from 'antd';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FrownOutlined } from '@ant-design/icons';
 import { GetActiveBooks, LibraryBook, GET_ACTIVE_BOOKS } from 'query';
 import { useLazyQuery } from '@apollo/client';
@@ -21,11 +22,13 @@ import { ROUT_PAGE_NAME } from 'common';
 import { Link } from 'react-router-dom';
 import { clearActiveBookFilter } from 'store';
 
-import DiaryPanel from 'components/diary/DiaryPanel';
+import DiaryPanelView from 'components/diary/DiaryPanel';
 import type { Diary } from 'components/diary/api';
-import ShelfTabs from 'components/shelves/ShelfTabs';
+import ShelfTabsView from 'components/shelves/ShelfTabs';
 
 const { Title } = Typography;
+const DiaryPanel = React.memo(DiaryPanelView);
+const ShelfTabs = React.memo(ShelfTabsView);
 
 const AllCurUserActiveBooks: React.FC = () => {
   const activeBookFilter = useAppSelector(activeBookSelectors.filter);
@@ -33,11 +36,22 @@ const AllCurUserActiveBooks: React.FC = () => {
   const paginationSkip = useAppSelector(activeBookSelectors.paginationSkip);
 
   const [diary, setDiary] = useState<Diary>();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<'reading' | 'books' | false>('reading');
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [diaryVersion, setDiaryVersion] = useState(0);
+  const [shelfVersion, setShelfVersion] = useState(0);
+  const nextBookRefresh = useRef(0);
   const [status, setStatus] = useState('All');
   const [activeBooks, setActiveBooks] = useState<LibraryBook[]>();
+  const activeBookIds = useMemo(
+    () => activeBooks?.flatMap(({ id }) => (typeof id === 'string' ? [id] : [])) ?? [],
+    [activeBooks],
+  );
+  const entries = useMemo(
+    () => new Map(diary?.entries.map((entry) => [entry.activeBookId, entry])),
+    [diary],
+  );
 
   const dispatch = useAppDispatch();
 
@@ -48,9 +62,15 @@ const AllCurUserActiveBooks: React.FC = () => {
   const personal = !['All', 'Reading', 'Finished', 'Want to read'].includes(status);
 
   useEffect(() => {
-    if (status === 'Want to read') return;
+    if (status === 'Want to read') {
+      nextBookRefresh.current = Date.now() + freshMs;
+
+      return;
+    }
+
     let active = true;
-    setLoading(true);
+    nextBookRefresh.current = Infinity;
+    setLoading((current) => current || 'books');
     setError(false);
     getActiveBooks({
       variables: {
@@ -77,11 +97,13 @@ const AllCurUserActiveBooks: React.FC = () => {
           return;
         }
 
+        nextBookRefresh.current = Date.now() + freshMs;
         setLoading(false);
         setActiveBooks(res.data?.activeBooks.items);
       })
       .catch(() => {
         if (!active) return;
+        nextBookRefresh.current = 0;
         setError(true);
         setLoading(false);
       });
@@ -100,21 +122,55 @@ const AllCurUserActiveBooks: React.FC = () => {
     status,
   ]);
 
-  useEffect(() => {
-    const refresh = () => setAttempt((value) => value + 1);
-    window.addEventListener('focus', refresh);
+  const refreshBooks = useCallback(() => setAttempt((value) => value + 1), []);
+  const refreshReading = useCallback(() => {
+    setLoading('reading');
+    refreshBooks();
+    setDiaryVersion((value) => value + 1);
+  }, [refreshBooks]);
+  const refreshShelves = useCallback(() => setShelfVersion((value) => value + 1), []);
+  const changeShelf = useCallback(
+    (value: string) => {
+      if (value === status) return;
+      setActiveBooks(undefined);
+      setLoading('reading');
+      setStatus(value);
+      dispatch(updateActiveBookPageNumber(1));
+    },
+    [dispatch, status],
+  );
 
-    window.addEventListener('reading-updated', refresh);
-    window.addEventListener('shelves-updated', refresh);
+  useEffect(() => {
+    let nextPanelRefresh = Date.now() + freshMs;
+    const onFocus = () => {
+      const now = Date.now();
+      refreshBooks();
+      if (now < nextPanelRefresh) return;
+      nextPanelRefresh = now + freshMs;
+      setLoading('reading');
+      setDiaryVersion((value) => value + 1);
+      refreshShelves();
+    };
+
+    const onShelvesUpdated = () => {
+      refreshShelves();
+      refreshBooks();
+    };
+
+    const stop = refreshOnFocus(
+      () =>
+        nextBookRefresh.current === 0 ? 0 : Math.max(nextBookRefresh.current, nextPanelRefresh),
+      onFocus,
+    );
+    window.addEventListener('reading-updated', refreshReading);
+    window.addEventListener('shelves-updated', onShelvesUpdated);
 
     return () => {
-      window.removeEventListener('focus', refresh);
-      window.removeEventListener('reading-updated', refresh);
-      window.removeEventListener('shelves-updated', refresh);
+      stop();
+      window.removeEventListener('reading-updated', refreshReading);
+      window.removeEventListener('shelves-updated', onShelvesUpdated);
     };
-  }, []);
-
-  const refreshBooks = useCallback(() => setAttempt((value) => value + 1), []);
+  }, [refreshBooks, refreshReading, refreshShelves]);
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -122,44 +178,44 @@ const AllCurUserActiveBooks: React.FC = () => {
         <Title level={2} style={{ margin: '0 0 16px', fontSize: 'clamp(22px, 6vw, 30px)' }}>
           {translate('My books')}
         </Title>
-        <DiaryPanel version={attempt} onLoad={setDiary} />
+        <DiaryPanel
+          version={diaryVersion}
+          onLoad={setDiary}
+          pending={loading === 'reading' && status !== 'Want to read'}
+          activeBookIds={activeBookIds}
+        />
       </div>
 
       <ShelfTabs
-        version={attempt}
-        onRefresh={refreshBooks}
+        version={shelfVersion}
+        onRefresh={refreshShelves}
         value={status}
-        onChange={(value) => {
-          if (value === status) return;
-          setActiveBooks(undefined);
-          setLoading(true);
-          setStatus(value);
-          dispatch(updateActiveBookPageNumber(1));
-        }}
+        onChange={changeShelf}
       />
       {status !== 'Want to read' && <ActiveBookFilter />}
 
       {status === 'Want to read' ? (
         <WantedBooks />
       ) : loading && !activeBooks?.length ? (
-        <CustomSpin loading={loading} />
+        <CustomSpin loading />
       ) : error ? (
         <Empty description={translate('Could not load your books.')}>
-          <Button onClick={() => setAttempt(attempt + 1)}>{translate('Try again')}</Button>
+          <Button onClick={refreshBooks}>{translate('Try again')}</Button>
         </Empty>
       ) : activeBooks?.length ? (
         <>
           <BookListLayout list="active" pagination={<ActiveBookPagination />}>
             {activeBooks.map((a) =>
               a.id === null ? (
-                <PlannedBook key={a.book.id} book={a.book} refresh={refreshBooks} />
+                <PlannedBook key={a.book.id} book={a.book} refresh={refreshReading} />
               ) : (
                 <ActiveBookForList
                   key={a.id}
                   activeBook={a}
-                  entry={diary?.entries.find((entry) => entry.activeBookId === a.id)}
+                  entry={entries.get(a.id)}
                   today={diary?.today}
                   refreshBooks={refreshBooks}
+                  refreshReading={refreshReading}
                 />
               ),
             )}
