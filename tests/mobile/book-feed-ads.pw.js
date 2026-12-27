@@ -68,9 +68,9 @@ test('returning from a book restores the viewed feed and the original card', asy
   await page.route('**/api/feed/memory', (route) => route.fulfill({ status: 204 }));
   const history = Array.from({ length: 40 }, (_, index) => ({
     ...posts[0],
-    type: 'quote',
-    id: 'quote-' + index,
-    content: 'A quote',
+    type: index === 22 ? 'review' : 'quote',
+    id: 'item-' + index,
+    content: index === 22 ? 'Long review\n'.repeat(80) : 'A quote',
     likesCount: 0,
     hasLike: false,
     bookId: book.id,
@@ -92,9 +92,14 @@ test('returning from a book restores the viewed feed and the original card', asy
   const link = page.getByRole('link', { name: 'Book 22', exact: true });
   await link.click();
   await expect(page.getByRole('heading', { name: book.title })).toBeVisible();
-  // The opened quote moved just beyond the two previously loaded pages.
+  // The long review moved just beyond the two previously loaded pages.
   const [opened] = history.splice(22, 1);
-  history.push({ ...history[0], id: 'extra', bookTitle: 'Extra' }, opened);
+  const extra = Array.from({ length: 10 }, (_, i) => ({
+    ...history[0],
+    id: 'extra-' + i,
+    bookTitle: 'Extra ' + i,
+  }));
+  history.push(extra[0], opened, ...extra.slice(1));
   await page.goBack();
   await expect(link).toBeInViewport();
   await page.goForward();

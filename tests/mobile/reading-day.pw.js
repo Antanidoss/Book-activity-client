@@ -156,6 +156,69 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   await expect(open).toBeFocused();
 });
 
+test('narrow calendar loads weeks on scroll and keeps keyboard access across the year', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await mockReadingCalendar(page);
+  await page.goto('/profile');
+  const table = page.locator('#calendarStatistics-table');
+  const scroller = table.locator('..');
+  const day = (date) => table.locator(`[data-date="${date}-2026"] button`);
+  await scroller.scrollIntoViewIfNeeded();
+  await expect(day('11-12')).toBeInViewport();
+  expect(await table.locator('*').count()).toBeLessThan(400);
+  expect(await table.locator('button').count()).toBeLessThan(180);
+  await expect(day('15-06')).not.toBeAttached();
+  const width = await scroller.evaluate((el) => el.scrollWidth);
+  await scroller.hover();
+  await page.mouse.wheel(
+    await scroller.evaluate((el) => -(el.scrollWidth - el.clientWidth) / 2),
+    0,
+  );
+  await expect(day('15-06')).toBeInViewport();
+  await expect(day('11-12')).not.toBeAttached();
+  await expect(scroller).toHaveJSProperty('scrollWidth', width);
+
+  await day('15-06').focus();
+  await scroller.evaluate((el) => {
+    el.scrollLeft = 0;
+  });
+  await expect(day('12-01')).toBeInViewport();
+  await expect(day('15-06')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(day('22-06')).toBeFocused();
+  await expect(day('22-06')).toBeInViewport();
+  await day('28-12').press('Tab');
+  await expect(day('06-01')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(day('28-12')).toBeFocused();
+});
+
+test('calendar restores focus when the day moves offscreen while its dialog is open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1680, height: 800 });
+  await mockReadingCalendar(page);
+  await page.route('**/activeBookStatistic/getActiveBooksStatisticByDay?**', (route) =>
+    route.fulfill({ json: { success: true, result: [] } }),
+  );
+  await page.goto('/profile');
+  const day = page.locator('[data-date="15-06-2026"] button');
+  await day.press('Enter');
+  const dialog = page.getByRole('dialog', { name: /Чтение за день/ });
+  await expect(dialog.locator(':focus')).toBeAttached();
+  await page
+    .locator('#calendarStatistics-table')
+    .locator('..')
+    .evaluate((el) => {
+      el.style.maxWidth = '250px';
+    });
+  await expect(page.locator('[data-date="16-06-2026"] button')).not.toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(day).toBeFocused();
+});
+
 test('calendar keeps the current month visible on resize until manually scrolled', async ({
   page,
 }) => {
@@ -219,6 +282,7 @@ test('calendar keeps the current month visible on resize until manually scrolled
     await page.setViewportSize({ width: 1680, height: 800 });
     expect(await isOverflowing()).toBe(false);
     await expect(scroller).toHaveJSProperty('scrollLeft', 0);
+    await expect(table.locator('button')).toHaveCount(365);
 
     await page.setViewportSize({ width: 700, height: 800 });
     expect(await isOverflowing()).toBe(true);
@@ -251,6 +315,11 @@ test('calendar keeps the current month visible on resize until manually scrolled
       await waitForRender();
       await expect(scroller).toHaveJSProperty('scrollLeft', manualScroll);
     }
+
+    await page.setViewportSize({ width: 1680, height: 800 });
+    await expect(table.locator('button')).toHaveCount(365);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(table.locator('[data-date="15-06-2026"]')).not.toBeAttached();
   });
 
   await test.step('resets positioning when the selected year changes', async () => {

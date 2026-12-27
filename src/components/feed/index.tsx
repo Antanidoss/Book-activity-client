@@ -46,17 +46,31 @@ type Item = FeedAvatar & {
   grade?: number;
 };
 type Key = { type: string; id: string };
+const eagerCards = 2;
 
-function feedItemsWithAds(items: Item[], renderItem: (item: Item) => React.ReactNode) {
+const feedItemId = (item: Item) => `feed-item-${item.type}-${item.id}`;
+
+function feedItemsWithAds(
+  items: Item[],
+  renderItem: (item: Item) => React.ReactNode,
+  restoreId?: string,
+) {
+  const restoreIndex = restoreId ? items.findIndex((item) => feedItemId(item) === restoreId) : -1;
   let postCount = 0;
 
-  return items.map((item) => {
+  return items.map((item, index) => {
     if (item.type === 'post') postCount++;
     const showAd = item.type === 'post' && postCount % 3 === 0;
 
     return (
       <React.Fragment key={`${item.type}:${item.id}`}>
-        <FeedSlot id={`feed-item-${item.type}-${item.id}`}>{renderItem(item)}</FeedSlot>
+        <FeedSlot
+          id={feedItemId(item)}
+          eager={index < eagerCards}
+          restoring={restoreIndex >= 0 && Math.abs(restoreIndex - index) <= eagerCards}
+        >
+          {renderItem(item)}
+        </FeedSlot>
         {showAd && (
           <div className="feed-ad">
             <YandexAd blockId="R-A-20647493-4" placement={item.id} />
@@ -130,7 +144,7 @@ export const FeedCard = React.memo(function FeedCard({
   currentUserId?: string;
   onDeleted?: (id: string) => void;
   onEdited?: () => void;
-  onOpenPost?: (href: string) => void;
+  onOpenPost?: (href: string, postId: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -158,7 +172,15 @@ export const FeedCard = React.memo(function FeedCard({
   const bookWord = plural === 'one' ? 'книга' : plural === 'few' ? 'книги' : 'книг';
 
   return (
-    <div ref={ref}>
+    <div
+      ref={ref}
+      data-post-id={onOpenPost ? item.id : undefined}
+      onClickCapture={(event) => {
+        if (!onOpenPost) return;
+        const link = (event.target as Element).closest('a');
+        if (link) onOpenPost(link.href, item.id);
+      }}
+    >
       <Card>
         <div className="feed-card-header">
           <Space align="center">
@@ -183,7 +205,7 @@ export const FeedCard = React.memo(function FeedCard({
                       if (fullPost && onEdited) setEditing(true);
                       else {
                         const path = '/post/' + item.id;
-                        onOpenPost?.(new URL(path, window.location.origin).href);
+                        onOpenPost?.(new URL(path, window.location.origin).href, item.id);
                         navigate(path, { state: { editPost: true } });
                       }
                     },
@@ -365,7 +387,9 @@ const profilePageSize = 4;
 
 export function ProfilePosts({ userId }: { userId: string }) {
   const [items, setItems] = useState<Item[]>([]);
-  const [restore, setRestore] = useState<{ shown: number; href: string } | undefined>(() => {
+  const [restore, setRestore] = useState<
+    { shown: number; href: string; postId?: string } | undefined
+  >(() => {
     const saved = history.state?.profilePosts;
 
     return saved?.userId === userId ? saved : undefined;
@@ -417,13 +441,28 @@ export function ProfilePosts({ userId }: { userId: string }) {
   }, [load]);
 
   const shown = Math.min(visible, items.length);
+  // Measure the neighboring excerpts before centering a restored link.
+  const restoreIndex = restore ? items.findIndex((post) => post.id === restore.postId) : -1;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   const buffered = items.length - shown;
   const lastCursor = useRef<string>();
   useEffect(() => {
     if (!restore || loading || !items.length) return;
-    if (shown < restore.shown && nextCursor && lastCursor.current !== nextCursor.id) {
+    // A newer post may have shifted the saved link into the look-ahead row.
+    if (restoreIndex >= shown) {
+      setVisible(restoreIndex + 1);
+
+      return;
+    }
+
+    const target =
+      restore.postId && restoreIndex < 0 && !buffered && shown === restore.shown
+        ? restore.shown + 1
+        : restore.shown;
+    if (shown < target && nextCursor && lastCursor.current !== nextCursor.id) {
       lastCursor.current = nextCursor.id;
-      load(nextCursor, shown, buffered, restore.shown);
+      load(nextCursor, shown, buffered, target);
 
       return;
     }
@@ -431,28 +470,39 @@ export function ProfilePosts({ userId }: { userId: string }) {
     // Wait for long posts to collapse into excerpts before measuring their position.
     const frame = requestAnimationFrame(() => {
       const links = document.querySelectorAll<HTMLAnchorElement>('#profile-posts a');
-      const link = Array.from(links).find((element) => element.href === restore.href);
+      const link = Array.from(links).find(
+        (element) =>
+          element.href === restore.href &&
+          (!restore.postId ||
+            element.closest('[data-post-id]')?.getAttribute('data-post-id') === restore.postId),
+      );
       link?.scrollIntoView({ block: 'center' });
       setRestore(undefined);
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [restore, loading, items.length, shown, buffered, nextCursor, load]);
+  }, [restore, restoreIndex, loading, items.length, shown, buffered, nextCursor, load]);
+
+  const rememberPosition = useCallback(
+    (href: string, postId: string) => {
+      history.replaceState(
+        { ...history.state, profilePosts: { userId, shown: shownRef.current, href, postId } },
+        '',
+      );
+    },
+    [userId],
+  );
+
+  const removePost = useCallback((id: string) => {
+    deletedPosts.current.add(id);
+    setItems((previous) => previous.filter((post) => post.id !== id));
+  }, []);
 
   if (!items.length && current?.id !== userId && !firstPageFailed) return null;
-
-  const rememberPosition = (href: string) => {
-    if (!shown) return;
-    history.replaceState({ ...history.state, profilePosts: { userId, shown, href } }, '');
-  };
 
   return (
     <Space
       direction="vertical"
-      onClickCapture={(event) => {
-        const link = (event.target as Element).closest('a');
-        if (link) rememberPosition(link.href);
-      }}
       style={{
         width: '100%',
         maxWidth: items.length ? 760 : undefined,
@@ -470,17 +520,19 @@ export function ProfilePosts({ userId }: { userId: string }) {
           </Button>
         </div>
       )}
-      {items.slice(0, visible).map((item) => (
-        <FeedCard
+      {items.slice(0, visible).map((item, index) => (
+        <FeedSlot
           key={item.id}
-          item={item}
-          onOpenPost={rememberPosition}
-          currentUserId={current?.id}
-          onDeleted={() => {
-            deletedPosts.current.add(item.id);
-            setItems((previous) => previous.filter((post) => post.id !== item.id));
-          }}
-        />
+          eager={index < eagerCards}
+          restoring={restoreIndex >= 0 && Math.abs(restoreIndex - index) <= eagerCards}
+        >
+          <FeedCard
+            item={item}
+            onOpenPost={rememberPosition}
+            currentUserId={current?.id}
+            onDeleted={removePost}
+          />
+        </FeedSlot>
       ))}
       {(buffered > 0 || nextCursor) && (
         <Button
@@ -583,11 +635,12 @@ export default function Feed() {
   const current = useAppSelector(userSelectors.curUser);
   const [items, setItems] = useState<Item[]>([]);
   const [seenMode, setSeenMode] = useState(false);
-  const restore = useRef<{ id: string; top: number; shown: number }>();
+  const [restore, setRestore] = useState<{ id: string; top: number; shown: number }>();
   const [loading, setLoading] = useState(false);
   const [finished, setFinished] = useState(false);
   const [failed, setFailed] = useState(false);
   const pending = useRef(new Map<string, Key>());
+  const sending = useRef<Promise<boolean>>();
   const sent = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const loadingRef = useRef(false);
@@ -599,40 +652,57 @@ export default function Feed() {
   const deletedPosts = useRef(new Set<string>());
   const more = useRef<HTMLDivElement>(null);
   const storageKey = `feed-pending:${current?.id}`;
-  const flush = useCallback(async () => {
+  const flush = useCallback(() => {
+    if (sending.current) return sending.current;
+    if (timer.current) clearTimeout(timer.current);
     const generation = sessionGeneration.current;
     const batch = Array.from(pending.current.values()).slice(0, 100);
     if (!batch.length) return;
-    try {
-      await instanceAxios.post('/api/feed/views', batch);
-      if (generation !== sessionGeneration.current) return;
-      batch.forEach((x) => {
-        pending.current.delete(`${x.type}:${x.id}`);
-        sent.current.add(`${x.type}:${x.id}`);
-        try {
-          localStorage.removeItem(`${storageKey}:${x.type}:${x.id}`);
-        } catch {
-          /* The server has recorded this view. */
+
+    async function send() {
+      let delay = 500;
+      try {
+        await instanceAxios.post('/api/feed/views', batch);
+        if (generation !== sessionGeneration.current) return false;
+        batch.forEach((x) => {
+          pending.current.delete(`${x.type}:${x.id}`);
+          sent.current.add(`${x.type}:${x.id}`);
+          try {
+            localStorage.removeItem(`${storageKey}:${x.type}:${x.id}`);
+          } catch {
+            /* The server has recorded this view. */
+          }
+        });
+
+        return true;
+      } catch {
+        delay = 5000;
+
+        return false;
+      } finally {
+        if (generation === sessionGeneration.current) {
+          sending.current = undefined;
+          if (pending.current.size) timer.current = setTimeout(() => void flush(), delay);
         }
-      });
-      if (pending.current.size) timer.current = setTimeout(() => void flush(), 500);
-    } catch {
-      if (generation === sessionGeneration.current)
-        timer.current = setTimeout(() => void flush(), 5000);
+      }
     }
+
+    sending.current = send();
+
+    return sending.current;
   }, [storageKey]);
   const mark = useCallback(
     (key: Key) => {
       const id = `${key.type}:${key.id}`;
-      if (!sent.current.has(id)) {
-        pending.current.set(id, key);
-        try {
-          localStorage.setItem(`${storageKey}:${id}`, '1');
-        } catch {
-          /* Network delivery still works without local storage. */
-        }
+      if (sent.current.has(id) || pending.current.has(id)) return;
+      pending.current.set(id, key);
+      try {
+        localStorage.setItem(`${storageKey}:${id}`, '1');
+      } catch {
+        /* Network delivery still works without local storage. */
       }
 
+      if (sending.current) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), 500);
     },
@@ -652,7 +722,14 @@ export default function Feed() {
     }
 
     try {
-      await flush();
+      // Unseen requests already exclude pending views. History needs the server write first.
+      if (mode) {
+        const latest = Array.from(pending.current.keys()).at(-1);
+        while (latest && pending.current.has(latest)) {
+          if (!(await flush()) || generation !== sessionGeneration.current) break;
+        }
+      } else if (pending.current.size > 100) await flush();
+      else void flush();
       if (generation !== sessionGeneration.current) return;
       if (!mode && pending.current.size > 100) throw new Error('Pending views must be sent first');
       const exclude = [...lastPage.current, ...(mode ? [] : Array.from(pending.current.values()))];
@@ -721,34 +798,38 @@ export default function Feed() {
       }
 
       const saved = history.state?.seenFeed;
-      restore.current = saved?.userId === current.id ? saved : undefined;
-      void loadRef.current(true, !!restore.current);
+      const position = saved?.userId === current.id ? saved : undefined;
+      setRestore(position);
+      const session = generation.current;
+      queueMicrotask(() => {
+        if (generation.current === session) void loadRef.current(true, !!position);
+      });
     }
 
     return () => {
       generation.current++;
+      sending.current = undefined;
       loadingRef.current = false;
       if (timer.current) clearTimeout(timer.current);
     };
   }, [current?.id, storageKey]);
   useLayoutEffect(() => {
-    const saved = restore.current;
-    if (!saved || !seenMode || loading || failed || loadingRef.current) return;
-    const card = document.getElementById(saved.id);
+    if (!restore || !seenMode || loading || failed || loadingRef.current) return;
+    const card = document.getElementById(restore.id);
     // Reordering can move a card into the page just beyond the previous list.
-    if (!card && !finished && items.length <= saved.shown) {
+    if (!card && !finished && items.length <= restore.shown) {
       void loadRef.current();
 
       return;
     }
 
     const frame = requestAnimationFrame(() => {
-      restore.current = undefined;
-      if (card) window.scrollBy(0, card.getBoundingClientRect().top - saved.top);
+      setRestore(undefined);
+      if (card) window.scrollBy(0, card.getBoundingClientRect().top - restore.top);
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [seenMode, loading, failed, finished, items]);
+  }, [restore, seenMode, loading, failed, finished, items]);
   useEffect(() => {
     if (!current?.id || finished || loading || failed || !more.current) return;
     const observer = new IntersectionObserver(
@@ -787,14 +868,18 @@ export default function Feed() {
         <Composer onCreated={() => void load(true)} />
         <ReadingMemory userId={current.id} />
       </div>
-      {feedItemsWithAds(items, (item) => (
-        <FeedCard
-          item={item}
-          onSeen={seenMode ? undefined : mark}
-          currentUserId={current.id}
-          onDeleted={removePost}
-        />
-      ))}
+      {feedItemsWithAds(
+        items,
+        (item) => (
+          <FeedCard
+            item={item}
+            onSeen={seenMode ? undefined : mark}
+            currentUserId={current.id}
+            onDeleted={removePost}
+          />
+        ),
+        restore?.id,
+      )}
       {failed ? (
         <div>
           {'Не удалось загрузить ленту.'}{' '}

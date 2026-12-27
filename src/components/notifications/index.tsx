@@ -25,17 +25,20 @@ import { useLazyQuery } from '@apollo/client';
 import { commonSelectors, userSelectors, useAppSelector } from 'store';
 import { SignalRNotification, signalRUtil } from 'common';
 
-const Notifications: React.FC = () => {
+const Notifications: React.FC<{ initialOpen?: boolean }> = ({ initialOpen = false }) => {
   const currentUserId = useAppSelector(userSelectors.userId);
   const appInitialized = useAppSelector(commonSelectors.initialized);
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
   const recipient = appInitialized && isAuthenticated ? currentUserId : undefined;
 
-  return <NotificationBell key={recipient} authenticated={!!recipient} />;
+  return <NotificationBell key={recipient} authenticated={!!recipient} initialOpen={initialOpen} />;
 };
 
-const NotificationBell: React.FC<{ authenticated: boolean }> = ({ authenticated }) => {
-  const [open, setOpen] = useState(false);
+const NotificationBell: React.FC<{ authenticated: boolean; initialOpen: boolean }> = ({
+  authenticated,
+  initialOpen,
+}) => {
+  const [open, setOpen] = useState(initialOpen);
   const [notifications, setNotifications] = useState<GetNotificationsItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -237,6 +240,7 @@ const NotificationBell: React.FC<{ authenticated: boolean }> = ({ authenticated 
     >
       <Badge count={totalCount} size="small">
         <Button
+          autoFocus={initialOpen}
           shape="round"
           size="large"
           type="text"

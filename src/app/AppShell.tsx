@@ -5,9 +5,11 @@ import { Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import { ReadingTimeZoneProvider } from 'components/diary/ReadingTimeZone';
-import Notifications from 'components/notifications';
+import { SessionRoutes } from './SessionRoutes';
+import { TimerProvider } from 'components/readingTimer/TimerProvider';
+import { SessionPending } from './sessionPending';
+import { NotificationButton } from 'components/notifications/NotificationButton';
 import { PostDraftProvider } from 'components/feed/PostDraft';
-import { TimerButton, TimerProvider } from 'components/readingTimer';
 import { CustomSpin } from 'commonComponents';
 import {
   clearCurrentUser,
@@ -32,6 +34,15 @@ import {
 } from '../session';
 
 const Navbar = React.lazy(() => import('components/navbar'));
+const TimerButton = React.lazy(() =>
+  import('components/readingTimer').then(({ TimerButton }) => ({ default: TimerButton })),
+);
+const privateRoutes = [
+  ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
+  ROUT_PAGE_NAME.READER,
+  ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
+  ROUT_PAGE_NAME.USER_SETTINGS,
+];
 const { Sider, Header, Content } = Layout;
 
 export const AppShell: React.FC = () => {
@@ -40,10 +51,12 @@ export const AppShell: React.FC = () => {
   const currentUser = useAppSelector(userSelectors.curUser);
   const location = useLocation();
   const initialPath = useRef(location.pathname);
+  const initialGeneration = useRef(getSessionGeneration());
   const dispatch = useAppDispatch();
   const screens = Grid.useBreakpoint();
   const [menuOpen, setMenuOpen] = useState(false);
   const [sessionVersion, setSessionVersion] = useState(0);
+  const [showPublic, setShowPublic] = useState(false);
   const adminLogoutStarted = useRef(false);
   const isDesktop = Boolean(screens.lg);
   const isAdmin = currentUser?.roles?.includes(ROLE_NAME.ADMIN) ?? false;
@@ -61,18 +74,14 @@ export const AppShell: React.FC = () => {
       void apolloClient.clearStore();
     };
 
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === SESSION_CHANGED) {
-        advanceSessionGeneration();
-        clearSession();
-        dispatch(updateAppInitialized(false));
-      }
+    const recheck = () => {
+      advanceSessionGeneration();
+      clearSession();
+      dispatch(updateAppInitialized(false));
     };
 
-    const recheck = () => {
-      void apolloClient.clearStore();
-      dispatch(updateAppInitialized(false));
-      setSessionVersion((version) => version + 1);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SESSION_CHANGED) recheck();
     };
 
     window.addEventListener(SESSION_ENDED, clearSession);
@@ -91,17 +100,26 @@ export const AppShell: React.FC = () => {
       return;
     }
 
+    // A successful sign-in can supersede an unfinished cookie lookup.
+    if (authenticated && initialGeneration.current !== getSessionGeneration()) {
+      dispatch(updateAppInitialized(true));
+
+      return;
+    }
+
     let active = true;
     const generation = getSessionGeneration();
 
     const session = userApi.getCurrentUser();
+    // Let fast session checks avoid a second, anonymous request for the same page.
+    const timer = window.setTimeout(() => setShowPublic(true), 120);
     if (sessionVersion === 0) {
-      // Start the session request first so parsing the route cannot delay it.
       void preloadRoute(initialPath.current)?.catch(() => {});
     }
 
-    session
-      .then((res) => {
+    const restore = async () => {
+      try {
+        const res = await session;
         if (!active || generation !== getSessionGeneration()) return;
         if (res.success && res.result) {
           if (res.result.registrationSession && !getTourStatus(res.result.id)) {
@@ -114,18 +132,20 @@ export const AppShell: React.FC = () => {
         }
 
         dispatch(clearCurrentUser());
-      })
-      .catch(() => {
+      } catch {
         if (active && generation === getSessionGeneration()) dispatch(clearCurrentUser());
-      })
-      .finally(() => {
-        if (active) dispatch(updateAppInitialized(true));
-      });
+      } finally {
+        if (active && generation === getSessionGeneration()) dispatch(updateAppInitialized(true));
+      }
+    };
+
+    void restore();
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [dispatch, initialized, sessionVersion]);
+  }, [dispatch, initialized, sessionVersion, authenticated]);
 
   useEffect(() => {
     if (isDesktop) {
@@ -148,25 +168,36 @@ export const AppShell: React.FC = () => {
     }
   }, [initialized, isAdmin]);
 
-  if (!initialized || isAdmin) {
+  const matches = (path: string) => matchPath(path, location.pathname);
+  const signingIn = matches(ROUT_PAGE_NAME.USER_LOGIN) || matches(ROUT_PAGE_NAME.USER_REGISTRATION);
+  const accountForm =
+    signingIn || matches(ROUT_PAGE_NAME.FORGOT_PASSWORD) || matches(ROUT_PAGE_NAME.RESET_PASSWORD);
+  const needsSession =
+    privateRoutes.some(matches) ||
+    matches(ROUT_PAGE_NAME.REQUEST_BOOK) ||
+    (matches(ROUT_PAGE_NAME.ALL_USERS) && history.state?.readers?.viewer) ||
+    (matches(ROUT_PAGE_NAME.USER_PROFILE) && !new URLSearchParams(location.search).get('userId'));
+  const canStart =
+    sessionVersion === 0 && !authenticated && (accountForm || (showPublic && !needsSession));
+  if (isAdmin || (!initialized && !canStart)) {
     return <CustomSpin loading />;
   }
 
+  // Keep the search fields and open filters mounted while switching to personal results.
+  const keepInput =
+    accountForm ||
+    matches(ROUT_PAGE_NAME.ALL_BOOKS) ||
+    matches(ROUT_PAGE_NAME.REQUEST_BOOK) ||
+    matches(ROUT_PAGE_NAME.ALL_USERS);
   const routeContent = (
     <Suspense fallback={<CustomSpin loading />}>
-      <Routes key={sessionVersion}>
+      <Routes key={keepInput ? sessionVersion : currentUser?.id}>
         {appRoutes.map((route) => (
           <Route
             key={route.path}
             path={route.path}
             element={
-              !authenticated &&
-              [
-                ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS,
-                ROUT_PAGE_NAME.READER,
-                ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
-                ROUT_PAGE_NAME.USER_SETTINGS,
-              ].includes(route.path) ? (
+              !authenticated && privateRoutes.includes(route.path) ? (
                 <div className="page-card">
                   <h2>{'Войдите, чтобы посмотреть свою читательскую активность'}</h2>
                   <p>{'Следите за своими книгами и статистикой чтения.'}</p>
@@ -234,9 +265,13 @@ export const AppShell: React.FC = () => {
             </div>
           </div>
           <div className={styles.headerActions}>
-            <TimerButton />
+            {authenticated && !signingIn && (
+              <Suspense fallback={null}>
+                <TimerButton />
+              </Suspense>
+            )}
             <ThemeButton />
-            <Notifications />
+            {initialized && <NotificationButton authenticated={authenticated} />}
           </div>
         </Header>
 
@@ -291,17 +326,15 @@ export const AppShell: React.FC = () => {
     </Layout>
   );
 
-  // Keep the form mounted until sign-in finishes redirecting to the selected book.
-  const signingIn = [ROUT_PAGE_NAME.USER_LOGIN, ROUT_PAGE_NAME.USER_REGISTRATION].some((path) =>
-    matchPath(path, location.pathname),
-  );
-  if (!authenticated || signingIn) return content;
-
   return (
-    <TimerProvider key={currentUser?.id}>
-      <ReadingTimeZoneProvider>
-        <PostDraftProvider key={sessionVersion}>{content}</PostDraftProvider>
-      </ReadingTimeZoneProvider>
-    </TimerProvider>
+    <SessionRoutes key={sessionVersion} readerId={currentUser?.id}>
+      <TimerProvider enabled={authenticated && !signingIn}>
+        <ReadingTimeZoneProvider enabled={authenticated && !accountForm}>
+          <PostDraftProvider>
+            <SessionPending.Provider value={!initialized}>{content}</SessionPending.Provider>
+          </PostDraftProvider>
+        </ReadingTimeZoneProvider>
+      </TimerProvider>
+    </SessionRoutes>
   );
 };

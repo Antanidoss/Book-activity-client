@@ -100,6 +100,7 @@ instanceAxios.interceptors.response.use(
     if (error.response?.status === 401) {
       const requestSession = error.config?.sessionGeneration;
       if (
+        error.config?.withCredentials !== false &&
         error.config?.url !== '/user/getCurrentUser' &&
         (requestSession === undefined || requestSession === getSessionGeneration())
       )

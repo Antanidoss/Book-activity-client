@@ -19,12 +19,52 @@ import BookOpinionView from '../../bookOpinion/bookOpinionView';
 import AddBookOpinion from '../../bookOpinion/addBookOpinion';
 import BookComments from './bookComments';
 import Quotes from 'components/common/Quotes';
+import { sharedObserver } from 'components/common/sharedObserver';
 import { ShelfButton } from 'components/shelves';
 import YandexAd from 'components/common/YandexAd';
 import { CustomSpin } from 'commonComponents';
 import styles from './index.module.css';
 
 const { Paragraph, Text, Title } = Typography;
+const observeSection = sharedObserver({ rootMargin: '240px 0px' });
+
+function BookSection({
+  id,
+  label,
+  children,
+}: React.PropsWithChildren<{ id: string; label: string }>) {
+  const section = useRef<HTMLDivElement>(null);
+  const targeted = useLocation().hash === '#' + id;
+  const [shown, setShown] = useState(() => targeted || typeof IntersectionObserver === 'undefined');
+
+  useEffect(() => {
+    if (!targeted) return;
+    section.current?.focus({ preventScroll: true });
+  }, [targeted]);
+
+  useEffect(() => {
+    if (shown || !section.current) return;
+
+    return observeSection(section.current, (entry) => {
+      if (entry.isIntersecting) setShown(true);
+    });
+  }, [shown]);
+
+  return (
+    <Card
+      className="page-card"
+      id={id}
+      ref={section}
+      tabIndex={shown ? -1 : 0}
+      role="group"
+      aria-label={label}
+      onFocus={shown ? undefined : () => setShown(true)}
+      style={shown ? undefined : { minHeight: 140 }}
+    >
+      {shown && children}
+    </Card>
+  );
+}
 
 function descriptionWithLinks(description: string) {
   const text = description.replace(/^---[ \t]*\r?$/gm, '').replace(/^- (?=\[)/gm, '• ');
@@ -61,8 +101,12 @@ const BookInfo: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [reviewRevision, setReviewRevision] = useState(0);
 
-  const refreshReviews = () => setAttempt((value) => value + 1);
+  const refreshReviews = () => {
+    setAttempt((value) => value + 1);
+    setReviewRevision((value) => value + 1);
+  };
 
   const bookId = query.get('bookId');
   const { data } = useQuery<{ bookTags: string[] }>(GET_BOOK_TAGS, {
@@ -106,7 +150,7 @@ const BookInfo: React.FC = () => {
       return;
     const section = document.getElementById(location.hash.slice(1));
     if (!section) return;
-    const align = () => section.scrollIntoView();
+    const align = () => section.scrollIntoView?.();
 
     align();
     if (typeof ResizeObserver === 'undefined') return;
@@ -389,7 +433,7 @@ const BookInfo: React.FC = () => {
         <a href="#quotes">{translate('Quotes')}</a>
       </nav>
 
-      <Card className="page-card" id="reviews">
+      <BookSection key={`reviews:${bookInfo.id}`} id="reviews" label={translate('Comments')}>
         <header className="section-heading">
           <Title level={4}>{translate('Comments')}</Title>
           {bookInfo.hasOpinion ? (
@@ -406,16 +450,11 @@ const BookInfo: React.FC = () => {
             />
           )}
         </header>
-        <BookComments
-          key={bookInfo.id}
-          bookId={bookInfo.id}
-          revision={attempt}
-          onChanged={refreshReviews}
-        />
-      </Card>
-      <Card className="page-card" id="quotes">
-        <Quotes key={bookInfo.id} bookId={bookInfo.id} loadMore />
-      </Card>
+        <BookComments bookId={bookInfo.id} revision={reviewRevision} onChanged={refreshReviews} />
+      </BookSection>
+      <BookSection key={`quotes:${bookInfo.id}`} id="quotes" label={translate('Quotes')}>
+        <Quotes bookId={bookInfo.id} loadMore />
+      </BookSection>
     </div>
   );
 };
