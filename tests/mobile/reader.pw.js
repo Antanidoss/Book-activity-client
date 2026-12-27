@@ -459,6 +459,7 @@ test.describe('desktop reader', () => {
     await checkFit();
     await page.keyboard.press('Control');
     await page.getByRole('button', { name: 'Настройки чтения' }).click();
+    await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1');
     await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
     await expect(canvas).toHaveCSS('width', '1000px');
     await page.reload();
@@ -1011,6 +1012,7 @@ test.describe('mobile PDF', () => {
     await expect(surface).toHaveCSS('touch-action', 'pan-y pinch-zoom');
     await page.touchscreen.tap(195, 400);
     await page.getByRole('button', { name: 'Настройки чтения' }).click();
+    await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1');
     await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
     await expect(canvas).toHaveCSS('width', '487.5px');
     await expect(canvas).toHaveJSProperty('width', 1463);
