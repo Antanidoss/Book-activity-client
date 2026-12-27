@@ -9,6 +9,10 @@ import StatisticsPerDay from './StatisticsPerDay';
 import MonthCalendar, { weekdays } from './MonthCalendar';
 
 const dayLabel = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' });
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Keep a complete week at both ends for Tab and Shift+Tab, even with partial weeks.
+const edgeWeeks = 2;
+const overscan = 2;
 const colors = [
   'var(--level-0)',
   'var(--level-1)',
@@ -21,6 +25,10 @@ function CalendarDays({ children, disabled }: { children: React.ReactNode; disab
   const [hovered, setHovered] = useState<HTMLButtonElement>();
   const [focused, setFocused] = useState<HTMLButtonElement>();
   const active = hovered ?? focused;
+
+  useLayoutEffect(() => {
+    if (hovered && !hovered.isConnected) setHovered(undefined);
+  }, [hovered, children]);
 
   function dismiss() {
     setHovered(undefined);
@@ -62,17 +70,59 @@ function CalendarDays({ children, disabled }: { children: React.ReactNode; disab
   );
 }
 
-const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({
-  statistic,
-  userId,
-}) => {
-  const now = statistic.today ? new Date(statistic.today) : new Date();
-  const currentYear = now.getUTCFullYear();
-  const [year, setYear] = useState(currentYear);
-  const [day, setDay] = useState('');
+type DayProps = { progress: Map<string, number>; setDay: (day: string) => void };
+
+const CalendarDay = React.memo(function CalendarDay({
+  time,
+  progress,
+  setDay,
+}: DayProps & { time: number }) {
+  const value = new Date(time);
+  const key = date.format(value, 'DD-MM-YYYY', true);
+  const amount = progress.get(key);
+  const label = `${dayLabel.format(value)}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
+
+  return (
+    <td
+      className="calendarReading-day"
+      data-date={key}
+      style={{
+        backgroundColor:
+          colors[
+            amount && amount > 0 ? (amount <= 1 ? 1 : amount <= 3 ? 2 : amount <= 5 ? 3 : 4) : 0
+          ],
+      }}
+    >
+      <button
+        className="calendarReading-button"
+        type="button"
+        aria-label={label}
+        onClick={() => setDay(date.format(value, 'MM.DD.YYYY', true))}
+      />
+    </td>
+  );
+});
+
+function YearCalendar({
+  year,
+  initialMonth,
+  progress,
+  setDay,
+  disabled,
+}: DayProps & { year: number; initialMonth: number; disabled: boolean }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const monthLabelRef = useRef<HTMLTableCellElement>(null);
-  const initialMonth = year === currentYear ? now.getUTCMonth() : 0;
+  const start = Date.UTC(year, 0, 1);
+  const offset = (new Date(start).getUTCDay() + 6) % 7;
+  const days = (Date.UTC(year + 1, 0, 1) - start) / 86400000;
+  const weeks = Math.ceil((offset + days) / 7);
+  const lastEdge = weeks - edgeWeeks;
+  const monthWeeks = months.map((_, month) =>
+    Math.floor((offset + (Date.UTC(year, month, 1) - start) / 86400000) / 7),
+  );
+
+  const [{ first, end }, setRange] = useState({ first: edgeWeeks, end: edgeWeeks });
+  const [focusedRow, setFocusedRow] = useState(-1);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -95,27 +145,125 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
       return scroller.scrollLeft;
     };
 
-    let automaticScrollLeft = alignToMonth();
-    if (typeof ResizeObserver === 'undefined') return;
+    const table = scroller.querySelector('table');
+    const cells = table?.tHead?.rows[0].cells;
+    let automaticScrollLeft: number | undefined = alignToMonth();
+    if (!table || !cells || typeof ResizeObserver === 'undefined') {
+      setRange({ first: edgeWeeks, end: lastEdge });
+
+      return;
+    }
+
+    const updateWeeks = () => {
+      const left = cells[1].getBoundingClientRect().left;
+      const step = cells[2].getBoundingClientRect().left - left;
+      const x = Math.max(
+        0,
+        Math.min(scroller.getBoundingClientRect().left - left, lastEdge * step),
+      );
+      const first = step ? Math.max(edgeWeeks, Math.floor(x / step) - overscan) : edgeWeeks;
+      const end = step
+        ? Math.min(lastEdge, Math.ceil((x + scroller.clientWidth) / step) + overscan)
+        : lastEdge;
+      setRange((previous) =>
+        previous.first === first && previous.end === end ? previous : { first, end },
+      );
+    };
+
+    updateWeeks();
 
     const observer = new ResizeObserver(() => {
       // Widening can clamp the previous automatic position before the observer runs.
       const maxScrollLeft = scroller.scrollWidth - scroller.clientWidth;
-      if (scroller.scrollLeft !== Math.min(automaticScrollLeft, maxScrollLeft)) {
-        observer.disconnect();
-
-        return;
+      if (automaticScrollLeft !== undefined) {
+        automaticScrollLeft =
+          scroller.scrollLeft === Math.min(automaticScrollLeft, maxScrollLeft)
+            ? alignToMonth()
+            : undefined;
       }
 
-      automaticScrollLeft = alignToMonth();
+      updateWeeks();
     });
     observer.observe(scroller);
-    const table = scroller.querySelector('table');
-    if (table) observer.observe(table);
+    observer.observe(table);
+    scroller.addEventListener('scroll', updateWeeks);
 
-    return () => observer.disconnect();
-  }, [year, initialMonth]);
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener('scroll', updateWeeks);
+    };
+  }, [initialMonth, lastEdge]);
 
+  return (
+    <div ref={scrollerRef} style={{ overflowX: 'auto' }}>
+      <table id="calendarStatistics-table">
+        <thead>
+          <tr>
+            <td />
+            {Array.from({ length: weeks }, (_, week) => {
+              const month = monthWeeks.indexOf(week);
+
+              return (
+                <td key={week} ref={month === initialMonth ? monthLabelRef : undefined}>
+                  {month >= 0 ? translate(months[month]) : ''}
+                </td>
+              );
+            })}
+          </tr>
+        </thead>
+        <CalendarDays disabled={disabled}>
+          {Array.from({ length: 7 }, (_, weekday) => (
+            <tr
+              key={weekday}
+              style={{ height: 10 }}
+              onFocus={() => setFocusedRow(weekday)}
+              onBlur={({ currentTarget, relatedTarget }) => {
+                // The day dialog restores focus to its trigger after closing.
+                if (!disabled && !currentTarget.contains(relatedTarget)) setFocusedRow(-1);
+              }}
+            >
+              <th scope="row">{translate(weekdays[weekday])}</th>
+              {Array.from({ length: weeks }, (_, week) => {
+                const index = week * 7 + weekday - offset;
+                if (index < 0 || index >= days)
+                  return <td key={week} className="calendarReading-empty" aria-hidden="true" />;
+
+                if (focusedRow !== weekday && week >= edgeWeeks && week < lastEdge) {
+                  if (week < first)
+                    return week === edgeWeeks ? (
+                      <td key="before" colSpan={first - edgeWeeks} aria-hidden />
+                    ) : null;
+                  if (week >= end)
+                    return week === end ? (
+                      <td key="after" colSpan={lastEdge - end} aria-hidden />
+                    ) : null;
+                }
+
+                return (
+                  <CalendarDay
+                    key={week}
+                    time={start + index * 86400000}
+                    progress={progress}
+                    setDay={setDay}
+                  />
+                );
+              })}
+            </tr>
+          ))}
+        </CalendarDays>
+      </table>
+    </div>
+  );
+}
+
+const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({
+  statistic,
+  userId,
+}) => {
+  const now = statistic.today ? new Date(statistic.today) : new Date();
+  const currentYear = now.getUTCFullYear();
+  const [year, setYear] = useState(currentYear);
+  const [day, setDay] = useState('');
   const firstYear = Math.min(
     currentYear - 9,
     ...(statistic.readingProgressCalendar ?? [])
@@ -126,18 +274,9 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
   const progress = new Map(
     (statistic.readingProgressCalendar ?? []).map((item) => [item.date, item.progress]),
   );
-  const start = new Date(Date.UTC(year, 0, 1));
-  const offset = (start.getUTCDay() + 6) % 7;
-  const days = (Date.UTC(year + 1, 0, 1) - start.getTime()) / 86400000;
-  const weeks = Math.ceil((offset + days) / 7);
   const total = (statistic.readingProgressCalendar ?? [])
     .filter((item) => item.date.endsWith(`-${year}`))
     .reduce((sum, item) => sum + item.progress, 0);
-  const months = Array.from({ length: 12 }, (_, month) =>
-    translate(
-      ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month],
-    ),
-  );
 
   return (
     <>
@@ -176,78 +315,14 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
             </>
           )}
         </div>
-        <div ref={scrollerRef} style={{ overflowX: 'auto' }}>
-          <table id="calendarStatistics-table">
-            <thead>
-              <tr>
-                <td />
-                {Array.from({ length: weeks }, (_, week) => {
-                  const first = Math.max(0, week * 7 - offset);
-                  const last = Math.min(days - 1, week * 7 + 6 - offset);
-                  const firstDate = new Date(start.getTime() + first * 86400000);
-                  const lastDate = new Date(start.getTime() + last * 86400000);
-                  const month =
-                    firstDate.getUTCDate() === 1
-                      ? firstDate.getUTCMonth()
-                      : lastDate.getUTCDate() <= 7
-                        ? lastDate.getUTCMonth()
-                        : -1;
-
-                  return (
-                    <td key={week} ref={month === initialMonth ? monthLabelRef : undefined}>
-                      {month >= 0 ? months[month] : ''}
-                    </td>
-                  );
-                })}
-              </tr>
-            </thead>
-            <CalendarDays key={year} disabled={!!day}>
-              {Array.from({ length: 7 }, (_, weekday) => (
-                <tr key={weekday} style={{ height: 10 }}>
-                  <th scope="row">{translate(weekdays[weekday])}</th>
-                  {Array.from({ length: weeks }, (_, week) => {
-                    const index = week * 7 + weekday - offset;
-                    if (index < 0 || index >= days)
-                      return <td key={week} className="calendarReading-empty" aria-hidden="true" />;
-                    const value = new Date(start.getTime() + index * 86400000);
-                    const key = date.format(value, 'DD-MM-YYYY', true);
-                    const amount = progress.get(key);
-                    const label = `${dayLabel.format(value)}: ${amount?.toFixed(1) ?? '0'} ${translate('percentage points')}`;
-
-                    return (
-                      <td
-                        key={week}
-                        className="calendarReading-day"
-                        data-date={key}
-                        style={{
-                          backgroundColor:
-                            colors[
-                              amount && amount > 0
-                                ? amount <= 1
-                                  ? 1
-                                  : amount <= 3
-                                    ? 2
-                                    : amount <= 5
-                                      ? 3
-                                      : 4
-                                : 0
-                            ],
-                        }}
-                      >
-                        <button
-                          className="calendarReading-button"
-                          type="button"
-                          aria-label={label}
-                          onClick={() => setDay(date.format(value, 'MM.DD.YYYY', true))}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </CalendarDays>
-          </table>
-        </div>
+        <YearCalendar
+          key={year}
+          year={year}
+          initialMonth={year === currentYear ? now.getUTCMonth() : 0}
+          progress={progress}
+          setDay={setDay}
+          disabled={!!day}
+        />
         <div
           className="calendarReading-legend"
           aria-label={translate('Daily progress in percentage points')}

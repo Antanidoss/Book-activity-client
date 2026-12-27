@@ -16,6 +16,7 @@ import {
   updateBookFilter,
   clearBookFilter,
   bookSelectors,
+  userSelectors,
   useAppDispatch,
   useAppSelector,
 } from 'store';
@@ -29,6 +30,7 @@ const { Title } = Typography;
 
 const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const bookFilter = useAppSelector(bookSelectors.filter);
+  const viewer = useAppSelector(userSelectors.userId);
   const sort = useAppSelector(bookSelectors.sort);
   const anchorIndex = useAppSelector(bookSelectors.anchorIndex);
   const [pageSize, setPageSize] = useState(0);
@@ -181,6 +183,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
     };
   }, [
     getBooks,
+    viewer,
     dispatch,
     variables,
     attempt,

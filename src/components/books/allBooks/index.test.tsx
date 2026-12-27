@@ -23,6 +23,7 @@ vi.mock('react-router-dom', () => ({
 }));
 vi.mock('query', () => ({ GET_BOOKS: {}, GET_BOOKS_BY_TAG: {} }));
 vi.mock('store', () => ({
+  userSelectors: { userId: 'viewer' },
   bookSelectors: { filter: 'filter', anchorIndex: 'skip', sort: 'sort' },
   useAppSelector: (selector: 'filter' | 'skip' | 'sort') =>
     ({ filter: mocks.filter, skip: mocks.skip, sort: 'NEWEST' })[selector],

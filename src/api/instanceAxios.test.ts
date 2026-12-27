@@ -220,6 +220,23 @@ describe('REST errors', () => {
     expect(showError).not.toHaveBeenCalled();
   });
 
+  it('does not end a restored session on a late 401 from an anonymous request', async () => {
+    const target = new EventTarget();
+    vi.stubGlobal('window', target);
+    const ended = vi.fn();
+    target.addEventListener('session-ended', ended);
+    const { instanceAxios } = await import('./instanceAxios');
+    await expect(
+      instanceAxios.get('/api/feed/guest', {
+        withCredentials: false,
+        adapter: async (config) => {
+          throw { config, response: { status: 401 } };
+        },
+      }),
+    ).rejects.toBeDefined();
+    expect(ended).not.toHaveBeenCalled();
+  });
+
   it('ends the session on 401 but keeps it on 403', async () => {
     const target = new EventTarget();
     vi.stubGlobal('window', target);

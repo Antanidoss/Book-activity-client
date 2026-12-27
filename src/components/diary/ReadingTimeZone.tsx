@@ -19,10 +19,17 @@ function deviceZone() {
   }
 }
 
-export function ReadingTimeZoneProvider({ children }: { children: ReactNode }) {
+export function ReadingTimeZoneProvider({
+  children,
+  enabled = true,
+}: {
+  children: ReactNode;
+  enabled?: boolean;
+}) {
   const [zone, setZone] = useState<string>();
 
   useEffect(() => {
+    if (!enabled) return;
     const generation = getSessionGeneration();
     const controller = new AbortController();
     let saved = '';
@@ -71,7 +78,9 @@ export function ReadingTimeZoneProvider({ children }: { children: ReactNode }) {
       controller.abort();
       window.removeEventListener('focus', sync);
     };
-  }, []);
+  }, [enabled]);
 
-  return <ReadingTimeZone.Provider value={zone}>{children}</ReadingTimeZone.Provider>;
+  return (
+    <ReadingTimeZone.Provider value={enabled ? zone : ''}>{children}</ReadingTimeZone.Provider>
+  );
 }

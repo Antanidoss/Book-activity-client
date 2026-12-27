@@ -17,7 +17,8 @@ export const apolloClient = new ApolloClient({
           graphQLErrors?.some((error) => error.extensions?.code === 'UNAUTHENTICATED') ||
           (networkError && 'statusCode' in networkError && networkError.statusCode === 401)
         ) {
-          if (operation.getContext().sessionGeneration === getSessionGeneration()) endSession();
+          const { credentials, sessionGeneration } = operation.getContext();
+          if (credentials !== 'omit' && sessionGeneration === getSessionGeneration()) endSession();
         } else if (!operation.getContext().silent && (graphQLErrors?.length || networkError)) {
           message.error(translate(apiErrorMessage(graphQLErrors?.[0]?.extensions)));
         }

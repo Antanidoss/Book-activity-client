@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
-import { gql } from '@apollo/client';
+import { ApolloProvider, gql, useQuery } from '@apollo/client';
 import users, { setCurrentUser } from '../store/users/slice';
 import common, { updateAppInitialized } from '../store/common/slice';
 import { apolloClient } from '../query/apolloClient';
@@ -16,20 +16,26 @@ const mocks = vi.hoisted(() => ({
   current: vi.fn(),
   preload: vi.fn(),
   logout: vi.fn(),
+  timer: vi.fn(),
   desktop: true,
 }));
 vi.mock('api', () => ({
   userApi: { getCurrentUser: mocks.current, logout: mocks.logout },
-  instanceAxios: { get: async () => ({ status: 204, data: '' }) },
+  instanceAxios: { get: mocks.timer.mockResolvedValue({ status: 204, data: '' }) },
 }));
 vi.mock('components/navbar', () => ({ default: () => null }));
-vi.mock('components/notifications', () => ({ default: () => null }));
+vi.mock('components/notifications', () => ({ default: () => <div>Inbox</div> }));
 vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./routes', () => ({
   preloadRoute: mocks.preload,
   appRoutes: [
     { path: '/registration', element: <input aria-label="Account" /> },
     { path: '/login', element: <input aria-label="Account" /> },
+    { path: '/reset-password', element: <input aria-label="Account" /> },
+    { path: '/books', element: <Catalog /> },
+    { path: '/books/request', element: <div>Request form</div> },
+    { path: '/profile', element: <div>Reader profile</div> },
+    { path: '/users', element: <div>Readers</div> },
     { path: '/activeBooks', element: <div>Private activity</div> },
     { path: '/reader/:activeBookId', element: <div>Private reader</div> },
   ],
@@ -77,6 +83,169 @@ afterEach(() => {
 });
 const user = { id: 'reader', userName: 'Reader', roles: [], avatarImage: null };
 
+function Catalog() {
+  const { data } = useQuery(query);
+
+  return (
+    <>
+      <input aria-label="Catalog search" />
+      <h2>{data?.privateNote ?? 'Catalog'}</h2>
+    </>
+  );
+}
+
+function startSession(path: string) {
+  const store = configureStore({ reducer: { users, common } });
+  let resolve!: (value: object) => void;
+  mocks.current.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  render(
+    <Provider store={store}>
+      <ApolloProvider client={apolloClient}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppShell />
+        </MemoryRouter>
+      </ApolloProvider>
+    </Provider>,
+  );
+
+  return { store, resolve };
+}
+
+it.each(['/login', '/registration', '/reset-password'])(
+  'allows typing on %s during the session check and preserves input for guests',
+  async (path) => {
+    const { resolve } = startSession(path);
+    const form = screen.getByLabelText<HTMLInputElement>('Account');
+    form.value = 'draft';
+    await act(async () => resolve({ success: true, result: null }));
+    expect(screen.getByLabelText<HTMLInputElement>('Account').value).toBe('draft');
+    expect(screen.queryByText('Inbox')).toBeNull();
+    expect(mocks.timer).not.toHaveBeenCalled();
+  },
+);
+
+it('keeps the password reset token in the mounted form when restoring a reader', async () => {
+  const { resolve } = startSession('/reset-password');
+  const form = screen.getByLabelText('Account');
+  await act(async () => resolve({ success: true, result: user }));
+  expect(screen.getByLabelText('Account')).toBe(form);
+  await vi.waitFor(() => expect(mocks.timer).toHaveBeenCalledWith('/api/reader/timer'));
+});
+
+it.each(['/activeBooks', '/reader/book-id', '/books/request', '/profile'])(
+  'waits before showing account-dependent content or guest redirects on %s',
+  (path) => {
+    vi.useFakeTimers();
+    try {
+      startSession(path);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.getByText('Loading')).toBeTruthy();
+      expect(screen.queryByText(/Private|Reader profile|Request form|Войдите/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it('waits for the viewer before restoring a saved reader search', async () => {
+  const before = history.state;
+  history.replaceState({ readers: { viewer: user.id, search: 'draft' } }, '');
+  vi.useFakeTimers();
+  try {
+    const { resolve } = startSession('/users');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByText('Readers')).toBeNull();
+    await act(async () => resolve({ success: true, result: user }));
+    expect(screen.getByText('Readers')).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+    history.replaceState(before, '');
+  }
+});
+
+it('starts a new timer session when the viewer changes without logging out', async () => {
+  const { resolve, store } = startSession('/activeBooks');
+  await act(async () => resolve({ success: true, result: user }));
+  expect(mocks.timer).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    store.dispatch(setCurrentUser({ ...user, id: 'another' }));
+  });
+  expect(mocks.timer).toHaveBeenCalledTimes(2);
+});
+
+it('can load another reader’s public profile while checking the cookie', async () => {
+  const { resolve } = startSession('/profile?userId=other');
+  await screen.findByText('Reader profile');
+  const { instanceAxios } = await import('../api/instanceAxios');
+  const url = 'https://example.test/api/feed/posts/other';
+  syncZone.mockResolvedValueOnce(Response.json([]));
+  await instanceAxios.get(url);
+  expect(syncZone.mock.calls[0][0]).toMatchObject({ credentials: 'omit', url });
+  await act(async () => resolve({ success: true, result: user }));
+  await screen.findByText('Inbox');
+  const response = await instanceAxios.get(url, {
+    adapter: async (config) => ({ config, status: 200, statusText: 'OK', headers: {}, data: [] }),
+  });
+  expect(response.config.withCredentials).toBe(true);
+});
+
+it('skips the anonymous catalog request when the cookie quickly restores a reader', async () => {
+  syncZone.mockImplementation(async (_url, options) =>
+    options.method === 'PUT'
+      ? { ok: true }
+      : Response.json({ data: { privateNote: 'Reader picks' } }),
+  );
+  const { resolve } = startSession('/books');
+  await act(async () => resolve({ success: true, result: user }));
+  await screen.findByText('Reader picks');
+  expect(syncZone).not.toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ credentials: 'omit' }),
+  );
+  await act(async () => {
+    await apolloClient.clearStore();
+  });
+});
+
+it('isolates anonymous catalog requests from the reader cache and ignores late guest failures', async () => {
+  let finishGuest!: (response: Response) => void;
+  syncZone.mockImplementation((_url, options) => {
+    if (options.method === 'PUT') return Promise.resolve({ ok: true });
+    if (options.credentials === 'omit')
+      return new Promise((resolve) => {
+        finishGuest = resolve;
+      });
+
+    return Promise.resolve(Response.json({ data: { privateNote: 'Reader picks' } }));
+  });
+  apolloClient.writeQuery({ query, data: { privateNote: 'Private data' } });
+  const { resolve, store } = startSession('/books');
+  await screen.findByText('Catalog');
+  const search = screen.getByLabelText<HTMLInputElement>('Catalog search');
+  search.focus();
+  search.value = 'draft';
+  await vi.waitFor(() => expect(finishGuest).toBeDefined());
+  expect(screen.queryByText('Private data')).toBeNull();
+  expect(screen.queryByText('Inbox')).toBeNull();
+  expect(mocks.timer).not.toHaveBeenCalled();
+  await apolloClient.clearStore();
+  await act(async () => resolve({ success: true, result: user }));
+  await screen.findByText('Reader picks');
+  await screen.findByText('Inbox');
+  expect(document.activeElement).toBe(search);
+  expect(screen.getByLabelText<HTMLInputElement>('Catalog search').value).toBe('draft');
+  expect(mocks.timer).toHaveBeenCalledWith('/api/reader/timer');
+  await act(async () => finishGuest(new Response('', { status: 401 })));
+  expect(store.getState().users.currentUser?.id).toBe('reader');
+  expect(screen.getByText('Reader picks')).toBeTruthy();
+  await act(async () => endSession());
+  expect(screen.queryByText('Reader picks')).toBeNull();
+});
+
 it('syncs the device zone on login outside the diary, retries failures and detects changes on focus', async () => {
   const store = configureStore({ reducer: { users, common } });
   store.dispatch(updateAppInitialized(true));
@@ -95,7 +264,7 @@ it('syncs the device zone on login outside the diary, retries failures and detec
   await act(async () => {
     store.dispatch(setCurrentUser(user));
   });
-  expect(screen.getByText('Private reader')).toBeTruthy();
+  await screen.findByText('Private reader');
   expect(syncZone).toHaveBeenCalledWith(
     expect.stringMatching(/\/api\/diary\/time-zone$/),
     expect.objectContaining({ method: 'PUT', credentials: 'include', body: '"Europe/Minsk"' }),
@@ -178,6 +347,41 @@ it('starts the session request before loading route code and keeps private data 
   expect(screen.queryByText('Private reader')).toBeNull();
 });
 
+it('does not trust an unverified user present before the session lookup', async () => {
+  const store = configureStore({ reducer: { users, common } });
+  store.dispatch(setCurrentUser(user));
+  mocks.current.mockResolvedValueOnce({ success: true, result: null });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/activeBooks']}>
+        <AppShell />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await screen.findByText('Войдите, чтобы посмотреть свою читательскую активность');
+  expect(screen.queryByText('Private activity')).toBeNull();
+  expect(mocks.timer).not.toHaveBeenCalled();
+});
+
+it('keeps the newer session check pending if a previous lookup returns an admin', async () => {
+  const { resolve, store } = startSession('/activeBooks');
+  let latest!: (value: object) => void;
+  mocks.current.mockReturnValueOnce(
+    new Promise((done) => {
+      latest = done;
+    }),
+  );
+  await act(async () => {
+    recheckSession();
+    resolve({ success: true, result: { ...user, roles: ['Admin'] } });
+  });
+  expect(store.getState().common.appInitialized).toBe(false);
+  expect(screen.queryByText('Private activity')).toBeNull();
+  expect(mocks.logout).not.toHaveBeenCalled();
+  await act(async () => latest({ success: true, result: user }));
+  await screen.findByText('Private activity');
+});
+
 it('signs out an administrator returned during session initialization', async () => {
   const store = configureStore({ reducer: { users, common } });
   mocks.current.mockResolvedValue({ success: true, result: { ...user, roles: ['Admin'] } });
@@ -226,9 +430,11 @@ it('offers main navigation links on mobile screens', () => {
   store.dispatch(updateAppInitialized(true));
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={['/books']}>
-        <AppShell />
-      </MemoryRouter>
+      <ApolloProvider client={apolloClient}>
+        <MemoryRouter initialEntries={['/books']}>
+          <AppShell />
+        </MemoryRouter>
+      </ApolloProvider>
     </Provider>,
   );
   const navigation = screen.getByRole('navigation', { name: 'Основная навигация' });
@@ -337,6 +543,8 @@ it('does not clear a new login when an old session lookup fails', async () => {
     notifyOtherTabs();
     store.dispatch(setCurrentUser(user));
   });
+  await screen.findByText('Private activity');
+  expect(store.getState().common.appInitialized).toBe(true);
   await act(async () => {
     resolve({ success: false, result: null });
   });
@@ -393,7 +601,7 @@ it('requires sign in for the reader and preserves the return path', () => {
   expect(screen.getByRole('link', { name: 'Войти' }).getAttribute('href')).toBe('/login');
 });
 
-it('renders the reader without the application navigation and header', () => {
+it('renders the reader without the application navigation and header', async () => {
   const store = configureStore({ reducer: { users, common } });
   store.dispatch(setCurrentUser(user));
   store.dispatch(updateAppInitialized(true));
@@ -404,7 +612,7 @@ it('renders the reader without the application navigation and header', () => {
       </MemoryRouter>
     </Provider>,
   );
-  expect(screen.getByText('Private reader')).toBeTruthy();
+  await screen.findByText('Private reader');
   expect(screen.queryByText('Book Activity')).toBeNull();
 });
 
