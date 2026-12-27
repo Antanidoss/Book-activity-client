@@ -78,6 +78,7 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
     const scroller = scrollerRef.current;
     if (!scroller) return;
 
+    let automaticScrollLeft: number;
     const alignToMonth = () => {
       const monthLabel = monthLabelRef.current;
       if (!monthLabel || initialMonth === 0) {
@@ -92,28 +93,70 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
         );
       }
 
-      return scroller.scrollLeft;
+      automaticScrollLeft = scroller.scrollLeft;
     };
 
-    let automaticScrollLeft = alignToMonth();
+    alignToMonth();
     if (typeof ResizeObserver === 'undefined') return;
 
-    const observer = new ResizeObserver(() => {
-      // Widening can clamp the previous automatic position before the observer runs.
-      const maxScrollLeft = scroller.scrollWidth - scroller.clientWidth;
-      if (scroller.scrollLeft !== Math.min(automaticScrollLeft, maxScrollLeft)) {
-        observer.disconnect();
+    const observer = new ResizeObserver(alignToMonth);
+    const controller = new AbortController();
+    const options = { signal: controller.signal, passive: true };
+    const stop = () => {
+      observer.disconnect();
+      controller.abort();
+    };
 
-        return;
-      }
+    // A wide layout can clamp scrollLeft even if the width changes back within one frame.
+    scroller.addEventListener(
+      'scroll',
+      () => {
+        if (scroller.scrollLeft !== automaticScrollLeft) alignToMonth();
+      },
+      options,
+    );
+    scroller.addEventListener(
+      'wheel',
+      (event) => {
+        if (event.deltaX || event.shiftKey) stop();
+      },
+      options,
+    );
+    scroller.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.target === scroller) stop();
+      },
+      options,
+    );
+    let touchX = 0;
+    scroller.addEventListener(
+      'touchstart',
+      (event) => {
+        touchX = event.touches[0].clientX;
+      },
+      options,
+    );
+    scroller.addEventListener(
+      'touchmove',
+      (event) => {
+        if (Math.abs(event.touches[0].clientX - touchX) > 5) stop();
+      },
+      options,
+    );
+    scroller.addEventListener(
+      'focusin',
+      (event) => {
+        if (event.target instanceof Element && event.target.matches(':focus-visible')) stop();
+      },
+      options,
+    );
 
-      automaticScrollLeft = alignToMonth();
-    });
     observer.observe(scroller);
     const table = scroller.querySelector('table');
     if (table) observer.observe(table);
 
-    return () => observer.disconnect();
+    return stop;
   }, [year, initialMonth]);
 
   const firstYear = Math.min(

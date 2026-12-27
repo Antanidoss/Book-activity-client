@@ -82,7 +82,10 @@ it('rejects a blank form but saves a rating without review text', async () => {
   fireEvent.click(submit);
   await screen.findByText('Поставьте оценку или напишите отзыв.');
   expect(mocks.update).not.toHaveBeenCalled();
-  fireEvent.click(screen.getAllByRole('radio')[3]);
+  const grade = screen.getByRole('slider', { name: 'Оценка' });
+  fireEvent.keyDown(grade, { key: 'End' });
+  fireEvent.keyDown(grade, { key: 'ArrowDown' });
+  fireEvent.keyDown(grade, { key: 'ArrowDown' });
   fireEvent.click(submit);
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(mocks.update).toHaveBeenCalledWith('b1', 4, '');
