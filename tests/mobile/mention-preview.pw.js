@@ -29,7 +29,9 @@ test('a new post keeps its text and book mentions across navigation and preview'
       },
     });
   });
-  await page.route('**/api/feed/posts', (route) => route.fulfill({ status: 204 }));
+  let respond;
+  const pending = new Promise((resolve) => (respond = resolve));
+  await page.route('**/api/feed/posts', (route) => respond(route));
   await page.goto('/activeBooks');
   await page
     .locator('a[href="/feed"], [role=menuitem]')
@@ -62,10 +64,12 @@ test('a new post keeps its text and book mentions across navigation and preview'
     books.map((book) => book.title),
   );
   await dialog.getByRole('button', { name: 'Опубликовать' }).click();
-  await expect(dialog).toBeHidden();
+  const submission = await pending;
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Мои книги', exact: true })).toBeVisible();
   await page.goForward();
+  await expect(page.getByRole('button', { name: 'Создать пост' })).toBeDisabled();
+  await submission.fulfill({ status: 204 });
   await page.getByRole('button', { name: 'Создать пост' }).click();
   await expect(dialog.getByLabel('Заголовок поста')).toHaveValue('');
   await expect(dialog.getByLabel('Текст поста')).toBeEmpty();

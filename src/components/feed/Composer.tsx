@@ -62,17 +62,22 @@ type PublishedPost = {
   books?: MentionedBook[];
 };
 
-export default function Composer({
-  onCreated,
-  post,
-  onClose,
-}: {
+type ComposerProps = {
   onCreated: () => void;
   post?: PublishedPost;
   onClose?: () => void;
-}) {
+};
+
+export default function Composer(props: ComposerProps) {
   const sharedDraft = useContext(PostDraftContext);
-  const draft = post ? undefined : sharedDraft;
+
+  return <ComposerForm key={props.post?.id ?? sharedDraft?.draft.revision} {...props} />;
+}
+
+function ComposerForm({ onCreated, post, onClose }: ComposerProps) {
+  const sharedDraft = useContext(PostDraftContext);
+  const session = post ? undefined : sharedDraft;
+  const draft = session?.draft;
   const selection = useRef<Range | null>(null);
   const checking = useRef(false);
   const [checkingImages, setCheckingImages] = useState(false);
@@ -120,7 +125,9 @@ export default function Composer({
   const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
   const [open, setOpen] = useState(!!post);
   const [bookPickerOpen, setBookPickerOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const saving = session?.publishing ?? editing;
+  const setSaving = session?.setPublishing ?? setEditing;
   const [search, { data }] = useLazyQuery(GET_BOOKS);
   useLayoutEffect(() => {
     if (draft) Object.assign(draft, { title, preview, showPreview, books, cover });
@@ -369,6 +376,7 @@ export default function Composer({
         return;
       }
 
+      session?.clear();
       setImageErrors([]);
       setSubmitted(false);
       setDraftPreview(null);
@@ -392,7 +400,7 @@ export default function Composer({
   return (
     <>
       {!post && (
-        <Button type="primary" onClick={() => setOpen(true)}>
+        <Button type="primary" disabled={saving} onClick={() => setOpen(true)}>
           Создать пост
         </Button>
       )}

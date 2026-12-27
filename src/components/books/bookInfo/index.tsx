@@ -34,13 +34,15 @@ function descriptionWithLinks(description: string) {
     const split = part.indexOf('](');
     const href = part.slice(split + 2, -1);
 
-    return URL.canParse(href) ? (
-      <a key={i} href={href}>
-        {part.slice(1, split)}
-      </a>
-    ) : (
-      part
-    );
+    try {
+      return (
+        <a key={i} href={new URL(href).href}>
+          {part.slice(1, split)}
+        </a>
+      );
+    } catch {
+      return part;
+    }
   });
 }
 

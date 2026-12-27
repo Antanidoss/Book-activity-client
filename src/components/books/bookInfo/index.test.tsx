@@ -291,13 +291,17 @@ it('opens the catalogue with the chosen author', async () => {
 });
 
 it('shows imported book links as text links without interpreting HTML or unsafe URLs', async () => {
+  vi.spyOn(URL, 'canParse').mockImplementation(() => {
+    throw new Error('URL.canParse is unavailable in Chrome 109');
+  });
   setup(
     [],
-    'Текст\n---\n- [Сборник](https://openlibrary.org/works/OL1W)\n[Другой](javascript:alert)\n<img src=x>',
+    'Текст\n---\n- [Сборник](https://openlibrary.org/works/OL1W)\n[Другой](javascript:alert)\n[Ошибка](https://%)\n<img src=x>',
   );
   const link = await screen.findByRole('link', { name: 'Сборник' });
   expect(link.getAttribute('href')).toBe('https://openlibrary.org/works/OL1W');
   expect(screen.queryByRole('link', { name: 'Другой' })).toBeNull();
+  expect(link.parentElement?.textContent).toContain('[Ошибка](https://%)');
   expect(link.parentElement?.textContent).not.toContain('---');
   expect(screen.getByText(/<img src=x>/)).toBeTruthy();
 });

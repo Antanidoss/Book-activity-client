@@ -217,6 +217,12 @@ test('back restores the expanded profile and the post that was opened', async ({
   await section.scrollIntoViewIfNeeded();
   await section.getByRole('button', { name: 'Загрузить ещё' }).click();
   const link = section.getByRole('link', { name: 'Запись 5' });
+  await section.getByRole('button', { name: 'Действия с постом' }).nth(5).click();
+  await page.getByRole('menuitem', { name: /Редактировать/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Редактировать пост' })).toBeVisible();
+  await page.goBack();
+  await expect(section.getByRole('article')).toHaveCount(8);
+  await expect(link).toBeInViewport();
   await link.click();
   await expect(page).toHaveURL(/post\/p5/);
   await expect(section).toHaveCount(0);

@@ -119,6 +119,7 @@ export const FeedCard = React.memo(function FeedCard({
   currentUserId,
   onDeleted,
   onEdited,
+  onOpenPost,
   fullPost = false,
   startEditing = false,
 }: {
@@ -129,6 +130,7 @@ export const FeedCard = React.memo(function FeedCard({
   currentUserId?: string;
   onDeleted?: (id: string) => void;
   onEdited?: () => void;
+  onOpenPost?: (href: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -186,7 +188,11 @@ export const FeedCard = React.memo(function FeedCard({
                     label: 'Редактировать',
                     onClick: () => {
                       if (fullPost && onEdited) setEditing(true);
-                      else navigate('/post/' + item.id, { state: { editPost: true } });
+                      else {
+                        const path = '/post/' + item.id;
+                        onOpenPost?.(new URL(path, window.location.origin).href);
+                        navigate(path, { state: { editPost: true } });
+                      }
                     },
                   },
                   {
@@ -431,14 +437,17 @@ export function ProfilePosts({ userId }: { userId: string }) {
 
   if (!items.length && current?.id !== userId && !firstPageFailed) return null;
 
+  const rememberPosition = (href: string) => {
+    if (!shown) return;
+    history.replaceState({ ...history.state, profilePosts: { userId, shown, href } }, '');
+  };
+
   return (
     <Space
       direction="vertical"
       onClickCapture={(event) => {
         const link = (event.target as Element).closest('a');
-        if (!link || !shown) return;
-        const profilePosts = { userId, shown, href: link.href };
-        history.replaceState({ ...history.state, profilePosts }, '');
+        if (link) rememberPosition(link.href);
       }}
       style={{
         width: '100%',
@@ -461,6 +470,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
         <FeedCard
           key={item.id}
           item={item}
+          onOpenPost={rememberPosition}
           currentUserId={current?.id}
           onDeleted={() => {
             deletedPosts.current.add(item.id);
