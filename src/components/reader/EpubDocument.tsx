@@ -393,6 +393,14 @@ function EpubDocument({
               // A few pixels of drift at a line edge can select the entire preceding line.
               const y = Math.abs(event.clientY - startY) <= 4 ? startY : event.clientY;
               const caret = doc.caretPositionFromPoint(event.clientX, y);
+              // The chapter iframe spans several columns. A gap can resolve to a hidden page.
+              const rect = caret?.getClientRect();
+              if (!rect || (y !== startY && (y < rect.top || y > rect.bottom))) return;
+              const page = host.current?.getBoundingClientRect();
+              const frame = doc.defaultView?.frameElement;
+              if (!page || !frame) return;
+              const x = frame.getBoundingClientRect().left + rect.left;
+              if (x < page.left || x > page.right) return;
               const selection = doc.getSelection();
               if (caret && selection?.rangeCount) selection.extend(caret.offsetNode, caret.offset);
             });
