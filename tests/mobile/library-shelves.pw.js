@@ -59,6 +59,7 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
   const visibility = dialog.getByRole('switch', { name: 'Показывать полку всем' });
   const tab = (name) => page.getByRole('radio', { name, exact: true });
   await button('Создать полку').click();
+  await expect(dialog).toHaveCSS('opacity', '1');
   await dialog.getByLabel('Название полки').fill(title);
   await expect(visibility).not.toBeChecked();
   await visibility.click();
@@ -129,8 +130,11 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
     });
     await page.mouse.up();
     await expect(tab('Все')).toBeChecked();
+    const reading = tab('Читаю');
+    const first = await reading.boundingBox();
     await page.mouse.down();
     await page.mouse.move((await tab('Все').boundingBox()).x, current.y + current.height / 2);
+    await expect.poll(async () => (await reading.boundingBox()).x).toBeGreaterThan(first.x + 60);
     await page.mouse.up();
   }
 
@@ -140,6 +144,7 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
   await tab(title).click();
   await button('Действия с полкой ' + title).click();
   await page.getByRole('menuitem', { name: 'Редактировать полку' }).click();
+  await expect(dialog).toHaveCSS('opacity', '1');
   await expect(visibility).toBeChecked();
   await visibility.click();
   await dialog.getByLabel('Название полки').fill('Лето');
@@ -151,6 +156,7 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
     .toBe(true);
   await button('Действия с полкой Лето').click();
   await page.getByRole('menuitem', { name: 'Удалить полку' }).click();
+  await expect(dialog).toHaveCSS('opacity', '1');
   await dialog.getByRole('button', { name: 'Удалить', exact: true }).click();
   await expect(tab('Все')).toBeChecked();
   await expect(tab('Лето')).toHaveCount(0);
