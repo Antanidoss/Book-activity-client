@@ -1,11 +1,44 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import BookCover from './BookCover';
+import BookCover, { GoogleBooksCredit } from './BookCover';
 
 vi.mock('api/instanceAxios', () => ({ SERVER_ADDRESS: '/api/' }));
 
 afterEach(cleanup);
+
+it('links only confirmed covers to the corresponding Google Books edition', () => {
+  const { rerender } = render(<GoogleBooksCredit coverUrl="/cover?v=1" />);
+  expect(screen.queryByRole('link')).toBeNull();
+  rerender(<GoogleBooksCredit coverUrl="/cover?v=1&googleBooks=0747532699" />);
+  expect(screen.getByRole('link', { name: 'Google Books' }).getAttribute('href')).toBe(
+    'https://books.google.com/books?vid=ISBN0747532699',
+  );
+});
+
+it('loads a verified Google Books cover without a key and falls back to the stored cover', () => {
+  const url = '/api/books/b1/cover?v=3&googleBooks=9785386094362';
+  render(<BookCover alt="Book" coverUrl={url} />);
+  const image = screen.getByAltText('Book');
+  expect(image.getAttribute('src')).toBe(
+    'https://books.google.com/books/content?vid=ISBN9785386094362&printsec=frontcover&img=1&zoom=1&source=gbs_api',
+  );
+  fireEvent.error(image);
+  expect(image.getAttribute('src')).toBe('/api/api/books/b1/cover?v=3');
+});
+
+it('ignores malformed Google identifiers and prefers Open Library', () => {
+  const { rerender } = render(<BookCover alt="Book" coverUrl="/cover?v=2&googleBooks=bad" />);
+  expect(screen.getByAltText('Book').getAttribute('src')).not.toContain('google.com');
+  rerender(
+    <BookCover
+      alt="Book"
+      coverUrl="/cover?v=2&googleBooks=9785386094362"
+      openLibraryCoverId={42}
+    />,
+  );
+  expect(screen.getByAltText('Book').getAttribute('src')).toContain('covers.openlibrary.org');
+});
 
 it('shows a named placeholder when a remote-only cover fails to load', () => {
   render(<BookCover alt="Solaris" openLibraryCoverId={345} />);

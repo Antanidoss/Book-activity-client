@@ -1,5 +1,5 @@
 import { sharedObserver } from 'components/common/sharedObserver';
-import BookCover from 'components/common/BookCover';
+import BookCover, { GoogleBooksCredit } from 'components/common/BookCover';
 import { ratingUnit, translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { Tooltip } from 'antd';
@@ -97,6 +97,7 @@ const BookOfList: React.FC<{ book: GetBooksItem; onAdded: (id: string) => void }
           <span>Нет оценок</span>
         )}
       </div>
+      <GoogleBooksCredit coverUrl={book.coverUrl} />
     </article>
   );
 };

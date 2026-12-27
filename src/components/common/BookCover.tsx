@@ -3,6 +3,33 @@ import { BookOutlined } from '@ant-design/icons';
 import { SERVER_ADDRESS } from 'api/instanceAxios';
 import styles from './BookCover.module.css';
 
+const googleMarker = /&googleBooks=(\d{13}|\d{9}[\dX])$/;
+
+export function GoogleBooksCredit({ coverUrl }: { coverUrl?: string | null }) {
+  const isbn = coverUrl?.match(googleMarker)?.[1];
+
+  if (!isbn) return null;
+
+  return (
+    <a
+      href={`https://books.google.com/books?vid=ISBN${isbn}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={styles.credit}
+      aria-label="Google Books"
+    >
+      <img
+        src="https://books.google.com/googlebooks/images/poweredby.png"
+        alt="Powered by Google"
+        width={62}
+        height={30}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+    </a>
+  );
+}
+
 export default function BookCover({
   coverUrl,
   openLibraryCoverId,
@@ -18,14 +45,19 @@ export default function BookCover({
   style?: React.CSSProperties;
   fallback?: React.ReactNode;
 }) {
-  const [failedId, setFailedId] = useState<number | null>(null);
+  const [failedRemote, setFailedRemote] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [finishedSrc, setFinishedSrc] = useState<string | null>(null);
-  const storedImage = coverUrl ? `${SERVER_ADDRESS?.replace(/\/$/, '') ?? ''}${coverUrl}` : null;
-  const src =
-    openLibraryCoverId && failedId !== openLibraryCoverId
-      ? `https://covers.openlibrary.org/b/id/${openLibraryCoverId}-M.jpg?default=false`
-      : storedImage;
+  const isbn = coverUrl?.match(googleMarker)?.[1];
+  const storedImage = coverUrl
+    ? `${SERVER_ADDRESS?.replace(/\/$/, '') ?? ''}${coverUrl.replace(googleMarker, '')}`
+    : null;
+  const remote = openLibraryCoverId
+    ? `https://covers.openlibrary.org/b/id/${openLibraryCoverId}-M.jpg?default=false`
+    : isbn
+      ? `https://books.google.com/books/content?vid=ISBN${isbn}&printsec=frontcover&img=1&zoom=1&source=gbs_api`
+      : null;
+  const src = remote && remote !== failedRemote ? remote : storedImage;
 
   if (!src || src === failedSrc)
     return (
@@ -44,12 +76,14 @@ export default function BookCover({
     <img
       src={src}
       alt={alt}
+      referrerPolicy="no-referrer"
+      title={isbn && src === remote ? 'Google Books' : undefined}
       className={`${className ?? ''} ${finishedSrc !== src ? styles.loading : ''}`}
       style={style}
       aria-busy={finishedSrc !== src}
       onLoad={() => setFinishedSrc(src)}
       onError={() => {
-        if (openLibraryCoverId && failedId !== openLibraryCoverId) setFailedId(openLibraryCoverId);
+        if (src === remote) setFailedRemote(src);
         else setFailedSrc(src);
       }}
     />

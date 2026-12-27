@@ -1,5 +1,5 @@
 import BookDna from 'components/dna/BookDna';
-import BookCover from 'components/common/BookCover';
+import BookCover, { GoogleBooksCredit } from 'components/common/BookCover';
 import { ratingUnit, translate } from 'app/language';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Rate, Space, Tag, Typography } from 'antd';
@@ -189,6 +189,7 @@ const BookInfo: React.FC = () => {
               openLibraryCoverId={bookInfo.openLibraryCoverId}
               alt={bookInfo.title}
             />
+            <GoogleBooksCredit coverUrl={bookInfo.coverUrl} />
           </div>
 
           <div>
