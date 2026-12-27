@@ -14,6 +14,7 @@ import { userSelectors, useAppSelector } from 'store';
 import { quoteStyle } from 'components/common/quoteStyle';
 import { FeedSlot, observeView } from './FeedSlot';
 import { FeedActions } from './FeedActions';
+import { feedAvatarSrc, type FeedAvatar } from './feedAvatar';
 import BookMention from 'components/common/BookMention';
 import YandexAd from 'components/common/YandexAd';
 
@@ -22,13 +23,12 @@ import ReadingMemory from './ReadingMemory';
 import PostText from './PostText';
 import './posts.css';
 
-type Item = {
+type Item = FeedAvatar & {
   version?: string;
   type: string;
   id: string;
   userId: string;
   userName: string;
-  avatarDataBase64?: string;
   likesCount?: number;
   hasLike?: boolean;
   commentCount?: number;
@@ -46,17 +46,18 @@ type Item = {
   grade?: number;
 };
 type Key = { type: string; id: string };
+const eagerCards = 2;
 
 function feedItemsWithAds(items: Item[], renderItem: (item: Item) => React.ReactNode) {
   let postCount = 0;
 
-  return items.map((item) => {
+  return items.map((item, index) => {
     if (item.type === 'post') postCount++;
     const showAd = item.type === 'post' && postCount % 3 === 0;
 
     return (
       <React.Fragment key={`${item.type}:${item.id}`}>
-        <FeedSlot>{renderItem(item)}</FeedSlot>
+        <FeedSlot eager={index < eagerCards}>{renderItem(item)}</FeedSlot>
         {showAd && (
           <div className="feed-ad">
             <YandexAd blockId="R-A-20647493-4" placement={item.id} />
@@ -130,7 +131,7 @@ export const FeedCard = React.memo(function FeedCard({
   currentUserId?: string;
   onDeleted?: (id: string) => void;
   onEdited?: () => void;
-  onOpenPost?: (href: string) => void;
+  onOpenPost?: (href: string, postId: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -158,19 +159,20 @@ export const FeedCard = React.memo(function FeedCard({
   const bookWord = plural === 'one' ? 'книга' : plural === 'few' ? 'книги' : 'книг';
 
   return (
-    <div ref={ref}>
+    <div
+      ref={ref}
+      data-post-id={onOpenPost ? item.id : undefined}
+      onClickCapture={(event) => {
+        if (!onOpenPost) return;
+        const link = (event.target as Element).closest('a');
+        if (link) onOpenPost(link.href, item.id);
+      }}
+    >
       <Card>
         <div className="feed-card-header">
           <Space align="center">
             <Link to={`/profile?userId=${item.userId}`} aria-label={item.userName}>
-              <Avatar
-                src={
-                  item.avatarDataBase64
-                    ? `data:image/png;base64,${item.avatarDataBase64}`
-                    : undefined
-                }
-                icon={<UserOutlined />}
-              />
+              <Avatar src={feedAvatarSrc(item)} icon={<UserOutlined />} />
             </Link>
             <Link to={`/profile?userId=${item.userId}`}>{item.userName}</Link>
           </Space>
@@ -190,7 +192,7 @@ export const FeedCard = React.memo(function FeedCard({
                       if (fullPost && onEdited) setEditing(true);
                       else {
                         const path = '/post/' + item.id;
-                        onOpenPost?.(new URL(path, window.location.origin).href);
+                        onOpenPost?.(new URL(path, window.location.origin).href, item.id);
                         navigate(path, { state: { editPost: true } });
                       }
                     },
@@ -327,7 +329,7 @@ export function PostPage() {
     let active = true;
     setError(false);
     void instanceAxios
-      .get<Item>(`/api/feed/post/${id}`)
+      .get<Item>(`/api/feed/post/${id}`, { params: { avatarUrls: true } })
       .then((r) => {
         if (active) setItem(r.data);
       })
@@ -361,7 +363,9 @@ const profilePageSize = 4;
 
 export function ProfilePosts({ userId }: { userId: string }) {
   const [items, setItems] = useState<Item[]>([]);
-  const [restore, setRestore] = useState<{ shown: number; href: string } | undefined>(() => {
+  const [restore, setRestore] = useState<
+    { shown: number; href: string; postId?: string } | undefined
+  >(() => {
     const saved = history.state?.profilePosts;
 
     return saved?.userId === userId ? saved : undefined;
@@ -380,7 +384,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
       setLoading(true);
       void instanceAxios
         .get<Item[]>(`/api/feed/posts/${userId}`, {
-          params: cursor ? { take, before: cursor.createdAt, afterId: cursor.id } : { take },
+          params: { take, avatarUrls: true, before: cursor?.createdAt, afterId: cursor?.id },
         })
         .then(({ data }) => {
           if (version !== requestVersion.current) return;
@@ -413,13 +417,28 @@ export function ProfilePosts({ userId }: { userId: string }) {
   }, [load]);
 
   const shown = Math.min(visible, items.length);
+  // Measure the neighboring excerpts before centering a restored link.
+  const restoreIndex = restore ? items.findIndex((post) => post.id === restore.postId) : -1;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   const buffered = items.length - shown;
   const lastCursor = useRef<string>();
   useEffect(() => {
     if (!restore || loading || !items.length) return;
-    if (shown < restore.shown && nextCursor && lastCursor.current !== nextCursor.id) {
+    // A newer post may have shifted the saved link into the look-ahead row.
+    if (restoreIndex >= shown) {
+      setVisible(restoreIndex + 1);
+
+      return;
+    }
+
+    const target =
+      restore.postId && restoreIndex < 0 && !buffered && shown === restore.shown
+        ? restore.shown + 1
+        : restore.shown;
+    if (shown < target && nextCursor && lastCursor.current !== nextCursor.id) {
       lastCursor.current = nextCursor.id;
-      load(nextCursor, shown, buffered, restore.shown);
+      load(nextCursor, shown, buffered, target);
 
       return;
     }
@@ -427,28 +446,39 @@ export function ProfilePosts({ userId }: { userId: string }) {
     // Wait for long posts to collapse into excerpts before measuring their position.
     const frame = requestAnimationFrame(() => {
       const links = document.querySelectorAll<HTMLAnchorElement>('#profile-posts a');
-      const link = Array.from(links).find((element) => element.href === restore.href);
+      const link = Array.from(links).find(
+        (element) =>
+          element.href === restore.href &&
+          (!restore.postId ||
+            element.closest('[data-post-id]')?.getAttribute('data-post-id') === restore.postId),
+      );
       link?.scrollIntoView({ block: 'center' });
       setRestore(undefined);
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [restore, loading, items.length, shown, buffered, nextCursor, load]);
+  }, [restore, restoreIndex, loading, items.length, shown, buffered, nextCursor, load]);
+
+  const rememberPosition = useCallback(
+    (href: string, postId: string) => {
+      history.replaceState(
+        { ...history.state, profilePosts: { userId, shown: shownRef.current, href, postId } },
+        '',
+      );
+    },
+    [userId],
+  );
+
+  const removePost = useCallback((id: string) => {
+    deletedPosts.current.add(id);
+    setItems((previous) => previous.filter((post) => post.id !== id));
+  }, []);
 
   if (!items.length && current?.id !== userId && !firstPageFailed) return null;
-
-  const rememberPosition = (href: string) => {
-    if (!shown) return;
-    history.replaceState({ ...history.state, profilePosts: { userId, shown, href } }, '');
-  };
 
   return (
     <Space
       direction="vertical"
-      onClickCapture={(event) => {
-        const link = (event.target as Element).closest('a');
-        if (link) rememberPosition(link.href);
-      }}
       style={{
         width: '100%',
         maxWidth: items.length ? 760 : undefined,
@@ -466,17 +496,19 @@ export function ProfilePosts({ userId }: { userId: string }) {
           </Button>
         </div>
       )}
-      {items.slice(0, visible).map((item) => (
-        <FeedCard
+      {items.slice(0, visible).map((item, index) => (
+        <FeedSlot
           key={item.id}
-          item={item}
-          onOpenPost={rememberPosition}
-          currentUserId={current?.id}
-          onDeleted={() => {
-            deletedPosts.current.add(item.id);
-            setItems((previous) => previous.filter((post) => post.id !== item.id));
-          }}
-        />
+          eager={index < eagerCards}
+          restoring={restoreIndex >= 0 && Math.abs(restoreIndex - index) <= eagerCards}
+        >
+          <FeedCard
+            item={item}
+            onOpenPost={rememberPosition}
+            currentUserId={current?.id}
+            onDeleted={removePost}
+          />
+        </FeedSlot>
       ))}
       {(buffered > 0 || nextCursor) && (
         <Button
@@ -508,9 +540,12 @@ function GuestFeed() {
     setLoading(true);
     setFailed(false);
     try {
-      const params = cursor
-        ? { before: cursor.createdAt, afterId: cursor.id, afterType: cursor.type }
-        : {};
+      const params = {
+        avatarUrls: true,
+        before: cursor?.createdAt,
+        afterId: cursor?.id,
+        afterType: cursor?.type,
+      };
       const response = await instanceAxios.get<Item[]>('/api/feed/guest', { params });
       setItems((previous) => (cursor ? [...previous, ...response.data] : response.data));
       setFinished(response.data.length < 20);
@@ -580,6 +615,7 @@ export default function Feed() {
   const [finished, setFinished] = useState(false);
   const [failed, setFailed] = useState(false);
   const pending = useRef(new Map<string, Key>());
+  const sending = useRef<Promise<boolean>>();
   const sent = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const loadingRef = useRef(false);
@@ -591,40 +627,57 @@ export default function Feed() {
   const deletedPosts = useRef(new Set<string>());
   const more = useRef<HTMLDivElement>(null);
   const storageKey = `feed-pending:${current?.id}`;
-  const flush = useCallback(async () => {
+  const flush = useCallback(() => {
+    if (sending.current) return sending.current;
+    if (timer.current) clearTimeout(timer.current);
     const generation = sessionGeneration.current;
     const batch = Array.from(pending.current.values()).slice(0, 100);
     if (!batch.length) return;
-    try {
-      await instanceAxios.post('/api/feed/views', batch);
-      if (generation !== sessionGeneration.current) return;
-      batch.forEach((x) => {
-        pending.current.delete(`${x.type}:${x.id}`);
-        sent.current.add(`${x.type}:${x.id}`);
-        try {
-          localStorage.removeItem(`${storageKey}:${x.type}:${x.id}`);
-        } catch {
-          /* The server has recorded this view. */
+
+    async function send() {
+      let delay = 500;
+      try {
+        await instanceAxios.post('/api/feed/views', batch);
+        if (generation !== sessionGeneration.current) return false;
+        batch.forEach((x) => {
+          pending.current.delete(`${x.type}:${x.id}`);
+          sent.current.add(`${x.type}:${x.id}`);
+          try {
+            localStorage.removeItem(`${storageKey}:${x.type}:${x.id}`);
+          } catch {
+            /* The server has recorded this view. */
+          }
+        });
+
+        return true;
+      } catch {
+        delay = 5000;
+
+        return false;
+      } finally {
+        if (generation === sessionGeneration.current) {
+          sending.current = undefined;
+          if (pending.current.size) timer.current = setTimeout(() => void flush(), delay);
         }
-      });
-      if (pending.current.size) timer.current = setTimeout(() => void flush(), 500);
-    } catch {
-      if (generation === sessionGeneration.current)
-        timer.current = setTimeout(() => void flush(), 5000);
+      }
     }
+
+    sending.current = send();
+
+    return sending.current;
   }, [storageKey]);
   const mark = useCallback(
     (key: Key) => {
       const id = `${key.type}:${key.id}`;
-      if (!sent.current.has(id)) {
-        pending.current.set(id, key);
-        try {
-          localStorage.setItem(`${storageKey}:${id}`, '1');
-        } catch {
-          /* Network delivery still works without local storage. */
-        }
+      if (sent.current.has(id) || pending.current.has(id)) return;
+      pending.current.set(id, key);
+      try {
+        localStorage.setItem(`${storageKey}:${id}`, '1');
+      } catch {
+        /* Network delivery still works without local storage. */
       }
 
+      if (sending.current) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), 500);
     },
@@ -644,13 +697,21 @@ export default function Feed() {
     }
 
     try {
-      await flush();
+      // Unseen requests already exclude pending views. History needs the server write first.
+      if (mode) {
+        const latest = Array.from(pending.current.keys()).at(-1);
+        while (latest && pending.current.has(latest)) {
+          if (!(await flush()) || generation !== sessionGeneration.current) break;
+        }
+      } else if (pending.current.size > 100) await flush();
+      else void flush();
       if (generation !== sessionGeneration.current) return;
       if (!mode && pending.current.size > 100) throw new Error('Pending views must be sent first');
       const exclude = [...lastPage.current, ...(mode ? [] : Array.from(pending.current.values()))];
       const response = await instanceAxios.post<{ items: Item[]; before: string }>(
         '/api/feed/list',
         { seen: mode, exclude, sessionId: feedSession.current, before: snapshot.current },
+        { params: { avatarUrls: true } },
       );
       if (generation !== sessionGeneration.current) return;
       snapshot.current = response.data.before;
@@ -705,11 +766,15 @@ export default function Feed() {
         /* Keep any views already recovered. */
       }
 
-      void loadRef.current(true);
+      const session = generation.current;
+      queueMicrotask(() => {
+        if (generation.current === session) void loadRef.current(true);
+      });
     }
 
     return () => {
       generation.current++;
+      sending.current = undefined;
       loadingRef.current = false;
       if (timer.current) clearTimeout(timer.current);
     };

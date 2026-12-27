@@ -72,6 +72,8 @@ test('liking a quote on the second batch keeps the expanded book quotes visible'
   });
   await page.goto('/book?bookId=b1');
   const list = page.locator('#quotes');
+  await page.getByRole('link', { name: 'Цитаты' }).press('Enter');
+  await expect(list).toBeInViewport();
   await list.getByRole('button', { name: 'Загрузить ещё' }).click();
   const fifth = list.getByRole('listitem').filter({ hasText: 'Quote 5' });
   await expect(fifth).toBeVisible();
@@ -97,8 +99,9 @@ test('deleting a quote keeps the other loaded quotes visible', async ({ page }) 
 
     return route.fulfill({ status: 204 });
   });
-  await page.goto('/book?bookId=b1');
+  await page.goto('/book?bookId=b1#quotes');
   const list = page.locator('#quotes');
+  await expect(list).toBeInViewport();
   await list.getByRole('button', { name: 'Загрузить ещё' }).click();
   await expect(list.getByRole('listitem')).toHaveCount(8);
   const fifth = list.getByRole('listitem').filter({ hasText: 'Quote 5' });
@@ -119,6 +122,7 @@ test('double clicking load more while quotes are pending appends the batch once'
   await mockBookQuotes(page, { count: 12, secondBatch });
   await page.goto('/book?bookId=b1');
   const list = page.locator('#quotes');
+  await list.scrollIntoViewIfNeeded();
   const more = list.getByRole('button', { name: 'Загрузить ещё' });
   await expect(list.getByRole('listitem')).toHaveCount(4);
   try {
@@ -138,7 +142,7 @@ test('post preview preserves a single blank line between paragraphs', async ({ p
   await page.route('**/graphql', (route) =>
     route.fulfill({ json: { data: { notifications: { totalCount: 0, items: [] } } } }),
   );
-  await page.route('**/api/feed/list', (route) =>
+  await page.route('**/api/feed/list?avatarUrls=true', (route) =>
     route.fulfill({ json: { items: [], before: null } }),
   );
   await page.goto('/feed');

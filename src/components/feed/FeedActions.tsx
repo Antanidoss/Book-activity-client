@@ -13,6 +13,7 @@ import { instanceAxios } from 'api/instanceAxios';
 import { bookNoteApi } from 'api/bookNotes';
 import { bookOpinionApi } from 'api/bookOpinions';
 import { FeedSlotContext } from './FeedSlot';
+import { feedAvatarSrc, type FeedAvatar } from './feedAvatar';
 import './comments.css';
 
 type Item = {
@@ -25,13 +26,12 @@ type Item = {
   likesCount?: number;
   hasLike?: boolean;
 };
-type Comment = {
+type Comment = FeedAvatar & {
   id: string;
   userId: string;
   userName: string;
   parentId?: string;
   text: string;
-  avatarDataBase64?: string;
   createdAt?: string;
   likesCount?: number;
   hasLike?: boolean;
@@ -130,7 +130,9 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
       loadingComments.current = params;
       setLoading(true);
       try {
-        const { data } = await instanceAxios.get<CommentPage | Comment[]>(commentsUrl, { params });
+        const { data } = await instanceAxios.get<CommentPage | Comment[]>(commentsUrl, {
+          params: { ...params, avatarUrls: true },
+        });
         if (request !== commentRequest.current) return;
         const { items, focused, totalCount }: CommentPage = Array.isArray(data)
           ? { items: data, totalCount: data.length }
@@ -266,8 +268,8 @@ export function FeedActions({ item, userId }: { item: Item; userId?: string }) {
     const replies = new Map<string | undefined, Comment[]>();
     const parents = new Map(comments.map((comment) => [comment.id, comment.parentId]));
     for (const comment of comments) {
-      if (comment.avatarDataBase64)
-        avatars.set(comment.userId, 'data:image/png;base64,' + comment.avatarDataBase64);
+      const avatar = feedAvatarSrc(comment);
+      if (avatar) avatars.set(comment.userId, avatar);
 
       const parent =
         comment.parentId && parents.has(comment.parentId) ? comment.parentId : undefined;

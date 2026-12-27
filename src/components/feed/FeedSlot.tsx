@@ -87,23 +87,37 @@ export const FeedSlotContext = createContext<{
   setPinned: (value: boolean) => void;
 } | null>(null);
 
-export function FeedSlot({ children }: { children: ReactNode }) {
+// Reserve space until the observer can measure the actual card.
+const estimatedHeight = 420;
+
+export function FeedSlot({
+  children,
+  eager,
+  restoring,
+}: {
+  children: ReactNode;
+  eager: boolean;
+  restoring?: boolean;
+}) {
   const node = useRef<HTMLDivElement>(null);
   const summary = useRef<Summary>();
   const [pinned, setPinned] = useState(false);
   const [focused, setFocused] = useState(false);
   const slot = useMemo(() => ({ summary, setPinned }), []);
-  const [height, setHeight] = useState<number>();
+  const [height, setHeight] = useState(() =>
+    eager || restoring || typeof IntersectionObserver === 'undefined' ? undefined : estimatedHeight,
+  );
 
   useEffect(() => {
+    if (restoring || typeof IntersectionObserver === 'undefined') return;
     const element = node.current!;
 
     return nearby(element, ({ isIntersecting, boundingClientRect }) => {
       setHeight(isIntersecting ? undefined : boundingClientRect.height || undefined);
     });
-  }, []);
+  }, [restoring]);
 
-  const hidden = !!height && !pinned && !focused;
+  const hidden = !!height && !pinned && !focused && !restoring;
 
   return (
     <div

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-vi.mock('components/common/Quotes', () => ({ default: () => null }));
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   ApolloClient,
@@ -47,14 +46,16 @@ vi.mock('../../bookOpinion/addBookOpinion', () => ({
   ),
 }));
 vi.mock('../../bookOpinion/bookOpinionView', () => ({
-  default: () => <div>Посмотреть отзыв</div>,
+  default: ({ onChanged }: any) => <button onClick={onChanged}>Посмотреть отзыв</button>,
 }));
-vi.mock('./bookComments', () => ({ default: () => null }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
 
   return {
-    Card: ({ children }: any) => <section>{children}</section>,
+    Card: React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>((props, ref) => (
+      <section ref={ref} {...props} />
+    )),
+    List: () => null,
     Space: Box,
     Rate: () => null,
     Tag: Box,
@@ -81,10 +82,12 @@ afterEach(() => {
   cleanup();
   mocks.added = false;
   mocks.guest = false;
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-const setup = (tags: string[] | null = [], description = 'A book description') => {
+const setup = (tags: string[] | null = [], description = 'A book description', hash = '') => {
+  const requests = { books: [] as string[], reviews: [] as string[], quotes: [] as string[] };
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       match: null,
@@ -114,6 +117,18 @@ const setup = (tags: string[] | null = [], description = 'A book description') =
             return;
           }
 
+          if ('skip' in operation.variables) {
+            const quotes = operation.operationName === 'Quotes';
+            requests[quotes ? 'quotes' : 'reviews'].push(operation.variables.bookId);
+            observer.next({
+              data: { [quotes ? 'quotes' : 'bookOpinions']: { totalCount: 0, items: [] } },
+            });
+            observer.complete();
+
+            return;
+          }
+
+          requests.books.push(operation.variables.bookId);
           observer.next({
             data: {
               bookById: [
@@ -127,6 +142,7 @@ const setup = (tags: string[] | null = [], description = 'A book description') =
                   isWanted: false,
                   isActiveBook: mocks.added,
                   coverUrl: null,
+                  openLibraryCoverId: null,
                   hasOpinion: mocks.added,
                   averageRating: mocks.added ? 5 : 0,
                   bookOpinionsCount: mocks.added ? 1 : 0,
@@ -145,13 +161,99 @@ const setup = (tags: string[] | null = [], description = 'A book description') =
   });
   render(
     <ApolloProvider client={client}>
-      <MemoryRouter initialEntries={['/book?bookId=First']}>
+      <MemoryRouter initialEntries={['/book?bookId=First' + hash]}>
         <Link to="/book?bookId=Second">Next book</Link>
         <BookInfo />
       </MemoryRouter>
     </ApolloProvider>,
   );
+
+  return requests;
 };
+
+function observeSections() {
+  let intersect: IntersectionObserverCallback;
+  const observe = vi.fn();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        intersect = callback;
+      }
+      observe = observe;
+      disconnect = vi.fn();
+    },
+  );
+
+  return async (target: Element, isIntersecting: boolean) => {
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(target));
+    act(() =>
+      intersect(
+        [{ target, isIntersecting } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      ),
+    );
+  };
+}
+
+it('loads each section on approach or focus, keeps it mounted and resets for another book', async () => {
+  const notify = observeSections();
+  const requests = setup();
+  await screen.findByText('First');
+  expect(requests.reviews).toEqual([]);
+  expect(requests.quotes).toEqual([]);
+  const reviews = document.getElementById('reviews')!;
+  const quotes = document.getElementById('quotes')!;
+  await notify(reviews, false);
+  expect(requests.reviews).toEqual([]);
+  await notify(reviews, true);
+  await screen.findByText(translate('No reviews yet.'));
+  await notify(reviews, false);
+  expect(screen.getByText(translate('No reviews yet.'))).toBeTruthy();
+  expect(requests.quotes).toEqual([]);
+  expect(quotes.tabIndex).toBe(0);
+  fireEvent.focus(quotes);
+  await screen.findByRole('heading', { name: translate('Quotes') });
+  fireEvent.click(screen.getByText('Next book'));
+  await screen.findByText('Second');
+  expect(requests.reviews).toEqual(['First']);
+  expect(requests.quotes).toEqual(['First']);
+  await notify(document.getElementById('quotes')!, true);
+  expect(requests.quotes).toEqual(['First', 'Second']);
+});
+
+it.each(['reviews', 'quotes'] as const)('opens #%s before any intersection', async (id) => {
+  observeSections();
+  const requests = setup([], '', '#' + id);
+  await screen.findByText('First');
+  expect(requests[id]).toEqual(['First']);
+  expect(requests[id === 'reviews' ? 'quotes' : 'reviews']).toEqual([]);
+  expect(document.activeElement?.id).toBe(id);
+});
+
+it('updates the rating from the top action without loading the hidden review list', async () => {
+  const notify = observeSections();
+  const requests = setup();
+  fireEvent.click(await screen.findByText('Save review'));
+  await screen.findByText('5.0 / 5');
+  expect(requests.reviews).toEqual([]);
+  await notify(document.getElementById('reviews')!, true);
+  expect(await screen.findAllByText('Посмотреть отзыв')).toHaveLength(2);
+  expect(requests.reviews).toEqual(['First']);
+});
+
+it('refreshes only the book on a shelf change and also reviews after writes', async () => {
+  const requests = setup();
+  await screen.findByText(translate('No reviews yet.'));
+  fireEvent(window, new Event('shelves-updated'));
+  await vi.waitFor(() => expect(requests.books).toHaveLength(2));
+  expect(requests.reviews).toHaveLength(1);
+  fireEvent.click(screen.getAllByText('Save review')[0]);
+  fireEvent.click((await screen.findAllByText('Посмотреть отзыв'))[1]);
+  await vi.waitFor(() => expect(requests.books).toHaveLength(4));
+  expect(requests.reviews).toHaveLength(3);
+  expect(requests.quotes).toHaveLength(1);
+});
 
 it('links all public topics and formats for guests and drops them when the book changes', async () => {
   mocks.guest = true;

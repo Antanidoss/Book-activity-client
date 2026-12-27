@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   connect: vi.fn(),
   disconnect: vi.fn(),
   remove: vi.fn(),
+  authenticated: true,
 }));
 vi.mock('@apollo/client', () => ({
   useLazyQuery: (query: string) => [query === 'count' ? mocks.count : mocks.get],
@@ -21,7 +22,7 @@ vi.mock('api', () => ({
 vi.mock('store', () => ({
   commonSelectors: { initialized: 'init' },
   userSelectors: { userId: 'id', isAuthenticated: 'auth' },
-  useAppSelector: (key: string) => (key === 'id' ? 'user' : true),
+  useAppSelector: (key: string) => (key === 'id' ? 'user' : mocks.authenticated),
 }));
 vi.mock('common', () => ({ signalRUtil: { connectToUserNotificationHub: mocks.connect } }));
 vi.mock('react-router-dom', () => ({ Link: ({ children }: any) => <div>{children}</div> }));
@@ -74,7 +75,7 @@ vi.mock('antd', () => {
         {children}
       </button>
     ),
-    Empty: Box,
+    Empty: ({ description }: any) => <span>{description}</span>,
     Image: ({ src }: any) => <img src={src} alt="avatar" />,
     Spin: () => <div>Loading</div>,
     Pagination: ({ current, total, pageSize, onChange }: any) => (
@@ -104,6 +105,7 @@ mocks.count.mockResolvedValue({ data: { notifications: { totalCount: 0 } } });
 
 afterEach(() => {
   cleanup();
+  mocks.authenticated = true;
   vi.clearAllMocks();
 });
 it('shows the sender avatar or a default icon when no avatar is available', async () => {
@@ -238,6 +240,17 @@ it('retries a failed page and loads fresh details when reopened', async () => {
   toggleInbox();
   await screen.findByText('Recovered');
   expect(mocks.get).toHaveBeenCalledTimes(3);
+});
+
+it('opens an empty inbox on the first guest click without loading private data', async () => {
+  mocks.authenticated = false;
+  const { NotificationButton } = await import('./NotificationButton');
+  render(<NotificationButton authenticated={false} />);
+  toggleInbox();
+  await screen.findByText('Уведомлений пока нет');
+  expect(mocks.connect).not.toHaveBeenCalled();
+  expect(mocks.count).not.toHaveBeenCalled();
+  expect(mocks.get).not.toHaveBeenCalled();
 });
 
 it('shows an accessible notification button without visible text', async () => {

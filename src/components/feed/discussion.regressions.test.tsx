@@ -5,7 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { FeedActions } from './FeedActions';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('api/instanceAxios', () => ({ instanceAxios: api }));
+vi.mock('api/instanceAxios', () => ({
+  instanceAxios: api,
+  SERVER_ADDRESS: 'https://api.example/',
+}));
 
 const post = { type: 'post', id: 'p1', userId: 'author' };
 const comment = { id: 'c1', userId: 'me', userName: 'Reader', text: 'First comment' };
@@ -36,6 +39,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('falls back to the reader icon when a versioned avatar fails to load', async () => {
+  const avatarUrl = '/api/feed/avatars/me?v=version';
+  api.get.mockResolvedValue({ data: { items: [{ ...comment, avatarUrl }], totalCount: 1 } });
+  render(
+    <MemoryRouter>
+      <FeedActions item={post} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
+  await screen.findByText(comment.text);
+  const avatar = document.querySelector('.ant-comment-avatar img')!;
+  expect(avatar.getAttribute('src')).toBe('https://api.example' + avatarUrl);
+  fireEvent.error(avatar);
+  expect(document.querySelector('.ant-comment-avatar .anticon-user')).toBeTruthy();
+});
+
 it('pages replies, keeps the full count and reuses an author avatar', async () => {
   const reply = { ...comment, id: 'reply', parentId: comment.id, text: 'Reply' };
   api.get
@@ -57,7 +76,7 @@ it('pages replies, keeps the full count and reuses an author avatar', async () =
   expect(document.querySelectorAll('.ant-comment-avatar img')).toHaveLength(2);
   fireEvent.click(screen.getByRole('button', { name: 'Показать ещё комментарии' }));
   await screen.findByText('Last');
-  expect(api.get).toHaveBeenLastCalledWith(commentsUrl, { params: { skip: 2 } });
+  expect(api.get).toHaveBeenLastCalledWith(commentsUrl, { params: { skip: 2, avatarUrls: true } });
   expect(screen.getByText(comment.text)).toBeTruthy();
   expect(screen.queryByText('Показать ещё комментарии')).toBeNull();
 });
@@ -69,7 +88,9 @@ it('shows a notification target beyond the first page without downloading interv
   }));
   openPost('/post/p1?comment=' + target);
   await screen.findByText(focused.text);
-  expect(api.get).toHaveBeenCalledWith(commentsUrl, { params: { skip: 0, focus: target } });
+  expect(api.get).toHaveBeenCalledWith(commentsUrl, {
+    params: { skip: 0, focus: target, avatarUrls: true },
+  });
   expect(api.get.mock.calls.filter(([url]) => url === commentsUrl)).toHaveLength(1);
   const parent = { ...comment, id: 'unloaded', parentId: comment.id, text: 'Parent' };
   api.get.mockResolvedValueOnce({ data: { items: [parent, focused], totalCount: 3 } });
@@ -86,7 +107,7 @@ it('ignores malformed notification ids when opening the discussion', async () =>
   openPost('/post/p1?comment=abc');
   fireEvent.click(screen.getByRole('button', { name: 'Комментарии' }));
   await screen.findByText(comment.text);
-  expect(api.get).toHaveBeenCalledWith(commentsUrl, { params: { skip: 0 } });
+  expect(api.get).toHaveBeenCalledWith(commentsUrl, { params: { skip: 0, avatarUrls: true } });
 });
 
 it('keeps loaded comments and displays a posted reply beyond the next page', async () => {
@@ -108,7 +129,9 @@ it('keeps loaded comments and displays a posted reply beyond the next page', asy
   fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
   const rendered = await screen.findByText(reply.text, { selector: 'div' });
   expect(rendered.closest('.ant-comment-nested')).toBeTruthy();
-  expect(api.get).toHaveBeenLastCalledWith(commentsUrl, { params: { skip: 1, focus: target } });
+  expect(api.get).toHaveBeenLastCalledWith(commentsUrl, {
+    params: { skip: 1, focus: target, avatarUrls: true },
+  });
   expect(screen.getByText(comment.text)).toBeTruthy();
   expect(toggle.textContent).toBe('51');
 });

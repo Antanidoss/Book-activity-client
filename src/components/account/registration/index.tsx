@@ -1,6 +1,7 @@
 import { translate } from 'app/language';
 import { Button, Card, Form, Input, Typography, Upload, message } from 'antd';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { SessionPending } from 'app/sessionPending';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ImageCropModal from 'components/common/ImageCropModal';
 import EmailCodeForm from '../EmailCodeForm';
@@ -15,6 +16,7 @@ const Registration: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const signIn = useSignIn();
+  const checking = useContext(SessionPending);
   const returnTo = localReturnTo(location.state?.returnTo);
 
   const [loading, setLoading] = useState(false);
@@ -52,6 +54,7 @@ const Registration: React.FC = () => {
   };
 
   const onFinish = async (values: RegisterDataType) => {
+    if (checking) return;
     const version = ++requestVersion.current;
     const email = values.email.trim();
     setLoading(true);
@@ -235,6 +238,7 @@ const Registration: React.FC = () => {
                 type="primary"
                 htmlType="submit"
                 shape="round"
+                disabled={checking}
                 loading={loading}
                 block
                 size="large"

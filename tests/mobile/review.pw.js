@@ -7,6 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 async function expectReviewAction(page, name) {
   const reviews = page.locator('#reviews');
+  await reviews.scrollIntoViewIfNeeded();
   const action = reviews.getByRole('button', { name });
   await expect(action).toBeVisible();
   const heading = reviews.getByRole('heading', { name: 'Отзывы' });

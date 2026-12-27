@@ -9,7 +9,7 @@ for (const suffix of ['', '/']) {
     await page.route('**/user/getCurrentUser', (route) =>
       route.fulfill({ json: { success: true, result: null } }),
     );
-    await page.route('**/api/feed/post/' + postId, (route) =>
+    await page.route('**/api/feed/post/' + postId + '?avatarUrls=true', (route) =>
       route.fulfill({
         json: {
           type: 'post',
