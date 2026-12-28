@@ -7,6 +7,8 @@ import { readSetting, writeSetting } from './readerSettings';
 import { usePageTurnAnimation, type PageSwipe } from './usePageTurnAnimation';
 import type { ReaderFile } from './api';
 
+const maxMargins = 10;
+
 type BookProps = ReaderFile & {
   onRangeError?: () => void;
   version: string;
@@ -154,9 +156,11 @@ export default function BookViewer({
   const [savedMargins, setMargins] = useState(() => {
     const saved = Number(readSetting(marginKey, '-1'));
 
-    return Number.isInteger(saved) && saved >= 0 && saved <= 10 ? saved : undefined;
+    return Number.isInteger(saved) && saved >= 0 && saved <= maxMargins ? saved : undefined;
   });
   const margins = savedMargins ?? (props.mobile ? 0 : 2);
+  const isEpub = format.name === 'epub';
+  const layoutLabel = translate(isEpub ? 'Text width' : 'Margins');
   const { Document } = format;
   const { key, defaultValue, min, max, step, label, percent } = format.size(!!props.mobile, scroll);
   const [sizes, setSizes] = useState<Record<string, number>>({});
@@ -267,19 +271,20 @@ export default function BookViewer({
                     )}
                   </div>
                   <div>
-                    <span>{translate('Margins')}</span>
+                    <span>{layoutLabel}</span>
                     <Slider
-                      ariaLabelForHandle={translate('Margins')}
-                      max={10}
-                      value={margins}
+                      ariaLabelForHandle={layoutLabel}
+                      max={maxMargins}
+                      value={isEpub ? maxMargins - margins : margins}
                       onChange={(value) => {
-                        setMargins(value);
-                        writeSetting(marginKey, String(value));
+                        const nextMargins = isEpub ? maxMargins - value : value;
+                        setMargins(nextMargins);
+                        writeSetting(marginKey, String(nextMargins));
                       }}
                     />
                     <div className="reader-range-labels">
-                      <span>{translate('No margins')}</span>
-                      <span>{translate('Wide')}</span>
+                      <span>{translate(isEpub ? 'Narrow' : 'No margins')}</span>
+                      <span>{translate(isEpub ? 'Full width' : 'Wide')}</span>
                     </div>
                   </div>
                 </>
