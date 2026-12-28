@@ -10,12 +10,22 @@ for (const [username, truncated] of [
         json: { success: true, result: { id: 'me', userName: username, roles: [] } },
       }),
     );
+    await page.route('**/api/diary/time-zone', (route) => route.fulfill({ status: 204 }));
+    await page.route('**/api/reader/timer', (route) => route.fulfill({ status: 204 }));
     await page.route('**/graphql', (route) =>
-      route.fulfill({ json: { data: { books: { items: [], totalCount: 0 } } } }),
+      route.fulfill({
+        json: {
+          data: {
+            books: { items: [], totalCount: 0 },
+            libraryPicks: [],
+            notifications: { items: [], totalCount: 0 },
+          },
+        },
+      }),
     );
     await page.goto('/books');
     if (page.viewportSize().width < 992) {
-      await page.getByRole('button', { name: 'Открыть меню навигации' }).click();
+      await page.getByRole('button', { name: 'Открыть меню навигации' }).tap();
     }
 
     const card = page.getByRole('link', { name: `Открыть профиль: ${username}` });
