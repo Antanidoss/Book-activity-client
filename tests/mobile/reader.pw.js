@@ -279,6 +279,36 @@ test.describe('desktop reader', () => {
     expect(await selected()).toBe('First Second Third Next heading');
     await page.mouse.up();
     await expect(page.locator('.reader-selection')).toBeInViewport();
+
+    // Clicks in the gap or beyond the last word must not pick the nearest heading.
+    await page.mouse.click(heading.x + 300, heading.y - 10);
+    await expect(page.locator('.reader-selection')).toBeHidden();
+    expect(await selected()).toBe('');
+    for (const y of [heading.y - 10, heading.y + heading.height / 2]) {
+      await page.mouse.dblclick(heading.x + 300, y);
+      await expect(page.locator('.reader-selection')).toBeHidden();
+      expect(await selected()).toBe('');
+    }
+  });
+
+  test('ignores a selection on a hidden page of the same EPUB chapter', async ({ page }) => {
+    await openReader(page, 'epub', false, {
+      file: book(1000),
+      position: 'epubcfi(/6/2!/4/2/1:17600)',
+    });
+    const container = page.locator('.epub-container');
+    await expect.poll(() => container.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    const paragraph = container.locator('iframe').first().contentFrame().locator('p');
+    const selected = await paragraph.evaluate((p) => {
+      const selection = p.ownerDocument.getSelection();
+      const text = p.ownerDocument.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode();
+      selection.setBaseAndExtent(text, 0, text, 5);
+      p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+
+      return selection.toString();
+    });
+    expect(selected).toBe('');
+    await expect(page.locator('.reader-selection')).toBeHidden();
   });
 
   test('keeps a slow mouse selection in the gap between PDF words', async ({ page }) => {
@@ -340,11 +370,15 @@ test.describe('desktop reader', () => {
     await expect(page.getByRole('button', { name: 'Вперёд', exact: true })).toHaveCount(0);
     const settings = page.getByRole('button', { name: 'Настройки чтения' });
     await settings.click();
-    const margins = page.getByRole('slider', { name: 'Поля' });
-    await expect(margins).toBeVisible();
-    await margins.press('End');
+    const width = page.getByRole('slider', { name: 'Ширина текста' });
+    await expect(width).toBeVisible();
+    await expect(page.getByText('Узкая', { exact: true })).toBeVisible();
+    await expect(page.getByText('На всю ширину', { exact: true })).toBeVisible();
+    await width.press('ArrowRight');
+    await expect.poll(async () => (await area.boundingBox()).width).toBeGreaterThan(initial.width);
+    await width.press('Home');
     await expect.poll(async () => (await area.boundingBox()).width).toBeLessThan(initial.width);
-    await margins.press('Home');
+    await width.press('End');
     await expect(area).toHaveCSS('box-shadow', 'none');
     await page.getByRole('button', { name: 'Закрыть' }).click();
     await page.locator('.reader-hide-panels input').check();
@@ -463,11 +497,15 @@ test.describe('desktop reader', () => {
     });
 
   test('uses the full text width in borderless scrolling EPUBs', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('reader-epub-margins', '3'));
     await openReader(page, 'epub', true);
     const body = page.frameLocator('.reader-epub-pages iframe').first().locator('body');
     await expect(body).toBeVisible();
     await page.getByRole('button', { name: 'Настройки чтения' }).click();
-    await page.getByRole('slider', { name: 'Поля' }).press('Home');
+    const width = page.getByRole('slider', { name: 'Ширина текста' });
+    await expect(width).toHaveAttribute('aria-valuenow', '7');
+    await width.press('End');
+    await expect(page.locator('.reader-epub-pages')).toHaveCSS('width', '1440px');
     await expect(body).toHaveCSS('padding-left', '12px');
   });
 
