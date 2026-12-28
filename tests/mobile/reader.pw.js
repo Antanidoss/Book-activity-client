@@ -279,6 +279,36 @@ test.describe('desktop reader', () => {
     expect(await selected()).toBe('First Second Third Next heading');
     await page.mouse.up();
     await expect(page.locator('.reader-selection')).toBeInViewport();
+
+    // Clicks in the gap or beyond the last word must not pick the nearest heading.
+    await page.mouse.click(heading.x + 300, heading.y - 10);
+    await expect(page.locator('.reader-selection')).toBeHidden();
+    expect(await selected()).toBe('');
+    for (const y of [heading.y - 10, heading.y + heading.height / 2]) {
+      await page.mouse.dblclick(heading.x + 300, y);
+      await expect(page.locator('.reader-selection')).toBeHidden();
+      expect(await selected()).toBe('');
+    }
+  });
+
+  test('ignores a selection on a hidden page of the same EPUB chapter', async ({ page }) => {
+    await openReader(page, 'epub', false, {
+      file: book(1000),
+      position: 'epubcfi(/6/2!/4/2/1:17600)',
+    });
+    const container = page.locator('.epub-container');
+    await expect.poll(() => container.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    const paragraph = container.locator('iframe').first().contentFrame().locator('p');
+    const selected = await paragraph.evaluate((p) => {
+      const selection = p.ownerDocument.getSelection();
+      const text = p.ownerDocument.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode();
+      selection.setBaseAndExtent(text, 0, text, 5);
+      p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+
+      return selection.toString();
+    });
+    expect(selected).toBe('');
+    await expect(page.locator('.reader-selection')).toBeHidden();
   });
 
   test('keeps a slow mouse selection in the gap between PDF words', async ({ page }) => {

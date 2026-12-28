@@ -31,6 +31,17 @@ function chapterHref(href: string) {
   }
 }
 
+// A caret in a blank margin snaps to the nearest text, even on double click.
+function hitsText(doc: Document, { offsetNode, offset }: CaretPosition, x: number, y: number) {
+  const letters = doc.createRange();
+  letters.setStart(offsetNode, Math.max(0, offset - 1));
+  letters.setEnd(offsetNode, Math.min(offsetNode.textContent!.length, offset + 1));
+
+  return Array.from(letters.getClientRects()).some(
+    (rect) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom,
+  );
+}
+
 const outline = (items: NavItem[]) =>
   outlineOptions(items, (item) => ({
     value: chapterHref(item.href),
@@ -314,28 +325,48 @@ function EpubDocument({
             const select = () => {
               const selection = contents.document.getSelection();
               const frame = contents.document.defaultView?.frameElement;
-              if (!selection || !selection.toString().trim() || !selection.rangeCount || !frame)
+              if (!selection || !selection.toString().trim() || !selection.rangeCount || !frame) {
+                clearSelection.current?.();
+
                 return;
-              clearOtherChapters();
-              const rect = selection.getRangeAt(0).getBoundingClientRect();
+              }
+
+              const range = selection.getRangeAt(0);
+              const bounds = range.getBoundingClientRect();
               const offset = frame.getBoundingClientRect();
+              const rect = new DOMRect(
+                bounds.left + offset.left,
+                bounds.top + offset.top,
+                bounds.width,
+                bounds.height,
+              );
+              const page = host.current?.getBoundingClientRect();
+              // A paginated chapter shares its iframe with off-screen columns.
+              if (
+                !scrollRef.current &&
+                (!page ||
+                  !rect.width ||
+                  !rect.height ||
+                  rect.left < page.left ||
+                  rect.right > page.right ||
+                  rect.bottom <= page.top ||
+                  rect.top >= page.bottom)
+              ) {
+                selection.removeAllRanges();
+                clearSelection.current?.();
+
+                return;
+              }
+
+              clearOtherChapters();
               let location: string | undefined;
               try {
-                location = contents.cfiFromRange(selection.getRangeAt(0));
+                location = contents.cfiFromRange(range);
               } catch {
                 /* The quote can still be published without a location. */
               }
 
-              selectionCallback.current?.(
-                selection.toString(),
-                new DOMRect(
-                  rect.left + offset.left,
-                  rect.top + offset.top,
-                  rect.width,
-                  rect.height,
-                ),
-                location,
-              );
+              selectionCallback.current?.(selection.toString(), rect, location);
             };
 
             const clear = () => {
@@ -365,7 +396,6 @@ function EpubDocument({
               if (
                 !mouseDown ||
                 event.button !== 0 ||
-                event.detail !== 1 ||
                 event.shiftKey ||
                 event.ctrlKey ||
                 event.metaKey ||
@@ -378,9 +408,17 @@ function EpubDocument({
               const caret = doc.caretPositionFromPoint?.(event.clientX, event.clientY);
               const selection = doc.getSelection();
               if (!selection || caret?.offsetNode.nodeType !== Node.TEXT_NODE) return;
+              if (!hitsText(doc, caret, event.clientX, event.clientY)) {
+                event.preventDefault();
+                selection.removeAllRanges();
+
+                return;
+              }
+
               if (
-                !selection.isCollapsed &&
-                selection.getRangeAt(0).isPointInRange(caret.offsetNode, caret.offset)
+                event.detail !== 1 ||
+                (!selection.isCollapsed &&
+                  selection.getRangeAt(0).isPointInRange(caret.offsetNode, caret.offset))
               )
                 return;
               event.preventDefault();
