@@ -80,11 +80,11 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   const day = page.locator(`[data-date="${date}"] button`);
   await expect(day).toBeVisible();
 
-  const manualScroll = await scroller.evaluate((el) => {
-    el.scrollLeft -= 24;
-
-    return el.scrollLeft;
-  });
+  const expectedScroll = await scroller.evaluate((el) => Math.max(0, el.scrollLeft - 24));
+  await scroller.hover();
+  await page.mouse.wheel(-24, 0);
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeCloseTo(expectedScroll, 0);
+  const manualScroll = await scroller.evaluate((el) => el.scrollLeft);
   await day.focus();
   await day.press('Enter');
   const dialog = page.getByRole('dialog', { name: /Чтение за день/ });
@@ -136,7 +136,7 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   const calendar = page.getByRole('dialog', { name: 'Календарь чтения' });
   await expect(calendar.getByText('За этот день нет записей о чтении')).toBeVisible();
   const eleventh = calendar.getByRole('button', { name: /11 декабря 2026.*чтении/ });
-  await expect(eleventh).toHaveCSS('height', '44px');
+  await expect.poll(async () => (await eleventh.boundingBox())?.height).toBeCloseTo(44, 1);
   if (isMobile) await eleventh.tap();
   else await eleventh.click();
   await expect(calendar.getByText('132,5 п. п.')).toBeVisible();
@@ -171,9 +171,11 @@ test('narrow calendar loads weeks on scroll and keeps keyboard access across the
   expect(await table.locator('button').count()).toBeLessThan(180);
   await expect(day('15-06')).not.toBeAttached();
   const width = await scroller.evaluate((el) => el.scrollWidth);
-  await scroller.evaluate((el) => {
-    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-  });
+  await scroller.hover();
+  await page.mouse.wheel(
+    await scroller.evaluate((el) => -(el.scrollWidth - el.clientWidth) / 2),
+    0,
+  );
   await expect(day('15-06')).toBeInViewport();
   await expect(day('11-12')).not.toBeAttached();
   await expect(scroller).toHaveJSProperty('scrollWidth', width);
@@ -260,6 +262,23 @@ test('calendar keeps the current month visible on resize until manually scrolled
   await expect(table.locator(`[data-date="${date}"] button`)).not.toBeFocused();
 
   await test.step('keeps December visible when the grid fits, overflows and narrows again', async () => {
+    // Both layouts can happen before the browser delivers a single resize notification.
+    await scroller.evaluate((el) => {
+      el.style.width = '1000px';
+      void el.clientWidth;
+      el.style.width = '245px';
+    });
+    await expectMonthVisible('дек', '12', 31);
+    await scroller.evaluate((el) => el.style.removeProperty('width'));
+    await expectMonthVisible('дек', '12', 31);
+    await scroller.evaluate((el) => {
+      el.style.width = '1000px';
+      void el.clientWidth;
+      el.style.removeProperty('width');
+    });
+    await waitForRender();
+    await expectMonthVisible('дек', '12', 31);
+
     await page.setViewportSize({ width: 1680, height: 800 });
     expect(await isOverflowing()).toBe(false);
     await expect(scroller).toHaveJSProperty('scrollLeft', 0);
@@ -287,12 +306,14 @@ test('calendar keeps the current month visible on resize until manually scrolled
       [0, 360],
       [24, 320],
     ]) {
-      await scroller.evaluate((el, position) => {
-        el.scrollLeft = position;
-      }, position);
+      await scroller.hover();
+      await page.mouse.wheel(position - (await scrollLeft()), 0);
+      // Fractional display scaling rounds the wheel delta to physical pixels.
+      await expect.poll(scrollLeft).toBeCloseTo(position, 0);
+      const manualScroll = await scrollLeft();
       await page.setViewportSize({ width, height: 800 });
       await waitForRender();
-      await expect(scroller).toHaveJSProperty('scrollLeft', position);
+      await expect(scroller).toHaveJSProperty('scrollLeft', manualScroll);
     }
 
     await page.setViewportSize({ width: 1680, height: 800 });

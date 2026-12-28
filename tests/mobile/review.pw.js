@@ -81,6 +81,15 @@ test('a reader can retry a failed review without losing the draft', async ({ pag
   }
 
   await description.fill('A thoughtful review');
+  const grade = dialog.getByRole('slider', { name: 'Оценка' });
+  await description.press('Tab');
+  await expect(grade).toBeFocused();
+  await grade.press('ArrowRight');
+  await expect(grade).toHaveAttribute('aria-valuetext', '0,5 из 5');
+  await grade.press('ArrowRight');
+  await expect(grade).toHaveAttribute('aria-valuetext', '1 из 5');
+  await grade.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Сохранить' })).toBeFocused();
   await dialog.locator('.ant-rate-star').nth(3).click();
   await dialog.getByRole('button', { name: 'Сохранить' }).click();
   await expect(page.getByText('Не удалось добавить отзыв. Попробуйте ещё раз.')).toBeVisible();
@@ -176,4 +185,14 @@ test('reopening a reader’s review shows votes received since the previous visi
   likes = 2;
   await open.click();
   await expect(dialog.getByRole('button', { name: /^like 2$/i })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Действия с отзывом' }).click();
+  await page.getByRole('menuitem', { name: 'Редактировать' }).click();
+  const editor = page.getByRole('dialog', { name: 'Редактировать отзыв' });
+  const grade = editor.getByRole('slider', { name: 'Оценка' });
+  await expect(grade).toHaveAttribute('aria-valuenow', '4');
+  await grade.press('ArrowUp');
+  await expect(grade).toHaveAttribute('aria-valuetext', '4,5 из 5');
+  await grade.press('Home');
+  await expect(grade).toHaveAttribute('aria-valuenow', '0');
+  await editor.getByRole('button', { name: 'Отмена' }).click();
 });

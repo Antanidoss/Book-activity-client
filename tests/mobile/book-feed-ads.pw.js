@@ -61,6 +61,116 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test('returning from a book restores the viewed feed and the original card', async ({ page }) => {
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
+  );
+  await page.route('**/api/feed/memory', (route) => route.fulfill({ status: 204 }));
+  const history = Array.from({ length: 40 }, (_, index) => ({
+    ...posts[0],
+    type: index === 22 ? 'review' : 'quote',
+    id: 'item-' + index,
+    content: index === 22 ? 'Long review\n'.repeat(80) : 'A quote',
+    likesCount: 0,
+    hasLike: false,
+    bookId: book.id,
+    bookTitle: 'Book ' + index,
+  }));
+  await page.route('**/api/feed/list?avatarUrls=true', (route) => {
+    const { seen, exclude } = route.request().postDataJSON();
+    const start = exclude.length
+      ? history.findIndex((item) => item.id === exclude.at(-1).id) + 1
+      : 0;
+    const items = history.slice(start, start + 20);
+
+    return route.fulfill({ json: { items: seen ? items : [], before: '2026-01-01T00:00:00Z' } });
+  });
+  await page.goto('/feed');
+  await page.getByRole('button', { name: 'Посмотреть просмотренное' }).click();
+  await expect(page.getByRole('link', { name: 'Book 0', exact: true })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const link = page.getByRole('link', { name: 'Book 22', exact: true });
+  await link.click();
+  await expect(page.getByRole('heading', { name: book.title })).toBeVisible();
+  // The long review moved just beyond the two previously loaded pages.
+  const [opened] = history.splice(22, 1);
+  const extra = Array.from({ length: 10 }, (_, i) => ({
+    ...history[0],
+    id: 'extra-' + i,
+    bookTitle: 'Extra ' + i,
+  }));
+  history.push(extra[0], opened, ...extra.slice(1));
+  await page.goBack();
+  await expect(link).toBeInViewport();
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: book.title })).toBeVisible();
+  await page.goBack();
+  await expect(link).toBeInViewport();
+  await page.getByRole('button', { name: 'Новые публикации' }).click();
+  await expect(page.getByRole('button', { name: 'Посмотреть просмотренное' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Посмотреть просмотренное' })).toBeVisible();
+});
+
+test('a guest returns from sign-in to the requested book section', async ({ page }) => {
+  await page.goto('/book?bookId=book-1');
+  for (const [label, hash] of [
+    ['Отзывы', 'reviews'],
+    ['Цитаты', 'quotes'],
+  ]) {
+    await page.getByRole('link', { name: label, exact: true }).click();
+    await expect(page.locator('#' + hash)).toBeInViewport();
+    if (hash === 'reviews') {
+      await page.locator('#reviews').getByRole('button', { name: 'Добавить отзыв' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Добавить в «Буду читать»' }).click();
+    }
+
+    await expect(page.getByRole('button', { name: 'Войти', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp('#' + hash + '$'));
+    await expect(page.locator('#' + hash)).toBeInViewport();
+  }
+});
+
+test('a late page of reviews does not hide the requested quotes', async ({ page }) => {
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/graphql', async (route) => {
+    if (!route.request().postDataJSON().query.includes('bookOpinions(')) return route.fallback();
+    await pending;
+    const items = Array.from({ length: 8 }, (_, i) => ({
+      id: 'review-' + i,
+      bookId: book.id,
+      grade: 4,
+      description: 'Review text '.repeat(60),
+      user: { id: 'reader-' + i, userName: 'Reader ' + i },
+      likesCount: 0,
+      dislikesCount: 0,
+    }));
+
+    return route.fulfill({ json: { data: { bookOpinions: { totalCount: items.length, items } } } });
+  });
+  await page.goto('/book?bookId=book-1#quotes');
+  await expect(page.locator('#quotes')).toBeInViewport();
+  release();
+  await expect(page.getByText('Reader 7')).toBeVisible();
+  await expect(page.locator('#quotes')).toBeInViewport();
+});
+
+test('a missing post shows one message and a way back to the feed', async ({ page }) => {
+  await page.route('**/api/feed/post/missing?avatarUrls=true', (route) =>
+    route.fulfill({ status: 404, json: {} }),
+  );
+  await page.goto('/post/missing');
+  await expect(page.getByText('Пост недоступен')).toBeVisible();
+  await expect(page.locator('.ant-message-error')).toHaveCount(0, { timeout: 1000 });
+  await page.getByRole('link', { name: 'Перейти в ленту' }).click();
+  await expect(page).toHaveURL(/\/feed$/);
+});
+
 test('places the book ad beside the content on desktop and below the book on mobile', async ({
   page,
 }, testInfo) => {

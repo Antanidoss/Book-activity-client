@@ -1,5 +1,6 @@
 import { translate } from 'app/language';
-import { Button, Form, Modal, Rate, Typography, message } from 'antd';
+import { Button, Form, Modal, Typography, message } from 'antd';
+import ReviewRating from '../ReviewRating';
 import TextArea from 'antd/es/input/TextArea';
 import React, { ReactNode, useRef, useState } from 'react';
 import { useLoginRedirect } from 'app/useLoginRedirect';
@@ -137,7 +138,7 @@ const AddBookOpinion: React.FC<Props> = ({ bookId, trigger, onClose, onAddBookOp
               }),
             ]}
           >
-            <Rate allowHalf />
+            <ReviewRating />
           </Form.Item>
         </Form>
       </Modal>

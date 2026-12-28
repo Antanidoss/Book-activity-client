@@ -40,7 +40,6 @@ function BookSection({
   useEffect(() => {
     if (!targeted) return;
     section.current?.focus({ preventScroll: true });
-    section.current?.scrollIntoView?.();
   }, [targeted]);
 
   useEffect(() => {
@@ -145,6 +144,32 @@ const BookInfo: React.FC = () => {
       active = false;
     };
   }, [getBookInfo, attempt, bookId]);
+
+  useEffect(() => {
+    if (bookInfo?.id !== bookId || !['#description', '#reviews', '#quotes'].includes(location.hash))
+      return;
+    const section = document.getElementById(location.hash.slice(1));
+    if (!section) return;
+    const align = () => section.scrollIntoView?.();
+
+    align();
+    if (typeof ResizeObserver === 'undefined') return;
+
+    // Reviews and ads above the target finish loading independently.
+    const observer = new ResizeObserver(align);
+    observer.observe(section.parentElement!);
+    const controller = new AbortController();
+    const stop = () => {
+      observer.disconnect();
+      controller.abort();
+    };
+
+    for (const event of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
+      window.addEventListener(event, stop, { signal: controller.signal, passive: true });
+    }
+
+    return stop;
+  }, [bookId, bookInfo?.id, location.hash]);
 
   useEffect(() => {
     const update = () => setAttempt((value) => value + 1);

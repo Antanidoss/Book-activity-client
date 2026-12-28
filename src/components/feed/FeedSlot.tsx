@@ -91,10 +91,12 @@ export const FeedSlotContext = createContext<{
 const estimatedHeight = 420;
 
 export function FeedSlot({
+  id,
   children,
   eager,
   restoring,
 }: {
+  id?: string;
   children: ReactNode;
   eager: boolean;
   restoring?: boolean;
@@ -121,6 +123,7 @@ export function FeedSlot({
 
   return (
     <div
+      id={id}
       ref={node}
       style={hidden ? { height } : undefined}
       tabIndex={hidden ? 0 : undefined}

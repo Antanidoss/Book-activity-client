@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Dropdown, Input, Modal, Rate, Space } from 'antd';
+import { Button, Dropdown, Input, Modal, Space } from 'antd';
+import ReviewRating from './ReviewRating';
 import { DeleteOutlined, EditOutlined, EllipsisOutlined } from '@ant-design/icons';
 import { bookOpinionApi, isBadStatusCode } from 'api';
 import type { Review } from 'query/bookOpinions';
@@ -102,7 +103,7 @@ export default function ReviewActions({ review, onChanged }: Props) {
               />
               <Space wrap>
                 Оценка
-                <Rate allowHalf value={grade} disabled={saving} onChange={setGrade} />
+                <ReviewRating value={grade} disabled={saving} onChange={setGrade} />
               </Space>
             </Space>
           ) : (
