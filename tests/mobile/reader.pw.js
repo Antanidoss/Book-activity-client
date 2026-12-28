@@ -370,11 +370,15 @@ test.describe('desktop reader', () => {
     await expect(page.getByRole('button', { name: 'Вперёд', exact: true })).toHaveCount(0);
     const settings = page.getByRole('button', { name: 'Настройки чтения' });
     await settings.click();
-    const margins = page.getByRole('slider', { name: 'Поля' });
-    await expect(margins).toBeVisible();
-    await margins.press('End');
+    const width = page.getByRole('slider', { name: 'Ширина текста' });
+    await expect(width).toBeVisible();
+    await expect(page.getByText('Узкая', { exact: true })).toBeVisible();
+    await expect(page.getByText('На всю ширину', { exact: true })).toBeVisible();
+    await width.press('ArrowRight');
+    await expect.poll(async () => (await area.boundingBox()).width).toBeGreaterThan(initial.width);
+    await width.press('Home');
     await expect.poll(async () => (await area.boundingBox()).width).toBeLessThan(initial.width);
-    await margins.press('Home');
+    await width.press('End');
     await expect(area).toHaveCSS('box-shadow', 'none');
     await page.getByRole('button', { name: 'Закрыть' }).click();
     await page.locator('.reader-hide-panels input').check();
@@ -493,11 +497,15 @@ test.describe('desktop reader', () => {
     });
 
   test('uses the full text width in borderless scrolling EPUBs', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('reader-epub-margins', '3'));
     await openReader(page, 'epub', true);
     const body = page.frameLocator('.reader-epub-pages iframe').first().locator('body');
     await expect(body).toBeVisible();
     await page.getByRole('button', { name: 'Настройки чтения' }).click();
-    await page.getByRole('slider', { name: 'Поля' }).press('Home');
+    const width = page.getByRole('slider', { name: 'Ширина текста' });
+    await expect(width).toHaveAttribute('aria-valuenow', '7');
+    await width.press('End');
+    await expect(page.locator('.reader-epub-pages')).toHaveCSS('width', '1440px');
     await expect(body).toHaveCSS('padding-left', '12px');
   });
 
