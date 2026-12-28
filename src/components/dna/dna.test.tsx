@@ -167,7 +167,7 @@ it('counts a started book once and explains its half weight before the first com
   click('Как это работает?');
   expect(screen.getByText(/учитываются с весом 50%/).hidden).toBe(false);
   expect(screen.getByText(/после завершения — 100%/)).toBeTruthy();
-  expect(screen.getByText(/по описанию книги она получила 4 или 5 баллов из 5/)).toBeTruthy();
+  expect(screen.getByText(/при анализе книги она получила 4 или 5 баллов из 5/)).toBeTruthy();
   expect(screen.getByText(/среднее.*шкал/i)).toBeTruthy();
   expect(button('Простое — Сложное, 3 из 5')).toBeTruthy();
 });
@@ -307,7 +307,7 @@ it.each([0, 71, null])(
     expect(await screen.findByText('Исторический фон')).toBeTruthy();
     expect(screen.getByText('Художественная литература')).toBeTruthy();
     expect(screen.getByText('Что вас ждёт без спойлеров')).toBeTruthy();
-    expect(screen.getByText('По описанию книги')).toBeTruthy();
+    expect(screen.getByText('По результатам анализа книги')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Исторический фон, 3 из 5' }).children).toHaveLength(5);
     expect(screen.getByText('Действие происходит в XVIII веке.')).toBeTruthy();
     expect(screen.queryByText(/По чертам/)?.textContent).toBe(
@@ -319,6 +319,23 @@ it.each([0, 71, null])(
     expect(!!screen.queryByText(/сложные герои и юмор/)).toBe(match === 71);
   },
 );
+
+it.each([1, 2, 5])('shows even one known fiction trait rated %i', async (score) => {
+  vi.spyOn(instanceAxios, 'get').mockResolvedValue({
+    data: {
+      ...analysis,
+      traits: [
+        { key: 'characters', score, reason: 'У героев разные мотивы.' },
+        { key: 'humor', score: 0, reason: 'Неизвестно.' },
+      ],
+    },
+  });
+  render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
+  expect(await screen.findByText('ДНК книги')).toBeTruthy();
+  expect(screen.getByRole('img', { name: `Сложные герои, ${score} из 5` })).toBeTruthy();
+  expect(screen.getByText('У героев разные мотивы.')).toBeTruthy();
+  expect(screen.queryByText('Юмор')).toBeNull();
+});
 
 it.each([
   {
@@ -332,13 +349,13 @@ it.each([
   { groups: undefined, traits: features('characters', 'history', 'style') },
   { groups: [], traits: features('characters', 'history', 'style') },
   { groups: ['science'], traits: features('clarity', 'depth', 'depth', 'unknown', 'history') },
-])('hides the entire panel without three distinct supported traits for $groups', async (data) => {
+])('hides the entire panel without usable fiction traits or scales for $groups', async (data) => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({ data: { ...analysis, match: 90, ...data } });
   const { container } = render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
   await waitFor(() => expect(container.childElementCount).toBe(0));
 });
 
-it('shows up to five distinct fiction traits even after several nonfiction traits', async () => {
+it('shows all distinct fiction traits even after several nonfiction traits', async () => {
   vi.spyOn(instanceAxios, 'get').mockResolvedValue({
     data: {
       ...analysis,
@@ -358,8 +375,8 @@ it('shows up to five distinct fiction traits even after several nonfiction trait
   });
   render(<BookDna bookId="novel" />, { wrapper: MemoryRouter });
   expect(await screen.findByText('Сильные эмоции')).toBeTruthy();
-  expect(screen.getAllByRole('img', { name: /4 из 5/ })).toHaveLength(5);
-  expect(screen.queryByText('Напряжённый сюжет')).toBeNull();
+  expect(screen.getAllByRole('img', { name: /4 из 5/ })).toHaveLength(6);
+  expect(screen.getByText('Напряжённый сюжет')).toBeTruthy();
 });
 
 it('keeps only fiction traits on a mixed book without scales', async () => {
@@ -407,7 +424,7 @@ it('shows distinct supported axes including low scores and midpoint without any 
   expect(screen.getByRole('img', { name: /Простое.*Сложное.*2 из 5/ }).children).toHaveLength(5);
   expect(screen.getByRole('heading', { name: 'Подача материала' })).toBeTruthy();
   expect(screen.getByRole('img', { name: /Концепции.*Инструкции.*3 из 5/ })).toBeTruthy();
-  expect(screen.getByText('По описанию книги')).toBeTruthy();
+  expect(screen.getByText('По результатам анализа книги')).toBeTruthy();
   expect(screen.getByText(/От 3 читателей/)).toBeTruthy();
   expect(screen.getByText(/По чертам.*60%/)).toBeTruthy();
   expect(screen.getByText(/По подаче.*0%/)).toBeTruthy();
