@@ -96,6 +96,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
   expect(frame.width / frame.height).toBeCloseTo(16 / 9, 2);
   const viewCounts = page.locator('.feed-view-count');
   await expect(viewCounts).toHaveText(['12', '0']);
+  await expect(page.getByRole('heading', { name: 'Лента', exact: true })).toHaveCount(0);
   await expect(viewCounts.first().getByRole('img', { name: 'Просмотры' })).toBeVisible();
   const comments = await page
     .getByRole('button', { name: 'Комментарии', exact: true })
@@ -331,6 +332,7 @@ for (const preview of ['A shorter excerpt', null]) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/feed');
     await expect(page.getByText(text)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Лента', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Читать далее' })).toHaveCount(0);
     await page.setViewportSize({ width: 320, height: 700 });
     if (preview) {

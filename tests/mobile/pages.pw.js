@@ -39,10 +39,10 @@ const popularReader = {
 };
 
 const pages = [
-  ['/books', 'Библиотека'],
+  ['/books', 'Подборки'],
   ['/login', 'С возвращением'],
   ['/registration', 'Создайте профиль читателя'],
-  ['/activeBooks', 'Мои книги'],
+  ['/activeBooks', 'Мои цели'],
   ['/users', 'Читатели'],
   ['/book?bookId=00000000-0000-0000-0000-000000000001', 'Книга не найдена.'],
   ['/profile', 'Reader'],
@@ -128,12 +128,13 @@ for (const [path, heading] of pages) {
         },
       }),
     );
-    if (path === '/profile') {
+    if (path === '/profile' || path === '/activeBooks') {
       await page.route('**/api/diary?summary=true', (route) =>
         route.fulfill({
           json: {
             goals: { minutes: null, days: null, books: null, timeZone: 'UTC' },
             today: '2026-12-17',
+            entries: [],
             streak: 0,
             record: 0,
             totalBooks: 0,
@@ -148,6 +149,15 @@ for (const [path, heading] of pages) {
 
     await page.goto(path);
     await expect(page.locator('main').getByText(heading).first()).toBeVisible({ timeout: 15000 });
+    if (path === '/books' || path === '/activeBooks') {
+      const name = path === '/books' ? 'Библиотека' : 'Мои книги';
+      await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
+    }
+
+    if (path === '/activeBooks') {
+      await expect(page.getByRole('heading', { name: 'Мои цели', level: 2 })).toBeVisible();
+    }
+
     if (path === '/registration' || path === '/settings') {
       const nickname = page.getByLabel('Псевдоним');
       await expect(nickname).toHaveAccessibleDescription(
