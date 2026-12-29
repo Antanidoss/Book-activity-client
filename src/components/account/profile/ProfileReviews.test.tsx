@@ -94,7 +94,9 @@ it('loads four linked reviews at a time without exposing actions on another prof
   expect((await screen.findByRole('link', { name: 'Книга 5' })).getAttribute('href')).toBe(
     '/book?bookId=b5',
   );
-  expect(screen.getByAltText('Книга 5').getAttribute('src')).toContain('/api/books/b5/cover?v=1');
+  expect(screen.getByAltText('Книга 5').getAttribute('src')).toContain(
+    '/api/books/b5/cover-300-1.webp',
+  );
   expect(screen.getAllByText(/^Отзыв \d$/)).toHaveLength(4);
   expect(screen.queryByRole('button', { name: menu })).toBeNull();
   fireEvent.click(screen.getByText('Загрузить ещё'));

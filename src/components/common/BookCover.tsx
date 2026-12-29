@@ -32,6 +32,7 @@ export function GoogleBooksCredit({ coverUrl }: { coverUrl?: string | null }) {
 
 export default function BookCover({
   coverUrl,
+  fullSize = false,
   personalCoverUrl,
   openLibraryCoverId,
   alt,
@@ -40,6 +41,7 @@ export default function BookCover({
   fallback,
 }: {
   coverUrl?: string | null;
+  fullSize?: boolean;
   personalCoverUrl?: string | null;
   openLibraryCoverId?: number | null;
   alt: string;
@@ -49,12 +51,18 @@ export default function BookCover({
 }) {
   const [failedPersonal, setFailedPersonal] = useState<string | null>(null);
   const [failedRemote, setFailedRemote] = useState<string | null>(null);
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [finishedSrc, setFinishedSrc] = useState<string | null>(null);
   const isbn = coverUrl?.match(googleMarker)?.[1];
   const base = SERVER_ADDRESS?.replace(/\/$/, '') ?? '';
   const personal = personalCoverUrl ? base + personalCoverUrl : null;
-  const storedImage = coverUrl ? base + coverUrl.replace(googleMarker, '') : null;
+  const stored = coverUrl?.replace(googleMarker, '');
+  const match = !fullSize && stored?.match(/^(\/api\/books\/[\w-]+\/cover)\?v=(\d+)$/);
+  const cdn = import.meta.env.VITE_COVER_CDN_URL?.replace(/\/$/, '') || base;
+  const thumbnail = match ? `${cdn}${match[1]}-300-${match[2]}.webp` : null;
+  const original = stored ? base + stored : null;
+  const storedImage = thumbnail && thumbnail !== failedThumbnail ? thumbnail : original;
   const remote = openLibraryCoverId
     ? `https://covers.openlibrary.org/b/id/${openLibraryCoverId}-M.jpg?default=false`
     : isbn
@@ -89,6 +97,7 @@ export default function BookCover({
       onError={() => {
         if (src === personal) setFailedPersonal(src);
         else if (src === remote) setFailedRemote(src);
+        else if (src === thumbnail) setFailedThumbnail(src);
         else setFailedSrc(src);
       }}
     />

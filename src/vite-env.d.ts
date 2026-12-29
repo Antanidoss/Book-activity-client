@@ -9,6 +9,7 @@ declare module 'jszip/lib/utils.js' {
 
 interface ImportMetaEnv {
   readonly VITE_SERVER_ADDRESS: string;
+  readonly VITE_COVER_CDN_URL?: string;
 }
 
 interface ImportMeta {

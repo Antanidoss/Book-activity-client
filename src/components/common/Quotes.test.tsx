@@ -356,7 +356,9 @@ it('shows a linked book cover below a profile quote', () => {
   );
   const link = screen.getByRole('link', { name: 'Book' });
   expect(link.getAttribute('href')).toBe('/book?bookId=b1');
-  expect(screen.getByAltText('Book').getAttribute('src')).toContain('/api/books/b1/cover?v=1');
+  expect(screen.getByAltText('Book').getAttribute('src')).toContain(
+    '/api/books/b1/cover-300-1.webp',
+  );
   expect(
     screen.getByText('Passage').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();

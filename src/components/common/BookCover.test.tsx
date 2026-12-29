@@ -5,7 +5,34 @@ import BookCover, { GoogleBooksCredit } from './BookCover';
 
 vi.mock('api/instanceAxios', () => ({ SERVER_ADDRESS: '/api/' }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
+
+it('uses the CDN only for public thumbnails and keeps originals on the API', () => {
+  vi.stubEnv('VITE_COVER_CDN_URL', 'https://cdn.example/');
+  const coverUrl = '/api/books/b1/cover?v=63934156953885764';
+  const { rerender } = render(
+    <BookCover alt="Book" coverUrl={coverUrl} personalCoverUrl="/mine" />,
+  );
+  const image = screen.getByAltText('Book');
+  expect(image.getAttribute('src')).toBe('/api/mine');
+  rerender(<BookCover alt="Book" coverUrl={coverUrl} fullSize />);
+  expect(image.getAttribute('src')).toBe('/api' + coverUrl);
+  rerender(<BookCover alt="Book" coverUrl={coverUrl} />);
+  expect(image.getAttribute('src')).toBe(
+    'https://cdn.example/api/books/b1/cover-300-63934156953885764.webp',
+  );
+  fireEvent.error(image);
+  expect(image.getAttribute('src')).toBe('/api' + coverUrl);
+  fireEvent.error(image);
+  expect(screen.getByRole('img', { name: 'Book' }).tagName).not.toBe('IMG');
+  rerender(<BookCover alt="Book" coverUrl="/api/books/b1/cover?v=4" />);
+  expect(screen.getByAltText('Book').getAttribute('src')).toBe(
+    'https://cdn.example/api/books/b1/cover-300-4.webp',
+  );
+});
 
 it('links only confirmed covers to the corresponding Google Books edition', () => {
   const { rerender } = render(<GoogleBooksCredit coverUrl="/cover?v=1" />);
@@ -23,6 +50,8 @@ it('loads a verified Google Books cover without a key and falls back to the stor
   expect(image.getAttribute('src')).toBe(
     'https://books.google.com/books/content?vid=ISBN9785386094362&printsec=frontcover&img=1&zoom=1&source=gbs_api',
   );
+  fireEvent.error(image);
+  expect(image.getAttribute('src')).toBe('/api/api/books/b1/cover-300-3.webp');
   fireEvent.error(image);
   expect(image.getAttribute('src')).toBe('/api/api/books/b1/cover?v=3');
 });
@@ -71,10 +100,10 @@ it('shows loading until the cover loads and starts again for a different cover',
 });
 
 it('shows a named placeholder on local failure and retries a new cover version', () => {
-  const { rerender } = render(<BookCover alt="Book" coverUrl="/api/books/b1/cover?v=1" />);
+  const { rerender } = render(<BookCover fullSize alt="Book" coverUrl="/api/books/b1/cover?v=1" />);
   fireEvent.error(screen.getByAltText('Book'));
   expect(screen.getByRole('img', { name: 'Book' }).tagName).not.toBe('IMG');
-  rerender(<BookCover alt="Book" coverUrl="/api/books/b1/cover?v=2" />);
+  rerender(<BookCover fullSize alt="Book" coverUrl="/api/books/b1/cover?v=2" />);
   const image = screen.getByAltText('Book');
   expect(image.getAttribute('src')).toBe('/api/api/books/b1/cover?v=2');
   expect(image.getAttribute('aria-busy')).toBe('true');
@@ -88,6 +117,8 @@ it('uses the API proxy for the stored cover only after Open Library fails', () =
   expect(image.getAttribute('src')).toBe(
     'https://covers.openlibrary.org/b/id/123-M.jpg?default=false',
   );
+  fireEvent.error(image);
+  expect(image.getAttribute('src')).toBe('/api/api/books/b1/cover-300-1.webp');
   fireEvent.error(image);
   expect(image.getAttribute('src')).toBe('/api/api/books/b1/cover?v=1');
   expect(image.getAttribute('aria-busy')).toBe('true');

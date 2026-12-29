@@ -67,7 +67,7 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
       },
     }),
   );
-  await page.route('**/api/books/*/cover?v=1', (route) =>
+  await page.route('**/api/books/*/cover-300-1.webp', (route) =>
     route.fulfill({ contentType: 'image/png', body: Buffer.from(pixel, 'base64') }),
   );
   await page.route('**/api/feed/posts/post/cover', (route) =>

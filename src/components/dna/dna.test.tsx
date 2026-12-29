@@ -160,7 +160,9 @@ it('counts a started book once and explains its half weight before the first com
   });
   render(<ReaderDna />, { wrapper: MemoryRouter });
   const example = await screen.findByRole('link', { name: /Спроси маму/ });
-  expect(within(example).getByAltText('').getAttribute('src')).toContain(coverUrl);
+  expect(within(example).getByAltText('').getAttribute('src')).toContain(
+    '/api/books/novel/cover-300-1.webp',
+  );
   expect(screen.getByText('1 книга с вашей оценкой 4–5')).toBeTruthy();
   expect(screen.getByText(/В процессе чтения — 1/)).toBeTruthy();
   expect(screen.queryByText(/Прочитайте книгу/)).toBeNull();
