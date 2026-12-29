@@ -22,6 +22,11 @@
   min-width: 0;
 }
 
+.diary h2 {
+  margin: 0;
+  font-size: clamp(22px, 6vw, 30px);
+}
+
 .diary h3 {
   margin: 0;
   font-size: 18px;
@@ -180,6 +185,10 @@
 }
 
 @container (max-width: 315px) {
+  .diary h2 {
+    font-size: 18px;
+  }
+
   .actions > button:last-child {
     padding-inline: 10px;
   }

@@ -1,5 +1,5 @@
 import { translate } from 'app/language';
-import { Button, Empty, Input, Segmented, Typography } from 'antd';
+import { Button, Empty, Input, Segmented } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
@@ -25,8 +25,6 @@ import { isBookDefaultFilter, ROUT_PAGE_NAME } from 'common';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import controls from 'commonComponents/BookFilters.module.css';
 import styles from './index.module.css';
-
-const { Title } = Typography;
 
 const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const bookFilter = useAppSelector(bookSelectors.filter);
@@ -196,26 +194,6 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
 
   return (
     <div className={styles.library}>
-      <div className={styles.heading}>
-        <Title level={2} style={{ margin: 0 }}>
-          Библиотека
-        </Title>
-        <Button
-          ref={requestButton}
-          aria-haspopup="dialog"
-          onClick={() =>
-            navigate(
-              { pathname: ROUT_PAGE_NAME.REQUEST_BOOK, search: params.toString() },
-              {
-                state: { fromLibrary: true },
-              },
-            )
-          }
-        >
-          Нет моей книги
-        </Button>
-      </div>
-
       <div data-tour="search" className={controls.toolbar + ' ' + styles.catalogToolbar}>
         <Input.Search
           size="large"
@@ -232,25 +210,41 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         <BookFilter onReset={clearFilters} onTagSearch={searchTags} />
       </div>
       {children}
-      <Segmented
-        aria-label="Раздел библиотеки"
-        shape="round"
-        size="large"
-        options={[
-          { value: 'picks', label: 'Подборки' },
-          { value: 'all', label: 'Все книги' },
-        ]}
-        value={showPicks ? 'picks' : 'all'}
-        onChange={(view) => {
-          if (view === 'picks') clearFilters();
-          else {
-            dispatch(updateBookAnchor(0));
-            const next = new URLSearchParams(params);
-            next.set('view', view);
-            setParams(next);
+      <div className={styles.heading}>
+        <Segmented
+          aria-label="Раздел библиотеки"
+          shape="round"
+          size="large"
+          options={[
+            { value: 'picks', label: 'Подборки' },
+            { value: 'all', label: 'Все книги' },
+          ]}
+          value={showPicks ? 'picks' : 'all'}
+          onChange={(view) => {
+            if (view === 'picks') clearFilters();
+            else {
+              dispatch(updateBookAnchor(0));
+              const next = new URLSearchParams(params);
+              next.set('view', view);
+              setParams(next);
+            }
+          }}
+        />
+        <Button
+          ref={requestButton}
+          aria-haspopup="dialog"
+          onClick={() =>
+            navigate(
+              { pathname: ROUT_PAGE_NAME.REQUEST_BOOK, search: params.toString() },
+              {
+                state: { fromLibrary: true },
+              },
+            )
           }
-        }}
-      />
+        >
+          Нет моей книги
+        </Button>
+      </div>
       {!showPicks && !children && !loading && !error && (
         <LibraryTour canAdd={!!books?.some((book) => !book.isActiveBook)} />
       )}

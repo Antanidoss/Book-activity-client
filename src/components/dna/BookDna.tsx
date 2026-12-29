@@ -33,12 +33,12 @@ function Analysis({
 }: BookAnalysis) {
   const types = groups.filter(isGroup);
   const tracks = scoredScales(types, axes, ({ source }) => source === 'ai' || source === 'readers');
-  const allowed = new Set(types.flatMap((type) => groupTraits[type]));
-  const valid = items.filter(
-    ({ key, score }) => Number.isInteger(score) && score >= 3 && score <= 5 && allowed.delete(key),
+  const allowed = new Set(types.includes('fiction') ? groupTraits.fiction : []);
+  const features = items.filter(
+    ({ key, score }) => Number.isInteger(score) && score >= 1 && score <= 5 && allowed.delete(key),
   );
-  const features = valid.filter(({ key }) => groupTraits.fiction.includes(key)).slice(0, 5);
-  if (!tracks.length && (!features.length || valid.length < 3)) return null;
+
+  if (!tracks.length && !features.length) return null;
 
   const sources = ['readers', 'ai'].filter((source) => tracks.some((row) => row.source === source));
   const shared = sharedTraits.filter((key) => features.some((item) => item.key === key));
@@ -56,7 +56,7 @@ function Analysis({
           {sources.map((source) => (
             <div key={source} className={styles.source}>
               <span className={styles.muted}>
-                {source === 'ai' ? 'По описанию книги' : 'От 3 читателей · анонимно'}
+                {source === 'ai' ? 'По результатам анализа книги' : 'От 3 читателей · анонимно'}
               </span>
               {tracks
                 .filter((row) => row.source === source)
@@ -70,7 +70,7 @@ function Analysis({
       {features.length > 0 && (
         <section className={styles.section}>
           <h3>Что вас ждёт без спойлеров</h3>
-          <span className={styles.muted}>По описанию книги</span>
+          <span className={styles.muted}>По результатам анализа книги</span>
           {features.map(({ key, score, reason }) => (
             <div key={key}>
               <DnaScale left={traits[key]} score={score} />
