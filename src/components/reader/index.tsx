@@ -377,6 +377,7 @@ function ReaderForBook({
     };
   }, []);
   const [selection, setSelection] = useState<{
+    source: Document;
     text: string;
     x: number;
     y: number;
@@ -393,7 +394,19 @@ function ReaderForBook({
 
     return () => document.removeEventListener('pointerdown', dismiss);
   }, []);
-  const showSelection = (selected: string, rect: DOMRect, location?: string) => {
+  useLayoutEffect(() => {
+    if (!selection) return;
+    const { source } = selection;
+    // Clicking inside a selection can collapse it after mouseup.
+    const dismiss = () => {
+      if (!source.getSelection()?.toString().trim()) setSelection(null);
+    };
+
+    source.addEventListener('selectionchange', dismiss);
+
+    return () => source.removeEventListener('selectionchange', dismiss);
+  }, [selection]);
+  const showSelection = (selected: string, rect: DOMRect, location?: string, source = document) => {
     if (!selected.trim()) {
       setSelection(null);
 
@@ -401,6 +414,7 @@ function ReaderForBook({
     }
 
     setSelection({
+      source,
       text: selected,
       x: Math.max(8, Math.min(window.innerWidth - 200, rect.left)),
       y: Math.max(8, rect.top - 44),

@@ -225,6 +225,10 @@ test.describe('desktop reader', () => {
     await expect(page.locator('.reader-selection')).toBeVisible();
     await paragraph.dblclick({ position: { x: 10, y: 10 } });
     expect((await selected()).trim()).toBe('Текст');
+    await expect(page.locator('.reader-selection')).toBeVisible();
+    await page.mouse.click(x(2), box.y + 10);
+    expect(await selected()).toBe('');
+    await expect(page.locator('.reader-selection')).toBeHidden();
   });
 
   test('dragging down across EPUB paragraphs never selects the page before them', async ({
@@ -330,6 +334,10 @@ test.describe('desktop reader', () => {
     await page.mouse.move(next.x + next.width - 1, y);
     await page.mouse.up();
     expect(await page.evaluate(() => getSelection().toString())).toBe('Middle line here');
+    await expect(page.locator('.reader-selection')).toBeVisible();
+    await page.mouse.click(first.x + first.width / 2, y);
+    expect(await page.evaluate(() => getSelection().toString())).toBe('');
+    await expect(page.locator('.reader-selection')).toBeHidden();
   });
 
   test('selecting text in an EPUB chapter clears highlighting in the chapter above', async ({
@@ -354,6 +362,9 @@ test.describe('desktop reader', () => {
     });
     expect(await selected(first)).toContain('Текст');
     expect(await selected(second)).toBe('');
+    await expect(page.locator('.reader-selection')).toBeVisible();
+    await first.evaluate((p) => p.ownerDocument.getSelection().removeAllRanges());
+    await expect(page.locator('.reader-selection')).toBeHidden();
   });
 
   test('resizes the EPUB reading area and remembers borderless reading', async ({ page }) => {

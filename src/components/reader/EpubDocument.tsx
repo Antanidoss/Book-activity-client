@@ -366,7 +366,7 @@ function EpubDocument({
                 /* The quote can still be published without a location. */
               }
 
-              selectionCallback.current?.(selection.toString(), rect, location);
+              selectionCallback.current?.(selection.toString(), rect, location, contents.document);
             };
 
             const clear = () => {

@@ -19,7 +19,7 @@ type BookProps = ReaderFile & {
   targetPosition: { position: string } | null;
   onLocation: (position: string, fraction: number) => void;
   onPosition?: (position: string) => void;
-  onSelection?: (text: string, rect: DOMRect, location?: string) => void;
+  onSelection?: (text: string, rect: DOMRect, location?: string, source?: Document) => void;
   onDocument?: (doc: Document) => void;
   onSelectionClear?: () => void;
 };
