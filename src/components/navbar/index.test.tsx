@@ -30,6 +30,18 @@ afterEach(() => {
   mocks.logout.mockReset();
 });
 
+it.each([null, { id: 'me', userName: 'Jane' }])('links to the Telegram channel for %j', (user) => {
+  mocks.user = user;
+  render(
+    <MemoryRouter>
+      <Navbar />
+    </MemoryRouter>,
+  );
+  const link = screen.getByRole('link', { name: /Book Activity в Telegram/ });
+  expect(link.getAttribute('href')).toBe('https://t.me/book_activity');
+  expect(link.getAttribute('target')).toBe('_blank');
+});
+
 it('shows settings for the signed-in user', () => {
   mocks.user = { id: 'me', userName: 'Jane', avatarImage: null, roles: [] };
   render(
