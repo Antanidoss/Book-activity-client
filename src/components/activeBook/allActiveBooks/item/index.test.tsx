@@ -92,6 +92,49 @@ const show = (hasFile = false, refreshBooks = vi.fn()) =>
     </MemoryRouter>,
   );
 
+test('uploads a private cover, keeps it after a failed change and restores the catalog cover', async () => {
+  const put = vi
+    .spyOn(instanceAxios, 'put')
+    .mockRejectedValueOnce(new Error('invalid'))
+    .mockResolvedValue({} as never);
+  const remove = vi.spyOn(instanceAxios, 'delete').mockResolvedValue({} as never);
+  onTestFinished(() => {
+    put.mockRestore();
+    remove.mockRestore();
+  });
+  const refresh = vi.fn();
+  const activeBook = {
+    ...book,
+    book: { ...book.book, personalCoverUrl: '/private', openLibraryCoverId: 345 },
+  };
+  render(
+    <MemoryRouter>
+      <ActiveBookForList activeBook={activeBook} refreshBooks={refresh} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByAltText('Book').getAttribute('src')).toContain('/private');
+  const open = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Другие действия с книгой' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Изменить обложку' }));
+  };
+
+  await open();
+  const file = new File(['cover'], 'cover.jpg', { type: 'image/jpeg' });
+  const select = () =>
+    fireEvent.change(screen.getByLabelText('Выбрать обложку'), { target: { files: [file] } });
+  select();
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(refresh).not.toHaveBeenCalled();
+  expect(put.mock.calls[0][0]).toBe('/api/personal-covers/b');
+  expect((put.mock.calls[0][1] as FormData).get('image')).toBe(file);
+  select();
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  await open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Вернуть обложку из каталога' }));
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+  expect(remove).toHaveBeenCalledWith('/api/personal-covers/b');
+});
+
 test('offers private notes from the book actions even without a file', async () => {
   mocks.notes.mockResolvedValue([{ id: 'note', text: 'My private note' }]);
   show();

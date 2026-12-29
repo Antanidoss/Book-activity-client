@@ -32,6 +32,7 @@ export function GoogleBooksCredit({ coverUrl }: { coverUrl?: string | null }) {
 
 export default function BookCover({
   coverUrl,
+  personalCoverUrl,
   openLibraryCoverId,
   alt,
   className,
@@ -39,25 +40,28 @@ export default function BookCover({
   fallback,
 }: {
   coverUrl?: string | null;
+  personalCoverUrl?: string | null;
   openLibraryCoverId?: number | null;
   alt: string;
   className?: string;
   style?: React.CSSProperties;
   fallback?: React.ReactNode;
 }) {
+  const [failedPersonal, setFailedPersonal] = useState<string | null>(null);
   const [failedRemote, setFailedRemote] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [finishedSrc, setFinishedSrc] = useState<string | null>(null);
   const isbn = coverUrl?.match(googleMarker)?.[1];
-  const storedImage = coverUrl
-    ? `${SERVER_ADDRESS?.replace(/\/$/, '') ?? ''}${coverUrl.replace(googleMarker, '')}`
-    : null;
+  const base = SERVER_ADDRESS?.replace(/\/$/, '') ?? '';
+  const personal = personalCoverUrl ? base + personalCoverUrl : null;
+  const storedImage = coverUrl ? base + coverUrl.replace(googleMarker, '') : null;
   const remote = openLibraryCoverId
     ? `https://covers.openlibrary.org/b/id/${openLibraryCoverId}-M.jpg?default=false`
     : isbn
       ? `https://books.google.com/books/content?vid=ISBN${isbn}&printsec=frontcover&img=1&zoom=1&source=gbs_api`
       : null;
-  const src = remote && remote !== failedRemote ? remote : storedImage;
+  const catalog = remote && remote !== failedRemote ? remote : storedImage;
+  const src = personal && personal !== failedPersonal ? personal : catalog;
 
   if (!src || src === failedSrc)
     return (
@@ -83,7 +87,8 @@ export default function BookCover({
       aria-busy={finishedSrc !== src}
       onLoad={() => setFinishedSrc(src)}
       onError={() => {
-        if (src === remote) setFailedRemote(src);
+        if (src === personal) setFailedPersonal(src);
+        else if (src === remote) setFailedRemote(src);
         else setFailedSrc(src);
       }}
     />

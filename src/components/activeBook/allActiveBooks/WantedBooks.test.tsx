@@ -51,6 +51,31 @@ afterEach(() => {
   mocks.user = { id: 'reader' };
 });
 
+it('allows a planned book cover and rejects empty or unsupported files before upload', async () => {
+  const put = vi.spyOn(instanceAxios, 'put').mockResolvedValue({} as never);
+  render(
+    <MemoryRouter>
+      <WantedBooks />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Изменить обложку' }));
+  expect(screen.queryByText('Вернуть обложку из каталога')).toBeNull();
+  const input = screen.getByLabelText('Выбрать обложку');
+  for (const file of [
+    new File([], 'empty.png', { type: 'image/png' }),
+    new File(['x'], 'x.svg', { type: 'image/svg+xml' }),
+  ]) {
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(screen.getByRole('alert')).toBeTruthy();
+  }
+
+  expect(put).not.toHaveBeenCalled();
+  const png = new File(['cover'], 'cover.png', { type: 'image/png' });
+  fireEvent.change(input, { target: { files: [png] } });
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalledOnce());
+  expect(put).toHaveBeenCalledWith('/api/personal-covers/book', expect.any(FormData));
+});
+
 it('shares a single observer and only requests nearby or focused covers', () => {
   const targets: Element[] = [];
   let intersect!: (target: Element) => void;

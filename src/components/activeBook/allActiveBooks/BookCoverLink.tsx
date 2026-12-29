@@ -20,7 +20,7 @@ export default memo(function BookCoverLink({
 }) {
   const link = useRef<HTMLAnchorElement>(null);
   const [ready, setReady] = useState(() => typeof IntersectionObserver === 'undefined');
-  const hasCover = !!(book.coverUrl || book.openLibraryCoverId);
+  const hasCover = !!(book.personalCoverUrl || book.coverUrl || book.openLibraryCoverId);
   useEffect(() => {
     if (!hasCover || ready || !link.current) return;
 
@@ -41,6 +41,7 @@ export default memo(function BookCoverLink({
       {ready && hasCover ? (
         <BookCover
           className={coverClassName}
+          personalCoverUrl={book.personalCoverUrl}
           coverUrl={book.coverUrl}
           openLibraryCoverId={book.openLibraryCoverId}
           alt={book.title}

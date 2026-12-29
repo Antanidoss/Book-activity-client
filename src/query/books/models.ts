@@ -30,6 +30,7 @@ export type GetBookInfoItem = {
   description: string;
   isbn?: string | null;
   coverUrl: string | null;
+  personalCoverUrl?: string | null;
   openLibraryCoverId?: number | null;
   isActiveBook: boolean;
   bookOpinionsCount: number;

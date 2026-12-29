@@ -30,7 +30,7 @@ export const GET_ACTIVE_BOOKS = gql`
           id
           title
           coverUrl
-
+          personalCoverUrl
           openLibraryCoverId
           averageRating
           hasOpinion

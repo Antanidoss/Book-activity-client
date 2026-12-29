@@ -88,7 +88,7 @@ function ShelfList({ userId, id }: { userId: string; id: string }) {
       <div className={styles.allShelfBooks}>
         {books.map((book) => (
           <div key={book.id}>
-            {book.coverUrl || book.openLibraryCoverId ? (
+            {book.personalCoverUrl || book.coverUrl || book.openLibraryCoverId ? (
               <BookCoverLink
                 book={book}
                 fallback={
