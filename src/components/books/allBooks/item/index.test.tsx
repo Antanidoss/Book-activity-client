@@ -74,7 +74,7 @@ it('waits for the card to approach the viewport before requesting its cover', ()
   const cover = screen.getByRole('img', { name: book.title });
   expect(cover.getAttribute('src')).toContain('/123-M.jpg');
   fireEvent.error(cover);
-  expect(cover.getAttribute('src')).toContain('/api/books/book-1/cover?v=1');
+  expect(cover.getAttribute('src')).toContain('/api/books/book-1/cover-300-1.webp');
 });
 
 it('loads the cover immediately on keyboard focus without replacing the focused link', () => {
@@ -125,7 +125,7 @@ it('keeps cover and full title linked to the book', () => {
   expect(links).toHaveLength(2);
   links.forEach((link) => expect(link.getAttribute('href')).toBe('/book?bookId=book-1'));
   expect(screen.getByRole('img', { name: book.title }).getAttribute('src')).toContain(
-    '/api/books/book-1/cover?v=1',
+    '/api/books/book-1/cover-300-1.webp',
   );
 });
 

@@ -149,6 +149,8 @@ Deploy the API with the GraphQL `notificationInbox` field and notification avata
 
 The reader site uses [book-activity.app](https://book-activity.app). Set the Render client build variable `VITE_SERVER_ADDRESS=/api` and rewrite `/api/*` to the server before the SPA fallback. Render redirects `www` to the root domain. The HTML entry point forwards old `book-activity-client.onrender.com` links to the new site, preserving the path, query and fragment. Readers need to sign in again because cookies belong to the original host.
 
+Deploy the thumbnail endpoint first. Set `VITE_COVER_CDN_URL=https://book-activity-server.onrender.com` at build time to fetch public WebP thumbnails directly from the Render edge cache. Leave it unset locally to use the API address. Personal covers and full-size images always use the API. If a thumbnail fails, the client retries with the original.
+
 The public catalog is listed in `public/sitemap.xml` and advertised in `public/robots.txt`. The initial HTML contains a Russian title and description for search engines. The interface language can still be changed in the app. The sitemap uses the production origin `https://book-activity.app`; update both files when the public origin changes, and keep them accessible with HTTP 200 without SPA rewrites. The sitemap deliberately lists only the public catalog; individual book pages are loaded by JavaScript and are not generated in the sitemap.
 
 After deployment, verify the site and submit `/sitemap.xml` in Yandex Webmaster and Google Search Console. Check page rendering there: the catalog and book content are client-rendered and depend on the API. Sitemap submission does not guarantee indexing or ranking. Separate admin deployments should prevent indexing at their hosting layer.

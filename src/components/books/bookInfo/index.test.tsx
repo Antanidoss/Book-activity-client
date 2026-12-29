@@ -141,7 +141,7 @@ const setup = (tags: string[] | null = [], description = 'A book description', h
                   isbn: '9780306406157',
                   isWanted: false,
                   isActiveBook: mocks.added,
-                  coverUrl: null,
+                  coverUrl: '/api/books/first/cover?v=42',
                   openLibraryCoverId: null,
                   hasOpinion: mocks.added,
                   averageRating: mocks.added ? 5 : 0,
@@ -349,6 +349,7 @@ it('shows the full-width title before the cover and includes the description in 
   setup();
   const title = await screen.findByRole('heading', { name: 'First' });
   const cover = screen.getByRole('img', { name: 'First' });
+  expect(cover.getAttribute('src')).toContain('/api/books/first/cover?v=42');
   expect(title.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(title.closest('section')).toBe(screen.getByText('A book description').closest('section'));
   expect(screen.getByText('ISBN: 9780306406157')).toBeTruthy();

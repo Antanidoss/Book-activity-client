@@ -276,7 +276,7 @@ it('keeps a private memory separate from the new post editor', async () => {
   expect(await screen.findByText('В этот день год назад')).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledWith('/api/feed/memory');
   expect(screen.getByAltText(memory.book.title).getAttribute('src')).toBe(
-    'https://api.example/api/books/b1/cover?v=1',
+    'https://api.example/api/books/b1/cover-300-1.webp',
   );
   expect(screen.getByText(memory.text)).toBeTruthy();
   expect(screen.getByText('Видно только вам')).toBeTruthy();
@@ -846,7 +846,7 @@ it('shows author avatar and clickable book covers below a post and styles quotes
   expect(screen.getByRole('link', { name: 'First' }).getAttribute('href')).toBe('/book?bookId=b1');
   expect(screen.getByRole('link', { name: 'Second' }).getAttribute('href')).toBe('/book?bookId=b2');
   expect(screen.getByAltText('First').getAttribute('src')).toBe(
-    'https://api.example/api/books/b1/cover?v=1',
+    'https://api.example/api/books/b1/cover-300-1.webp',
   );
   expect(screen.getByAltText('Second').getAttribute('src')).toContain('/b/id/345-M.jpg');
   expect(
@@ -1350,7 +1350,7 @@ it.each(['quote', 'review'])('shows the book card below a %s', (type) => {
   const link = screen.getByRole('link', { name: 'Book' });
   expect(link.getAttribute('href')).toBe('/book?bookId=b1');
   expect(screen.getByAltText('Book').getAttribute('src')).toBe(
-    'https://api.example/api/books/b1/cover?v=1',
+    'https://api.example/api/books/b1/cover-300-1.webp',
   );
   expect(
     screen.getByText('Content').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,

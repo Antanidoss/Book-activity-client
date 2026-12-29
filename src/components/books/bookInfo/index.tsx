@@ -254,6 +254,7 @@ const BookInfo: React.FC = () => {
         <div className={styles.hero}>
           <div className={styles.coverWrap}>
             <BookCover
+              fullSize
               className={styles.cover}
               personalCoverUrl={bookInfo.personalCoverUrl}
               coverUrl={bookInfo.coverUrl}
