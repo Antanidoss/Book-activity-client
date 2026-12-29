@@ -88,6 +88,7 @@ export const GET_BOOK_INFO = gql`
       isWanted
       isActiveBook
       coverUrl
+      personalCoverUrl
       openLibraryCoverId
       hasOpinion
       averageRating

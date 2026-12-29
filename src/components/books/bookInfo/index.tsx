@@ -255,11 +255,12 @@ const BookInfo: React.FC = () => {
           <div className={styles.coverWrap}>
             <BookCover
               className={styles.cover}
+              personalCoverUrl={bookInfo.personalCoverUrl}
               coverUrl={bookInfo.coverUrl}
               openLibraryCoverId={bookInfo.openLibraryCoverId}
               alt={bookInfo.title}
             />
-            <GoogleBooksCredit coverUrl={bookInfo.coverUrl} />
+            {!bookInfo.personalCoverUrl && <GoogleBooksCredit coverUrl={bookInfo.coverUrl} />}
           </div>
 
           <div>

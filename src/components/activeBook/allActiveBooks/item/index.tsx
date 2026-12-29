@@ -13,6 +13,7 @@ import {
   FolderOpenOutlined,
   HistoryOutlined,
   ReadOutlined,
+  PictureOutlined,
   RedoOutlined,
   DeleteOutlined,
   EllipsisOutlined,
@@ -26,6 +27,7 @@ import BookNotes from './BookNotes';
 import PrivateNotes from './PrivateNotes';
 import PaperProgress from './PaperProgress';
 import BookCard from '../BookCard';
+import PersonalCover from '../PersonalCover';
 import styles from './index.module.css';
 import { readerApi } from 'components/reader/api';
 
@@ -41,6 +43,7 @@ const ActiveBookForList: React.FC<{
     | { kind: DiaryDialog; number: number }
     | 'notes'
     | 'quotes'
+    | 'cover'
     | 'shelves'
     | 'page'
     | 'review'
@@ -105,6 +108,12 @@ const ActiveBookForList: React.FC<{
       icon: <FolderOpenOutlined aria-hidden />,
       label: translate('Choose shelves'),
       onClick: () => setDialog('shelves'),
+    },
+    {
+      key: 'cover',
+      icon: <PictureOutlined aria-hidden />,
+      label: 'Изменить обложку',
+      onClick: () => setDialog('cover'),
     },
     {
       key: 'quotes',
@@ -208,6 +217,7 @@ const ActiveBookForList: React.FC<{
           )}
         </div>
       </BookCard>
+      {dialog === 'cover' && <PersonalCover book={book} refresh={refreshBooks} onClose={close} />}
       {dialog === 'feedback' && <ReadingFeedback book={book} onClose={close} />}
       {dialog === 'notes' && <PrivateNotes activeBookId={id} open onClose={close} />}
       {dialog === 'review' &&

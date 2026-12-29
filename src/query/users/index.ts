@@ -123,6 +123,7 @@ export const GET_PROFILE_SHELVES = gql`
           id
           title
           coverUrl
+          personalCoverUrl
           openLibraryCoverId
         }
       }
@@ -134,7 +135,7 @@ export const GET_PROFILE_SHELVES = gql`
           id
           title
           coverUrl
-
+          personalCoverUrl
           openLibraryCoverId
         }
       }
@@ -146,7 +147,7 @@ export const GET_PROFILE_SHELVES = gql`
           id
           title
           coverUrl
-
+          personalCoverUrl
           openLibraryCoverId
         }
       }
@@ -157,7 +158,7 @@ export const GET_PROFILE_SHELVES = gql`
         id
         title
         coverUrl
-
+        personalCoverUrl
         openLibraryCoverId
       }
     }
@@ -171,6 +172,7 @@ export const GET_PROFILE_SHELF_BOOKS = gql`
         id
         title
         coverUrl
+        personalCoverUrl
         openLibraryCoverId
       }
     }
@@ -184,7 +186,7 @@ export const GET_WANTED_BOOKS = gql`
         id
         title
         coverUrl
-
+        personalCoverUrl
         openLibraryCoverId
         isActiveBook
       }
@@ -206,7 +208,7 @@ export const GET_PROFILE_ACTIVE_BOOKS = gql`
           id
           title
           coverUrl
-
+          personalCoverUrl
           openLibraryCoverId
         }
       }

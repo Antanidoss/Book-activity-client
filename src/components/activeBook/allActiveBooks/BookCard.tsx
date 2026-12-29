@@ -30,7 +30,7 @@ const BookCard: React.FC<{
       onFocusCapture={() => setReady(true)}
       className={compact ? styles.card + ' ' + styles.compact : styles.card}
       cover={
-        Boolean(book.coverUrl || book.openLibraryCoverId) && (
+        Boolean(book.personalCoverUrl || book.coverUrl || book.openLibraryCoverId) && (
           <BookCoverLink book={book} className={styles.coverLink} coverClassName={styles.cover} />
         )
       }

@@ -40,6 +40,18 @@ it('ignores malformed Google identifiers and prefers Open Library', () => {
   expect(screen.getByAltText('Book').getAttribute('src')).toContain('covers.openlibrary.org');
 });
 
+it('falls back from an unavailable personal cover to the public sources', () => {
+  render(
+    <BookCover alt="Book" personalCoverUrl="/mine" openLibraryCoverId={7} coverUrl="/stored" />,
+  );
+  const image = screen.getByAltText('Book');
+  expect(image.getAttribute('src')).toBe('/api/mine');
+  fireEvent.error(image);
+  expect(image.getAttribute('src')).toContain('/b/id/7-M.jpg');
+  fireEvent.error(image);
+  expect(image.getAttribute('src')).toBe('/api/stored');
+});
+
 it('shows a named placeholder when a remote-only cover fails to load', () => {
   render(<BookCover alt="Solaris" openLibraryCoverId={345} />);
   fireEvent.error(screen.getByRole('img', { name: 'Solaris' }));

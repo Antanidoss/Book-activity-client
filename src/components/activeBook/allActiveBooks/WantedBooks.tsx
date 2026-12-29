@@ -6,6 +6,7 @@ import BookListLayout, { scrollToBookList } from '../../common/BookListLayout';
 import { ShelfButton } from 'components/shelves';
 import styles from './item/index.module.css';
 import BookCard from './BookCard';
+import { PersonalCoverButton } from './PersonalCover';
 import AddActiveBook from '../addActiveBook';
 import { instanceAxios } from 'api';
 import { Link } from 'react-router-dom';
@@ -35,6 +36,7 @@ export const PlannedBook = memo(function PlannedBook({
           onAddActiveBookSuccess={refresh}
         />
         <ShelfButton bookId={book.id} />
+        <PersonalCoverButton book={book} refresh={refresh} />
       </div>
     </BookCard>
   );
@@ -122,6 +124,7 @@ export default function WantedBooks() {
               )}
             </Button>
             <ShelfButton bookId={book.id} />
+            <PersonalCoverButton book={book} refresh={refresh} />
           </BookCard>
         ) : (
           <PlannedBook key={book.id} book={book} refresh={refresh} />
