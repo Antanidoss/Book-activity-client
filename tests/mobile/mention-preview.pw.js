@@ -140,7 +140,7 @@ test('a new post keeps its text and book mentions across navigation and preview'
   await dialog.getByRole('button', { name: 'Опубликовать' }).click();
   const submission = await pending;
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Мои книги', exact: true })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Статус чтения' })).toBeVisible();
   await page.goForward();
   await expect(page.getByRole('button', { name: 'Создать пост' })).toBeDisabled();
   await submission.fulfill({ status: 204 });

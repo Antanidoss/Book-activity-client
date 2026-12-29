@@ -1,6 +1,6 @@
 import { freshMs, refreshOnFocus } from 'components/common/refreshOnFocus';
 import { translate } from 'app/language';
-import { Button, Empty, Space, Typography } from 'antd';
+import { Button, Empty, Space } from 'antd';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FrownOutlined } from '@ant-design/icons';
 import { GetActiveBooks, LibraryBook, GET_ACTIVE_BOOKS } from 'query';
@@ -26,7 +26,6 @@ import DiaryPanelView from 'components/diary/DiaryPanel';
 import type { Diary } from 'components/diary/api';
 import ShelfTabsView from 'components/shelves/ShelfTabs';
 
-const { Title } = Typography;
 const DiaryPanel = React.memo(DiaryPanelView);
 const ShelfTabs = React.memo(ShelfTabsView);
 
@@ -175,9 +174,6 @@ const AllCurUserActiveBooks: React.FC = () => {
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
       <div className="page-card">
-        <Title level={2} style={{ margin: '0 0 16px', fontSize: 'clamp(22px, 6vw, 30px)' }}>
-          {translate('My books')}
-        </Title>
         <DiaryPanel
           version={diaryVersion}
           onLoad={setDiary}

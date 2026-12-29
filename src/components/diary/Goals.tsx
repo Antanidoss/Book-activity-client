@@ -220,6 +220,7 @@ export default function Goals({
   refresh: () => void;
   profile?: boolean;
 }) {
+  const GoalsHeading = profile ? 'h3' : 'h2';
   const [initial, setInitial] = useState<GoalsInput>();
   const [historyOpen, setHistoryOpen] = useState(false);
   const previous = useRef(diary);
@@ -263,7 +264,7 @@ export default function Goals({
     <div className={styles.diary}>
       <section className={styles.goals} aria-label={translate('My goals')}>
         <div className={styles.row}>
-          <h3>{translate('My goals')}</h3>
+          <GoalsHeading>{translate('My goals')}</GoalsHeading>
           <div className={styles.actions}>
             {diary.goalHistory && (
               <Button
