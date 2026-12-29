@@ -4,10 +4,6 @@
   gap: 16px;
 }
 
-.library > :global(.ant-segmented) {
-  justify-self: start;
-}
-
 .heading h3 {
   margin: 0;
   font-size: clamp(17px, 4vw, 21px);
@@ -51,10 +47,6 @@
 
   .library .catalogToolbar {
     gap: 8px;
-  }
-
-  .library .heading h2 {
-    font-size: 23px;
   }
 }
 

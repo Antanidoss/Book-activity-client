@@ -602,7 +602,6 @@ function GuestFeed() {
       size="middle"
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
-      <Typography.Title level={2}>{'Лента'}</Typography.Title>
       <Card>
         <Link to="/login" state={{ returnTo: '/feed' }}>
           {'Войдите, чтобы подписываться и публиковать посты'}
@@ -863,7 +862,6 @@ export default function Feed() {
       }}
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
-      <Typography.Title level={2}>{'Лента'}</Typography.Title>
       <div key={current.id}>
         <Composer onCreated={() => void load(true)} />
         <ReadingMemory userId={current.id} />
