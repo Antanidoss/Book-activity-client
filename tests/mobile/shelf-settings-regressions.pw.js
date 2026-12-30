@@ -65,8 +65,10 @@ for (const [label, expected] of [
         response.url().endsWith('/graphql') &&
         response.request().postDataJSON().variables.title === 'Shelf',
     );
-    await controls.getByPlaceholder('Введите название книги').fill('Shelf');
     if (mobile) await controls.getByRole('button', { name: 'Показать книги' }).click();
+    const search = page.getByPlaceholder('Введите название книги');
+    await search.fill('Shelf');
+    await search.press('Enter');
     await filtered;
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(titles).toHaveText(expected);

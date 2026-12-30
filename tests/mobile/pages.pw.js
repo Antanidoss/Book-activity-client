@@ -211,7 +211,7 @@ for (const [path, heading] of pages) {
       const inputBox = await input.boundingBox();
       const wrapperBox = await wrapper.boundingBox();
       const buttonBox = await page
-        .getByRole('button', { name: 'Поиск', exact: true })
+        .getByRole('button', { name: 'Найти', exact: true })
         .boundingBox();
       expect(inputBox.y).toBeGreaterThanOrEqual(wrapperBox.y - 1);
       expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(

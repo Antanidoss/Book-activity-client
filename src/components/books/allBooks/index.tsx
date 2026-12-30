@@ -1,13 +1,21 @@
 import { translate } from 'app/language';
-import { Button, Empty, Input, Segmented } from 'antd';
+import { Button, Empty, Segmented } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
 import BookOfList from './item';
 import BookPagination from './pagination';
 import BookListLayout from '../../common/BookListLayout';
 import { FrownOutlined } from '@ant-design/icons';
 import { useLazyQuery } from '@apollo/client';
-import { GetBooks, GetBooksItem, GET_BOOKS, GET_BOOKS_BY_TAG } from 'query';
+import {
+  GetBooks,
+  GetBooksItem,
+  GET_BOOKS,
+  GET_BOOKS_BY_TAG,
+  GET_BOOK_SUGGESTIONS,
+  GET_TAGGED_BOOK_SUGGESTIONS,
+} from 'query';
 import BookFilter from './filter';
+import BookSearch from 'commonComponents/BookSearch';
 import LibraryTour from './LibraryTour';
 import LibraryPicks from './LibraryPicks';
 import {
@@ -195,17 +203,13 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   return (
     <div className={styles.library}>
       <div data-tour="search" className={controls.toolbar + ' ' + styles.catalogToolbar}>
-        <Input.Search
-          size="large"
-          aria-label={translate('Search books by title, author, ISBN, or tag')}
+        <BookSearch
+          label={translate('Search books by title, author, ISBN, or tag')}
           placeholder={translate('Title, author, ISBN or tag')}
-          defaultValue={bookFilter.bookTitle ?? undefined}
-          key={bookFilter.bookTitle ?? ''}
-          onSearch={(bookTitle) =>
-            dispatch(updateBookFilter({ ...bookFilter, bookTitle: bookTitle.trim() || undefined }))
-          }
-          allowClear
-          enterButton={translate('Search')}
+          value={bookFilter.bookTitle}
+          query={tags.length ? GET_TAGGED_BOOK_SUGGESTIONS : GET_BOOK_SUGGESTIONS}
+          variables={(search) => ({ ...variables, skip: 0, search })}
+          onSearch={(bookTitle) => dispatch(updateBookFilter({ ...bookFilter, bookTitle }))}
         />
         <BookFilter onReset={clearFilters} onTagSearch={searchTags} />
       </div>

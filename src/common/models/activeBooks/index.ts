@@ -15,6 +15,14 @@ export const defaultActiveBookFilter: ActiveBookFilterType = {
   sortBy: SortBy.UpdateDateDescending,
 };
 
+export function shelfVariables(status: string) {
+  return {
+    withFullRead: status !== 'Reading',
+    completed: status === 'Finished' ? true : undefined,
+    shelfId: ['All', 'Reading', 'Finished', 'Want to read'].includes(status) ? undefined : status,
+  };
+}
+
 export const isActiveBookDefaultFilter = (filter: ActiveBookFilterType) => {
   return (
     (filter.bookTitle === undefined || filter.bookTitle === '') &&

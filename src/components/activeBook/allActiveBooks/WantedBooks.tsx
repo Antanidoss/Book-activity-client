@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Button, Empty, Pagination } from 'antd';
 import { BOOKS_PER_PAGE } from 'common/constants';
@@ -11,7 +11,7 @@ import AddActiveBook from '../addActiveBook';
 import { instanceAxios } from 'api';
 import { Link } from 'react-router-dom';
 import { translate } from 'app/language';
-import { ROUT_PAGE_NAME } from 'common';
+import { type ActiveBookFilterType, ROUT_PAGE_NAME } from 'common';
 import { CustomSpin } from 'commonComponents';
 import { GET_WANTED_BOOKS } from 'query';
 import { ProfileBook } from 'query/users/models';
@@ -42,30 +42,36 @@ export const PlannedBook = memo(function PlannedBook({
   );
 });
 
-export default function WantedBooks() {
-  const user = useAppSelector(userSelectors.curUser);
-  const [page, setPage] = useState(1);
+export default function WantedBooks({ filter }: { filter?: ActiveBookFilterType }) {
+  const userId = useAppSelector(userSelectors.curUser)?.id;
+  const title = filter?.bookTitle;
+  const [paginationState, setPaginationState] = useState({ userId, filter, page: 1 });
   const [pendingRemoval, setPendingRemoval] = useState<string[]>([]);
-  const pageUser = useRef(user?.id);
+  const page =
+    paginationState.userId === userId && paginationState.filter === filter
+      ? paginationState.page
+      : 1;
+  const setPage = useCallback(
+    (page: number) => setPaginationState({ userId, filter, page }),
+    [userId, filter],
+  );
   const { data, loading, error, refetch } = useQuery<{
     wantedBooks: { totalCount: number; items: ProfileBook[] };
   }>(GET_WANTED_BOOKS, {
-    variables: { userId: user?.id, skip: (page - 1) * BOOKS_PER_PAGE, take: BOOKS_PER_PAGE },
-    skip: !user?.id,
+    variables: {
+      userId,
+      filter: title ? { title: { contains: title } } : undefined,
+      skip: (page - 1) * BOOKS_PER_PAGE,
+      take: BOOKS_PER_PAGE,
+    },
+    skip: !userId,
     fetchPolicy: 'network-only',
   });
   const lastPage = Math.max(1, Math.ceil((data?.wantedBooks.totalCount ?? 0) / BOOKS_PER_PAGE));
   const refresh = useCallback(() => void refetch().catch(() => {}), [refetch]);
   useEffect(() => {
-    if (pageUser.current !== user?.id) {
-      pageUser.current = user?.id;
-      setPage(1);
-
-      return;
-    }
-
     if (!loading && !error && data && page > lastPage) setPage(lastPage);
-  }, [data, error, lastPage, loading, page, user?.id]);
+  }, [data, error, lastPage, loading, page, setPage]);
   const removeWanted = async (bookId: string) => {
     try {
       await instanceAxios.put(`/user/wanted-books/${bookId}`, false, {
@@ -93,6 +99,8 @@ export default function WantedBooks() {
     );
   if (data && page > lastPage) return <CustomSpin loading />;
   const books = data?.wantedBooks.items ?? [];
+  if (!books.length && title)
+    return <Empty description={translate('No books match your filters')} />;
   if (!books.length)
     return (
       <Empty description={translate('Your want to read list is empty')}>

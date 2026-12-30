@@ -6,6 +6,7 @@
 }
 
 .toolbar {
+  position: relative;
   flex-wrap: wrap;
 }
 
@@ -34,6 +35,10 @@
 }
 
 @media (max-width: 767px) {
+  .toolbar > :first-child {
+    flex-basis: 0;
+  }
+
   .fields :global(.ant-select),
   .fields :global(.ant-input-affix-wrapper),
   .actions button,

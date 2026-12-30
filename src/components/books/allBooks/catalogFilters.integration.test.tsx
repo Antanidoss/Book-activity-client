@@ -12,7 +12,8 @@ const { getBooks } = vi.hoisted(() => ({ getBooks: vi.fn() }));
 vi.mock('@apollo/client', async (original) => ({
   ...(await original<typeof import('@apollo/client')>()),
   useLazyQuery: () => [getBooks],
-  useQuery: () => ({ data: { libraryPicks: [] } }),
+  useQuery: (_query: unknown, options: { variables?: { take: number } }) =>
+    options?.variables?.take === 4 ? preview(options.variables) : { data: { libraryPicks: [] } },
 }));
 window.matchMedia = vi.fn().mockReturnValue({
   matches: true,
@@ -21,7 +22,60 @@ window.matchMedia = vi.fn().mockReturnValue({
   addEventListener: vi.fn(),
   removeEventListener: vi.fn(),
 });
+const preview = vi.fn();
 afterEach(cleanup);
+
+it('previews matching books without changing the current query until Show all', async () => {
+  const store = configureStore({ reducer: { books, users } });
+  store.dispatch(updateBookFilter({ categories: [], averageRatingFrom: 3, averageRatingTo: 5 }));
+  getBooks.mockClear().mockResolvedValue({ data: { books: { items: [], totalCount: 55 } } });
+  preview.mockReturnValue({
+    data: {
+      books: {
+        totalCount: 9,
+        items: [
+          {
+            id: 'a',
+            title: 'Dune',
+            bookAuthors: [{ author: { firstName: 'Frank', surname: 'Herbert' } }],
+          },
+        ],
+      },
+    },
+  });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/books?tag=Space']}>
+        <AllBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await screen.findByText('Нет книг по выбранным фильтрам');
+  const input = screen.getByRole('searchbox');
+  fireEvent.change(input, { target: { value: '  Frank ' } });
+  const all = await screen.findByRole('button', { name: 'Показать все (9)' });
+  expect(preview).toHaveBeenCalledWith(
+    expect.objectContaining({
+      skip: 0,
+      take: 4,
+      search: 'Frank',
+      tags: ['Space'],
+      ratingRange: { from: 3, to: 5 },
+    }),
+  );
+  expect(screen.getByRole('link', { name: /Dune/ }).getAttribute('href')).toBe('/book?bookId=a');
+  expect(getBooks.mock.lastCall![0].variables.search).toBeUndefined();
+  fireEvent.click(all);
+  await waitFor(() =>
+    expect(getBooks.mock.lastCall![0].variables).toMatchObject({
+      skip: 0,
+      take: 40,
+      search: 'Frank',
+      tags: ['Space'],
+    }),
+  );
+  expect(screen.queryByText('Показать все (9)')).toBeNull();
+});
 
 it('applies a URL tag on page one and removes only that filter from an empty result', async () => {
   const store = configureStore({ reducer: { books, users } });
@@ -69,7 +123,7 @@ it('submits an ISBN from the catalogue search and returns to page one', async ()
   );
   const input = screen.getByLabelText('Поиск книг по названию, автору, ISBN или метке');
   fireEvent.change(input, { target: { value: '978-0-306-40615-7' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Поиск' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Найти' }));
   await waitFor(() =>
     expect(getBooks).toHaveBeenLastCalledWith({
       variables: expect.objectContaining({ search: '978-0-306-40615-7', skip: 0 }),

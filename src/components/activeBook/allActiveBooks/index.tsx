@@ -18,7 +18,7 @@ import {
   useAppDispatch,
   useAppSelector,
 } from 'store';
-import { ROUT_PAGE_NAME } from 'common';
+import { ROUT_PAGE_NAME, shelfVariables } from 'common';
 import { Link } from 'react-router-dom';
 import { clearActiveBookFilter } from 'store';
 
@@ -58,7 +58,7 @@ const AllCurUserActiveBooks: React.FC = () => {
     fetchPolicy: 'network-only',
   });
 
-  const personal = !['All', 'Reading', 'Finished', 'Want to read'].includes(status);
+  const personal = !!shelfVariables(status).shelfId;
 
   useEffect(() => {
     if (status === 'Want to read') {
@@ -75,9 +75,7 @@ const AllCurUserActiveBooks: React.FC = () => {
       variables: {
         skip: paginationSkip,
         take: pageSize,
-        withFullRead: status !== 'Reading',
-        completed: status === 'Finished' ? true : undefined,
-        shelfId: personal ? status : undefined,
+        ...shelfVariables(status),
         title: activeBookFilter.bookTitle,
         sort: activeBookFilter.sortBy,
       },
@@ -110,16 +108,7 @@ const AllCurUserActiveBooks: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [
-    activeBookFilter,
-    personal,
-    getActiveBooks,
-    dispatch,
-    attempt,
-    pageSize,
-    paginationSkip,
-    status,
-  ]);
+  }, [activeBookFilter, getActiveBooks, dispatch, attempt, pageSize, paginationSkip, status]);
 
   const refreshBooks = useCallback(() => setAttempt((value) => value + 1), []);
   const refreshReading = useCallback(() => {
@@ -188,10 +177,10 @@ const AllCurUserActiveBooks: React.FC = () => {
         value={status}
         onChange={changeShelf}
       />
-      {status !== 'Want to read' && <ActiveBookFilter />}
+      <ActiveBookFilter status={status} />
 
       {status === 'Want to read' ? (
-        <WantedBooks />
+        <WantedBooks filter={activeBookFilter} />
       ) : loading && !activeBooks?.length ? (
         <CustomSpin loading />
       ) : error ? (

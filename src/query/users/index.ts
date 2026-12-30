@@ -179,8 +179,8 @@ export const GET_PROFILE_SHELF_BOOKS = gql`
   }
 `;
 export const GET_WANTED_BOOKS = gql`
-  query ($userId: UUID!, $skip: Int!, $take: Int!) {
-    wantedBooks(userId: $userId, skip: $skip, take: $take) {
+  query ($userId: UUID!, $skip: Int!, $take: Int!, $filter: WantedBookFilterInput) {
+    wantedBooks(userId: $userId, skip: $skip, take: $take, where: $filter) {
       totalCount
       items {
         id
