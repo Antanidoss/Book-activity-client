@@ -1,19 +1,23 @@
 import { gql } from '@apollo/client';
 
-const cardFields = `
+const suggestionFields = `
   id
   title
-  isActiveBook
   coverUrl
   openLibraryCoverId
-  averageRating
-  bookOpinionsCount
   bookAuthors {
     author {
       firstName
       surname
     }
   }
+`;
+
+const cardFields = `
+  ${suggestionFields}
+  isActiveBook
+  averageRating
+  bookOpinionsCount
 `;
 
 export const GET_LIBRARY_PICKS = gql`
@@ -25,7 +29,7 @@ export const GET_LIBRARY_PICKS = gql`
   }
 `;
 
-const catalogQuery = (withTag: boolean) => gql`
+const catalogQuery = (withTag: boolean, fields = cardFields) => gql`
   query (
     $skip: Int!
     $take: Int!
@@ -45,13 +49,52 @@ const catalogQuery = (withTag: boolean) => gql`
       where: $filter
     ) {
       totalCount
-      items { ${cardFields} }
+      items { ${fields} }
     }
   }
 `;
 
 export const GET_BOOKS = catalogQuery(false);
 export const GET_BOOKS_BY_TAG = catalogQuery(true);
+
+export const GET_BOOK_SUGGESTIONS = catalogQuery(false, suggestionFields);
+export const GET_TAGGED_BOOK_SUGGESTIONS = catalogQuery(true, suggestionFields);
+
+export const GET_LIBRARY_SUGGESTIONS = gql`
+  query LibrarySuggestions(
+    $title: String!
+    $take: Int!
+    $withFullRead: Boolean!
+    $completed: Boolean
+    $shelfId: UUID
+    $order: [LibraryBookSortInput!]!
+  ) {
+    books: libraryBooks(
+      take: $take
+      withFullRead: $withFullRead
+      completed: $completed
+      shelfId: $shelfId
+      order: $order
+      where: { book: { title: { contains: $title } } }
+    ) {
+      totalCount
+      items {
+        id
+        readingFraction
+        book { ${suggestionFields} personalCoverUrl isWanted }
+      }
+    }
+  }
+`;
+
+export const GET_WANTED_SUGGESTIONS = gql`
+  query WantedSuggestions($userId: UUID!, $title: String!, $take: Int!) {
+    books: wantedBooks(userId: $userId, take: $take, where: { title: { contains: $title } }) {
+      totalCount
+      items { ${suggestionFields} personalCoverUrl }
+    }
+  }
+`;
 
 export const GET_TAG_SUGGESTIONS = gql`
   query TagSuggestions($title: String!, $take: Int!) {

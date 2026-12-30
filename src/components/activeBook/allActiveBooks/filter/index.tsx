@@ -1,16 +1,17 @@
-import { SearchOutlined } from '@ant-design/icons';
-import { Grid, Input, Select } from 'antd';
+import { Grid, Select } from 'antd';
 import { translate } from 'app/language';
-import { ActiveBookFilterType, isActiveBookDefaultFilter, SortBy } from 'common';
+import { isActiveBookDefaultFilter, shelfVariables, SortBy } from 'common';
+import BookSearch from 'commonComponents/BookSearch';
 import MobileBookFilters from 'commonComponents/MobileBookFilters';
 import styles from 'commonComponents/BookFilters.module.css';
-import { useEffect, useState } from 'react';
+import { GET_LIBRARY_SUGGESTIONS, GET_WANTED_SUGGESTIONS } from 'query';
 import {
   activeBookSelectors,
   clearActiveBookFilter,
   updateActiveBookFilter,
   useAppDispatch,
   useAppSelector,
+  userSelectors,
 } from 'store';
 
 const sortOptions = [
@@ -19,119 +20,67 @@ const sortOptions = [
   { value: SortBy.UpdateDateDescending, label: translate('Descending update time') },
 ];
 
-function ShelfControls({
-  filter,
-  update,
-  mobile,
-}: {
-  filter: ActiveBookFilterType;
-  update: (patch: Partial<ActiveBookFilterType>) => void;
-  mobile?: boolean;
-}) {
-  const search = (
-    <Input
-      type="search"
-      size="large"
-      prefix={<SearchOutlined />}
-      aria-label={translate('Book title')}
-      placeholder={translate('Input book title')}
-      allowClear
-      value={filter.bookTitle ?? ''}
-      onChange={(event) => update({ bookTitle: event.target.value })}
-    />
-  );
-  const sort = (
+export default function ActiveBookFilter({ status }: { status: string }) {
+  const dispatch = useAppDispatch();
+  const filter = useAppSelector(activeBookSelectors.filter);
+  const userId = useAppSelector(userSelectors.userId);
+  const desktop = Grid.useBreakpoint().md;
+  const wanted = status === 'Want to read';
+  const sort = (value: SortBy, onChange: (sortBy: SortBy) => void) => (
     <Select
       aria-label={translate('Sort by')}
       size="large"
-      className={mobile ? undefined : styles.sort}
-      value={filter.sortBy}
+      className={desktop ? styles.sort : undefined}
+      value={value}
       options={sortOptions}
-      onChange={(sortBy) => update({ sortBy })}
+      onChange={onChange}
       getPopupContainer={(trigger) => trigger.parentElement!}
     />
   );
+  const order = {
+    [SortBy.CreateDate]: { timeOfCreation: 'ASC' },
+    [SortBy.CreateDateDescending]: { timeOfCreation: 'DESC' },
+    [SortBy.UpdateDateDescending]: { timeOfUpdate: 'DESC' },
+  };
 
-  return mobile ? (
-    <>
-      <div className={styles.field}>
-        {translate('Book title')}
-        {search}
-      </div>
-      <div className={styles.field}>
-        {translate('Sort by')}
-        {sort}
-      </div>
-    </>
-  ) : (
+  return (
     <div className={styles.toolbar}>
-      {search}
-      {sort}
-    </div>
-  );
-}
-
-function DesktopShelfFilters() {
-  const dispatch = useAppDispatch();
-  const filter = useAppSelector(activeBookSelectors.filter);
-  const [title, setTitle] = useState(filter.bookTitle ?? '');
-  const bookTitle = title.trim() || undefined;
-
-  useEffect(() => {
-    if (!filter.bookTitle) setTitle('');
-  }, [filter.bookTitle]);
-
-  useEffect(() => {
-    if (bookTitle === filter.bookTitle) return;
-    const timer = setTimeout(() => {
-      dispatch(updateActiveBookFilter({ ...filter, bookTitle }));
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [bookTitle, filter, dispatch]);
-
-  return (
-    <ShelfControls
-      filter={{ ...filter, bookTitle: title }}
-      update={(patch) => {
-        if (patch.bookTitle !== undefined) setTitle(patch.bookTitle);
-        if (patch.sortBy !== undefined || patch.bookTitle === '') {
-          dispatch(
-            updateActiveBookFilter({
-              ...filter,
-              sortBy: patch.sortBy ?? filter.sortBy,
-              bookTitle: patch.bookTitle === '' ? undefined : bookTitle,
-            }),
-          );
+      <BookSearch
+        label={translate('Book title')}
+        placeholder={translate('Input book title')}
+        value={filter.bookTitle}
+        query={wanted ? GET_WANTED_SUGGESTIONS : GET_LIBRARY_SUGGESTIONS}
+        variables={(title) =>
+          wanted
+            ? { userId, title }
+            : {
+                title,
+                ...shelfVariables(status),
+                order: [order[filter.sortBy], { book: { id: 'ASC' } }, { id: 'ASC' }],
+              }
         }
-      }}
-    />
-  );
-}
-
-export default function ActiveBookFilter() {
-  const dispatch = useAppDispatch();
-  const filter = useAppSelector(activeBookSelectors.filter);
-  const desktop = Grid.useBreakpoint().md;
-
-  if (desktop) return <DesktopShelfFilters />;
-
-  return (
-    <MobileBookFilters
-      title={translate('Filter active books')}
-      active={!isActiveBookDefaultFilter(filter)}
-      value={filter}
-      onApply={(draft) =>
-        dispatch(
-          updateActiveBookFilter({
-            ...draft,
-            bookTitle: draft.bookTitle?.trim() || undefined,
-          }),
-        )
-      }
-      onReset={() => dispatch(clearActiveBookFilter())}
-    >
-      {(draft, update) => <ShelfControls mobile filter={draft} update={update} />}
-    </MobileBookFilters>
+        onSearch={(bookTitle) => dispatch(updateActiveBookFilter({ ...filter, bookTitle }))}
+      />
+      {!wanted &&
+        (desktop ? (
+          sort(filter.sortBy, (sortBy) => dispatch(updateActiveBookFilter({ ...filter, sortBy })))
+        ) : (
+          <MobileBookFilters
+            iconOnly
+            title={translate('Filter active books')}
+            active={!isActiveBookDefaultFilter(filter)}
+            value={filter}
+            onApply={(draft) => dispatch(updateActiveBookFilter(draft))}
+            onReset={() => dispatch(clearActiveBookFilter())}
+          >
+            {(draft, update) => (
+              <div className={styles.field}>
+                {translate('Sort by')}
+                {sort(draft.sortBy, (sortBy) => update({ sortBy }))}
+              </div>
+            )}
+          </MobileBookFilters>
+        ))}
+    </div>
   );
 }

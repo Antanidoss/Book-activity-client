@@ -21,7 +21,12 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
   useSearchParams: () => [mocks.params, vi.fn()],
 }));
-vi.mock('query', () => ({ GET_BOOKS: {}, GET_BOOKS_BY_TAG: {} }));
+vi.mock('query', () => ({
+  GET_BOOKS: {},
+  GET_BOOKS_BY_TAG: {},
+  GET_BOOK_SUGGESTIONS: {},
+  GET_TAGGED_BOOK_SUGGESTIONS: {},
+}));
 vi.mock('store', () => ({
   userSelectors: { userId: 'viewer' },
   bookSelectors: { filter: 'filter', anchorIndex: 'skip', sort: 'sort' },
