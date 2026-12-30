@@ -23,6 +23,10 @@ const mocks = vi.hoisted(() => ({
   updateNote: vi.fn(),
   deleteNote: vi.fn(),
 }));
+vi.mock('store', () => ({
+  userSelectors: { curUser: vi.fn() },
+  useAppSelector: () => ({ id: 'user' }),
+}));
 vi.mock('./api', () => ({ readerApi: mocks }));
 vi.mock('./EpubDocument', () => ({
   get epubFormat() {
@@ -48,7 +52,7 @@ vi.mock('./BookViewer', () => ({
     onRangeError,
     onSelection,
   }: {
-    children: React.ReactNode;
+    children: (hasSlider: boolean) => React.ReactNode;
     format: { name: string };
     targetPosition: { position: string } | null;
     onLocation: (position: string, fraction: number) => void;
@@ -60,7 +64,7 @@ vi.mock('./BookViewer', () => ({
     if (format.name === 'epub')
       return (
         <>
-          {children}
+          {children(true)}
           <iframe title="Chapter" />
           <button onClick={() => onPosition('epubcfi(/6/4!/4/2)')}>Turn while indexing</button>
           {targetPosition && (
@@ -75,7 +79,7 @@ vi.mock('./BookViewer', () => ({
 
     return (
       <>
-        {children}
+        {children(true)}
         {targetPosition && <span>{targetPosition.position}</span>}
         <div className="reader-viewer-toolbar" data-scroll={scroll}>
           <label>
@@ -111,11 +115,13 @@ import Reader from './index';
 afterEach(() => {
   Modal.destroyAll();
   cleanup();
+  vi.unstubAllGlobals();
 });
 beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
   localStorage.clear();
+  localStorage.setItem('reader-tour:user', 'seen');
   mocks.state.mockResolvedValue({
     version: 'file-v1',
     fileName: 'book.pdf',
@@ -127,6 +133,21 @@ beforeEach(() => {
   mocks.position.mockResolvedValue({ positionVersion: 'position-v2' });
   mocks.addNote.mockResolvedValue({});
   mocks.deleteFile.mockResolvedValue({});
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
 });
 
 function open() {
@@ -236,6 +257,7 @@ test('rechecks the version and selects the new format after interrupted PDF load
 test.each(['pdf', 'epub'])(
   'starts timing %s only after the introduction closes',
   async (format) => {
+    localStorage.removeItem('reader-tour:user');
     mocks.state.mockResolvedValue({
       version: 'file-v1',
       fileName: 'book.' + format,
@@ -253,7 +275,7 @@ test.each(['pdf', 'epub'])(
           </MemoryRouter>
         </TimerProvider>,
       );
-      const start = await screen.findByRole('button', { name: 'Начать чтение' });
+      const start = await screen.findByRole('button', { name: 'Пропустить' });
       expect(save).not.toHaveBeenCalled();
       expect(screen.queryByRole('button', { name: translate('Start reading timer') })).toBeNull();
       await act(async () => {
@@ -631,7 +653,6 @@ async function openNotes() {
 }
 
 test('shows private notes without a link to a book position', async () => {
-  localStorage.setItem('reader-navigation-help', 'seen');
   mocks.notes.mockResolvedValue([
     { id: 'note', text: 'My note', fileVersion: 'file-v1', position: 'page:2' },
   ]);
@@ -644,10 +665,10 @@ test('shows private notes without a link to a book position', async () => {
 });
 
 test('explains controls once and supports keyboard, wheel and hidden panels', async () => {
-  localStorage.removeItem('reader-navigation-help');
+  localStorage.removeItem('reader-tour:user');
   open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Начать чтение' }));
-  expect(localStorage.getItem('reader-navigation-help')).toBe('seen');
+  fireEvent.click(await screen.findByRole('button', { name: 'Пропустить' }));
+  expect(localStorage.getItem('reader-tour:user')).toBe('seen');
   fireEvent.keyDown(document, { key: 'ArrowRight' });
   expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:3');
   fireEvent.wheel(document, { deltaY: -100 });
@@ -1239,6 +1260,7 @@ test('opens a book and saves when reading or clearing session storage fails', as
   });
   try {
     open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Пропустить' }));
     fireEvent.click(await screen.findByText('Read page five'));
     await waitFor(() => expect(mocks.position).toHaveBeenCalledTimes(1), { timeout: 2500 });
     await waitFor(() => expect(remove).toHaveBeenCalled());
@@ -1312,12 +1334,12 @@ test('saves selected text without opening the notes list', async () => {
   mock.mockRestore();
 });
 
-test('shows device-specific reader instructions', async () => {
-  localStorage.removeItem('reader-navigation-help');
+test('shows desktop instructions independently of the library tour and other accounts', async () => {
+  localStorage.removeItem('reader-tour:user');
+  localStorage.setItem('library-tour:user', 'seen');
+  localStorage.setItem('reader-tour:other', 'seen');
   open();
-  expect(
-    await screen.findByText('Перелистывайте страницы стрелками ← и → или колёсиком мыши.'),
-  ).toBeTruthy();
+  expect(await screen.findByText(/Листайте стрелками ← и →/)).toBeTruthy();
   expect(screen.queryByText(/Коснитесь центра экрана/)).toBeNull();
 });
 
@@ -1325,11 +1347,10 @@ test('shows mobile instructions on a narrow screen', async () => {
   const width = window.innerWidth;
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   try {
+    localStorage.removeItem('reader-tour:user');
     open();
     expect(await screen.findByText(/Коснитесь центра экрана/)).toBeTruthy();
-    expect(
-      screen.queryByText('Перелистывайте страницы стрелками ← и → или колёсиком мыши.'),
-    ).toBeNull();
+    expect(screen.queryByText(/Листайте стрелками ← и →/)).toBeNull();
   } finally {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
   }

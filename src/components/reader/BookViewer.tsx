@@ -144,7 +144,7 @@ export default function BookViewer({
   format,
   children,
   ...props
-}: BookProps & { format: ReaderFormat; children?: ReactNode }) {
+}: BookProps & { format: ReaderFormat; children?: (hasSlider: boolean) => ReactNode }) {
   const scrollKey = 'reader-' + format.name + '-scroll';
   const [scroll, setScroll] = useState(() => {
     const saved = readSetting(scrollKey, readSetting('reader-scroll'));
@@ -178,6 +178,7 @@ export default function BookViewer({
   const onWheel = React.useCallback((event: WheelEvent) => {
     if (!event.ctrlKey || !event.deltaY) return;
     event.preventDefault();
+    if (document.querySelector('dialog[open]')) return;
     const { size, step, changeSize } = zoom.current;
     changeSize(size + (event.deltaY < 0 ? step : -step));
   }, []);
@@ -226,7 +227,7 @@ export default function BookViewer({
         onScrollChange,
       }) => (
         <section className={'reader-' + format.name} data-opened={opened}>
-          {opened && children}
+          {opened && children?.(!!progress && progress.max > progress.min)}
           {turn && (
             <ReaderToolbar
               scroll={scroll}

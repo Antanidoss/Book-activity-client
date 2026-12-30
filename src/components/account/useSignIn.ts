@@ -1,6 +1,6 @@
 import { userApi } from 'api';
 import { setCurrentUser, useAppDispatch } from 'store';
-import { setTourStatus } from 'app/libraryTour';
+import { setTourStatus } from 'app/tourStatus';
 
 export function useSignIn() {
   const dispatch = useAppDispatch();

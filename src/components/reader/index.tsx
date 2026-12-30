@@ -1,4 +1,7 @@
 import { translate } from 'app/language';
+import { getTourStatus, setTourStatus } from 'app/tourStatus';
+import { userSelectors, useAppSelector } from 'store';
+import ReaderTour from './ReaderTour';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Checkbox, Input, Modal, Space, Spin, message } from 'antd';
 import { BookOutlined, FileTextOutlined } from '@ant-design/icons';
@@ -138,13 +141,10 @@ function ReaderForBook({
     return () => window.removeEventListener('resize', resize);
   }, []);
   const [panelsVisible, setPanelsVisible] = useState(!mobile);
-  const [help, setHelp] = useState(() => {
-    try {
-      return localStorage.getItem('reader-navigation-help') !== 'seen';
-    } catch {
-      return true;
-    }
-  });
+  const user = useAppSelector(userSelectors.curUser);
+  const [showTour, setShowTour] = useState(
+    () => !!user && getTourStatus(user.id, 'reader') !== 'seen',
+  );
   const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const [progressHost, setProgressHost] = useState<HTMLDivElement | null>(null);
@@ -181,10 +181,10 @@ function ReaderForBook({
 
     const interactive = (target: EventTarget | null) =>
       !!(target as Element | null)?.closest?.(
-        'button, input, textarea, select, a, [role="slider"], .reader-progress, .reader-position-bar, [role="option"], [role="listbox"], [contenteditable], .reader-overlay, [role="dialog"], .reader-help',
+        'button, input, textarea, select, a, [role="slider"], .reader-progress, .reader-position-bar, [role="option"], [role="listbox"], [contenteditable], .reader-overlay, [role="dialog"], dialog',
       );
     const key = (event: KeyboardEvent) => {
-      if (document.querySelector('.reader-help')) return;
+      if (document.querySelector('dialog[open]')) return;
       if (event.key === 'Control' && !event.repeat) {
         setPanelsVisible(true);
 
@@ -200,7 +200,7 @@ function ReaderForBook({
 
     const wheel = (event: WheelEvent) => {
       if (
-        document.querySelector('.reader-help') ||
+        document.querySelector('dialog[open]') ||
         event.ctrlKey ||
         event.metaKey ||
         !event.deltaY ||
@@ -858,7 +858,9 @@ function ReaderForBook({
   };
 
   return (
-    <main className={panelsVisible ? 'reader-page' : 'reader-page reader-panels-hidden'}>
+    <main
+      className={panelsVisible || showTour ? 'reader-page' : 'reader-page reader-panels-hidden'}
+    >
       {remotePosition && (
         <Modal
           open
@@ -1016,51 +1018,6 @@ function ReaderForBook({
           </div>
         )}
       </div>
-      {state && data && help && (
-        <div
-          className="reader-help"
-          role="dialog"
-          aria-modal="true"
-          aria-label={translate('Reader controls')}
-        >
-          <div className="reader-help-card">
-            <span className="reader-help-icon" aria-hidden="true">
-              ← →
-            </span>
-            <h2>{translate('Make reading your own')}</h2>
-            {!mobile && <p>{translate('Use ← and → or the mouse wheel to turn pages.')}</p>}
-            {mobile && (
-              <p>
-                {translate(
-                  'Tap the center to show or hide controls. Tap the edges or swipe to turn pages. Hold a word to select it.',
-                )}
-              </p>
-            )}
-            {!mobile && (
-              <p>
-                {translate(
-                  'On a computer, hide the panels with the checkbox and press Ctrl to bring them back. Ctrl + wheel changes the size.',
-                )}
-              </p>
-            )}
-            <Button
-              autoFocus
-              type="primary"
-              onClick={() => {
-                try {
-                  localStorage.setItem('reader-navigation-help', 'seen');
-                } catch {
-                  /* Reading remains available without storage. */
-                }
-
-                setHelp(false);
-              }}
-            >
-              {translate('Start reading')}
-            </Button>
-          </div>
-        </div>
-      )}
 
       <div className="reader-content">
         <div className="reader-document">
@@ -1084,14 +1041,28 @@ function ReaderForBook({
                 onSelectionClear={() => setSelection(null)}
                 onDocument={(doc) => controls.current(doc)}
               >
-                {!help && !recovery && !remotePosition && (
-                  <ReaderActivity
-                    activeBookId={activeBookId}
-                    fileVersion={state.version}
-                    readingNumber={state.readingNumber ?? 1}
-                    activity={activity}
-                  />
-                )}
+                {(hasSlider) =>
+                  !recovery &&
+                  !remotePosition &&
+                  (showTour && user ? (
+                    <ReaderTour
+                      mobile={mobile}
+                      hasSlider={hasSlider}
+                      epub={data.format.name === 'epub'}
+                      close={() => {
+                        setTourStatus(user.id, 'seen', 'reader');
+                        setShowTour(false);
+                      }}
+                    />
+                  ) : (
+                    <ReaderActivity
+                      activeBookId={activeBookId}
+                      fileVersion={state.version}
+                      readingNumber={state.readingNumber ?? 1}
+                      activity={activity}
+                    />
+                  ))
+                }
               </BookViewer>
             )}
           </ToolbarHost.Provider>
