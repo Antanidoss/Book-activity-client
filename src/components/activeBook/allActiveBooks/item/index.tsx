@@ -5,9 +5,11 @@ import { TimerButton } from 'components/readingTimer';
 import { ShelfModal } from 'components/shelves';
 import { translate } from 'app/language';
 import { Button, Dropdown, Modal, Progress, message } from 'antd';
+import { isAxiosError } from 'axios';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   CalendarOutlined,
+  CheckCircleOutlined,
   CommentOutlined,
   EditOutlined,
   FolderOpenOutlined,
@@ -40,8 +42,10 @@ const ActiveBookForList: React.FC<{
   refreshReading?: () => void;
 }> = ({ activeBook, refreshBooks, refreshReading = refreshBooks, entry, today }) => {
   const [activeBookState, setActiveBook] = useState(activeBook);
+  const [completing, setCompleting] = useState(false);
   const [dialog, setDialog] = useState<
     | { kind: DiaryDialog; number: number }
+    | { kind: 'complete'; expectedUpdate: string }
     | 'notes'
     | 'quotes'
     | 'cover'
@@ -80,7 +84,35 @@ const ActiveBookForList: React.FC<{
 
   const { id, book, hasFile, paperPageCount: total, timeOfUpdate } = activeBookState;
   const page = total == null ? 0 : Math.round(fraction * total);
+
+  async function completeReading(expectedUpdate: string) {
+    setCompleting(true);
+    try {
+      await readerApi.completeReading(id, expectedUpdate);
+      if (total != null) window.dispatchEvent(new Event('paper-progress-changed'));
+      message.success(translate('Book marked as read.'));
+      close();
+      refreshReading();
+    } catch (error) {
+      if (
+        isAxiosError(error) &&
+        (error.response?.status === 409 || error.response?.status === 404)
+      ) {
+        close();
+        refreshReading();
+      }
+    } finally {
+      setCompleting(false);
+    }
+  }
+
   const actionItems = [
+    fraction < 1 && {
+      key: 'complete',
+      icon: <CheckCircleOutlined aria-hidden />,
+      label: translate('Mark as read'),
+      onClick: () => setDialog({ kind: 'complete', expectedUpdate: timeOfUpdate }),
+    },
     entry &&
       !!today &&
       (fraction < 1
@@ -155,7 +187,9 @@ const ActiveBookForList: React.FC<{
   ].filter((item) => !!item);
 
   const diaryDialog =
-    typeof dialog === 'object' && dialog.number === entry?.number ? dialog.kind : undefined;
+    typeof dialog === 'object' && 'number' in dialog && dialog.number === entry?.number
+      ? dialog.kind
+      : undefined;
 
   return (
     <>
@@ -218,6 +252,22 @@ const ActiveBookForList: React.FC<{
           )}
         </div>
       </BookCard>
+      {typeof dialog === 'object' && dialog.kind === 'complete' && (
+        <Modal
+          open
+          title={`${book.title} — ${translate('Mark as read?')}`}
+          okText={translate('Mark as read')}
+          cancelText={translate('Cancel')}
+          confirmLoading={completing}
+          cancelButtonProps={{ disabled: completing }}
+          onCancel={() => !completing && close()}
+          onOk={() => completeReading(dialog.expectedUpdate)}
+        >
+          {translate(
+            "Progress will reach 100%. The remaining progress will count towards today's statistics.",
+          )}
+        </Modal>
+      )}
       {dialog === 'cover' && <PersonalCover book={book} refresh={refreshBooks} onClose={close} />}
       {dialog === 'feedback' && <ReadingFeedback book={book} onClose={close} />}
       {dialog === 'notes' && <PrivateNotes activeBookId={id} open onClose={close} />}

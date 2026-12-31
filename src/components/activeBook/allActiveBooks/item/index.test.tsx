@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   saveReview: vi.fn(),
+  completeReading: vi.fn(),
   updatePaperPage: vi.fn(),
   state: vi.fn(),
   upload: vi.fn(),
@@ -12,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
 beforeEach(() => {
+  mocks.completeReading.mockReset().mockResolvedValue({});
   mocks.updatePaperPage.mockReset().mockResolvedValue({});
   mocks.state.mockReset().mockResolvedValue(null);
   mocks.upload.mockReset().mockResolvedValue({});
@@ -91,6 +93,55 @@ const show = (hasFile = false, refreshBooks = vi.fn()) =>
       <ActiveBookForList activeBook={{ ...book, hasFile }} refreshBooks={refreshBooks} />
     </MemoryRouter>,
   );
+
+async function openCompletion() {
+  fireEvent.click(screen.getByRole('button', { name: 'Другие действия с книгой' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Отметить как прочитанную' }));
+
+  return screen.findByRole('button', { name: 'Отметить как прочитанную' });
+}
+
+test('confirms completion of the current reading before refreshing the shelf and diary', async () => {
+  const refresh = vi.fn();
+  show(true, refresh);
+  const confirm = await openCompletion();
+  expect(mocks.completeReading).not.toHaveBeenCalled();
+  expect(screen.getByText(/100%.*статистику за сегодня/)).toBeTruthy();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  expect(mocks.completeReading).toHaveBeenCalledWith(book.id, book.timeOfUpdate);
+  await waitFor(() => expect(confirm.isConnected).toBe(false));
+});
+
+test('lets the reader cancel or retry a paper book completion after a network error', async () => {
+  const refresh = vi.fn();
+  mocks.completeReading.mockRejectedValueOnce(new Error('offline'));
+  render(
+    <MemoryRouter>
+      <ActiveBookForList activeBook={{ ...book, paperPageCount: 200 }} refreshBooks={refresh} />
+    </MemoryRouter>,
+  );
+  await openCompletion();
+  fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+  expect(mocks.completeReading).not.toHaveBeenCalled();
+  const confirm = await openCompletion();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(mocks.completeReading).toHaveBeenCalledOnce());
+  expect(refresh).not.toHaveBeenCalled();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+});
+
+test('refreshes stale progress without reporting a successful completion', async () => {
+  const refresh = vi.fn();
+  mocks.completeReading.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } });
+  show(false, refresh);
+  const confirm = await openCompletion();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  await waitFor(() => expect(confirm.isConnected).toBe(false));
+  expect(screen.getByText('35%')).toBeTruthy();
+});
 
 test('uploads a private cover, keeps it after a failed change and restores the catalog cover', async () => {
   const put = vi
@@ -303,6 +354,9 @@ test('tracks paper pages on the shelf and refreshes the list after saving', asyn
   expect(screen.getByText('99%')).toBeTruthy();
   rerender(view(1));
   expect(screen.getByText('Страница 200 из 200')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Другие действия с книгой' }));
+  await screen.findByRole('menuitem', { name: 'Выбрать полки' });
+  expect(screen.queryByRole('menuitem', { name: 'Отметить как прочитанную' })).toBeNull();
   expect(openEditor()).toHaveProperty('value', '200');
 });
 
