@@ -3,7 +3,7 @@ import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
-import { setTourStatus } from 'app/libraryTour';
+import { setTourStatus } from 'app/tourStatus';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
 import { sharedObserver } from 'components/common/sharedObserver';
 import Quotes from 'components/common/Quotes';

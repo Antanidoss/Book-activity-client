@@ -8,6 +8,7 @@ import { usePageTurnAnimation, type PageSwipe } from './usePageTurnAnimation';
 import type { ReaderFile } from './api';
 
 const maxMargins = 10;
+export const defaultDesktopMargins = 2;
 
 type BookProps = ReaderFile & {
   onRangeError?: () => void;
@@ -144,7 +145,7 @@ export default function BookViewer({
   format,
   children,
   ...props
-}: BookProps & { format: ReaderFormat; children?: ReactNode }) {
+}: BookProps & { format: ReaderFormat; children?: (hasSlider: boolean) => ReactNode }) {
   const scrollKey = 'reader-' + format.name + '-scroll';
   const [scroll, setScroll] = useState(() => {
     const saved = readSetting(scrollKey, readSetting('reader-scroll'));
@@ -158,7 +159,7 @@ export default function BookViewer({
 
     return Number.isInteger(saved) && saved >= 0 && saved <= maxMargins ? saved : undefined;
   });
-  const margins = savedMargins ?? (props.mobile ? 0 : 2);
+  const margins = savedMargins ?? (props.mobile ? 0 : defaultDesktopMargins);
   const isEpub = format.name === 'epub';
   const layoutLabel = translate(isEpub ? 'Text width' : 'Margins');
   const { Document } = format;
@@ -178,6 +179,7 @@ export default function BookViewer({
   const onWheel = React.useCallback((event: WheelEvent) => {
     if (!event.ctrlKey || !event.deltaY) return;
     event.preventDefault();
+    if (document.querySelector('dialog[open]')) return;
     const { size, step, changeSize } = zoom.current;
     changeSize(size + (event.deltaY < 0 ? step : -step));
   }, []);
@@ -226,7 +228,7 @@ export default function BookViewer({
         onScrollChange,
       }) => (
         <section className={'reader-' + format.name} data-opened={opened}>
-          {opened && children}
+          {opened && children?.(!!progress && progress.max > progress.min)}
           {turn && (
             <ReaderToolbar
               scroll={scroll}

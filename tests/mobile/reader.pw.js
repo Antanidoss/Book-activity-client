@@ -34,10 +34,13 @@ function pdf(
   withOutline = false,
   width = 400,
   content = 'BT /F1 20 Tf 40 520 Td (A selected passage in this book) Tj ET',
+  singlePage = false,
 ) {
   const objects = [
     `<< /Type /Catalog /Pages 2 0 R ${withOutline ? '/Outlines 8 0 R' : ''} >>`,
-    '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
+    singlePage
+      ? '<< /Type /Pages /Kids [3 0 R] /Count 1 >>'
+      : '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} 600] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`,
     `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
@@ -81,11 +84,14 @@ async function openReader(page, format, scroll, options = {}) {
     route.fulfill({ status: 204 }),
   );
   const file = format === 'epub' ? await book() : pdf();
-  await page.addInitScript((scroll) => {
-    localStorage.setItem('language', 'ru');
-    localStorage.setItem('reader-navigation-help', 'seen');
-    if (scroll !== undefined) localStorage.setItem('reader-scroll', String(scroll));
-  }, scroll);
+  await page.addInitScript(
+    ({ scroll, firstVisit }) => {
+      localStorage.setItem('language', 'ru');
+      if (!firstVisit) localStorage.setItem('reader-tour:user', 'seen');
+      if (scroll !== undefined) localStorage.setItem('reader-scroll', String(scroll));
+    },
+    { scroll, firstVisit: options.firstVisit },
+  );
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({
       json: { success: true, result: { id: 'user', userName: 'Reader', roles: [] } },
@@ -117,6 +123,51 @@ async function openReader(page, format, scroll, options = {}) {
   await page.goto('/reader/book');
 }
 
+test('reader tour shows the controls once and restores the mobile reading view', async ({
+  page,
+}) => {
+  await openReader(page, 'epub', false, { firstVisit: true });
+  const tour = page.getByRole('dialog', { name: 'Знакомство с читалкой' });
+  await expect(tour.getByText(/Коснитесь центра экрана/)).toBeVisible();
+  await expect(tour.getByRole('button', { name: 'Далее' })).toBeFocused();
+  const targets = [
+    '.reader-header',
+    '.reader-settings-button',
+    '.reader-open-notes',
+    '.reader-progress',
+  ];
+  for (const [i, selector] of targets.entries()) {
+    await expect(tour.getByText('Шаг ' + (i + 1) + ' из 4')).toBeVisible();
+    const card = tour.locator('section');
+    await expect(card).toBeInViewport({ ratio: 1 });
+    const target = page.locator(selector);
+    await expect(target).toBeInViewport({ ratio: 1 });
+    const box = await target.boundingBox();
+    const panel = await card.boundingBox();
+    expect(panel.y >= box.y + box.height || panel.y + panel.height <= box.y).toBeTruthy();
+    if (i < 3) await tour.getByRole('button', { name: 'Далее' }).tap();
+  }
+
+  await tour.getByRole('button', { name: 'Готово' }).tap();
+  await expect(tour).toHaveCount(0);
+  await expect(page.locator('.reader-header')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('[data-opened=true]')).toBeVisible();
+  await expect(tour).toHaveCount(0);
+});
+
+test('reader tour does not suggest an absent slider in a single-page PDF', async ({ page }) => {
+  await openReader(page, 'pdf', true, { firstVisit: true, file: pdf(false, 400, undefined, true) });
+  const tour = page.getByRole('dialog', { name: 'Знакомство с читалкой' });
+  await expect(tour).toBeVisible();
+  await expect(page.locator('.reader-progress')).toHaveCount(0);
+  for (let i = 0; i < 3; i++) await tour.getByRole('button', { name: 'Далее' }).tap();
+  await expect(tour.getByText('Шаг 4 из 4')).toBeVisible();
+  await expect(tour).not.toContainText('ползунок');
+  await tour.getByRole('button', { name: 'Готово' }).tap();
+  await expect(tour).toHaveCount(0);
+});
+
 test('a position conflict offers one choice without a generic error on mobile', async ({
   page,
 }) => {
@@ -138,6 +189,24 @@ test('a position conflict offers one choice without a generic error on mobile', 
 
 test.describe('desktop reader', () => {
   test.use({ isMobile: false, hasTouch: false, viewport: { width: 1440, height: 800 } });
+
+  test('reader tour handles arrows and Escape without turning PDF pages', async ({ page }) => {
+    await openReader(page, 'pdf', true, { firstVisit: true });
+    const tour = page.getByRole('dialog', { name: 'Знакомство с читалкой' });
+    await expect(tour.getByText(/← и →/)).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(tour.getByText(/масштаб/)).toBeVisible();
+    await tour.dispatchEvent('wheel', { ctrlKey: true, deltaY: 100 });
+    expect(await page.evaluate(() => localStorage.getItem('reader-pdf-scale'))).toBeNull();
+    await page.keyboard.press('ArrowLeft');
+    await expect(tour.getByText('Шаг 1 из 4')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tour).toHaveCount(0);
+    await expect(page.locator('[data-reader-turn=previous]')).toBeDisabled();
+    await page.reload();
+    await expect(page.locator('[data-opened=true]')).toBeVisible();
+    await expect(tour).toHaveCount(0);
+  });
 
   test('restoring a local PDF position saves the selected page once', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -532,6 +601,22 @@ test.describe('desktop reader', () => {
     await expect.poll(async () => (await canvas.boundingBox()).width).toBeLessThan(1440);
   });
 
+  test('opens a scrolling PDF with the whole page visible on a wide desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 2000, height: 960 });
+    await openReader(page, 'pdf');
+    const canvas = page.locator('#pdf-page-1 canvas');
+    const reader = page.locator('.reader-document');
+    await expect(canvas).toBeInViewport({ ratio: 1 });
+    const area = await reader.boundingBox();
+    const height = area.height - 16; // Default top and bottom margins.
+    await expect.poll(async () => (await canvas.boundingBox())?.height).toBeCloseTo(height, 0);
+    await page.getByRole('button', { name: 'Настройки чтения' }).click();
+    await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
+    await expect
+      .poll(async () => (await canvas.boundingBox())?.height)
+      .toBeCloseTo(height * 1.25, 0);
+  });
+
   test('fits a whole PDF page to the available desktop area', async ({ page }) => {
     await page.setViewportSize({ width: 2000, height: 960 });
     await page.addInitScript(() => localStorage.setItem('reader-pdf-scale', '1.2'));
@@ -608,7 +693,7 @@ test.describe('desktop reader', () => {
   test('restores the saved PDF page below the toolbar', async ({ page }) => {
     await openReader(page, 'pdf', undefined, { position: 'page:2' });
     const last = page.locator('[data-reader-page="2"] canvas');
-    await expect(last).toHaveCSS('height', '1584px');
+    await expect(last).toBeInViewport({ ratio: 1 });
     const panel = await page.locator('.reader-overlay').boundingBox();
     await expect
       .poll(async () => (await last.boundingBox()).y)
@@ -619,7 +704,7 @@ test.describe('desktop reader', () => {
     await expect(toolbar).toContainText('Страница 1 из 2');
     await expect(last).toHaveCount(0);
     await page.locator('[data-reader-page="2"]').evaluate((el) => el.scrollIntoView());
-    await expect(last).toHaveCSS('height', '1584px');
+    await expect(last).toBeInViewport({ ratio: 1 });
     await expect(toolbar).toContainText('Страница 2 из 2');
   });
 });
@@ -1698,7 +1783,7 @@ test('publishes a PDF selection and reopens its highlighted location', async ({ 
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.addInitScript(() => {
     localStorage.setItem('language', 'en');
-    localStorage.setItem('reader-navigation-help', 'seen');
+    localStorage.setItem('reader-tour:user', 'seen');
     localStorage.setItem('reader-scroll', 'false');
   });
   await page.route('**/user/getCurrentUser', (route) =>
@@ -1754,7 +1839,7 @@ test('reopens a PDF quote spanning two pages', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 1600 });
   await page.addInitScript(() => {
     localStorage.setItem('language', 'en');
-    localStorage.setItem('reader-navigation-help', 'seen');
+    localStorage.setItem('reader-tour:user', 'seen');
     localStorage.setItem('reader-scroll', 'true');
   });
   await page.route('**/user/getCurrentUser', (route) =>
@@ -1813,7 +1898,7 @@ test('publishes an EPUB selection and reopens its highlighted location', async (
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.addInitScript(() => {
     localStorage.setItem('language', 'en');
-    localStorage.setItem('reader-navigation-help', 'seen');
+    localStorage.setItem('reader-tour:user', 'seen');
     localStorage.setItem('reader-scroll', 'false');
   });
   await page.route('**/user/getCurrentUser', (route) =>

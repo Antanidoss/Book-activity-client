@@ -1,5 +1,5 @@
 import { ThemeButton } from 'app/appearance';
-import { getTourStatus, setTourStatus } from './libraryTour';
+import { getTourStatus, setTourStatus } from './tourStatus';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
