@@ -34,6 +34,26 @@ it('uses the CDN only for public thumbnails and keeps originals on the API', () 
   );
 });
 
+it('previews only an already loaded public thumbnail while the matching original loads', () => {
+  const coverUrl = '/api/books/preview/cover?v=22';
+  const { unmount } = render(<BookCover alt="Book" coverUrl={coverUrl} />);
+  const thumbnail = screen.getByAltText('Book') as HTMLImageElement;
+  fireEvent.load(thumbnail);
+  unmount();
+
+  const { rerender } = render(<BookCover alt="Book" coverUrl={coverUrl} fullSize />);
+  const image = screen.getByAltText('Book') as HTMLImageElement;
+  expect(image.getAttribute('src')).toBe('/api' + coverUrl);
+  expect(image.style.backgroundImage).toContain('cover-300-22.webp');
+  fireEvent.load(image);
+  expect(image.style.backgroundImage).toBe('');
+
+  rerender(<BookCover alt="Book" coverUrl={coverUrl} fullSize personalCoverUrl="/mine" />);
+  expect(image.style.backgroundImage).toBe('');
+  rerender(<BookCover alt="Book" coverUrl="/api/books/preview/cover?v=23" fullSize />);
+  expect(image.style.backgroundImage).toBe('');
+});
+
 it('links only confirmed covers to the corresponding Google Books edition', () => {
   const { rerender } = render(<GoogleBooksCredit coverUrl="/cover?v=1" />);
   expect(screen.queryByRole('link')).toBeNull();

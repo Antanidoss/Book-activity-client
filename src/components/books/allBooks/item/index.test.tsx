@@ -62,6 +62,18 @@ function deferCard() {
   return (visible: boolean) => act(() => intersect(visible));
 }
 
+it('requests a first-row thumbnail without waiting for the visibility callback', () => {
+  deferCard();
+  render(
+    <MemoryRouter>
+      <BookOfList book={book} onAdded={vi.fn()} eager />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('img', { name: book.title }).getAttribute('src')).toContain(
+    '/api/books/book-1/cover-300-1.webp',
+  );
+});
+
 it('waits for the card to approach the viewport before requesting its cover', () => {
   const intersect = deferCard();
   const { container } = showBook({ openLibraryCoverId: 123 });

@@ -1,4 +1,5 @@
-import BookCoverLink, { watchBook } from './BookCoverLink';
+import BookCoverLink from './BookCoverLink';
+import { watchBook } from 'components/common/sharedObserver';
 import React, { useEffect, useRef, useState } from 'react';
 import { Card } from 'antd';
 import { Link } from 'react-router-dom';

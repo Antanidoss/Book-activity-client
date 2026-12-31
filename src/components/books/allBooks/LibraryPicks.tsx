@@ -19,7 +19,7 @@ const titles = {
 
 type Section = { kind: keyof typeof titles; items: GetBooksItem[] };
 
-function BookSection({ kind, items }: Section) {
+function BookSection({ kind, items, first }: Section & { first: boolean }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [canExpand, setCanExpand] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -64,9 +64,10 @@ function BookSection({ kind, items }: Section) {
         )}
       </div>
       <div ref={rowRef} className={expanded ? styles.expanded : styles.row}>
-        {items.map((book) => (
+        {items.map((book, index) => (
           <BookOfList
             key={book.id}
+            eager={first && index < 3}
             book={added.includes(book.id) ? { ...book, isActiveBook: true } : book}
             onAdded={onAdded}
           />
@@ -101,8 +102,8 @@ export default function LibraryPicks({ showTour }: { showTour: boolean }) {
       )}
       {sections.length ? (
         <BookListLayout list="picks">
-          {sections.map((section) => (
-            <BookSection key={section.kind} {...section} />
+          {sections.map((section, index) => (
+            <BookSection key={section.kind} {...section} first={index === 0} />
           ))}
         </BookListLayout>
       ) : (

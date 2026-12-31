@@ -151,6 +151,10 @@ The reader site uses [book-activity.app](https://book-activity.app). Set the Ren
 
 Deploy the thumbnail endpoint first. Set `VITE_COVER_CDN_URL=https://book-activity-server.onrender.com` at build time to fetch public WebP thumbnails directly from the Render edge cache. Leave it unset locally to use the API address. Personal covers and full-size images always use the API. If a thumbnail fails, the client retries with the original.
 
+The reader app preconnects to the configured CDN during startup. The first three covers in the catalog or the top recommendation row start loading as soon as the books arrive. The catalog and personal library start loading nearby cards up to 500 px before they enter the viewport. Browsers that support `IntersectionObserver.scrollMargin` also load the next 200 px of horizontally scrolling rows. Keyboard focus loads a card immediately.
+
+When opening a book, the app can show its recent public thumbnail while the original loads. It remembers only the last 100 successfully loaded thumbnail URLs. A different version or a personal cover never uses that preview.
+
 The public catalog is listed in `public/sitemap.xml` and advertised in `public/robots.txt`. The initial HTML contains a Russian title and description for search engines. The interface language can still be changed in the app. The sitemap uses the production origin `https://book-activity.app`; update both files when the public origin changes, and keep them accessible with HTTP 200 without SPA rewrites. The sitemap deliberately lists only the public catalog; individual book pages are loaded by JavaScript and are not generated in the sitemap.
 
 After deployment, verify the site and submit `/sitemap.xml` in Yandex Webmaster and Google Search Console. Check page rendering there: the catalog and book content are client-rendered and depend on the API. Sitemap submission does not guarantee indexing or ranking. Separate admin deployments should prevent indexing at their hosting layer.
