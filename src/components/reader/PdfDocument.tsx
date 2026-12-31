@@ -1,4 +1,9 @@
-import { outlineOptions, type DocumentProps, type ReaderFormat } from './BookViewer';
+import {
+  defaultDesktopMargins,
+  outlineOptions,
+  type DocumentProps,
+  type ReaderFormat,
+} from './BookViewer';
 import { Button, Input, Popover, type InputRef } from 'antd';
 import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
@@ -89,7 +94,6 @@ export function quoteRange(element: HTMLElement, start: number, end: number): Ra
   return null;
 }
 
-const desktopScrollScale = 1.2;
 const estimatedPageHeight = 700;
 
 function PdfPage({
@@ -199,17 +203,13 @@ function PdfPage({
           let pageScale = scale;
           if (fitWidth) {
             const { width, height } = page.getViewport({ scale: 1 });
-            if (scrollMargins === undefined) {
-              pageScale *= Math.min(fitWidth / width, fitHeight ? fitHeight / height : Infinity);
-            } else {
-              // Keep the original desktop zoom at the midpoint when the page fits.
-              const full = fitWidth / (width * desktopScrollScale);
-              const standard = Math.min(1, full * 0.9);
-              pageScale *=
-                scrollMargins < 5
-                  ? full + ((standard - full) * scrollMargins) / 5
-                  : standard * (1 - (scrollMargins - 5) * 0.06);
-            }
+            const fullWidth = fitWidth / width;
+            const wholePage = fitHeight ? Math.min(fullWidth, fitHeight / height) : fullWidth;
+            // Reducing scroll margins below the default expands the page to full width.
+            pageScale *=
+              scrollMargins !== undefined && scrollMargins < defaultDesktopMargins
+                ? fullWidth + (wholePage - fullWidth) * (scrollMargins / defaultDesktopMargins)
+                : wholePage;
           }
 
           const viewport = page.getViewport({ scale: pageScale });
@@ -388,7 +388,7 @@ export const pdfFormat: ReaderFormat = {
   scrollLabel: 'Scroll through pages',
   size: (mobile, scroll) => ({
     key: !mobile && !scroll ? 'reader-pdf-page-scale' : 'reader-pdf-scale',
-    defaultValue: scroll && !mobile ? desktopScrollScale : 1,
+    defaultValue: 1,
     min: 0.5,
     max: 3,
     step: 0.25,
@@ -482,7 +482,6 @@ function PdfDocument({
   const [chosenChapter, setChosenChapter] = useState<{ value: string; page: number }>();
   const [outlineError, setOutlineError] = useState(false);
   const outlineRequest = useRef(0);
-  const fitPage = !mobile && !scroll;
   const pageRef = useRef(page);
   pageRef.current = page;
   const scrollRef = useRef(scroll);
@@ -585,7 +584,7 @@ function PdfDocument({
     if (!element || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([{ contentRect }]) => {
       const width = contentRect.width;
-      const height = fitPage ? contentRect.height : 0;
+      const height = mobile ? 0 : contentRect.height;
       setReaderSize((size) =>
         size.width === width && size.height === height ? size : { width, height },
       );
@@ -593,7 +592,7 @@ function PdfDocument({
     observer.observe(element);
 
     return () => observer.disconnect();
-  }, [doc, fitPage]);
+  }, [doc, mobile]);
   const visible = React.useCallback(
     (number: number) => {
       if (doc && number === pageRef.current) onPage(number, doc.numPages);
@@ -710,7 +709,7 @@ function PdfDocument({
       onRendered={!scroll && number === page ? pageRendered : undefined}
       scale={scale}
       fitWidth={readerSize.width}
-      fitHeight={fitPage ? readerSize.height : 0}
+      fitHeight={readerSize.height}
       scrollMargins={!mobile && scroll ? margins : undefined}
       onVisible={visible}
       quote={quote}
@@ -808,7 +807,6 @@ function PdfDocument({
           onKeyUp={selectPdf}
           onTouchEnd={selectPdf}
           className="reader-pdf-pages"
-          data-fit-page={fitPage}
           data-preview={showPreview ? (adjacent < displayed ? 'left' : 'right') : undefined}
         >
           {slots ?? pages.map((number) => renderPage(number))}

@@ -538,7 +538,7 @@ test('works when localStorage is unavailable', async () => {
   fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
   expect(screen.getByText('100%')).toBeTruthy();
   fireEvent.click(screen.getByLabelText('Прокрутка страниц'));
-  expect(screen.getByText('145%')).toBeTruthy();
+  expect(screen.getByText('125%')).toBeTruthy();
 });
 
 test('sizes rotated PDF text using unrotated page dimensions', async () => {
