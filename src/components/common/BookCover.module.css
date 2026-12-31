@@ -16,7 +16,7 @@
 
 .preview {
   aspect-ratio: 2 / 3;
-  background: center / contain no-repeat;
+  background: center / var(--cover-fit, contain) no-repeat;
   color: transparent;
 }
 

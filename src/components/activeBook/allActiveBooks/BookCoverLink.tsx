@@ -41,6 +41,7 @@ export default memo(function BookCoverLink({
           className={coverClassName}
           personalCoverUrl={book.personalCoverUrl}
           coverUrl={book.coverUrl}
+          coverPreview={book.coverPreview}
           openLibraryCoverId={book.openLibraryCoverId}
           alt={book.title}
           fallback={fallback}

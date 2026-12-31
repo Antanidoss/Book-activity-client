@@ -42,6 +42,7 @@ const BookOfList: React.FC<{
             <BookCover
               className={styles.cover}
               coverUrl={book.coverUrl}
+              coverPreview={book.coverPreview}
               openLibraryCoverId={book.openLibraryCoverId}
               alt={book.title}
             />

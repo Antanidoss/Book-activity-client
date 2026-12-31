@@ -2,6 +2,7 @@ export type ProfileBook = {
   id: string;
   title: string;
   coverUrl: string | null;
+  coverPreview?: string | null;
   personalCoverUrl?: string | null;
   openLibraryCoverId?: number | null;
   isActiveBook?: boolean;

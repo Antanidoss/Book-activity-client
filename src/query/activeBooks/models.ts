@@ -19,6 +19,7 @@ export type GetActiveBooksItem = {
     id: string;
     title: string;
     coverUrl: string | null;
+    coverPreview?: string | null;
     personalCoverUrl?: string | null;
     openLibraryCoverId?: number | null;
     averageRating: number;

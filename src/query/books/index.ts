@@ -15,6 +15,7 @@ const suggestionFields = `
 
 const cardFields = `
   ${suggestionFields}
+  coverPreview
   isActiveBook
   averageRating
   bookOpinionsCount

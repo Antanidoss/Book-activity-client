@@ -54,6 +54,30 @@ it('previews only an already loaded public thumbnail while the matching original
   expect(image.style.backgroundImage).toBe('');
 });
 
+it('shows the inline WebP immediately while a catalog thumbnail loads', () => {
+  const props = { alt: 'Title', coverUrl: '/api/books/b1/cover?v=11', coverPreview: 'UklGRg==' };
+  const { rerender } = render(<BookCover {...props} />);
+  const image = screen.getByAltText('Title');
+  expect(image.style.backgroundImage).toContain('data:image/webp;base64,UklGRg==');
+  expect(image.getAttribute('src')).toContain('cover-300-11.webp');
+  rerender(<BookCover {...props} personalCoverUrl="/mine" />);
+  expect(image.style.backgroundImage).toBe('');
+  rerender(<BookCover {...props} openLibraryCoverId={123} />);
+  expect(image.style.backgroundImage).toBe('');
+  rerender(<BookCover {...props} />);
+  fireEvent.load(image);
+  expect(image.style.backgroundImage).toBe('');
+});
+
+it('uses one bundled image for confirmed placeholders and still prefers an edition cover', () => {
+  const props = { alt: 'Title', coverPreview: '', coverUrl: '/api/books/empty/cover?v=1' };
+  const { rerender } = render(<BookCover {...props} />);
+  const image = screen.getByAltText('Title');
+  expect(image.getAttribute('src')).not.toContain('/api/books/');
+  rerender(<BookCover {...props} openLibraryCoverId={123} />);
+  expect(image.getAttribute('src')).toContain('covers.openlibrary.org');
+});
+
 it('links only confirmed covers to the corresponding Google Books edition', () => {
   const { rerender } = render(<GoogleBooksCredit coverUrl="/cover?v=1" />);
   expect(screen.queryByRole('link')).toBeNull();

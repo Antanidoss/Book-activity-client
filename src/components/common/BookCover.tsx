@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BookOutlined } from '@ant-design/icons';
 import { SERVER_ADDRESS } from 'api/instanceAxios';
+import placeholder from './catalog-placeholder.png';
 import styles from './BookCover.module.css';
 
 const googleMarker = /&googleBooks=(\d{13}|\d{9}[\dX])$/;
@@ -33,6 +34,7 @@ export function GoogleBooksCredit({ coverUrl }: { coverUrl?: string | null }) {
 
 export default function BookCover({
   coverUrl,
+  coverPreview,
   fullSize = false,
   personalCoverUrl,
   openLibraryCoverId,
@@ -42,6 +44,7 @@ export default function BookCover({
   fallback,
 }: {
   coverUrl?: string | null;
+  coverPreview?: string | null;
   fullSize?: boolean;
   personalCoverUrl?: string | null;
   openLibraryCoverId?: number | null;
@@ -64,7 +67,11 @@ export default function BookCover({
   const thumbnail = match ? `${cdn}${match[1]}-300-${match[2]}.webp` : null;
   const original = stored ? base + stored : null;
   const storedImage =
-    !fullSize && thumbnail && thumbnail !== failedThumbnail ? thumbnail : original;
+    !fullSize && coverPreview === ''
+      ? placeholder
+      : !fullSize && thumbnail && thumbnail !== failedThumbnail
+        ? thumbnail
+        : original;
   const remote = openLibraryCoverId
     ? `https://covers.openlibrary.org/b/id/${openLibraryCoverId}-M.jpg?default=false`
     : isbn
@@ -87,8 +94,12 @@ export default function BookCover({
     );
 
   const loading = finishedSrc !== src;
-  const preview =
-    loading && fullSize && src === original && thumbnail && recentThumbnails.includes(thumbnail);
+  let preview: string | undefined;
+  if (loading && src === storedImage) {
+    if (fullSize && thumbnail && recentThumbnails.includes(thumbnail)) preview = thumbnail;
+    else if (coverPreview && /^[A-Za-z0-9+/]+={0,2}$/.test(coverPreview))
+      preview = `data:image/webp;base64,${coverPreview}`;
+  }
 
   return (
     <img
@@ -97,7 +108,7 @@ export default function BookCover({
       referrerPolicy="no-referrer"
       title={isbn && src === remote ? 'Google Books' : undefined}
       className={`${className ?? ''} ${preview ? styles.preview : loading ? styles.loading : ''}`}
-      style={preview ? { ...style, backgroundImage: `url("${thumbnail}")` } : style}
+      style={preview ? { ...style, backgroundImage: `url("${preview}")` } : style}
       aria-busy={loading}
       onLoad={() => {
         if (src === thumbnail) {
