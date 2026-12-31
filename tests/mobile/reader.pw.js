@@ -532,6 +532,22 @@ test.describe('desktop reader', () => {
     await expect.poll(async () => (await canvas.boundingBox()).width).toBeLessThan(1440);
   });
 
+  test('opens a scrolling PDF with the whole page visible on a wide desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 2000, height: 960 });
+    await openReader(page, 'pdf');
+    const canvas = page.locator('#pdf-page-1 canvas');
+    const reader = page.locator('.reader-document');
+    await expect(canvas).toBeInViewport({ ratio: 1 });
+    const area = await reader.boundingBox();
+    const height = area.height - 16; // Default top and bottom margins.
+    await expect.poll(async () => (await canvas.boundingBox())?.height).toBeCloseTo(height, 0);
+    await page.getByRole('button', { name: 'Настройки чтения' }).click();
+    await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
+    await expect
+      .poll(async () => (await canvas.boundingBox())?.height)
+      .toBeCloseTo(height * 1.25, 0);
+  });
+
   test('fits a whole PDF page to the available desktop area', async ({ page }) => {
     await page.setViewportSize({ width: 2000, height: 960 });
     await page.addInitScript(() => localStorage.setItem('reader-pdf-scale', '1.2'));
@@ -608,7 +624,7 @@ test.describe('desktop reader', () => {
   test('restores the saved PDF page below the toolbar', async ({ page }) => {
     await openReader(page, 'pdf', undefined, { position: 'page:2' });
     const last = page.locator('[data-reader-page="2"] canvas');
-    await expect(last).toHaveCSS('height', '1584px');
+    await expect(last).toBeInViewport({ ratio: 1 });
     const panel = await page.locator('.reader-overlay').boundingBox();
     await expect
       .poll(async () => (await last.boundingBox()).y)
@@ -619,7 +635,7 @@ test.describe('desktop reader', () => {
     await expect(toolbar).toContainText('Страница 1 из 2');
     await expect(last).toHaveCount(0);
     await page.locator('[data-reader-page="2"]').evaluate((el) => el.scrollIntoView());
-    await expect(last).toHaveCSS('height', '1584px');
+    await expect(last).toBeInViewport({ ratio: 1 });
     await expect(toolbar).toContainText('Страница 2 из 2');
   });
 });
