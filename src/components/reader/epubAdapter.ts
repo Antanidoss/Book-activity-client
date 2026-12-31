@@ -2,6 +2,7 @@ import type { Book } from 'epubjs';
 import JSZip from 'jszip';
 import zipUtils from 'jszip/lib/utils.js';
 import { getSessionGeneration } from '../../session';
+import { maxBookBytes } from './bookFile';
 import { sanitizeMarkup, sanitizeStylesheet } from './epubSanitize';
 
 // WebKit can take a full frame per JSZip message. Yield between short batches instead.
@@ -62,7 +63,7 @@ export async function generateLocations(book: Book, version: string) {
 
 // EPUB.js unpacks resources itself, so reject archives whose expanded size is unsafe first.
 export async function validateArchive(data: ArrayBuffer): Promise<ArrayBuffer> {
-  if (!data.byteLength || data.byteLength > 50 * 1024 * 1024) throw new Error('Invalid EPUB size');
+  if (!data.byteLength || data.byteLength > maxBookBytes) throw new Error('Invalid EPUB size');
   const zip = await JSZip.loadAsync(data);
   const entries = Object.values(zip.files);
   if (entries.length > 10000) throw new Error('Too many EPUB entries');

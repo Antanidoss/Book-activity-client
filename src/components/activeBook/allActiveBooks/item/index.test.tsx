@@ -198,20 +198,25 @@ function openEditor() {
   return screen.getByRole('spinbutton', { name: 'Текущая страница' });
 }
 
-test('uploads a file from the active book and refreshes the shelf', async () => {
-  const refresh = vi.fn();
-  show(false, refresh);
-  expect(mocks.state).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Добавить файл книги' })).toBeTruthy();
-  expect(screen.queryByText('Читать')).toBeNull();
-  const file = new File(['pdf'], 'book.pdf', { type: 'application/pdf' });
-  fireEvent.change(screen.getByLabelText('Добавить файл книги', { selector: 'input' }), {
-    target: { files: [file] },
-  });
-  await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith('id', file));
-  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-  expect((await screen.findByText('Читать')).closest('a')?.getAttribute('href')).toBe('/reader/id');
-});
+test.each(['book.pdf', 'book.fb2'])(
+  'uploads %s from the active book and refreshes the shelf',
+  async (name) => {
+    const refresh = vi.fn();
+    show(false, refresh);
+    expect(mocks.state).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Добавить файл книги' })).toBeTruthy();
+    expect(screen.queryByText('Читать')).toBeNull();
+    const file = new File(['book'], name);
+    fireEvent.change(screen.getByLabelText('Добавить файл книги', { selector: 'input' }), {
+      target: { files: [file] },
+    });
+    await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith('id', file));
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect((await screen.findByText('Читать')).closest('a')?.getAttribute('href')).toBe(
+      '/reader/id',
+    );
+  },
+);
 
 test('rejects invalid files and reports upload failures', async () => {
   mocks.upload.mockRejectedValueOnce(new Error('failed'));
@@ -219,7 +224,7 @@ test('rejects invalid files and reports upload failures', async () => {
   await screen.findByRole('button', { name: 'Добавить файл книги' });
   const input = screen.getByLabelText('Добавить файл книги', { selector: 'input' });
   fireEvent.change(input, { target: { files: [new File(['x'], 'book.txt')] } });
-  expect(screen.getByRole('alert').textContent).toContain('Выберите файл PDF или EPUB');
+  expect(screen.getByRole('alert').textContent).toContain('Выберите файл PDF, EPUB или FB2');
   expect(mocks.upload).not.toHaveBeenCalled();
   fireEvent.change(input, { target: { files: [new File(['x'], 'book.epub')] } });
   expect((await screen.findByRole('alert')).textContent).toContain('Не удалось загрузить файл');
