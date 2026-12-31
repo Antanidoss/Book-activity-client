@@ -1,4 +1,4 @@
-import { sharedObserver } from 'components/common/sharedObserver';
+import { watchBook } from 'components/common/sharedObserver';
 import BookCover, { GoogleBooksCredit } from 'components/common/BookCover';
 import { ratingUnit, translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
@@ -11,19 +11,19 @@ import AddActiveBook from '../../../activeBook/addActiveBook';
 import titleStyles from 'components/common/bookTitle.module.css';
 import styles from './index.module.css';
 
-const watchCover = sharedObserver({ rootMargin: '150px 0px' });
 const maxVisibleAuthors = 2;
 
-const BookOfList: React.FC<{ book: GetBooksItem; onAdded: (id: string) => void }> = ({
-  book,
-  onAdded,
-}) => {
+const BookOfList: React.FC<{
+  book: GetBooksItem;
+  onAdded: (id: string) => void;
+  eager?: boolean;
+}> = ({ book, onAdded, eager }) => {
   const card = useRef<HTMLElement>(null);
-  const [ready, setReady] = useState(() => typeof IntersectionObserver === 'undefined');
+  const [ready, setReady] = useState(() => eager || typeof IntersectionObserver === 'undefined');
   useEffect(() => {
     if (ready || !card.current) return;
 
-    return watchCover(card.current, (entry) => {
+    return watchBook(card.current, (entry) => {
       if (entry.isIntersecting) setReady(true);
     });
   }, [ready]);
@@ -42,6 +42,7 @@ const BookOfList: React.FC<{ book: GetBooksItem; onAdded: (id: string) => void }
             <BookCover
               className={styles.cover}
               coverUrl={book.coverUrl}
+              coverPreview={book.coverPreview}
               openLibraryCoverId={book.openLibraryCoverId}
               alt={book.title}
             />

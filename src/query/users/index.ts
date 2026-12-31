@@ -186,6 +186,7 @@ export const GET_WANTED_BOOKS = gql`
         id
         title
         coverUrl
+        coverPreview
         personalCoverUrl
         openLibraryCoverId
         isActiveBook

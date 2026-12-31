@@ -19,3 +19,6 @@ export function sharedObserver(options: IntersectionObserverInit) {
     };
   };
 }
+
+const bookMargins = { rootMargin: '500px 0px', scrollMargin: '0px 200px' };
+export const watchBook = sharedObserver(bookMargins);

@@ -34,6 +34,50 @@ it('uses the CDN only for public thumbnails and keeps originals on the API', () 
   );
 });
 
+it('previews only an already loaded public thumbnail while the matching original loads', () => {
+  const coverUrl = '/api/books/preview/cover?v=22';
+  const { unmount } = render(<BookCover alt="Book" coverUrl={coverUrl} />);
+  const thumbnail = screen.getByAltText('Book') as HTMLImageElement;
+  fireEvent.load(thumbnail);
+  unmount();
+
+  const { rerender } = render(<BookCover alt="Book" coverUrl={coverUrl} fullSize />);
+  const image = screen.getByAltText('Book') as HTMLImageElement;
+  expect(image.getAttribute('src')).toBe('/api' + coverUrl);
+  expect(image.style.backgroundImage).toContain('cover-300-22.webp');
+  fireEvent.load(image);
+  expect(image.style.backgroundImage).toBe('');
+
+  rerender(<BookCover alt="Book" coverUrl={coverUrl} fullSize personalCoverUrl="/mine" />);
+  expect(image.style.backgroundImage).toBe('');
+  rerender(<BookCover alt="Book" coverUrl="/api/books/preview/cover?v=23" fullSize />);
+  expect(image.style.backgroundImage).toBe('');
+});
+
+it('shows the inline WebP immediately while a catalog thumbnail loads', () => {
+  const props = { alt: 'Title', coverUrl: '/api/books/b1/cover?v=11', coverPreview: 'UklGRg==' };
+  const { rerender } = render(<BookCover {...props} />);
+  const image = screen.getByAltText('Title');
+  expect(image.style.backgroundImage).toContain('data:image/webp;base64,UklGRg==');
+  expect(image.getAttribute('src')).toContain('cover-300-11.webp');
+  rerender(<BookCover {...props} personalCoverUrl="/mine" />);
+  expect(image.style.backgroundImage).toBe('');
+  rerender(<BookCover {...props} openLibraryCoverId={123} />);
+  expect(image.style.backgroundImage).toBe('');
+  rerender(<BookCover {...props} />);
+  fireEvent.load(image);
+  expect(image.style.backgroundImage).toBe('');
+});
+
+it('uses one bundled image for confirmed placeholders and still prefers an edition cover', () => {
+  const props = { alt: 'Title', coverPreview: '', coverUrl: '/api/books/empty/cover?v=1' };
+  const { rerender } = render(<BookCover {...props} />);
+  const image = screen.getByAltText('Title');
+  expect(image.getAttribute('src')).not.toContain('/api/books/');
+  rerender(<BookCover {...props} openLibraryCoverId={123} />);
+  expect(image.getAttribute('src')).toContain('covers.openlibrary.org');
+});
+
 it('links only confirmed covers to the corresponding Google Books edition', () => {
   const { rerender } = render(<GoogleBooksCredit coverUrl="/cover?v=1" />);
   expect(screen.queryByRole('link')).toBeNull();

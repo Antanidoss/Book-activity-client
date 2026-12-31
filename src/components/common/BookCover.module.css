@@ -14,6 +14,12 @@
   align-content: center;
 }
 
+.preview {
+  aspect-ratio: 2 / 3;
+  background: center / var(--cover-fit, contain) no-repeat;
+  color: transparent;
+}
+
 .loading {
   aspect-ratio: 2 / 3;
   background: linear-gradient(110deg, var(--inset) 30%, var(--surface) 50%, var(--inset) 70%);

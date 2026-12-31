@@ -309,7 +309,9 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         <BookListLayout list="catalog" onPageSizeChange={setPageSize}>
           {error
             ? null
-            : books?.map((item) => <BookOfList key={item.id} book={item} onAdded={onAdded} />)}
+            : books?.map((item, index) => (
+                <BookOfList key={item.id} book={item} onAdded={onAdded} eager={index < 3} />
+              ))}
         </BookListLayout>
       )}
       {showPicks ? (

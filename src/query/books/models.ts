@@ -11,6 +11,7 @@ export type GetBooksItem = {
   description: string;
   isbn?: string | null;
   coverUrl: string | null;
+  coverPreview?: string | null;
   openLibraryCoverId?: number | null;
   isActiveBook: boolean;
   averageRating: number;
