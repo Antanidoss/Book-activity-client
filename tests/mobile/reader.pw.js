@@ -34,13 +34,11 @@ function pdf(
   withOutline = false,
   width = 400,
   content = 'BT /F1 20 Tf 40 520 Td (A selected passage in this book) Tj ET',
-  singlePage = false,
+  pageCount = 2,
 ) {
   const objects = [
     `<< /Type /Catalog /Pages 2 0 R ${withOutline ? '/Outlines 8 0 R' : ''} >>`,
-    singlePage
-      ? '<< /Type /Pages /Kids [3 0 R] /Count 1 >>'
-      : '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
+    '', // Page tree, filled in once the page object numbers are known.
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} 600] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`,
     `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
@@ -53,6 +51,14 @@ function pdf(
       '<< /Title (Introduction to design patterns and object oriented programming in C# and .NET Core) /Parent 8 0 R /First 10 0 R /Last 10 0 R /Count 1 /Dest [3 0 R /Fit] >>',
       '<< /Title (ExampleProjectWithAnExceptionallyLongUnbrokenChapterName) /Parent 9 0 R /Dest [6 0 R /Fit] >>',
     );
+  const pages = [3, 6].slice(0, pageCount);
+  while (pages.length < pageCount) {
+    objects.push(objects[5]);
+    pages.push(objects.length);
+  }
+
+  const kids = pages.map((id) => id + ' 0 R').join(' ');
+  objects[1] = `<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`;
   let data = '%PDF-1.4\n';
   const offsets = [0];
   objects.forEach((object, index) => {
@@ -168,7 +174,7 @@ test('reader tour shows the controls once and restores the mobile reading view',
 });
 
 test('reader tour does not suggest an absent slider in a single-page PDF', async ({ page }) => {
-  await openReader(page, 'pdf', true, { firstVisit: true, file: pdf(false, 400, undefined, true) });
+  await openReader(page, 'pdf', true, { firstVisit: true, file: pdf(false, 400, undefined, 1) });
   const tour = page.getByRole('dialog', { name: 'Знакомство с читалкой' });
   await expect(tour).toBeVisible();
   await expect(page.locator('.reader-progress')).toHaveCount(0);
@@ -703,6 +709,7 @@ test.describe('desktop reader', () => {
 
   test('restores the saved PDF page below the toolbar', async ({ page }) => {
     await openReader(page, 'pdf', undefined, { position: 'page:2' });
+    const first = page.locator('#pdf-page-1 canvas');
     const last = page.locator('[data-reader-page="2"] canvas');
     await expect(last).toBeInViewport({ ratio: 1 });
     const panel = await page.locator('.reader-overlay').boundingBox();
@@ -711,9 +718,12 @@ test.describe('desktop reader', () => {
       .toBeCloseTo(panel.y + panel.height, 0);
     const toolbar = page.locator('.reader-viewer-toolbar');
     await expect(toolbar).toContainText('Страница 2 из 2');
+    await expect(first).not.toBeInViewport();
+    await expectRenderedPage(page, 'pdf', 1);
     await page.locator('.reader-document').evaluate((el) => el.scrollTo(0, 0));
     await expect(toolbar).toContainText('Страница 1 из 2');
-    await expect(last).toHaveCount(0);
+    await expect(last).not.toBeInViewport();
+    await expectRenderedPage(page, 'pdf', 2);
     await page.locator('[data-reader-page="2"]').evaluate((el) => el.scrollIntoView());
     await expect(last).toBeInViewport({ ratio: 1 });
     await expect(toolbar).toContainText('Страница 2 из 2');
@@ -1137,13 +1147,13 @@ test.describe('mobile PDF', () => {
 
   test('restores horizontal pan after a zoomed page scrolls out of view', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('reader-pdf-scale', '1.5'));
-    await openReader(page, 'pdf', true);
+    await openReader(page, 'pdf', true, { file: pdf(false, 400, undefined, 3) });
     const first = page.locator('#pdf-page-1 [data-reader-pan]');
     await expect(first.locator('canvas')).toHaveCSS('width', '585px');
     await first.evaluate((el) => {
       el.scrollLeft = 100;
     });
-    await page.locator('#pdf-page-2').evaluate((el) => el.scrollIntoView());
+    await page.locator('#pdf-page-3').evaluate((el) => el.scrollIntoView());
     await page.evaluate(() => window.scrollBy(0, 10));
     await expect(first).toHaveCount(0);
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -1178,9 +1188,7 @@ test.describe('mobile PDF', () => {
     await expectRenderedPage(page, 'pdf', 2);
   });
 
-  test('keeps the page boundary steady when scrolling back to an unloaded short page', async ({
-    page,
-  }) => {
+  test('keeps the page boundary steady when scrolling back to a short page', async ({ page }) => {
     await openReader(page, 'pdf', true, { position: 'page:2', file: pdf(false, 1600) });
     const first = page.locator('#pdf-page-1 canvas');
     const last = page.locator('#pdf-page-2 canvas');

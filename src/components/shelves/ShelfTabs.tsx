@@ -28,12 +28,11 @@ type Props = {
   onRefresh: () => void;
 };
 type Shelf = { id: string; name: string; isPublic?: boolean };
-type Layout = { shelves: Shelf[]; order: string[] };
+type Layout = { shelves: Shelf[]; order: string[]; allIndex?: number };
 type Dialog = { action: 'create' } | { action: 'edit' | 'delete'; shelf: Shelf };
 
-const statuses = ['Reading', 'Finished', 'Want to read'];
+const statuses = ['All', 'Reading', 'Finished', 'Want to read'];
 const defaults = statuses.map((id) => ({ id, name: translate(id) }));
-const all = { id: 'All', name: translate('All') };
 const limitMessage = translate('You can create up to 10 personal shelves.');
 const dragHint = translate('Drag to reorder or press Alt and the left or right arrow');
 const shelfId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -56,8 +55,11 @@ const closestSlot: CollisionDetection = ({ active, collisionRect, droppableRects
   return [{ id: closest }];
 };
 
-function orderedShelves({ shelves, order }: Layout) {
+function orderedShelves({ shelves, order, allIndex = 0 }: Layout) {
   if (!Array.isArray(shelves) || !Array.isArray(order)) throw new Error();
+  if (!Number.isInteger(allIndex) || allIndex < 0 || allIndex > order.length) throw new Error();
+  const ids = [...order];
+  ids.splice(allIndex, 0, 'All');
   const byId = new Map(defaults.map((item) => [item.id, item]));
   for (const shelf of shelves) {
     if (
@@ -71,9 +73,9 @@ function orderedShelves({ shelves, order }: Layout) {
     byId.set(shelf.id, shelf);
   }
 
-  if (order.length !== byId.size || new Set(order).size !== byId.size) throw new Error();
+  if (ids.length !== byId.size || new Set(ids).size !== byId.size) throw new Error();
 
-  return order.map((id) => {
+  return ids.map((id) => {
     const item = byId.get(id);
     if (!item) throw new Error();
 
@@ -197,7 +199,7 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
   }, [version, attempt]);
 
   useEffect(() => {
-    if (value !== 'All' && selectedIndex === -1) onChange('All');
+    if (selectedIndex === -1) onChange('All');
   }, [value, selectedIndex, onChange]);
 
   useEffect(() => {
@@ -310,7 +312,7 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
           name={group}
           value={id}
           checked={value === id}
-          aria-keyshortcuts={items && id !== 'All' ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
+          aria-keyshortcuts={items ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
           onChange={() => onChange(id)}
         />
         {label}
@@ -330,9 +332,6 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
         aria-label={translate('Reading status')}
         ref={rowRef}
       >
-        <div className={styles.tab} data-active={value === all.id}>
-          {radio(all)}
-        </div>
         <DndContext
           sensors={sensors}
           modifiers={[restrictToParentElement, restrictToHorizontalAxis]}
