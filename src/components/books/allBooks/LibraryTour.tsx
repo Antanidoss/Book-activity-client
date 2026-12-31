@@ -15,7 +15,7 @@ const steps = [
   {
     selector: '[data-tour="add"]',
     title: 'Добавьте книгу',
-    text: 'Выберите «На бумаге», загрузите PDF или EPUB либо отметьте книгу как прочитанную.',
+    text: 'Выберите «На бумаге», загрузите PDF, EPUB или FB2 либо отметьте книгу как прочитанную.',
   },
   {
     selector: `[data-tour-nav="${ROUT_PAGE_NAME.ALL_ACTIVE_BOOKS}"]`,

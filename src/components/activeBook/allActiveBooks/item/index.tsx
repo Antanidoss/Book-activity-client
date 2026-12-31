@@ -32,6 +32,7 @@ import BookCard from '../BookCard';
 import PersonalCover from '../PersonalCover';
 import styles from './index.module.css';
 import { readerApi } from 'components/reader/api';
+import { bookFileAccept, isBookFile } from 'components/reader/bookFile';
 
 const ActiveBookForList: React.FC<{
   activeBook: GetActiveBooksItem;
@@ -311,14 +312,14 @@ function UploadBookFile({ id, onUploaded }: { id: string; onUploaded: () => void
         id={`book-file-${id}`}
         aria-label={translate('Add book file')}
         type="file"
-        accept=".pdf,.epub"
+        accept={bookFileAccept}
         hidden
         onChange={async (event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
           if (!file) return;
-          if (!/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024) {
-            setFileError('Choose a PDF or EPUB file up to 50 MB.');
+          if (!isBookFile(file)) {
+            setFileError('Choose a PDF, EPUB or FB2 file up to 50 MB.');
 
             return;
           }

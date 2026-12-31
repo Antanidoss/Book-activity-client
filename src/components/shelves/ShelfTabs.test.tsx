@@ -32,10 +32,10 @@ async function openMenu(action: string) {
   fireEvent.click(await screen.findByRole('menuitem', { name: translate(action) }));
 }
 
-it('keeps All first, loads a fresh layout on version changes and emits the original id', async () => {
+it('defaults All to first for legacy layouts and restores its saved position on refresh', async () => {
   api.get
     .mockResolvedValueOnce(layout)
-    .mockResolvedValueOnce({ data: { shelves: [], order: defaults } });
+    .mockResolvedValueOnce({ data: { shelves: [], order: defaults, allIndex: 3 } });
   const { rerender } = render(<ShelfTabs {...props} />);
   fireEvent.click(await screen.findByRole('radio', { name: shelf.name }));
   expect(props.onChange).toHaveBeenCalledWith(shelf.id);
@@ -44,7 +44,10 @@ it('keeps All first, loads a fresh layout on version changes and emits the origi
     ['All', 'Finished', 'Summer', 'Reading', 'Want to read'].map((key) => translate(key)),
   );
   rerender(<ShelfTabs {...props} version={1} />);
-  await waitFor(() => expect(labels()).toEqual(['All', ...defaults].map((key) => translate(key))));
+  await waitFor(() => expect(labels()).toEqual([...defaults, 'All'].map((key) => translate(key))));
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: translate('All') }).checked).toBe(
+    true,
+  );
 });
 
 it('keeps the default filters usable after failed or malformed loads and can retry', async () => {
@@ -89,42 +92,42 @@ it('reloads a conflicting order and leaves a shelf that was deleted elsewhere', 
   expect(props.onRefresh).not.toHaveBeenCalled();
 });
 
-it('moves a built-in tab by keyboard without moving All, and keeps the saved order on failure', async () => {
+it('moves All by keyboard and rolls back a failed move', async () => {
   api.get.mockResolvedValue(layout);
   api.put.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({});
   render(<ShelfTabs {...props} />);
   await screen.findByRole('radio', { name: shelf.name });
-  const finished = screen.getByRole('radio', { name: translate('Finished') });
-  fireEvent.keyDown(finished, { key: 'ArrowLeft', altKey: true });
+  const all = screen.getByRole('radio', { name: translate('All') });
+  fireEvent.keyDown(all, { key: 'ArrowLeft', altKey: true });
   expect(api.put).not.toHaveBeenCalled();
-  fireEvent.keyDown(finished, { key: 'ArrowRight', altKey: true });
+  fireEvent.keyDown(all, { key: 'ArrowRight', altKey: true });
   await waitFor(() =>
     expect(screen.getByRole<HTMLButtonElement>('button', { name: /Summer/ }).disabled).toBe(false),
   );
-  expect(labels()[1]).toBe(translate('Finished'));
+  expect(labels()[0]).toBe(translate('All'));
   expect(props.onRefresh).not.toHaveBeenCalled();
-  fireEvent.keyDown(finished, { key: 'ArrowRight', altKey: true });
+  fireEvent.keyDown(all, { key: 'ArrowRight', altKey: true });
   await waitFor(() => expect(props.onRefresh).toHaveBeenCalledOnce());
   expect(api.put).toHaveBeenLastCalledWith('/shelves/order', [
-    shelf.id,
     'Finished',
+    'All',
+    shelf.id,
     'Reading',
     'Want to read',
   ]);
-  expect(labels()[1]).toBe('Summer');
+  expect(labels()[1]).toBe(translate('All'));
+  expect(props.onChange).not.toHaveBeenCalled();
 });
 
 function dragShelf(handle: HTMLElement, pointerType: string) {
-  const tabs = screen
-    .getAllByRole('radio')
-    .slice(1)
-    .map((radio) => radio.closest('[data-shelf]')!);
+  const tabs = screen.getAllByRole('radio').map((radio) => radio.closest('[data-shelf]')!);
   tabs.forEach((tab, index) => {
     tab.getBoundingClientRect = () => new DOMRect(index * 40, 0, 40, 30);
   });
   tabs[0].parentElement!.getBoundingClientRect = () => new DOMRect(0, 0, tabs.length * 40, 30);
-  const start = { pointerType, isPrimary: true, pointerId: 1, clientX: 60, clientY: 10 };
-  const end = { ...start, clientX: 140 };
+  const left = handle.closest('[data-shelf]')!.getBoundingClientRect().left;
+  const start = { pointerType, isPrimary: true, pointerId: 1, clientX: left + 20, clientY: 10 };
+  const end = { ...start, clientX: tabs.length * 40 - 20 };
   fireEvent.pointerDown(handle, start);
   fireEvent.pointerMove(handle, end);
   expect(api.put).not.toHaveBeenCalled();
@@ -132,21 +135,27 @@ function dragShelf(handle: HTMLElement, pointerType: string) {
   return end;
 }
 
-it.each(['mouse', 'touch'])(
-  'drags a personal shelf with %s without activating it',
-  async (pointerType) => {
+it.each([
+  ['mouse', shelf.id, shelf.name],
+  ['touch', shelf.id, shelf.name],
+  ['mouse', 'All', translate('All')],
+  ['touch', 'All', translate('All')],
+])(
+  'drags with %s to move %s to the end without changing selection',
+  async (pointerType, id, label) => {
     api.get.mockResolvedValue(layout);
     render(<ShelfTabs {...props} />);
+    await screen.findByRole('radio', { name: shelf.name });
     const handle = await screen.findByRole(pointerType === 'mouse' ? 'radio' : 'button', {
-      name: /Summer/,
+      name: pointerType === 'mouse' ? label : translate('Shelf actions') + ' ' + label,
     });
     const end = dragShelf(handle, pointerType);
     fireEvent.pointerUp(handle, end);
     fireEvent.click(handle, { detail: 1 });
     await waitFor(() => expect(props.onRefresh).toHaveBeenCalledOnce());
     expect(api.put).toHaveBeenCalledWith('/shelves/order', [
-      ...order.filter((id) => id !== shelf.id),
-      shelf.id,
+      ...['All', ...order].filter((key) => key !== id),
+      id,
     ]);
     expect(props.onChange).not.toHaveBeenCalled();
     expect(screen.queryByRole('menu')).toBeNull();

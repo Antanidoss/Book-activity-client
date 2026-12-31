@@ -197,12 +197,14 @@ test('keeps the shelf name when creation reaches the server limit', async () => 
   expect(mocks.create).not.toHaveBeenCalled();
 });
 
-test.each(['book.pdf', 'book.epub'])(
+test.each(['book.pdf', 'book.epub', 'book.FB2'])(
   'adds %s without page fields or automatic navigation',
   async (name) => {
     const done = open();
     const file = new File(['file'], name);
-    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.accept.split(',')).toContain(name.slice(name.lastIndexOf('.')).toLowerCase());
+    fireEvent.change(input, { target: { files: [file] } });
     expect(await screen.findByText(name)).toBeTruthy();
     expect(screen.queryByLabelText('Pages read')).toBeNull();
     expect(screen.queryByLabelText('Total pages')).toBeNull();
@@ -265,7 +267,9 @@ test('keeps the selected shelf when retrying a failed upload', async () => {
 test('requires a supported file before adding the book', async () => {
   open();
   fireEvent.click(screen.getByRole('button', { name: 'Добавить книгу' }));
-  expect(await screen.findByText('Выберите файл PDF или EPUB размером до 50 МБ.')).toBeTruthy();
+  expect(
+    await screen.findByText('Выберите файл PDF, EPUB или FB2 размером до 50 МБ.'),
+  ).toBeTruthy();
   expect(mocks.create).not.toHaveBeenCalled();
 });
 
@@ -284,7 +288,7 @@ test('shows the file upload flow in Russian', async () => {
   expect(screen.getByRole('button', { name: 'Выбрать полки' }).getAttribute('aria-expanded')).toBe(
     'false',
   );
-  expect(screen.getByText('PDF, EPUB до 50 МБ')).toBeTruthy();
+  expect(screen.getByText('PDF, EPUB, FB2 до 50 МБ')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Выбрать файл' })).toBeTruthy();
   localStorage.removeItem('language');
   document.documentElement.lang = 'ru';

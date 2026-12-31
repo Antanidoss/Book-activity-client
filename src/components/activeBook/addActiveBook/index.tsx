@@ -6,6 +6,7 @@ import { Alert, Button, Flex, Input, Modal, Segmented, Typography, Upload } from
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
 import { readerApi } from 'components/reader/api';
+import { bookFileAccept, isBookFile } from 'components/reader/bookFile';
 import ShelfPicker from './ShelfPicker';
 import styles from './index.module.css';
 
@@ -92,11 +93,8 @@ function AddBookDialog({
 
   const submit = async () => {
     if (busy) return;
-    if (
-      mode === 'file' &&
-      (!file || !/\.(pdf|epub)$/i.test(file.name) || file.size <= 0 || file.size > 50 * 1024 * 1024)
-    ) {
-      setError(translate('Choose a PDF or EPUB file up to 50 MB.'));
+    if (mode === 'file' && (!file || !isBookFile(file))) {
+      setError(translate('Choose a PDF, EPUB or FB2 file up to 50 MB.'));
 
       return;
     }
@@ -243,7 +241,7 @@ function AddBookDialog({
           {mode === 'file' && (
             <Flex align="center" gap="small" wrap>
               <Upload
-                accept=".pdf,.epub"
+                accept={bookFileAccept}
                 disabled={busy}
                 showUploadList={false}
                 beforeUpload={(selected) => {
@@ -258,7 +256,7 @@ function AddBookDialog({
                 </Button>
               </Upload>
               <Typography.Text type="secondary" style={{ overflowWrap: 'anywhere' }}>
-                {file ? file.name : translate('PDF, EPUB up to 50 MB')}
+                {file ? file.name : translate('PDF, EPUB, FB2 up to 50 MB')}
               </Typography.Text>
             </Flex>
           )}
