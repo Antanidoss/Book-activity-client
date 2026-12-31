@@ -9,6 +9,19 @@ afterEach(() => {
   instanceAxios.defaults.adapter = adapter;
 });
 
+it('completes the existing reading with the precise version from the shelf', async () => {
+  const version = '2026-12-31T14:10:00.123456Z';
+  instanceAxios.defaults.adapter = async (config) => {
+    expect(config.method).toBe('put');
+    expect(config.url).toBe('/api/reader/book%2Fone/complete');
+    expect(JSON.parse(config.data)).toBe(version);
+
+    return { config, status: 204, statusText: 'No Content', headers: {}, data: '' };
+  };
+
+  await readerApi.completeReading('book/one', version);
+});
+
 it('treats a missing reader file as an empty reader', async () => {
   instanceAxios.defaults.adapter = async (config) => {
     expect(config.url).toBe('/api/reader/book%2Fone/position');

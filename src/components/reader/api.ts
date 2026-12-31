@@ -45,6 +45,10 @@ export const readerApi = {
       headers: { 'Content-Type': 'application/json' },
       params: { expectedUpdate },
     }),
+  completeReading: (id: string, expectedUpdate: string) =>
+    instanceAxios.put(`${base(id)}/complete`, JSON.stringify(expectedUpdate), {
+      headers: { 'Content-Type': 'application/json' },
+    }),
   completed: async (bookId: string, shelfIds?: string[]) =>
     (
       await instanceAxios.post<{ activeBookId: string }>('/api/reader/completed', bookId, {
