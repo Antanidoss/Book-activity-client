@@ -8,6 +8,7 @@ import { usePageTurnAnimation, type PageSwipe } from './usePageTurnAnimation';
 import type { ReaderFile } from './api';
 
 const maxMargins = 10;
+export const defaultDesktopMargins = 2;
 
 type BookProps = ReaderFile & {
   onRangeError?: () => void;
@@ -158,7 +159,7 @@ export default function BookViewer({
 
     return Number.isInteger(saved) && saved >= 0 && saved <= maxMargins ? saved : undefined;
   });
-  const margins = savedMargins ?? (props.mobile ? 0 : 2);
+  const margins = savedMargins ?? (props.mobile ? 0 : defaultDesktopMargins);
   const isEpub = format.name === 'epub';
   const layoutLabel = translate(isEpub ? 'Text width' : 'Margins');
   const { Document } = format;
