@@ -87,7 +87,7 @@ export async function fb2ToEpub(data: ArrayBuffer) {
     const groupSize = Math.ceil(child.childElementCount / 1000);
     let chapter: Element[] = [];
     let sections = 0;
-    for (const element of child.children) {
+    for (let element = child.firstElementChild; element; element = element.nextElementSibling) {
       chapter.push(element);
       if (element.localName === 'section' && ++sections === groupSize) {
         chapters.push(chapter);
@@ -100,17 +100,21 @@ export async function fb2ToEpub(data: ArrayBuffer) {
   }
 
   if (!chapters.length) throw new Error('Missing FB2 sections');
+
   // Resolve forward references (including links to a separate notes body) before rendering.
-  chapters.forEach((chapter, index) => {
-    for (const block of chapter) {
-      for (const element of [block, ...block.querySelectorAll('[id], section')]) {
-        if (!element.id && element.localName !== 'section') continue;
-        const anchor = 'ref' + anchors.size;
-        anchors.set(element, anchor);
-        if (element.id) links.set('#' + element.id, `c${index}.xhtml#${anchor}`);
-      }
+  function indexAnchors(element: Element, index: number) {
+    if (element.id || element.localName === 'section') {
+      const anchor = 'ref' + anchors.size;
+      anchors.set(element, anchor);
+      if (element.id) links.set('#' + element.id, `c${index}.xhtml#${anchor}`);
     }
-  });
+
+    for (let child = element.firstElementChild; child; child = child.nextElementSibling) {
+      indexAnchors(child, index);
+    }
+  }
+
+  chapters.forEach((chapter, index) => chapter.forEach((block) => indexAnchors(block, index)));
 
   function render(node: Node): string {
     if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE)
