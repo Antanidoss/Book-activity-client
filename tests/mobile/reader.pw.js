@@ -114,7 +114,7 @@ async function openReader(page, format, scroll, options = {}) {
     if (path.endsWith('/file'))
       return route.fulfill({
         status: 200,
-        contentType: format === 'epub' ? 'application/epub+zip' : 'application/pdf',
+        contentType: 'application/octet-stream',
         body: (await options.file) ?? file,
       });
 
@@ -122,6 +122,17 @@ async function openReader(page, format, scroll, options = {}) {
   });
   await page.goto('/reader/book');
 }
+
+test('opens an FB2 book and renders its first chapter on mobile', async ({ page }) => {
+  const file = Buffer.from(`<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+    <body><section><title><p>Глава первая</p></title>
+    <p>Текст <emphasis>книги</emphasis></p></section></body></FictionBook>`);
+  await openReader(page, 'FB2', false, { file });
+  await expect(page.locator('[data-opened=true]')).toBeVisible();
+  const chapter = page.frameLocator('.reader-epub-pages iframe').first();
+  await expect(chapter.getByText('Глава первая')).toBeVisible();
+  await expect(chapter.locator('em')).toHaveText('книги');
+});
 
 test('reader tour shows the controls once and restores the mobile reading view', async ({
   page,

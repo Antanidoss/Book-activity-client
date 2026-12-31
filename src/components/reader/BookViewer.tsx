@@ -10,6 +10,7 @@ import type { ReaderFile } from './api';
 const maxMargins = 10;
 
 type BookProps = ReaderFile & {
+  fileName?: string;
   onRangeError?: () => void;
   version: string;
   mobile?: boolean;
