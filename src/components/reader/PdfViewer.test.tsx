@@ -694,24 +694,28 @@ test('virtualizes a long PDF and reports only changes of the upper visible page'
     });
   await intersect(751, 750);
   expect(onLocation).toHaveBeenLastCalledWith('page:750', 0.75);
-  expect(getPage).toHaveBeenCalledTimes(2);
-  expect(container.querySelectorAll('canvas')).toHaveLength(2);
-  expect(container.querySelectorAll('.reader-pdf-text')).toHaveLength(2);
+  expect(slot(749).querySelector('canvas')).toBeTruthy();
+  expect(slot(752).querySelector('canvas')).toBeTruthy();
+  expect(container.querySelectorAll('canvas')).toHaveLength(4);
+  expect(container.querySelectorAll('.reader-pdf-text')).toHaveLength(4);
   const measure = vi.spyOn(Element.prototype, 'getBoundingClientRect');
   fireEvent.scroll(window);
   await intersect(-751);
   await intersect(751);
+  expect(getPage.mock.calls.filter(([number]) => number === 751)).toHaveLength(1);
   await act(async () => new Promise(requestAnimationFrame));
   expect(measure.mock.calls.length).toBeLessThan(30);
   expect(onLocation).toHaveBeenCalledOnce();
   await intersect(-750);
   expect(onLocation).toHaveBeenLastCalledWith('page:751', 0.751);
+  expect(slot(749).querySelector('canvas')).toBeNull();
+  expect(slot(750).querySelector('canvas')).toBeTruthy();
+  await intersect(-751, 4);
   expect(slot(750).querySelector('canvas')).toBeNull();
   expect(slot(750).style.height).toBe('1200px');
-  await intersect(-751, 4);
   expect(slot(751).style.height).toBe('400px');
   expect(onLocation).toHaveBeenLastCalledWith('page:4', 0.004);
-  expect(container.querySelectorAll('canvas')).toHaveLength(1);
+  expect(container.querySelectorAll('canvas')).toHaveLength(3);
   rerender(
     <BookViewer
       {...pdfProps}

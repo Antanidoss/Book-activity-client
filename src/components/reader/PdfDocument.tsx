@@ -616,7 +616,7 @@ function PdfDocument({
         : null,
     [doc, scroll],
   );
-  const [visibleSlots, setVisibleSlots] = useState<HTMLElement[]>([]);
+  const [renderSlots, setRenderSlots] = useState<HTMLElement[]>([]);
   React.useLayoutEffect(() => {
     if (!doc || !scroll || !reader.current) return;
     document
@@ -631,10 +631,17 @@ function PdfDocument({
         else active.delete(slot);
       }
 
-      setVisibleSlots([...active]);
-      // Pages follow document order, regardless of intersection callback order.
+      // Paint both neighbors before they enter view without counting them as read.
+      const nearby = new Set(active);
       let top = Infinity;
-      for (const slot of active) top = Math.min(top, Number(slot.dataset.readerPage));
+      for (const slot of active) {
+        top = Math.min(top, Number(slot.dataset.readerPage));
+        const { previousElementSibling, nextElementSibling } = slot;
+        if (previousElementSibling instanceof HTMLElement) nearby.add(previousElementSibling);
+        if (nextElementSibling instanceof HTMLElement) nearby.add(nextElementSibling);
+      }
+
+      setRenderSlots([...nearby]);
       if (!Number.isFinite(top) || top === reportedPage.current) return;
       if (top !== pageRef.current) outlineRequest.current++;
       setPage(top);
@@ -644,7 +651,7 @@ function PdfDocument({
 
     return () => {
       observer.disconnect();
-      setVisibleSlots([]);
+      setRenderSlots([]);
     };
   }, [doc, scroll, onPage]);
   useEffect(() => {
@@ -811,7 +818,7 @@ function PdfDocument({
         >
           {slots ?? pages.map((number) => renderPage(number))}
           {scroll &&
-            visibleSlots.map((slot) =>
+            renderSlots.map((slot) =>
               createPortal(renderPage(Number(slot.dataset.readerPage), slot), slot, slot.id),
             )}
         </div>
