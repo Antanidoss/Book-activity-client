@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { useEffect } from 'react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from 'app/language';
@@ -16,15 +17,21 @@ vi.mock('components/diary/DiaryPanel', () => ({
   ),
 }));
 vi.mock('components/shelves/ShelfTabs', () => ({
-  default: ({ onChange, version }: any) => (
-    <>
-      <div>Shelves {version}</div>
-      <button onClick={() => onChange('All')}>Все</button>
-      <button onClick={() => onChange('Reading')}>Читаю</button>
-      <button onClick={() => onChange('Want to read')}>Буду читать</button>
-      <button onClick={() => onChange('shelf-id')}>Лето</button>
-    </>
-  ),
+  default: function ShelfTabs({ onChange, version, value }: any) {
+    useEffect(() => {
+      if (!value) onChange('All');
+    }, [value, onChange]);
+
+    return (
+      <>
+        <div>Shelves {version}</div>
+        <button onClick={() => onChange('All')}>Все</button>
+        <button onClick={() => onChange('Reading')}>Читаю</button>
+        <button onClick={() => onChange('Want to read')}>Буду читать</button>
+        <button onClick={() => onChange('shelf-id')}>Лето</button>
+      </>
+    );
+  },
 }));
 vi.mock('api', () => ({ SERVER_ADDRESS: '' }));
 vi.mock('@apollo/client', () => ({ useLazyQuery: () => [mocks.get] }));

@@ -22,7 +22,7 @@ import { ShelfVisibility } from './ShelfVisibility';
 import styles from './ShelfTabs.module.css';
 
 type Props = {
-  value: string;
+  value: string | undefined;
   onChange: (id: string) => void;
   version: number;
   onRefresh: () => void;
@@ -179,7 +179,7 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
     async function load() {
       setLoading(true);
       try {
-        const { data } = await instanceAxios.get<Layout>('/shelves/layout');
+        const { data } = await instanceAxios.get<Layout>('/shelves/layout', { timeout: 10_000 });
         if (active) {
           setItems(orderedShelves(data));
           setFailed(false);
@@ -199,8 +199,10 @@ export default function ShelfTabs({ value, onChange, version, onRefresh }: Props
   }, [version, attempt]);
 
   useEffect(() => {
-    if (selectedIndex === -1) onChange('All');
-  }, [value, selectedIndex, onChange]);
+    if (value === undefined) {
+      if (items || failed) onChange(items?.[0].id ?? 'All');
+    } else if (selectedIndex === -1) onChange('All');
+  }, [value, items, failed, selectedIndex, onChange]);
 
   useEffect(() => {
     const row = rowRef.current;
