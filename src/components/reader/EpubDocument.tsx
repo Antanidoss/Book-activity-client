@@ -79,6 +79,7 @@ function EpubDocument({
   animation: { turnEpub },
   children,
   data,
+  fileName,
   version,
   initialPosition,
   quoteLocation,
@@ -258,7 +259,9 @@ function EpubDocument({
     const start = async () => {
       if (!live) return;
       try {
-        const safeArchive = await validateArchive(data);
+        const safeArchive = fileName?.toLowerCase().endsWith('.fb2')
+          ? await import('./fb2').then(({ fb2ToEpub }) => fb2ToEpub(data))
+          : await validateArchive(data);
         if (!live || !host.current) return;
         book = ePub(safeArchive, { replacements: 'blobUrl' });
         await Promise.race([
@@ -553,7 +556,7 @@ function EpubDocument({
         setIndexed(true);
         if (ready.current) void rendition.reportLocation();
       } catch {
-        if (live) setStatus('Could not open this EPUB. It may be damaged or protected.');
+        if (live) setStatus('Could not open this book. It may be damaged or protected.');
       }
     };
 
@@ -569,7 +572,7 @@ function EpubDocument({
       renditionRef.current = undefined;
       if (book) book.destroy();
     };
-  }, [data, version, token, onWheel, onPosition, preservePosition]);
+  }, [data, fileName, version, token, onWheel, onPosition, preservePosition]);
   useEffect(() => {
     const book = bookRef.current,
       rendition = renditionRef.current;

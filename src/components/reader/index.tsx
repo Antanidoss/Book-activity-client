@@ -1027,6 +1027,7 @@ function ReaderForBook({
             {state && data && (
               <BookViewer
                 {...data}
+                fileName={state.fileName}
                 onRangeError={onRangeError}
                 mobile={mobile}
                 swipe={swipe}

@@ -11,6 +11,7 @@ const maxMargins = 10;
 export const defaultDesktopMargins = 2;
 
 type BookProps = ReaderFile & {
+  fileName?: string;
   onRangeError?: () => void;
   version: string;
   mobile?: boolean;

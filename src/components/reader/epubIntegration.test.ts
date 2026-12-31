@@ -2,6 +2,7 @@
 import { expect, test, vi } from 'vitest';
 import JSZip from 'jszip';
 import ePub from 'epubjs';
+import { fb2ToEpub } from './fb2';
 import { advanceSessionGeneration } from '../../session';
 import {
   addLegacyMarkers,
@@ -12,6 +13,81 @@ import {
 
 // EPUB.js captures requestAnimationFrame when the module loads.
 const frame = vi.hoisted(() => vi.spyOn(window, 'requestAnimationFrame'));
+
+test('reads FB2 with a local image, a footnote and a stable quote location', async () => {
+  const source = new TextEncoder()
+    .encode(`<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"
+    xmlns:l="http://www.w3.org/1999/xlink">
+    <description><title-info><book-title>Metadata</book-title></title-info></description>
+    <body><section><title><p>Глава &amp; первая</p></title>
+      <p onclick="bad()">Текст <emphasis>книги</emphasis> <a l:href="#note">1</a></p>
+      <image l:href="#picture"/><image l:href="https://invalid.example/photo"/>
+      <p><a l:href="https://invalid.example">Link</a>&lt;script&gt;</p><script>bad()</script>
+      <section><title><p>Вложенная глава</p></title><p>Продолжение</p></section>
+    </section></body>
+    <body name="notes"><section id="note"><title><p>1</p></title><p>Сноска</p></section></body>
+    <binary id="picture" content-type="image/png">iVBORw0KGgo=</binary>
+    <binary id="cover" content-type="image/png">wrong</binary>
+  </FictionBook>`).buffer;
+  const open = async () => {
+    const book = ePub(await fb2ToEpub(source), { replacements: 'blobUrl' });
+    await book.opened;
+    book.spine.hooks.content.register((doc: Document, section: { index: number }) =>
+      addLegacyMarkers(doc, section.index, 'fb2'),
+    );
+
+    return book;
+  };
+
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:test'), revokeObjectURL: vi.fn() }),
+  );
+  let book = await open();
+  try {
+    const { toc } = await book.loaded.navigation;
+    expect(toc.map((item) => item.label)).toEqual(['Глава & первая', '1']);
+    await generateLocations(book, 'fb2');
+    expect(book.locations.cfiFromPercentage(0)).toMatch(/^epubcfi\(/);
+    const section = book.spine.get(0);
+    await section.load(book.load.bind(book));
+    const doc = section.document;
+    const nested = toc[0].subitems![0];
+    expect(nested.label).toBe('Вложенная глава');
+    expect(doc.getElementById(nested.href.split('#')[1])?.textContent).toContain('Продолжение');
+    const output = protectChapter(await section.render(book.load.bind(book)));
+    expect(output).toContain('src="blob:test"');
+    expect(output).not.toMatch(/invalid.example|onclick|<script|Metadata/);
+    const link = doc.querySelector('a')!.getAttribute('href')!;
+    const note = book.spine.get(link);
+    await note.load(book.load.bind(book));
+    expect(note.document.getElementById(link.split('#')[1])?.textContent).toContain('Сноска');
+    const range = doc.createRange();
+    range.selectNodeContents(doc.querySelector('em')!.lastChild!);
+    const cfi = section.cfiFromRange(range);
+    book.destroy();
+    book = await open();
+    expect((await book.getRange(cfi)).toString()).toBe('книги');
+  } finally {
+    book.destroy();
+    vi.unstubAllGlobals();
+  }
+});
+
+test('decodes a Windows-1251 FB2 declared by the XML header', async () => {
+  const source = `<?xml version="1.0" encoding="windows-1251"?><FictionBook><body><section><p>\xcf\xf0\xe8\xe2\xe5\xf2</p></section></body></FictionBook>`;
+  const zip = await JSZip.loadAsync(
+    await fb2ToEpub(Uint8Array.from(source, (c) => c.charCodeAt(0)).buffer),
+  );
+  expect(await zip.file('c0.xhtml')!.async('string')).toContain('Привет');
+});
+
+test.each(['<html/>', '<FictionBook/>', '<!DOCTYPE FictionBook><FictionBook/>'])(
+  'rejects invalid FB2 content %s',
+  async (xml) => {
+    await expect(fb2ToEpub(new TextEncoder().encode(xml).buffer)).rejects.toThrow();
+  },
+);
 
 test.each(['a.xhtml', 'a.html'])(
   'opens EPUB chapter %s and maps a legacy paragraph to a resolvable CFI',
