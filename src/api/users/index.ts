@@ -30,6 +30,9 @@ export const userApi = {
 
     return finishSignOut(generation);
   },
+  registerTelegram(nonce: string) {
+    return instanceAxios.post<void>('/user/telegram/register', { nonce });
+  },
   async loginTelegram(initData: string, createAccount?: boolean) {
     const { data } = await instanceAxios.post<{
       linked: boolean;

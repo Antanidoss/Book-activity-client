@@ -21,41 +21,50 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('submits only enabled providers with the selected session and destination', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue(new Response(JSON.stringify(['Google', 'unknown']))),
-  );
-  const { rerender } = render(<ExternalLoginButtons disabled rememberMe returnTo="/activeBooks" />);
-  post.mockRejectedValue(new Error('offline'));
-  const button = await screen.findByRole('button', { name: 'Войти через Google' });
-  expect(fetch).toHaveBeenCalledWith('https://books.example/api/user/external', expect.anything());
-  expect(button.textContent).toBe('');
-  expect(button.querySelector('img')?.alt).toBe('');
-  expect((button as HTMLButtonElement).disabled).toBe(true);
-  rerender(<ExternalLoginButtons rememberMe returnTo="/activeBooks" />);
-  fireEvent.click(button);
-  expect(post.mock.calls[0][0]).toBe('/user/external/Google/login');
-  expect(Object.fromEntries(post.mock.calls[0][1])).toEqual({
-    rememberMe: 'true',
-    returnTo: '/activeBooks',
-  });
-  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
-  expect(screen.queryAllByRole('button')).toHaveLength(1);
-});
+it.each(['Google', 'Telegram'])(
+  'submits only enabled %s with the selected session and destination',
+  async (provider) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json([provider, 'telegram', 'unknown'])),
+    );
+    const { rerender } = render(
+      <ExternalLoginButtons disabled rememberMe returnTo="/activeBooks" />,
+    );
+    post.mockRejectedValue(new Error('offline'));
+    const button = await screen.findByRole('button', { name: `Войти через ${provider}` });
+    expect(fetch).toHaveBeenCalledWith(
+      'https://books.example/api/user/external',
+      expect.anything(),
+    );
+    expect(button.textContent).toBe('');
+    expect(button.querySelector('img')?.alt).toBe('');
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    rerender(<ExternalLoginButtons rememberMe returnTo="/activeBooks" />);
+    fireEvent.click(button);
+    expect(post.mock.calls[0][0]).toBe(`/user/external/${provider}/login`);
+    expect(Object.fromEntries(post.mock.calls[0][1])).toEqual({
+      rememberMe: 'true',
+      returnTo: '/activeBooks',
+    });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryAllByRole('button')).toHaveLength(1);
+  },
+);
 
 it.each([true, false])(
   'opens external OAuth and reconciles the cookie after a late response (linked=%s)',
   async (linked) => {
     const openLink = vi.fn();
     vi.stubGlobal('Telegram', { WebApp: { initData: 'private', openLink } });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(['Google'])));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(['Google', 'Telegram'])));
     render(
       <TelegramRequest.Provider value="proof">
         <ExternalLoginButtons />
       </TelegramRequest.Provider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Войти через Google' }));
+    expect(screen.queryByRole('button', { name: 'Войти через Telegram' })).toBeNull();
     expect(openLink).toHaveBeenCalledWith(
       location.origin + '/telegram#provider=Google&request=proof',
     );
@@ -194,13 +203,20 @@ it.each([
 it('keeps Telegram available when the other sign-in methods fail to load', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
   get.mockResolvedValue({ data: [] });
-  render(
-    <ExternalLoginButtons link>
-      <button>Telegram</button>
-    </ExternalLoginButtons>,
-  );
+  render(<ExternalLoginButtons link>{(webLink) => webLink ?? 'Mini App'}</ExternalLoginButtons>);
   await screen.findByRole('button', { name: 'Загрузить способы входа ещё раз' });
-  expect(screen.getByRole('group', { name: 'Способы входа' }).textContent).toContain('Telegram');
+  expect(screen.getByRole('group', { name: 'Способы входа' }).textContent).toContain('Mini App');
+});
+
+it('uses Telegram web linking even when the other link statuses fail to load', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(['Telegram', 'Google'])));
+  get.mockRejectedValue(new Error('offline'));
+  post.mockRejectedValue(new Error('expired'));
+  render(<ExternalLoginButtons link>{(webLink) => webLink}</ExternalLoginButtons>);
+  await screen.findByRole('button', { name: 'Загрузить способы входа ещё раз' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Привязать Telegram' }));
+  expect(post.mock.calls[0][0]).toBe('/user/external/Telegram/link');
+  expect(screen.queryByText('Google')).toBeNull();
 });
 
 it('does not infer linked services from an invalid response', async () => {
