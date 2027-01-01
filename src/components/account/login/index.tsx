@@ -1,7 +1,8 @@
 import { translate } from 'app/language';
 import { Form, Input, Checkbox, Button, Card, Typography } from 'antd';
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { SessionPending } from 'app/sessionPending';
+import { getTelegram, TelegramChecking } from '../../../telegram';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'antd/es/form/Form';
 import { ROUT_PAGE_NAME } from 'common';
@@ -32,8 +33,17 @@ const Login: React.FC = () => {
 
   const signIn = useSignIn();
   const checking = useContext(SessionPending);
+  const setBusy = useContext(TelegramChecking);
 
   const [loading, setLoading] = useState(false);
+  const [checkingTelegram, setCheckingTelegram] = useState(false);
+  const onChecking = useCallback(
+    (busy: boolean) => {
+      setCheckingTelegram(busy);
+      setBusy?.(busy);
+    },
+    [setBusy],
+  );
 
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
@@ -105,8 +115,9 @@ const Login: React.FC = () => {
   };
 
   const onFinish = (values: LoginDataType) => {
-    if (checking) return;
+    if (checking || checkingTelegram || loading) return;
     setLoading(true);
+    setBusy?.(true);
 
     signIn(values.email, values.password, values.rememberMe, location.state?.registered)
       .then((success) => {
@@ -116,7 +127,8 @@ const Login: React.FC = () => {
       })
       .catch(() => {
         setLoading(false);
-      });
+      })
+      .finally(() => setBusy?.(false));
   };
 
   return (
@@ -161,7 +173,11 @@ const Login: React.FC = () => {
           </Form.Item>
 
           <Form.Item>
-            <Link to={ROUT_PAGE_NAME.FORGOT_PASSWORD}>{translate('Forgot your password?')}</Link>
+            {!checkingTelegram && !loading && (
+              <Link to={ROUT_PAGE_NAME.FORGOT_PASSWORD} state={{ returnTo }}>
+                {translate('Forgot your password?')}
+              </Link>
+            )}
           </Form.Item>
 
           <Form.Item
@@ -179,7 +195,7 @@ const Login: React.FC = () => {
               type="primary"
               htmlType="submit"
               shape="round"
-              disabled={checking}
+              disabled={checking || checkingTelegram}
               loading={loading}
               block
               size="large"
@@ -189,12 +205,27 @@ const Login: React.FC = () => {
           </Form.Item>
 
           <Form.Item style={{ textAlign: 'center', marginBottom: 0 }}>
-            <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={{ returnTo }}>
-              {translate('Create an account')}
-            </Link>
+            {getTelegram() ? (
+              <Button
+                type="link"
+                disabled={checkingTelegram || loading}
+                onClick={() => navigate(returnTo, { replace: true })}
+              >
+                Вернуться к выбору аккаунта
+              </Button>
+            ) : (
+              <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={{ returnTo }}>
+                {translate('Create an account')}
+              </Link>
+            )}
           </Form.Item>
         </Form>
-        <ExternalLoginButtons disabled={checking} rememberMe={rememberMe} returnTo={returnTo} />
+        <ExternalLoginButtons
+          disabled={checking || loading}
+          onChecking={onChecking}
+          rememberMe={rememberMe}
+          returnTo={returnTo}
+        />
       </Card>
     </div>
   );

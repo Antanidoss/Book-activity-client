@@ -48,6 +48,99 @@ test.beforeEach(async ({ page, isMobile }) => {
   await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
 });
 
+test('monthly reading card previews and exports the chosen book as a story', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  await mockReadingCalendar(page);
+  await page.route('**/api/diary/month?month=2026-12-01', (route) =>
+    route.fulfill({
+      json: {
+        books: 5,
+        pages: 1847,
+        incompletePages: false,
+        days: 23,
+        streak: 12,
+        titles: ['Цветы для Элджернона', 'Дюна'.repeat(25)],
+      },
+    }),
+  );
+  await page.addInitScript((mobile) => {
+    Object.defineProperty(navigator, 'canShare', { value: () => mobile });
+    Object.defineProperty(navigator, 'share', {
+      value: async ({ files, url }) => {
+        document.title = [files[0].name, files[0].type, url].join(' ');
+        throw new DOMException('Cancelled', 'AbortError');
+      },
+    });
+  }, isMobile);
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Поделиться', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
+  const image = dialog.getByRole('img', {
+    name: /Мой декабрь в книгах.*5 книг.*1.847 страниц.*23 дня чтения.*12 дней подряд/,
+  });
+  await expect(image).toBeVisible();
+  await expect(image).not.toHaveAttribute('alt', /Дюна|Элджернона/);
+  await dialog.getByRole('combobox', { name: 'Любимая книга' }).click();
+  await page.getByTitle('Цветы для Элджернона').click();
+  await expect(image).toHaveAttribute('alt', /Цветы для Элджернона/);
+  await expect(image).toHaveJSProperty('naturalWidth', 1080);
+  await expect(image).toHaveJSProperty('naturalHeight', 1920);
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const send = dialog.getByRole('button', { name: 'Отправить' });
+  if (isMobile) {
+    await send.click();
+    await expect(page).toHaveTitle(
+      'book-activity-2026-12.png image/png https://book-activity.app/books',
+    );
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+  } else {
+    await expect(send).toHaveCount(0);
+  }
+
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('link', { name: 'Скачать PNG' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('book-activity-2026-12.png');
+  await file.saveAs(testInfo.outputPath(file.suggestedFilename()));
+  await dialog.getByTitle('Цветы для Элджернона').click();
+  await page.getByTitle('Дюна'.repeat(25)).click();
+  await expect(image).toHaveAttribute('alt', /Дюна/);
+  await expect(image).toHaveJSProperty('naturalHeight', 1920);
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('monthly reading card retries and clears the previous result on month change', async ({
+  page,
+}) => {
+  await mockReadingCalendar(page, '2027-01-01');
+  const current = '**/api/diary/month?month=2027-01-01';
+  await page.route(current, (route) => route.fulfill({ status: 503 }));
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Поделиться', exact: true }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
+  await expect(dialog.getByRole('alert')).toHaveText('Не удалось загрузить итоги месяца.');
+  await page.route(current, (route) =>
+    route.fulfill({
+      json: { books: 1, pages: 21, incompletePages: true, days: 1, streak: 1, titles: ['Дюна'] },
+    }),
+  );
+  await dialog.getByRole('button', { name: 'Повторить' }).click();
+  await expect(
+    dialog.getByAltText(/1 книга прочитана.*21\+ страница.*1 день чтения/),
+  ).toBeVisible();
+  await page.route('**/api/diary/month?month=2026-12-01', (route) =>
+    route.fulfill({
+      json: { books: 0, pages: 0, incompletePages: false, days: 0, streak: 0, titles: [] },
+    }),
+  );
+  await dialog.getByTitle(/январь 2027/).click();
+  await page.getByTitle(/декабрь 2026/).click();
+  await expect(dialog.getByRole('status')).toContainText('нет записей');
+  await expect(dialog.getByText('Скачать PNG')).toHaveCount(0);
+});
+
 test('reading day shows covers, handles long titles and returns focus to the calendar', async ({
   page,
   isMobile,

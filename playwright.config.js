@@ -23,6 +23,16 @@ export default defineConfig({
       },
     },
     {
+      name: 'webkit-telegram',
+      testMatch: '**/telegram.pw.js',
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
+    {
       name: 'desktop',
       testIgnore: '**/reader/*.pw.js',
       use: { viewport: { width: 1280, height: 800 } },
