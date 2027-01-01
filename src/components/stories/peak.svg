@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" preserveAspectRatio="xMidYMid slice">
+<circle cx="91" cy="92" r="76" fill="#d54f2d"/>
+<circle cx="91" cy="92" r="60" fill="#ffbd63"/>
+<circle cx="91" cy="92" r="44" fill="#ffebad"/>
+<path fill="#f18748" d="M0 98L39 77L73 111L105 93L165 131L240 66V200H0Z"/>
+<path fill="#723440" d="M0 116L67 149L152 55L240 140V200H0Z"/>
+<path fill="#ffcd87" d="M152 55L126 107L99 113L66 154Z"/>
+<path fill="#34223c" d="M0 118L70 164L156 100L189 122L240 105V200H0Z"/>
+<path stroke="#fff0c0" stroke-width="3" d="M152 57V9"/>
+<path fill="#ffca6d" d="M153 10Q168 2 183 11T213 11Q203 30 186 27T153 29Z"/>
+<path fill="#fff0c0" d="M43 51Q51 49 58 56Q62 49 74 48Q61 53 58 60Z M24 62Q31 60 36 65Q40 60 47 61L36 69Z"/>
+<g transform="translate(107 119)">
+<rect width="60" height="12" rx="4" fill="#ffad54"/>
+<path stroke="#ffe4ac" stroke-width="2" d="M7 2V10M11 2V10M24 6h19"/>
+</g>
+<g transform="translate(97 131)">
+<rect width="68" height="12" rx="4" fill="#e75730"/>
+<path stroke="#ffe4ac" stroke-width="2" d="M7 2V10M11 2V10M24 6h19"/>
+</g>
+<g transform="translate(87 143)">
+<rect width="76" height="12" rx="4" fill="#ffad54"/>
+<path stroke="#ffe4ac" stroke-width="2" d="M7 2V10M11 2V10M24 6h19"/>
+</g>
+<g transform="translate(77 155)">
+<rect width="84" height="12" rx="4" fill="#e75730"/>
+<path stroke="#ffe4ac" stroke-width="2" d="M7 2V10M11 2V10M24 6h19"/>
+</g>
+<g transform="translate(67 167)">
+<rect width="92" height="12" rx="4" fill="#ffad54"/>
+<path stroke="#ffe4ac" stroke-width="2" d="M7 2V10M11 2V10M24 6h19"/>
+</g>
+<g transform="translate(57 179)">
+<rect width="100" height="12" rx="4" fill="#e75730"/>
+<path stroke="#ffe4ac" stroke-width="2" d="M7 2V10M11 2V10M24 6h19"/>
+</g>
+<g transform="translate(47 191)">
+<rect width="108" height="12" rx="4" fill="#ffad54"/>
+<path stroke="#ffe4ac" stroke-width="2" d="M7 2V10M11 2V10M24 6h19"/>
+</g>
+</svg>

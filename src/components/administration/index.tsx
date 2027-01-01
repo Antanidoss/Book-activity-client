@@ -6,6 +6,7 @@ import {
   EditOutlined,
   InboxOutlined,
   MenuOutlined,
+  ReadOutlined,
   TagsOutlined,
   UserAddOutlined,
 } from '@ant-design/icons';
@@ -15,6 +16,7 @@ import AddAuthor from './addAuthor';
 import AddCategory from './addCategory';
 import EditBook from './EditBook';
 import BookRequests from './BookRequests';
+import StoryManager from './StoryManager';
 import { useAppSelector, userSelectors } from 'store';
 import { ROLE_NAME } from 'common';
 import { instanceAxios } from 'api/instanceAxios';
@@ -51,6 +53,12 @@ const sections = [
     label: translate('Add Category'),
     icon: <TagsOutlined aria-hidden="true" />,
     content: <AddCategory />,
+  },
+  {
+    key: 'stories',
+    label: 'Истории',
+    icon: <ReadOutlined aria-hidden="true" />,
+    content: <StoryManager />,
   },
   {
     key: 'background-jobs',

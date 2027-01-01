@@ -10,6 +10,7 @@ import { TimerProvider } from 'components/readingTimer/TimerProvider';
 import { SessionPending } from './sessionPending';
 import { NotificationButton } from 'components/notifications/NotificationButton';
 import { PostDraftProvider } from 'components/feed/PostDraft';
+import { StoryProvider, FeedLabel } from 'components/stories/StoryProvider';
 import { CustomSpin } from 'commonComponents';
 import {
   clearCurrentUser,
@@ -387,7 +388,7 @@ export const AppShell: React.FC = () => {
                 }
               >
                 {icon}
-                <span>{label}</span>
+                {path === ROUT_PAGE_NAME.FEED ? <FeedLabel /> : <span>{label}</span>}
               </Link>
             ))}
           </nav>
@@ -401,7 +402,11 @@ export const AppShell: React.FC = () => {
       <TimerProvider enabled={authenticated && !signingIn}>
         <ReadingTimeZoneProvider enabled={authenticated && !accountForm}>
           <PostDraftProvider>
-            <SessionPending.Provider value={!initialized}>{content}</SessionPending.Provider>
+            <StoryProvider
+              enabled={authenticated && !accountForm && !matches(ROUT_PAGE_NAME.READER)}
+            >
+              <SessionPending.Provider value={!initialized}>{content}</SessionPending.Provider>
+            </StoryProvider>
           </PostDraftProvider>
         </ReadingTimeZoneProvider>
       </TimerProvider>
