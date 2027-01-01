@@ -80,6 +80,56 @@ it('keeps a normal browser and its anchor untouched', async () => {
   expect(location.hash).toBe('#reader-dna');
 });
 
+function mockLaunch(platform: string, version = 8, isFullscreen = false) {
+  const app = {
+    initData: 'payload',
+    platform,
+    isFullscreen,
+    isVersionAtLeast: (minimum: string) => version >= Number(minimum),
+    requestFullscreen: vi.fn(),
+    ready: vi.fn(),
+    expand: vi.fn(),
+  };
+  vi.stubGlobal('Telegram', { WebApp: app });
+  history.replaceState(null, '', '/#tgWebAppData=payload');
+
+  return app;
+}
+
+it.each(['tdesktop', 'macos'])('requests fullscreen on launch in %s', async (platform) => {
+  const app = mockLaunch(platform);
+  await initializeTelegram();
+  expect(app.requestFullscreen).toHaveBeenCalledOnce();
+  expect(app.ready).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['ios', 8, false],
+  ['android', 8, false],
+  ['weba', 8, false],
+  ['tdesktop', 7.9, false],
+  ['macos', 8, true],
+] as const)(
+  'skips fullscreen on %s (API %s, fullscreen %s)',
+  async (platform, version, fullscreen) => {
+    const app = mockLaunch(platform, version, fullscreen);
+    await initializeTelegram();
+    expect(app.requestFullscreen).not.toHaveBeenCalled();
+    expect(app.expand).toHaveBeenCalledOnce();
+    expect(app.ready).toHaveBeenCalledOnce();
+  },
+);
+
+it('still opens the Mini App if the desktop client rejects fullscreen', async () => {
+  const app = mockLaunch('tdesktop');
+  app.requestFullscreen.mockImplementation(() => {
+    throw new Error('UNSUPPORTED');
+  });
+  await initializeTelegram();
+  expect(app.requestFullscreen).toHaveBeenCalledOnce();
+  expect(app.ready).toHaveBeenCalledOnce();
+});
+
 it('disables swipe-to-minimize when scrolling inside the Mini App', async () => {
   const disableVerticalSwipes = vi.fn();
   vi.stubGlobal('Telegram', {
