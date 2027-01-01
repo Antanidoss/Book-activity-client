@@ -1,8 +1,11 @@
 import { translate } from 'app/language';
 import { Avatar, Button, Card, ConfigProvider, Form, Input, Tabs, Typography, message } from 'antd';
 import { LogoutOutlined, ReadOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
-import { apiErrorKey } from 'api/instanceAxios';
+import { apiErrorKey, telegramLinkExpired } from 'api/instanceAxios';
 import ChangeEmail from './ChangeEmail';
+import TelegramSettings from './TelegramSettings';
+import { StoryArchive } from 'components/stories/Stories';
+import { getTelegram } from '../../../../telegram';
 import ExternalLoginButtons from '../../ExternalLoginButtons';
 import { useEffect, useRef, useState } from 'react';
 import { isBadStatusCode, userApi } from 'api';
@@ -216,7 +219,11 @@ const EditProfile: React.FC<{
   const account = (
     <div className={styles.account}>
       {params.has('errorCode') && (
-        <p role="alert">{translate(apiErrorKey({ errorCode: Number(params.get('errorCode')) }))}</p>
+        <p role="alert">
+          {params.get('errorCode') === '1013'
+            ? telegramLinkExpired
+            : translate(apiErrorKey({ errorCode: Number(params.get('errorCode')) }))}
+        </p>
       )}
       {linked && <p role="status">{translate('Account linked.')}</p>}
       {currentUser?.email && !currentUser.isDemo && (
@@ -226,7 +233,20 @@ const EditProfile: React.FC<{
           hasPassword={currentUser.hasPassword !== false}
         />
       )}
-      <ExternalLoginButtons link />
+      <ExternalLoginButtons link disabled={signingOut}>
+        {(telegramLink) =>
+          currentUser &&
+          !currentUser.isDemo && (
+            <TelegramSettings
+              key={'telegram-' + currentUser.id}
+              webLink={telegramLink}
+              userId={currentUser.id}
+              userName={userName}
+              disabled={signingOut}
+            />
+          )
+        }
+      </ExternalLoginButtons>
       <Button
         block
         danger
@@ -256,7 +276,9 @@ const EditProfile: React.FC<{
         {onSignOut ? (
           <Tabs
             className={styles.tabs}
-            defaultActiveKey={linked || params.has('errorCode') ? 'account' : 'profile'}
+            defaultActiveKey={
+              linked || params.has('errorCode') || getTelegram()?.initData ? 'account' : 'profile'
+            }
             items={[
               {
                 key: 'profile',
@@ -277,6 +299,7 @@ const EditProfile: React.FC<{
         ) : (
           profile
         )}
+        {onSignOut && <StoryArchive />}
         {onTour && (
           <Button
             block

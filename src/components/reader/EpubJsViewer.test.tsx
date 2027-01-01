@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   validate: vi.fn(),
   get: vi.fn(),
   display: vi.fn(),
+  enqueue: vi.fn((run: () => void) => run()),
   on: vi.fn(),
   generate: vi.fn(),
   destroy: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock('epubjs', () => ({
     renderTo: () => ({
       hooks: { content: { register: mocks.renditionContent } },
       display: mocks.display,
+      q: { enqueue: mocks.enqueue },
       on: mocks.on,
       off: vi.fn(),
       once: vi.fn((_event: string, callback: () => void) => callback()),
@@ -190,6 +192,29 @@ test('converts a saved old paragraph to CFI and preserves settings', async () =>
   expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Вперёд' })).toBeNull();
 });
+test('waits for the current EPUB passage before switching back to pages', async () => {
+  mocks.validate.mockResolvedValue(undefined);
+  mocks.generate.mockResolvedValue(undefined);
+  mocks.display.mockResolvedValue(undefined);
+  const position = 'epubcfi(/6/2!/4/2/1:17600)';
+  render(<BookViewer {...epubProps} initialPosition={position} />);
+  await waitFor(() => expect(mocks.report).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('button', { name: 'Настройки чтения' }));
+  const scroll = screen.getByLabelText('Прокрутка страниц');
+  fireEvent.click(scroll);
+  await waitFor(() => expect(mocks.display).toHaveBeenCalledTimes(2));
+  let resume!: () => void;
+  mocks.enqueue.mockImplementationOnce((run) => {
+    resume = run;
+  });
+  fireEvent.click(scroll);
+  expect(mocks.flow).not.toHaveBeenCalledWith('paginated');
+  act(() => resume());
+  await waitFor(() => expect(mocks.display).toHaveBeenCalledTimes(3));
+  expect(mocks.flow).toHaveBeenLastCalledWith('paginated');
+  expect(mocks.display).toHaveBeenLastCalledWith(position);
+});
+
 test('does not overwrite a saved position when its old anchor cannot be found', async () => {
   mocks.validate.mockResolvedValue(undefined);
   mocks.generate.mockResolvedValue(undefined);

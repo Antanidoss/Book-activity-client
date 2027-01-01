@@ -1,12 +1,54 @@
+.telegramWelcome {
+  display: grid;
+  place-items: center;
+  min-height: var(--tg-viewport-stable-height, 100dvh);
+  padding: 20px 12px;
+  background: var(--shell);
+  text-align: center;
+}
+
+.telegramWelcome section {
+  width: min(100%, 420px);
+  min-width: 0;
+  padding: clamp(16px, 5vw, 32px);
+}
+
+.telegramWelcome section > span {
+  color: var(--button-fill);
+  font-size: 36px;
+}
+
+.telegramWelcome h1 {
+  font-size: 22px;
+  line-height: 1.25;
+  text-wrap: balance;
+  margin: 16px 0 12px;
+}
+
+.telegramWelcome p {
+  line-height: 1.55;
+  margin-bottom: 24px;
+}
+
+.telegramWelcome button {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+}
+
 .shell {
-  min-height: 100vh;
+  min-height: var(--tg-viewport-stable-height, 100vh);
+  padding: var(--tg-content-safe-area-inset-top, 0px) var(--tg-safe-area-inset-right, 0px) 0
+    var(--tg-safe-area-inset-left, 0px);
   background: var(--shell);
 }
 
 .sidebar {
   position: sticky;
-  top: 0;
-  height: 100vh;
+  top: var(--tg-content-safe-area-inset-top, 0px);
+  height: calc(
+    var(--tg-viewport-stable-height, 100vh) - var(--tg-content-safe-area-inset-top, 0px)
+  );
   padding: 20px 14px;
   background: var(--nav);
   border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
@@ -125,7 +167,7 @@
   left: 0;
   right: 0;
   display: flex;
-  padding: 4px 8px env(safe-area-inset-bottom);
+  padding: 4px 8px max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px));
   background: var(--surface);
   border-top: 1px solid var(--border);
 }
@@ -148,7 +190,9 @@
 
 @media (max-width: 991px) {
   .pageContent {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+    padding-bottom: calc(
+      72px + max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px))
+    );
   }
 }
 

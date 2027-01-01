@@ -4,6 +4,22 @@ Frontend for a social reading app where users can browse books, track active rea
 
 Readers can feature up to four achievement badges below their profile's follower counts. In the badge picker, clicking the × on a selected badge removes it from the preview. Save applies the selection and keeps the badge in the reader's collection.
 
+## Telegram Login on the web
+
+The browser shows Telegram alongside Google and Yandex ID when the API lists `Telegram` in `GET /user/external`. Configure Telegram OpenID Connect on the server only. The browser follows the API's redirect and uses HttpOnly cookies.
+
+Linked readers return to their original page. For an unknown Telegram ID, existing readers should sign in as usual and link Telegram in Settings → Account. New readers can explicitly create an account without email or password. Opening the callback link alone never creates an account. If the temporary session expires, start sign-in again.
+
+The Telegram row in Settings → Account keeps its bot preferences and uses browser linking when enabled. Otherwise it opens the Mini App. The Mini App always uses its own sign-in and linking flow.
+
+## Telegram Mini App
+
+On launch, Telegram Desktop and Telegram for macOS users with Mini Apps API 8.0 or later get a fullscreen request. In fullscreen, the sidebar fits below Telegram's controls so the channel link stays visible at the bottom. If the client declines the request, the app opens in its usual window. Mobile and web clients keep their usual launch behavior.
+
+The same reader build runs at `https://book-activity.app` in the browser and in the Main Mini App of [@BookActivityBot](https://t.me/BookActivityBot). Only a Telegram launch loads the official SDK. Keep the bot token on the API server. Deploy the API with the Telegram endpoints before this client.
+
+Open the [Mini App](https://t.me/BookActivityBot?startapp). A linked Telegram identity signs in automatically. Otherwise the app shows only the account choice, including when opened from a shared link. New readers explicitly create a profile using Telegram without email or password. Existing readers sign in and confirm the two accounts within five minutes. Google and Yandex ID use the external browser and require a previously linked provider. Serve the SPA at `/telegram` for both the initial handoff and OAuth return. Only the protected link request goes to the browser, and only the destination goes back to Telegram. The original WebView checks the link on return and offers a manual retry. Returning readers keep their page if the cookie still belongs to the same reader. Expired sessions require a fresh launch or sign-in. Account settings allow disconnecting a provider while retaining at least one available sign-in method. In Settings → Account → Sign-in options, expand the linked Telegram row to manage bot messages. Grant write access or confirm that the bot is running, then select events, daily reminders and weekly summaries individually. Granting access alone does not subscribe you to any messages. Unlinking signs out all sessions. The Mini App uses the saved theme or starts with Telegram's theme, handles the native back button and accepts `book_<uuid>`, `post_<uuid>`, `profile_<uuid>`, `reading`, `settings` and `feed` as launch destinations. Share links contain public identifiers only.
+
 ## Stack
 
 - React 18
@@ -52,7 +68,8 @@ The administrator app displays the same book icon in the browser tab as the read
 - Delayed sign-in and profile-edit results are ignored after the session changes; a stale profile save cannot update favorite categories for a later session. Profile changes update the displayed name, biography and categories only while the edited profile is open.
 - Run `npm run lint`, `npm run format:check`, `npm test` and `npm run build` to verify changes. ESLint checks blank lines between imports, functions, control-flow blocks and returns; run `npx eslint . --fix` to apply automatic fixes. Run `npm run format:fix` to format frontend code; Prettier targets 100 columns.
 - Run `npm run test:coverage` to measure client unit-test coverage across the source tree.
-- Browser checks use Chromium at mobile and desktop sizes. WebKit tests cover touch navigation in the reader and check that long names and handles wrap beside the follow button on `/users`. Run `npx playwright install chromium webkit` once, then `npm run test:mobile`. These tests use mocked API responses and do not replace testing on physical devices.
+- Vitest isolates test files and uses up to 20 workers. CI runs it once with coverage on Node.js 22. The production browser suite and three Playwright shards run in parallel with this job. CI caches browser binaries by OS, architecture and Playwright version. The admin build and Docker checks wait for all test jobs on pull requests and pushes to `dev` or `prod`.
+- Browser checks use Chromium at mobile and desktop sizes. WebKit tests cover touch navigation in the reader and check that long names and handles wrap beside the follow button on `/users`. Run `npx playwright install chromium webkit` once, then `npm run test:mobile`. Playwright runs up to three workers, including independent reader scenarios in parallel. Use `npm run test:mobile -- --shard=1/3` to reproduce the first CI shard. These tests use mocked API responses and do not replace testing on physical devices.
 
 - The project was migrated away from Create React App / CRACO to Vite.
 - Path aliases are resolved through `tsconfig.json` and `vite-tsconfig-paths`.

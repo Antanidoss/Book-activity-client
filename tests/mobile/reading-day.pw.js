@@ -48,6 +48,189 @@ test.beforeEach(async ({ page, isMobile }) => {
   await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
 });
 
+test('monthly reading card previews and exports the chosen book as a story', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  await mockReadingCalendar(page);
+  await page.route('**/api/diary/month?month=2026-12-01', (route) =>
+    route.fulfill({
+      json: {
+        books: 5,
+        pages: 1847,
+        incompletePages: false,
+        days: 23,
+        streak: 12,
+        titles: ['Цветы для Элджернона', 'Дюна'.repeat(25)],
+      },
+    }),
+  );
+  await page.addInitScript((mobile) => {
+    Object.defineProperty(navigator, 'canShare', {
+      value: (data) => mobile && Object.keys(data).join() === 'files',
+    });
+    Object.defineProperty(navigator, 'share', {
+      value: async (data) => {
+        const [file] = data.files;
+        document.title = [Object.keys(data), data.files.length, file.name, file.type].join(' ');
+        throw new DOMException('Cancelled', 'AbortError');
+      },
+    });
+  }, isMobile);
+  await page.goto('/profile');
+  const intro = page.getByRole('region', { name: 'Мой месяц в книгах' });
+  await expect(intro.getByText('Пример')).toBeVisible();
+  await expect
+    .poll(() => intro.getByRole('img').evaluate((img) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(intro.getByText(/книги, страницы и дни чтения/i)).toBeVisible();
+  expect(await intro.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    expect(await intro.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+
+  await intro.getByRole('button', { name: 'Посмотреть карточку' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
+  const image = dialog.getByRole('img', {
+    name: /Мой декабрь в книгах.*5 книг.*1.847 страниц.*23 дня чтения.*12 дней подряд/,
+  });
+  await expect(image).toBeVisible();
+  await expect(image).not.toHaveAttribute('alt', /Дюна|Элджернона/);
+  await dialog.getByRole('combobox', { name: 'Любимая книга' }).click();
+  await page.getByTitle('Цветы для Элджернона').click();
+  await expect(image).toHaveAttribute('alt', /Цветы для Элджернона/);
+  await expect(image).toHaveJSProperty('naturalWidth', 1080);
+  await expect(image).toHaveJSProperty('naturalHeight', 1920);
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(dialog.getByText('Создать историю в Telegram')).toHaveCount(0);
+  const send = dialog.getByRole('button', { name: 'Поделиться карточкой' });
+  if (isMobile) {
+    await send.click();
+    await expect(page).toHaveTitle('files 1 book-activity-2026-12.png image/png');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+  } else {
+    await expect(send).toHaveCount(0);
+  }
+
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('link', { name: 'Скачать PNG' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('book-activity-2026-12.png');
+  await file.saveAs(testInfo.outputPath(file.suggestedFilename()));
+  await dialog.getByTitle('Цветы для Элджернона').click();
+  await page.getByTitle('Дюна'.repeat(25)).click();
+  await expect(image).toHaveAttribute('alt', /Дюна/);
+  await expect(image).toHaveJSProperty('naturalHeight', 1920);
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('Telegram opens the story editor only on request with the selected PNG', async ({
+  page,
+  isMobile,
+}) => {
+  await mockReadingCalendar(page);
+  await page.addInitScript((supported) => {
+    window.Telegram = {
+      WebApp: {
+        initData: 'hash=test',
+        isVersionAtLeast: (version) => supported && version === '7.8',
+        shareToStory: (...args) => {
+          window.storyArgs = args;
+        },
+      },
+    };
+  }, isMobile);
+  await page.route('**/user/telegram/login', (route) => route.fulfill({ json: { linked: true } }));
+  await page.route('**/api/diary/month?month=2026-12-01', (route) =>
+    route.fulfill({ json: { books: 1, pages: 42, days: 2, streak: 2, titles: ['Дюна'] } }),
+  );
+  const key = 'f1768a8e-0502-4301-a70f-737633a13944';
+  const uploads = [];
+  await page.route('**/api/diary/month/story', (route) => {
+    uploads.push(route.request());
+
+    return route.fulfill(uploads.length === 1 ? { status: 503 } : { json: { key } });
+  });
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Посмотреть карточку' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
+  await dialog.getByRole('combobox', { name: 'Любимая книга' }).click();
+  await page.getByTitle('Дюна').click();
+  const preview = dialog.getByAltText(/Любимая книга.*Дюна/);
+  await expect(preview).toBeVisible();
+  const story = dialog.getByRole('button', { name: 'Создать историю в Telegram' });
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(uploads).toHaveLength(0);
+  if (!isMobile) {
+    await expect(story).toHaveCount(0);
+
+    return;
+  }
+
+  await story.click();
+  await expect(dialog.getByRole('alert')).toContainText('Скачайте PNG');
+  expect(await page.evaluate(() => window.storyArgs)).toBeUndefined();
+  await story.click();
+  const url = new URL(uploads[0].url() + '.png?key=' + key);
+  await expect.poll(() => page.evaluate(() => window.storyArgs)).toEqual([url.href]);
+  expect(uploads).toHaveLength(2);
+  const png = await preview.evaluate(async (img) => {
+    const blob = await (await fetch(img.src)).blob();
+
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.readAsDataURL(blob);
+    });
+  });
+  expect(uploads[1].postDataBuffer().includes(Buffer.from(png, 'base64'))).toBe(true);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+
+  const path = '**/api/diary/month/story';
+  const aborted = page.waitForEvent(
+    'requestfailed',
+    (request) => request.url() === uploads[0].url(),
+  );
+  await page.route(path, () => {});
+  const pending = page.waitForRequest(path);
+  await story.click();
+  await pending;
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await aborted;
+});
+
+test('monthly reading card retries and clears the previous result on month change', async ({
+  page,
+}) => {
+  await mockReadingCalendar(page, '2027-01-01');
+  const current = '**/api/diary/month?month=2027-01-01';
+  await page.route(current, (route) => route.fulfill({ status: 503 }));
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Посмотреть карточку' }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
+  await expect(dialog.getByRole('alert')).toHaveText('Не удалось загрузить итоги месяца.');
+  await page.route(current, (route) =>
+    route.fulfill({
+      json: { books: 1, pages: 21, incompletePages: true, days: 1, streak: 1, titles: ['Дюна'] },
+    }),
+  );
+  await dialog.getByRole('button', { name: 'Повторить' }).click();
+  await expect(
+    dialog.getByAltText(/1 книга прочитана.*21\+ страница.*1 день чтения/),
+  ).toBeVisible();
+  await page.route('**/api/diary/month?month=2026-12-01', (route) =>
+    route.fulfill({
+      json: { books: 0, pages: 0, incompletePages: false, days: 0, streak: 0, titles: [] },
+    }),
+  );
+  await dialog.getByTitle(/январь 2027/).click();
+  await page.getByTitle(/декабрь 2026/).click();
+  await expect(dialog.getByRole('status')).toContainText('нет записей');
+  await expect(dialog.getByText('Скачать PNG')).toHaveCount(0);
+});
+
 test('reading day shows covers, handles long titles and returns focus to the calendar', async ({
   page,
   isMobile,

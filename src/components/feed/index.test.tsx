@@ -18,7 +18,7 @@ vi.mock('components/common/ImageCropModal', () => ({
 }));
 // @vitest-environment jsdom
 import { observeView } from './FeedSlot';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -36,11 +36,18 @@ vi.mock('api/instanceAxios', () => ({
   instanceAxios: { put: mocks.put, post: mocks.post, get: mocks.get, delete: mocks.delete },
 }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
-vi.mock('antd', async (importOriginal) => {
+vi.mock('antd', async () => {
   const Box = ({ children, style }: any) => <div style={style}>{children}</div>;
 
   return {
-    ...(await importOriginal<typeof import('antd')>()),
+    Alert: (await import('antd/lib/alert')).default,
+    Checkbox: (await import('antd/lib/checkbox')).default,
+    Dropdown: (await import('antd/lib/dropdown')).default,
+    Form: (await import('antd/lib/form')).default,
+    Input: (await import('antd/lib/input')).default,
+    Segmented: (await import('antd/lib/segmented')).default,
+    Tag: (await import('antd/lib/tag')).default,
+    Upload: (await import('antd/lib/upload')).default,
     Button: ({ children, onClick, ...props }: any) => (
       <button onClick={onClick} {...props}>
         {children}
@@ -266,6 +273,8 @@ it('labels a published quote memory without claiming it is private', async () =>
   showFeed();
   expect(await screen.findByText('Цитата из книги')).toBeTruthy();
   expect(screen.getByText(/Ваша опубликованная цитата/)).toBeTruthy();
+  expect(screen.getByText('Цитата из книги').closest('a')).toBeNull();
+  expect(screen.queryByText('Открыть книгу')).toBeNull();
   expect(screen.queryByText('Видно только вам')).toBeNull();
   expect(screen.queryByText('Поделиться')).toBeNull();
 });
@@ -275,14 +284,13 @@ it('keeps a private memory separate from the new post editor', async () => {
   showFeed();
   expect(await screen.findByText('В этот день год назад')).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledWith('/api/feed/memory');
-  expect(screen.getByAltText(memory.book.title).getAttribute('src')).toBe(
-    'https://api.example/api/books/b1/cover-300-1.webp',
-  );
+  const cover = screen.getByAltText(memory.book.title);
+  const title = screen.getByText(memory.book.title);
+  expect(cover.getAttribute('src')).toBe('https://api.example/api/books/b1/cover-300-1.webp');
+  expect(cover.closest('a')?.getAttribute('href')).toBe('/book?bookId=b1');
+  expect(title.closest('a')?.getAttribute('href')).toBe('/book?bookId=b1');
   expect(screen.getByText(memory.text)).toBeTruthy();
   expect(screen.getByText('Видно только вам')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Открыть книгу' }).getAttribute('href')).toBe(
-    '/book?bookId=b1',
-  );
   expect(screen.queryByText('Поделиться')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Создать пост' }));
   expect(screen.getByRole('textbox', { name: 'Текст поста' }).textContent).toBe('');
@@ -506,21 +514,22 @@ it('unmounts distant cards and restores them without losing an open discussion',
         {} as IntersectionObserver,
       ),
     );
-  const comments = screen.getAllByRole('button', { name: 'Комментарии' })[0];
+  const firstCard = () => within(document.getElementById('feed-item-post-0')!);
+  const comments = firstCard().getByRole('button', { name: 'Комментарии' });
   await act(async () => fireEvent.click(comments));
   change(false);
   expect(screen.queryByText('Post 1')).toBeNull();
   expect(screen.getByText('Post 0')).toBeTruthy();
   change(true);
   expect(screen.getByText('Post 1')).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: 'Комментарии' })[0]).toBe(comments);
+  expect(firstCard().getByRole('button', { name: 'Комментарии' })).toBe(comments);
   await act(async () => fireEvent.click(comments));
-  await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Нравится' })[0]));
-  expect(screen.getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+  await act(async () => fireEvent.click(firstCard().getByRole('button', { name: 'Нравится' })));
+  expect(firstCard().getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
   change(false);
   expect(screen.queryByText('Post 0')).toBeNull();
   change(true);
-  expect(screen.getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+  expect(firstCard().getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
 });
 
 it('restarts the view timer when layout shifts move a tall card across half the viewport', () => {

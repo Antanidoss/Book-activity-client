@@ -75,20 +75,15 @@ it.each(['authors', 'categories'] as const)(
       .mockResolvedValueOnce({ error: new Error('offline') })
       .mockResolvedValueOnce({ data: { [kind]: { items: [] } } });
     render(<AddBook />);
+    vi.useFakeTimers();
     const search = screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1];
     fireEvent.change(search, { target: { value: 'first' } });
-    expect(
-      await screen.findByText(
-        'Не удалось загрузить варианты. Повторите поиск.',
-        {},
-        { timeout: 2000 },
-      ),
-    ).toBeTruthy();
+    await act(async () => vi.advanceTimersByTimeAsync(800));
+    expect(screen.getByText('Не удалось загрузить варианты. Повторите поиск.')).toBeTruthy();
     fireEvent.change(search, { target: { value: 'retry' } });
-    await waitFor(() => expect(query).toHaveBeenCalledTimes(2), { timeout: 2000 });
-    await waitFor(() =>
-      expect(screen.queryByText('Не удалось загрузить варианты. Повторите поиск.')).toBeNull(),
-    );
+    await act(async () => vi.advanceTimersByTimeAsync(800));
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Не удалось загрузить варианты. Повторите поиск.')).toBeNull();
   },
 );
 
@@ -97,16 +92,12 @@ it.each(['authors', 'categories'] as const)(
   async (kind) => {
     mocks[kind].mockResolvedValueOnce({ data: undefined });
     render(<AddBook />);
+    vi.useFakeTimers();
     fireEvent.change(screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1], {
       target: { value: 'missing' },
     });
-    expect(
-      await screen.findByText(
-        'Не удалось загрузить варианты. Повторите поиск.',
-        {},
-        { timeout: 2000 },
-      ),
-    ).toBeTruthy();
+    await act(async () => vi.advanceTimersByTimeAsync(800));
+    expect(screen.getByText('Не удалось загрузить варианты. Повторите поиск.')).toBeTruthy();
   },
 );
 
@@ -118,22 +109,19 @@ it.each(['authors', 'categories'] as const)(
       data: { [kind]: { items: [] } },
     });
     render(<AddBook />);
+    vi.useFakeTimers();
     fireEvent.change(screen.getAllByLabelText('search options')[kind === 'authors' ? 0 : 1], {
       target: { value: 'partial' },
     });
-    expect(
-      await screen.findByText(
-        'Не удалось загрузить варианты. Повторите поиск.',
-        {},
-        { timeout: 2000 },
-      ),
-    ).toBeTruthy();
+    await act(async () => vi.advanceTimersByTimeAsync(800));
+    expect(screen.getByText('Не удалось загрузить варианты. Повторите поиск.')).toBeTruthy();
   },
 );
 import AddBook from './index';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.clearAllMocks();
 });
 

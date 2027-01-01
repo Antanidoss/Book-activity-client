@@ -44,6 +44,38 @@ export interface Diary {
 
 const url = '/api/diary';
 
+export interface ReadingMonth {
+  books: number;
+  pages: number;
+  incompletePages: boolean;
+  days: number;
+  streak: number;
+  titles: string[];
+}
+
+export async function getReadingMonth(month: string, signal: AbortSignal) {
+  const { data } = await instanceAxios.get<ReadingMonth>(url + '/month', {
+    params: { month: month + '-01' },
+    signal,
+  });
+
+  return data;
+}
+
+export async function prepareReadingStory(file: File, signal: AbortSignal) {
+  const path = url + '/month/story';
+  const image = new URL(instanceAxios.getUri({ url: path + '.png' }), location.origin);
+  if (image.protocol !== 'https:') throw new Error('Telegram stories require HTTPS');
+
+  const form = new FormData();
+  form.append('image', file);
+  const { data } = await instanceAxios.post<{ key: string }>(path, form, { signal });
+  if (!data?.key) throw new Error('Missing story key');
+  image.searchParams.set('key', data.key);
+
+  return image.href;
+}
+
 export async function getDiary(query: string) {
   const { data } = await instanceAxios.get<Diary>(url + '?' + query);
 

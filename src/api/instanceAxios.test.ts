@@ -11,6 +11,14 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it('avoids duplicate notifications for story refresh and inline viewer errors', async () => {
+    const { instanceAxios } = await import('./instanceAxios');
+    const adapter: AxiosAdapter = async (config) => Promise.reject({ config });
+    await expect(instanceAxios.get('/api/stories', { adapter })).rejects.toBeDefined();
+    await expect(instanceAxios.get('/api/stories/abc', { adapter })).rejects.toBeDefined();
+    expect(showError).not.toHaveBeenCalled();
+  });
+
   it('rejects cancelled requests without showing an error notification', async () => {
     const { instanceAxios } = await import('./instanceAxios');
     const controller = new AbortController();
@@ -21,15 +29,29 @@ describe('REST errors', () => {
     expect(showError).not.toHaveBeenCalled();
   });
 
-  it('maps paper book errors to local messages', async () => {
+  it.each([
+    [1005, 'This nickname is already taken.'],
+    [1006, 'Use 3 to 40 Latin letters, numbers or underscores for your nickname.'],
+    [4004, 'Enter an author first name and surname, each up to 50 characters.'],
+    [4005, 'Enter a valid note or position.'],
+    [4006, 'Enter a valid category of up to 100 characters.'],
+    [4007, 'Shorten the post text or simplify its formatting.'],
+    [4008, 'Choose a non-empty file of up to 5 MB.'],
+    [4009, 'Unsupported format. Choose a PNG or JPG image.'],
+    [4010, 'Choose up to four different badges you have earned.'],
+    [4011, 'The image cannot be read. Export it again as PNG or JPG.'],
+    [4012, 'Insert up to 20 images in the post text.'],
+    [4014, 'Enter a one-line post title of up to 200 characters.'],
+    [4015, 'Use up to 500 characters for the optional feed excerpt.'],
+    [4016, 'Select up to 20 available books again.'],
+    [4017, 'The server could not process this image. Try again or export another copy.'],
+    [4018, 'This post has changed. Reload the page before editing it again.'],
+    [4101, 'Enter a positive page count and a whole page number from zero to the total.'],
+    [4102, 'Check the saved book and its current page, then try again.'],
+    [4103, 'Book not found.'],
+  ] as const)('maps error %i to its trusted message key', async (errorCode, expected) => {
     const { apiErrorKey } = await import('./instanceAxios');
-    expect(apiErrorKey({ errorCode: 4101 })).toBe(
-      'Enter a positive page count and a whole page number from zero to the total.',
-    );
-    expect(apiErrorKey({ errorCode: 4102 })).toBe(
-      'Check the saved book and its current page, then try again.',
-    );
-    expect(apiErrorKey({ errorCode: 4103 })).toBe('Book not found.');
+    expect(apiErrorKey({ errorCode, message: 'untrusted' })).toBe(expected);
   });
 
   it.each([
@@ -50,134 +72,57 @@ describe('REST errors', () => {
     [4028, 'Текст отзыва необязателен'],
     [4029, 'Отзыв недоступен'],
     [4031, 'Аккаунт изменился'],
+    [4301, 'Проверьте содержание истории'],
+    [4302, 'История недоступна'],
+    [4303, 'История уже изменена'],
   ] as const)('localizes request error %s', async (errorCode, expected) => {
     const { apiErrorMessage } = await import('./instanceAxios');
     expect(apiErrorMessage({ errorCode })).toContain(expected);
   });
 
   it.each([
+    [4003, 'Неверная почта или пароль.'],
+    [4019, 'Выберите авторов и категории заново.'],
+    [4025, 'Книга с таким названием уже есть в каталоге.'],
     [4026, 'Введите название книги длиной до 100 символов.'],
     [4027, 'Введите описание книги длиной до 5000 символов.'],
-  ])('localizes catalog field validation code %i', async (errorCode, message) => {
+  ] as const)('localizes error %i without using server text', async (errorCode, expected) => {
     const { apiErrorMessage } = await import('./instanceAxios');
-    expect(apiErrorMessage({ errorCode })).toBe(message);
+    expect(apiErrorMessage({ errorCode, message: 'untrusted' })).toBe(expected);
   });
 
-  it('localizes a stale catalog selection', async () => {
-    const { apiErrorMessage } = await import('./instanceAxios');
-    expect(apiErrorMessage({ errorCode: 4019 })).toBe('Выберите авторов и категории заново.');
-  });
-
-  it('localizes a duplicate catalog title', async () => {
-    const { apiErrorMessage } = await import('./instanceAxios');
-    expect(apiErrorMessage({ errorCode: 4025 })).toBe(
-      'Книга с таким названием уже есть в каталоге.',
-    );
-  });
-
-  it('maps nickname errors to local messages', async () => {
-    const { apiErrorKey } = await import('./instanceAxios');
-    expect(apiErrorKey({ errorCode: 1005 })).toBe('This nickname is already taken.');
-    expect(apiErrorKey({ errorCode: 1006 })).toBe(
-      'Use 3 to 40 Latin letters, numbers or underscores for your nickname.',
-    );
-  });
-  it('maps invalid private notes and categories to safe messages', async () => {
-    const { apiErrorKey } = await import('./instanceAxios');
-    expect(apiErrorKey({ errorCode: 4007 })).toBe(
-      'Shorten the post text or simplify its formatting.',
-    );
-    expect(apiErrorKey({ errorCode: 4008 })).toBe('Choose a non-empty file of up to 5 MB.');
-    expect(apiErrorKey({ errorCode: 4009 })).toBe('Unsupported format. Choose a PNG or JPG image.');
-    expect(apiErrorKey({ errorCode: 4010 })).toBe(
-      'Choose up to four different badges you have earned.',
-    );
-    expect(apiErrorKey({ errorCode: 4011 })).toBe(
-      'The image cannot be read. Export it again as PNG or JPG.',
-    );
-    expect(apiErrorKey({ errorCode: 4012 })).toBe('Insert up to 20 images in the post text.');
-    expect(apiErrorKey({ errorCode: 4014 })).toBe(
-      'Enter a one-line post title of up to 200 characters.',
-    );
-    expect(apiErrorKey({ errorCode: 4015 })).toBe(
-      'Use up to 500 characters for the optional feed excerpt.',
-    );
-    expect(apiErrorKey({ errorCode: 4016 })).toBe('Select up to 20 available books again.');
-    expect(apiErrorKey({ errorCode: 4017 })).toBe(
-      'The server could not process this image. Try again or export another copy.',
-    );
-    expect(apiErrorKey({ errorCode: 4018 })).toBe(
-      'This post has changed. Reload the page before editing it again.',
-    );
-    expect(apiErrorKey({ errorCode: 4005 })).toBe('Enter a valid note or position.');
-    expect(apiErrorKey({ errorCode: 4006 })).toBe(
-      'Enter a valid category of up to 100 characters.',
-    );
-  });
-  it('localizes invalid author names without exposing server text', async () => {
-    const { apiErrorKey } = await import('./instanceAxios');
-    expect(apiErrorKey({ errorCode: 4004, message: 'untrusted' })).toBe(
-      'Enter an author first name and surname, each up to 50 characters.',
-    );
-  });
-  it('localizes invalid credentials without using server text', async () => {
-    const { apiErrorMessage } = await import('./instanceAxios');
-    expect(apiErrorMessage({ errorCode: 4003, message: 'untrusted' })).toBe(
-      'Неверная почта или пароль.',
-    );
-  });
-  it('ignores server text for unknown errors', async () => {
-    vi.stubGlobal('document', { documentElement: { lang: 'ru' } });
+  it.each([
+    [{ errorCode: 4002, message: 'untrusted' }, 'Введите текст заметки от 1 до 3000 символов.'],
+    [
+      { errorCode: 1001, errorMessage: 'server secret' },
+      'Пользователь с такой почтой уже существует.',
+    ],
+    [{ errorCode: 99999, message: 'untrusted' }, 'Что-то пошло не так. Попробуйте ещё раз.'],
+    ['server secret', 'Что-то пошло не так. Попробуйте ещё раз.'],
+  ] as const)('rejects HTTP 400 and safely localizes %j', async (data, expected) => {
     const { instanceAxios } = await import('./instanceAxios');
-    const unknown: AxiosAdapter = async () => {
-      throw { response: { status: 400, data: { errorCode: 99999, message: 'untrusted' } } };
+    const adapter: AxiosAdapter = async () => {
+      throw { response: { status: 400, data } };
     };
 
-    await expect(
-      instanceAxios.post('/bookNote/add', null, { adapter: unknown }),
-    ).rejects.toBeDefined();
-    expect(showError).toHaveBeenLastCalledWith('Что-то пошло не так. Попробуйте ещё раз.');
-    vi.unstubAllGlobals();
+    await expect(instanceAxios.post('/bookNote/add', null, { adapter })).rejects.toBeDefined();
+    expect(showError).toHaveBeenCalledExactlyOnceWith(expected);
   });
 
-  it('localizes an invalid note and ignores diagnostic server text', async () => {
-    vi.stubGlobal('document', { documentElement: { lang: 'ru' } });
-    const { instanceAxios } = await import('./instanceAxios');
-    const invalid: AxiosAdapter = async () => {
-      throw { response: { status: 400, data: { errorCode: 4002, message: 'untrusted' } } };
-    };
-
-    await expect(
-      instanceAxios.post('/bookNote/add', null, { adapter: invalid }),
-    ).rejects.toBeDefined();
-    expect(showError).toHaveBeenLastCalledWith('Введите текст заметки от 1 до 3000 символов.');
-    vi.unstubAllGlobals();
-  });
-
-  it('shows a generic message for an unsuccessful response', async () => {
+  it.each([
+    [{ success: false }, 'Что-то пошло не так. Попробуйте ещё раз.'],
+    [{ success: false, errorCode: 4003 }, 'Неверная почта или пароль.'],
+  ] as const)('reports an unsuccessful HTTP 200 response %j', async (data, expected) => {
     const { instanceAxios } = await import('./instanceAxios');
     const adapter: AxiosAdapter = async (config) => ({
-      data: { success: false },
+      data,
       status: 200,
       statusText: 'OK',
       headers: {},
       config,
     });
     await instanceAxios.get('/test', { adapter });
-    expect(showError).toHaveBeenCalledOnce();
-  });
-
-  it('shows a localized message for an unsuccessful response with a known code', async () => {
-    const { instanceAxios } = await import('./instanceAxios');
-    const adapter: AxiosAdapter = async (config) => ({
-      data: { success: false, errorCode: 4003 },
-      status: 200,
-      statusText: 'OK',
-      headers: {},
-      config,
-    });
-    await instanceAxios.get('/test', { adapter });
-    expect(showError).toHaveBeenCalledWith('Неверная почта или пароль.');
+    expect(showError).toHaveBeenCalledExactlyOnceWith(expected);
   });
 
   it('shows a message and keeps a network failure rejected', async () => {
@@ -188,24 +133,6 @@ describe('REST errors', () => {
 
     await expect(instanceAxios.get('/test', { adapter })).rejects.toThrow('network');
     expect(showError).toHaveBeenCalledOnce();
-  });
-
-  it('shows a localized code and never displays server text', async () => {
-    const { instanceAxios } = await import('./instanceAxios');
-    vi.stubGlobal('document', { documentElement: { lang: 'ru' } });
-    const duplicate: AxiosAdapter = async () => {
-      throw { response: { status: 400, data: { errorCode: 1001, errorMessage: 'server secret' } } };
-    };
-
-    await expect(instanceAxios.get('/test', { adapter: duplicate })).rejects.toBeDefined();
-    expect(showError).toHaveBeenCalledWith('Пользователь с такой почтой уже существует.');
-    const unknown: AxiosAdapter = async () => {
-      throw { response: { status: 400, data: 'server secret' } };
-    };
-
-    await expect(instanceAxios.get('/test', { adapter: unknown })).rejects.toBeDefined();
-    expect(showError).toHaveBeenLastCalledWith('Что-то пошло не так. Попробуйте ещё раз.');
-    vi.unstubAllGlobals();
   });
 
   it('does not show an error for a successful response', async () => {

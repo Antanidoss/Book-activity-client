@@ -1,3 +1,4 @@
+import { TelegramShare } from '../../common/TelegramShare';
 import BookDna from 'components/dna/BookDna';
 import BookCover, { GoogleBooksCredit } from 'components/common/BookCover';
 import { ratingUnit, translate } from 'app/language';
@@ -406,6 +407,7 @@ const BookInfo: React.FC = () => {
                     bookId={bookInfo.id}
                   />
                 )}
+                <TelegramShare kind="book" id={bookInfo.id} />
               </div>
               <div>
                 {bookInfo.isbn && <Paragraph>ISBN: {bookInfo.isbn}</Paragraph>}

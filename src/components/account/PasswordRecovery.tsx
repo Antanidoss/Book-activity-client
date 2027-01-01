@@ -6,6 +6,7 @@ import { userApi } from 'api';
 import { translate } from 'app/language';
 import { ROUT_PAGE_NAME } from 'common';
 import { notifyOtherTabs, recheckSession } from '../../session';
+import { getTelegram } from '../../telegram';
 
 function ForgotPassword() {
   const [sent, setSent] = useState(false);
@@ -160,6 +161,8 @@ function ResetPassword() {
 }
 
 export default function PasswordRecovery({ reset = false }: { reset?: boolean }) {
+  const location = useLocation();
+
   return (
     <Card className="page-card" style={{ maxWidth: 560, margin: '40px auto' }}>
       <Typography.Title level={2}>
@@ -167,7 +170,7 @@ export default function PasswordRecovery({ reset = false }: { reset?: boolean })
       </Typography.Title>
       {reset ? <ResetPassword /> : <ForgotPassword />}
       <Typography.Paragraph style={{ marginTop: 24 }}>
-        <Link to={ROUT_PAGE_NAME.USER_LOGIN} reloadDocument>
+        <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={location.state} reloadDocument={!getTelegram()}>
           {translate('Back to sign-in')}
         </Link>
       </Typography.Paragraph>

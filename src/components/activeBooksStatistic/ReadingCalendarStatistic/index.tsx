@@ -7,6 +7,7 @@ import './styles.css';
 import { ActiveBooksStatistic } from 'api';
 import StatisticsPerDay from './StatisticsPerDay';
 import MonthCalendar, { weekdays } from './MonthCalendar';
+import ShareReadingMonth from './ShareReadingMonth';
 
 const dayLabel = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' });
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -312,10 +313,11 @@ function YearCalendar({
   );
 }
 
-const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; userId?: string }> = ({
-  statistic,
-  userId,
-}) => {
+const ReadingCalendarStatistic: React.FC<{
+  statistic: ActiveBooksStatistic;
+  userId?: string;
+  isOwner?: boolean;
+}> = ({ statistic, userId, isOwner }) => {
   const now = statistic.today ? new Date(statistic.today) : new Date();
   const currentYear = now.getUTCFullYear();
   const [year, setYear] = useState(currentYear);
@@ -395,6 +397,14 @@ const ReadingCalendarStatistic: React.FC<{ statistic: ActiveBooksStatistic; user
             </span>
           ))}
         </div>
+        {isOwner && (
+          <ShareReadingMonth
+            key={`${userId}:${year}`}
+            year={year}
+            today={now}
+            firstYear={firstYear}
+          />
+        )}
       </div>
       <StatisticsPerDay day={day} show={!!day} userId={userId} onClose={() => setDay('')} />
     </>

@@ -72,10 +72,40 @@ test('finishing a settings save leaves the reader on the page they opened', asyn
   ).toBeVisible();
 });
 
+test('the single Telegram row links in the browser and keeps bot settings after the redirect', async ({
+  page,
+}) => {
+  let linked = false;
+  await page.route('**/user/telegram/settings', (route) =>
+    route.fulfill({ json: { linked, notifications: false, reminders: false, weekly: false } }),
+  );
+  await page.route('**/user/external', (route) => route.fulfill({ json: ['Telegram'] }));
+  await page.route('**/user/external/linkable', (route) => route.fulfill({ json: ['Telegram'] }));
+  await page.route('**/user/external/Telegram/link', (route) => {
+    expect(route.request().method()).toBe('POST');
+    linked = true;
+
+    return route.fulfill({ json: { url: '/settings?external=success' } });
+  });
+  await page.goto('/settings');
+  await page.getByRole('tab', { name: 'Аккаунт' }).click();
+  const methods = page.getByRole('group', { name: 'Способы входа' });
+  await methods.getByRole('button', { name: 'Привязать Telegram' }).click();
+  await expect(page).toHaveURL(/\/settings\?external=success$/);
+  await methods.getByRole('button', { name: /Telegram Привязан/ }).click();
+  await expect(methods.getByText('Telegram', { exact: true })).toHaveCount(1);
+  await expect(methods.getByRole('button', { name: 'Бот уже запущен' })).toBeVisible();
+});
+
 test('profile and account keep drafts and fit a narrow screen', async ({ page }) => {
   const email = 'long-address-for-testing-settings-on-a-small-phone@example.org';
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: { ...reader, email } } }),
+  );
+  await page.route('**/user/telegram/settings', (route) =>
+    route.fulfill({
+      json: { linked: false, notifications: false, reminders: false, weekly: false },
+    }),
   );
   await page.route('**/user/external', (route) => route.fulfill({ json: ['Google', 'Yandex'] }));
   await page.route('**/user/external/linkable', (route) => route.fulfill({ json: ['Google'] }));
@@ -88,8 +118,10 @@ test('profile and account keep drafts and fit a narrow screen', async ({ page })
   await expect(page.getByText(email)).toBeVisible();
   await page.getByRole('button', { name: 'Изменить почту' }).click();
   await page.getByLabel('Новая почта').fill('reader@example.org');
-  await expect(page.getByRole('button', { name: 'Привязать Google' })).toBeVisible();
-  await expect(page.getByText('Яндекс ID', { exact: true })).toBeVisible();
+  const methods = page.getByRole('group', { name: 'Способы входа' });
+  await expect(methods.getByRole('button', { name: 'Привязать Google' })).toBeVisible();
+  await expect(methods.getByText('Яндекс ID', { exact: true })).toBeVisible();
+  await expect(methods.getByRole('link', { name: /Привязать Telegram/ })).toBeVisible();
   await expect(page.getByText('Привязан', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Привязать Яндекс ID' })).toHaveCount(0);
   const panel = page.getByRole('tabpanel');

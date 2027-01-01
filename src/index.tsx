@@ -1,8 +1,9 @@
 import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { notification } from 'antd';
+import { Button, notification } from 'antd';
 import { AppProviders } from './app/providers/AppProviders';
+import { botUrl, initializeTelegram } from './telegram';
 
 const coverCdn = import.meta.env.VITE_COVER_CDN_URL;
 if (coverCdn) {
@@ -20,10 +21,21 @@ notification.config({
   maxCount: 4,
 });
 
-root.render(
-  <StrictMode>
-    <AppProviders>
-      <App />
-    </AppProviders>
-  </StrictMode>,
+initializeTelegram().then(
+  () =>
+    root.render(
+      <StrictMode>
+        <AppProviders>
+          <App />
+        </AppProviders>
+      </StrictMode>,
+    ),
+  () => {
+    root.render(
+      <p role="alert">
+        Не удалось открыть Book Activity в Telegram.{' '}
+        <Button href={botUrl + '?startapp'}>Открыть заново в Telegram</Button>
+      </p>,
+    );
+  },
 );

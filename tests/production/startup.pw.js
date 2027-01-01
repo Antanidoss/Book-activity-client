@@ -50,11 +50,13 @@ test('provider icons stay square and show the action on keyboard focus', async (
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: null } }),
   );
-  await page.route('**/user/external', (route) => route.fulfill({ json: ['Google', 'Yandex'] }));
+  await page.route('**/user/external', (route) =>
+    route.fulfill({ json: ['Google', 'Yandex', 'Telegram'] }),
+  );
   await page.goto('/login');
   await page.getByRole('button', { name: 'Войти через Google' }).focus();
 
-  for (const provider of ['Google', 'Yandex']) {
+  for (const provider of ['Google', 'Yandex', 'Telegram']) {
     const name = `Войти через ${provider === 'Yandex' ? 'Яндекс ID' : provider}`;
     const button = page.getByRole('button', { name });
     await expect(button).toBeFocused();
@@ -65,7 +67,7 @@ test('provider icons stay square and show the action on keyboard focus', async (
   }
 });
 
-for (const provider of ['Google', 'Yandex']) {
+for (const provider of ['Google', 'Yandex', 'Telegram']) {
   test(`starts ${provider} sign-in from the login page`, async ({ page }) => {
     await page.route('**/user/getCurrentUser', (route) =>
       route.fulfill({ json: { success: true, result: null } }),

@@ -1,3 +1,4 @@
+import { TelegramShare } from '../common/TelegramShare';
 import { postAssetVersion } from './postAssetVersion';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Avatar, Button, Card, Dropdown, Modal, Space, Tag, Typography } from 'antd';
@@ -20,6 +21,7 @@ import YandexAd from 'components/common/YandexAd';
 
 import Composer, { type MentionedBook } from './Composer';
 import ReadingMemory from './ReadingMemory';
+import { FeedHeader, StoryShelf } from 'components/stories/Stories';
 import PostText from './PostText';
 import './posts.css';
 
@@ -244,7 +246,10 @@ export const FeedCard = React.memo(function FeedCard({
             </Dropdown>
           )}
         </div>
-        <Typography.Text type="secondary">
+        <Typography.Text
+          type="secondary"
+          className={item.type === 'review' ? 'review-meta' : undefined}
+        >
           <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>
             {new Date(item.createdAt).toLocaleString('ru-RU', {
               day: 'numeric',
@@ -262,6 +267,7 @@ export const FeedCard = React.memo(function FeedCard({
             'Отзыв'
           )}
           {!item.following && onSeen ? ' · Рекомендация' : ''}
+          {item.type === 'post' && <TelegramShare kind="post" id={item.id} />}
         </Typography.Text>
         {item.type === 'post' ? (
           item.title ? (
@@ -279,7 +285,10 @@ export const FeedCard = React.memo(function FeedCard({
             <PostInFeed item={item} />
           )
         ) : item.content ? (
-          <p style={item.type === 'quote' ? quoteStyle : { whiteSpace: 'pre-wrap' }}>
+          <p
+            className={item.type === 'review' ? 'feed-review' : undefined}
+            style={item.type === 'quote' ? quoteStyle : undefined}
+          >
             {item.content}
           </p>
         ) : null}
@@ -602,6 +611,7 @@ function GuestFeed() {
       size="middle"
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
+      <StoryShelf />
       <Card>
         <Link to="/login" state={{ returnTo: '/feed' }}>
           {'Войдите, чтобы подписываться и публиковать посты'}
@@ -863,7 +873,9 @@ export default function Feed() {
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
       <div key={current.id}>
-        <Composer onCreated={() => void load(true)} />
+        <FeedHeader>
+          <Composer onCreated={() => void load(true)} />
+        </FeedHeader>
         <ReadingMemory userId={current.id} />
       </div>
       {feedItemsWithAds(

@@ -1,7 +1,8 @@
 import { translate } from 'app/language';
-import { Form, Input, Checkbox, Button, Card, Typography } from 'antd';
-import React, { useContext, useEffect, useState } from 'react';
+import { Form, Input, Checkbox, Button, Card, Flex, Typography } from 'antd';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { SessionPending } from 'app/sessionPending';
+import { getTelegram, TelegramChecking } from '../../../telegram';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'antd/es/form/Form';
 import { ROUT_PAGE_NAME } from 'common';
@@ -22,7 +23,9 @@ const Login: React.FC = () => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const externalSuccess = params.get('external') === 'success';
-  const errorCode = params.get('errorCode');
+  const signup = getTelegram() ? null : params.get('telegramSignup');
+  const invalidSignup = signup !== null && !/^[a-f0-9]{32}$/i.test(signup);
+  const errorCode = invalidSignup ? '1003' : params.get('errorCode');
   const target = params.get('returnTo') ?? location.state?.returnTo;
   const returnTo = localReturnTo(target);
   const [rememberMe, setRememberMe] = useState(true);
@@ -32,8 +35,17 @@ const Login: React.FC = () => {
 
   const signIn = useSignIn();
   const checking = useContext(SessionPending);
+  const setBusy = useContext(TelegramChecking);
 
   const [loading, setLoading] = useState(false);
+  const [checkingTelegram, setCheckingTelegram] = useState(false);
+  const onChecking = useCallback(
+    (busy: boolean) => {
+      setCheckingTelegram(busy);
+      setBusy?.(busy);
+    },
+    [setBusy],
+  );
 
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
 
@@ -44,12 +56,45 @@ const Login: React.FC = () => {
     }
   }, [externalSuccess, isAuthenticated, navigate, returnTo]);
 
-  if (errorCode === '1014' && !isAuthenticated) {
-    const back = () => {
-      setCodeSent(false);
-      navigate(ROUT_PAGE_NAME.USER_LOGIN, { replace: true, state: { returnTo } });
+  const back = () => {
+    setCodeSent(false);
+    navigate(ROUT_PAGE_NAME.USER_LOGIN, { replace: true, state: { returnTo } });
+  };
+
+  if (signup && !errorCode && !externalSuccess && !isAuthenticated) {
+    const create = async () => {
+      setLoading(true);
+      try {
+        await userApi.registerTelegram(signup);
+        notifyOtherTabs();
+        recheckSession();
+      } catch {
+        back();
+      } finally {
+        setLoading(false);
+      }
     };
 
+    return (
+      <Card className="page-card" style={{ maxWidth: 560, margin: '40px auto' }}>
+        <Title level={2}>У вас уже есть аккаунт Book Activity?</Title>
+        <Paragraph>
+          Если у вас уже есть аккаунт, войдите привычным способом и привяжите Telegram в разделе
+          «Настройки» → «Аккаунт». Новый аккаунт можно создать без почты и пароля.
+        </Paragraph>
+        <Flex vertical gap={12}>
+          <Button type="primary" disabled={loading} onClick={back}>
+            Да, войти в свой аккаунт
+          </Button>
+          <Button disabled={checking} loading={loading} onClick={create}>
+            Нет, создать через Telegram
+          </Button>
+        </Flex>
+      </Card>
+    );
+  }
+
+  if (errorCode === '1014' && !isAuthenticated) {
     return (
       <Card className="page-card" style={{ maxWidth: 560, margin: '40px auto' }}>
         <Title level={2}>{translate('Confirm your Yandex email')}</Title>
@@ -105,8 +150,9 @@ const Login: React.FC = () => {
   };
 
   const onFinish = (values: LoginDataType) => {
-    if (checking) return;
+    if (checking || checkingTelegram || loading) return;
     setLoading(true);
+    setBusy?.(true);
 
     signIn(values.email, values.password, values.rememberMe, location.state?.registered)
       .then((success) => {
@@ -116,7 +162,8 @@ const Login: React.FC = () => {
       })
       .catch(() => {
         setLoading(false);
-      });
+      })
+      .finally(() => setBusy?.(false));
   };
 
   return (
@@ -161,7 +208,11 @@ const Login: React.FC = () => {
           </Form.Item>
 
           <Form.Item>
-            <Link to={ROUT_PAGE_NAME.FORGOT_PASSWORD}>{translate('Forgot your password?')}</Link>
+            {!checkingTelegram && !loading && (
+              <Link to={ROUT_PAGE_NAME.FORGOT_PASSWORD} state={{ returnTo }}>
+                {translate('Forgot your password?')}
+              </Link>
+            )}
           </Form.Item>
 
           <Form.Item
@@ -179,7 +230,7 @@ const Login: React.FC = () => {
               type="primary"
               htmlType="submit"
               shape="round"
-              disabled={checking}
+              disabled={checking || checkingTelegram}
               loading={loading}
               block
               size="large"
@@ -189,12 +240,27 @@ const Login: React.FC = () => {
           </Form.Item>
 
           <Form.Item style={{ textAlign: 'center', marginBottom: 0 }}>
-            <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={{ returnTo }}>
-              {translate('Create an account')}
-            </Link>
+            {getTelegram() ? (
+              <Button
+                type="link"
+                disabled={checkingTelegram || loading}
+                onClick={() => navigate(returnTo, { replace: true })}
+              >
+                Вернуться к выбору аккаунта
+              </Button>
+            ) : (
+              <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={{ returnTo }}>
+                {translate('Create an account')}
+              </Link>
+            )}
           </Form.Item>
         </Form>
-        <ExternalLoginButtons disabled={checking} rememberMe={rememberMe} returnTo={returnTo} />
+        <ExternalLoginButtons
+          disabled={checking || loading}
+          onChecking={onChecking}
+          rememberMe={rememberMe}
+          returnTo={returnTo}
+        />
       </Card>
     </div>
   );

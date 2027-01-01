@@ -97,19 +97,30 @@ test('profile settings remain available when reading statistics are offline', as
       },
     }),
   );
+  await page.route('**/api/stories', (route) => route.fulfill({ json: [] }));
+  await page.route('**/user/external', (route) => route.fulfill({ json: [] }));
+  await page.route('**/user/external/linkable', (route) => route.fulfill({ json: [] }));
+  await page.route('**/user/telegram/settings', (route) =>
+    route.fulfill({
+      json: { linked: false, notifications: false, reminders: false, weekly: false },
+    }),
+  );
   let statisticsOffline = false;
   await page.route('**/activeBookStatistic/getActiveBooksStatic**', (route) =>
     statisticsOffline
       ? route.fulfill({ status: 503, json: {} })
       : route.fulfill({ json: { books: [], readingProgressCalendar: [] } }),
   );
+  const account = page.getByRole('tab', { name: 'Аккаунт' });
+  const signOut = page.getByRole('button', { name: 'Выйти на всех устройствах' });
   await page.goto('/settings');
   await expect(page.getByLabel('Псевдоним')).toHaveValue(reader.userName);
-  await page.getByRole('tab', { name: 'Аккаунт' }).click();
-  await expect(page.getByRole('button', { name: 'Выйти на всех устройствах' })).toBeEnabled();
+  await account.click();
+  await expect(signOut).toBeEnabled();
   statisticsOffline = true;
   await page.reload();
   await expect(page.getByLabel('Псевдоним')).toHaveValue(reader.userName);
-  await page.getByRole('tab', { name: 'Аккаунт' }).click();
-  await expect(page.getByRole('button', { name: 'Выйти на всех устройствах' })).toBeEnabled();
+  await account.press('Enter');
+  await expect(account).toHaveAttribute('aria-selected', 'true');
+  await expect(signOut).toBeEnabled();
 });

@@ -3,6 +3,8 @@ import axios from 'axios';
 import { message } from 'antd';
 import { endSession, getSessionGeneration } from '../session';
 
+export const telegramLinkExpired =
+  'Войдите в Book Activity заново и привяжите Telegram в течение 5 минут.';
 export const SERVER_ADDRESS = import.meta.env.VITE_SERVER_ADDRESS;
 export const instanceAxios = axios.create({
   withCredentials: true,
@@ -29,6 +31,7 @@ export const apiErrorKey = (data: unknown): string => {
   if (code === 1014) return 'Confirm your Yandex email';
   if (code === 1015) return 'Enter a different email address.';
   if (code === 1016) return 'Choose a valid PNG or JPEG avatar up to 5 MB and 2048 × 2048 pixels.';
+  if (code === 1017) return 'Нельзя отвязать последний способ входа. Сначала подключите другой.';
   if (code === 4002) return 'Enter note text from 1 to 3000 characters.';
   if (code === 4003) return 'Invalid email or password.';
   if (code === 4004) return 'Enter an author first name and surname, each up to 50 characters.';
@@ -73,6 +76,9 @@ export const apiErrorKey = (data: unknown): string => {
     return 'Укажите оценку от 0 до 5. Текст отзыва необязателен, до 1000 символов.';
   if (code === 4029) return 'Отзыв недоступен. Обновите страницу.';
   if (code === 4031) return 'Аккаунт изменился. Обновите страницу перед публикацией.';
+  if (code === 4301) return 'Проверьте содержание истории и время публикации.';
+  if (code === 4302) return 'История недоступна.';
+  if (code === 4303) return 'История уже изменена. Обновите её перед сохранением.';
   if (code === 4027) return 'Enter a book description of up to 5000 characters.';
 
   return 'Something went wrong. Please try again.';
@@ -106,12 +112,28 @@ instanceAxios.interceptors.response.use(
         (requestSession === undefined || requestSession === getSessionGeneration())
       )
         endSession();
+    } else if (
+      error.config?.url === '/api/diary/month/story' ||
+      error.config?.url === '/api/stories' ||
+      (error.config?.method === 'get' && error.config.url?.startsWith('/api/stories/'))
+    ) {
+      // Background refreshes stay silent. The viewer and card dialog show errors inline.
+      return Promise.reject(error);
     } else if (error.response?.status === 403) {
       message.error(translate('You do not have permission to perform this action.'));
     } else if (error.response?.status === 429) {
       message.error(translate('Too many attempts. Please try again later.'));
-    } else if (error.response?.status === 400) {
-      message.error(apiErrorMessage(error.response?.data));
+    } else if (
+      error.config?.url?.startsWith('/user/telegram/') &&
+      error.config.url !== '/user/telegram/register' &&
+      error.response?.data?.errorCode === 1003
+    ) {
+      message.error('Не удалось подтвердить аккаунт. Заново откройте Book Activity в Telegram.');
+    } else if (
+      error.config?.url === '/user/telegram/link' &&
+      error.response?.data?.errorCode === 1013
+    ) {
+      message.error(telegramLinkExpired);
     } else {
       message.error(apiErrorMessage(error.response?.data));
     }

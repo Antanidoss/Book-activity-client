@@ -3,7 +3,50 @@ import { apolloClient } from '../../query/apolloClient';
 import { endSession, getSessionGeneration, notifyOtherTabs, recheckSession } from '../../session';
 import { AuthUser, GetCurrentUser } from './models';
 
+function finishSignOut(generation: number) {
+  if (generation === getSessionGeneration()) {
+    endSession();
+    notifyOtherTabs();
+
+    return true;
+  }
+
+  notifyOtherTabs();
+  recheckSession();
+
+  return false;
+}
+
 export const userApi = {
+  async unlinkExternal(provider: 'Google' | 'Yandex') {
+    const generation = getSessionGeneration();
+    await instanceAxios.post(`/user/external/${provider}/unlink`, {});
+
+    return finishSignOut(generation);
+  },
+  async unlinkTelegram() {
+    const generation = getSessionGeneration();
+    await instanceAxios.post('/user/telegram/unlink', {});
+
+    return finishSignOut(generation);
+  },
+  registerTelegram(nonce: string) {
+    return instanceAxios.post<void>('/user/telegram/register', { nonce });
+  },
+  async loginTelegram(initData: string, createAccount?: boolean) {
+    const { data } = await instanceAxios.post<{
+      linked: boolean;
+      telegram?: string;
+      browserRequest?: string;
+    }>('/user/telegram/login', {
+      initData,
+      createAccount,
+    });
+
+    if (typeof data?.linked !== 'boolean') throw new Error('Invalid Telegram login response');
+
+    return data;
+  },
   auth(email: string, password: string, rememberMe: boolean) {
     const generation = getSessionGeneration();
 
@@ -61,17 +104,8 @@ export const userApi = {
   async logout() {
     const generation = getSessionGeneration();
     await instanceAxios.post('/user/logout');
-    if (generation === getSessionGeneration()) {
-      endSession();
-      notifyOtherTabs();
 
-      return true;
-    }
-
-    notifyOtherTabs();
-    recheckSession();
-
-    return false;
+    return finishSignOut(generation);
   },
   addUser(
     userName: string,

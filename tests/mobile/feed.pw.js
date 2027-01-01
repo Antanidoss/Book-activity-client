@@ -25,8 +25,11 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
       },
     }),
   );
-  await page.route('**/api/feed/list?avatarUrls=true', (route) =>
-    route.fulfill({
+  await page.route('**/api/feed/list?avatarUrls=true', (route) => {
+    const { before } = route.request().postDataJSON();
+    if (before) return route.fulfill({ json: { before, items: [] } });
+
+    return route.fulfill({
       json: {
         before: '2026-01-02T00:00:00Z',
         items: [
@@ -65,8 +68,8 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
           },
         ],
       },
-    }),
-  );
+    });
+  });
   await page.route('**/api/books/*/cover-300-1.webp', (route) =>
     route.fulfill({ contentType: 'image/png', body: Buffer.from(pixel, 'base64') }),
   );
@@ -302,6 +305,44 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
     'last.png',
   ]);
   await expect(page.getByRole('dialog', { name: 'Новый пост' })).toBeHidden();
+});
+
+test('reviews load the author avatar and match post spacing around the date', async ({ page }) => {
+  await page.route('**/user/getCurrentUser', (route) => route.fulfill({ status: 401 }));
+  const author = {
+    userId: 'reader',
+    userName: 'Reader',
+    avatarUrl: '/api/feed/avatars/reader?v=1',
+    createdAt: '2026-12-10',
+  };
+  await page.route('**/api/feed/avatars/reader?v=1', (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(pixel, 'base64') }),
+  );
+  await page.route('**/api/feed/guest*', (route) =>
+    route.fulfill({
+      json: [
+        { ...author, type: 'review', id: 'r', content: 'Great book', grade: 5 },
+        { ...author, type: 'post', id: 'p', title: 'Post title', content: '[{"text":"Body"}]' },
+      ],
+    }),
+  );
+  await page.goto('/feed');
+  const review = page.locator('#feed-item-review-r');
+  const post = page.locator('#feed-item-post-p');
+  await expect(review.locator('img')).toHaveJSProperty('naturalWidth', 1);
+
+  async function gaps(card, content) {
+    const avatar = await card.locator('img').boundingBox();
+    const date = await card.locator('time').boundingBox();
+    const body = await content.boundingBox();
+
+    return [date.y - avatar.y - avatar.height, body.y - date.y - date.height];
+  }
+
+  const actual = await gaps(review, review.getByText('Great book'));
+  const expected = await gaps(post, post.getByRole('heading', { name: 'Post title' }));
+  expect(actual[0]).toBeCloseTo(expected[0], 0);
+  expect(actual[1]).toBeCloseTo(expected[1], 0);
 });
 
 for (const preview of ['A shorter excerpt', null]) {

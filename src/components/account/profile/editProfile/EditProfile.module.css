@@ -132,9 +132,52 @@
   border-bottom: 1px solid var(--border);
 }
 
+.account .telegram {
+  gap: 10px;
+  padding: 0;
+  text-align: right;
+}
+
+.preferences {
+  overflow-wrap: anywhere;
+  padding-top: 12px;
+}
+
+.hint {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.preferences a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.disconnect {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.disconnect :global(.ant-btn) {
+  margin-left: auto;
+}
+
+.account :global(.ant-btn-text.ant-btn-dangerous:not(:disabled)) {
+  color: var(--danger);
+}
+
 .account .logout {
   margin-top: 18px;
-  color: var(--danger);
 }
 
 .account :global(.ant-btn) {
