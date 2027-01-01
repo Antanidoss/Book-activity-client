@@ -59,7 +59,8 @@ it('opens today in UTC and switches days, months and years inside the calendar',
     />,
   );
   expect(getDay).not.toHaveBeenCalled();
-  expect(screen.queryByText('Поделиться')).toBeNull();
+  expect(screen.queryByText('Посмотреть карточку')).toBeNull();
+  expect(screen.queryByText('Мой месяц в книгах')).toBeNull();
   fireEvent.click(screen.getByText('Календарь'));
   const calendar = within(await screen.findByRole('dialog', { name: 'Календарь чтения' }));
   const button = (name: string) => calendar.getByRole('button', { name });
