@@ -34,10 +34,20 @@ export default function ChangeEmail({
 
   return (
     <section>
-      <Typography.Text strong>{translate('Email')}</Typography.Text>
-      <Flex wrap align="center" justify="space-between" gap={8} style={{ marginTop: 8 }}>
-        <span style={{ overflowWrap: 'anywhere' }}>{email}</span>
-        {!editing && <Button onClick={() => setEditing(true)}>{translate('Change email')}</Button>}
+      <Flex align="center" gap={8}>
+        <div style={{ flex: 1, overflowWrap: 'anywhere' }}>
+          <Typography.Text strong>{translate('Email')}</Typography.Text>
+          <div>{email}</div>
+        </div>
+        {!editing && (
+          <Button
+            type="link"
+            aria-label={translate('Change email')}
+            onClick={() => setEditing(true)}
+          >
+            {translate('Edit')}
+          </Button>
+        )}
       </Flex>
       {editing && (
         <Typography.Paragraph style={{ marginTop: 16 }}>
