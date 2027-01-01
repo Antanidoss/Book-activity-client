@@ -94,15 +94,9 @@ it('keeps the total for pagination without showing a result count', async () => 
   expect(mocks.dispatch).toHaveBeenCalledWith(500);
 });
 
-it('returns to the last existing catalogue page after the list shrinks', async () => {
-  mocks.skip = 80;
-  mocks.getBooks.mockResolvedValue({ data: { books: { items: [], totalCount: 10 } } });
-  render(<AllBooks />);
-  await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledWith({ type: 'anchor', payload: 0 }));
-});
-
 it.each([
   [0, 0],
+  [10, 0],
   [55, 40],
 ])('chooses the last page for %i catalogue results', async (total, offset) => {
   mocks.skip = 80;
