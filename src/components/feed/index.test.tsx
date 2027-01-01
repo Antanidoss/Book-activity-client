@@ -273,6 +273,8 @@ it('labels a published quote memory without claiming it is private', async () =>
   showFeed();
   expect(await screen.findByText('Цитата из книги')).toBeTruthy();
   expect(screen.getByText(/Ваша опубликованная цитата/)).toBeTruthy();
+  expect(screen.getByText('Цитата из книги').closest('a')).toBeNull();
+  expect(screen.queryByText('Открыть книгу')).toBeNull();
   expect(screen.queryByText('Видно только вам')).toBeNull();
   expect(screen.queryByText('Поделиться')).toBeNull();
 });
@@ -282,14 +284,13 @@ it('keeps a private memory separate from the new post editor', async () => {
   showFeed();
   expect(await screen.findByText('В этот день год назад')).toBeTruthy();
   expect(mocks.get).toHaveBeenCalledWith('/api/feed/memory');
-  expect(screen.getByAltText(memory.book.title).getAttribute('src')).toBe(
-    'https://api.example/api/books/b1/cover-300-1.webp',
-  );
+  const cover = screen.getByAltText(memory.book.title);
+  const title = screen.getByText(memory.book.title);
+  expect(cover.getAttribute('src')).toBe('https://api.example/api/books/b1/cover-300-1.webp');
+  expect(cover.closest('a')?.getAttribute('href')).toBe('/book?bookId=b1');
+  expect(title.closest('a')?.getAttribute('href')).toBe('/book?bookId=b1');
   expect(screen.getByText(memory.text)).toBeTruthy();
   expect(screen.getByText('Видно только вам')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Открыть книгу' }).getAttribute('href')).toBe(
-    '/book?bookId=b1',
-  );
   expect(screen.queryByText('Поделиться')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Создать пост' }));
   expect(screen.getByRole('textbox', { name: 'Текст поста' }).textContent).toBe('');
