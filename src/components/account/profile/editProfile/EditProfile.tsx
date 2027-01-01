@@ -4,6 +4,7 @@ import { LogoutOutlined, ReadOutlined, SafetyOutlined, UserOutlined } from '@ant
 import { apiErrorKey } from 'api/instanceAxios';
 import ChangeEmail from './ChangeEmail';
 import TelegramSettings from './TelegramSettings';
+import { StoryArchive } from 'components/stories/Stories';
 import { getTelegram } from '../../../../telegram';
 import ExternalLoginButtons from '../../ExternalLoginButtons';
 import { useEffect, useRef, useState } from 'react';
@@ -289,6 +290,7 @@ const EditProfile: React.FC<{
         ) : (
           profile
         )}
+        {onSignOut && <StoryArchive />}
         {onTour && (
           <Button
             block

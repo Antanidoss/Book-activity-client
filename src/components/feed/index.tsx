@@ -21,6 +21,7 @@ import YandexAd from 'components/common/YandexAd';
 
 import Composer, { type MentionedBook } from './Composer';
 import ReadingMemory from './ReadingMemory';
+import { FeedHeader } from 'components/stories/Stories';
 import PostText from './PostText';
 import './posts.css';
 
@@ -871,7 +872,9 @@ export default function Feed() {
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
       <div key={current.id}>
-        <Composer onCreated={() => void load(true)} />
+        <FeedHeader>
+          <Composer onCreated={() => void load(true)} />
+        </FeedHeader>
         <ReadingMemory userId={current.id} />
       </div>
       {feedItemsWithAds(
