@@ -356,14 +356,6 @@ const ReadingCalendarStatistic: React.FC<{
             progress={progress}
             userId={userId}
           />
-          {isOwner && (
-            <ShareReadingMonth
-              key={`${userId}:${year}`}
-              year={year}
-              today={now}
-              firstYear={firstYear}
-            />
-          )}
         </div>
         <div className="calendarReading-total">
           {total === 0 ? (
@@ -405,6 +397,14 @@ const ReadingCalendarStatistic: React.FC<{
             </span>
           ))}
         </div>
+        {isOwner && (
+          <ShareReadingMonth
+            key={`${userId}:${year}`}
+            year={year}
+            today={now}
+            firstYear={firstYear}
+          />
+        )}
       </div>
       <StatisticsPerDay day={day} show={!!day} userId={userId} onClose={() => setDay('')} />
     </>
