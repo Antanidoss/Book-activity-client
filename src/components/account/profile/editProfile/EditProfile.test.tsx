@@ -121,7 +121,10 @@ it('requires explicit linking and permission before sending any bot preferences'
   expect(instanceAxios.post).not.toHaveBeenCalled();
   fireEvent.click(link);
   const grant = await screen.findByRole('button', { name: 'Разрешить сообщения' });
-  expect(instanceAxios.post).toHaveBeenCalledWith('/user/telegram/link', { initData: 'signed' });
+  expect(instanceAxios.post).toHaveBeenCalledWith('/user/telegram/link', {
+    initData: 'signed',
+    userId: '1',
+  });
   expect(requestWriteAccess).not.toHaveBeenCalled();
   fireEvent.click(grant);
   act(() => requestWriteAccess.mock.calls[0][0](false));
