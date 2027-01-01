@@ -11,8 +11,17 @@
 }
 
 .calendarReading-controls > button {
-  margin-left: auto;
   height: 44px;
+}
+
+.calendarReading-controls > button:first-of-type {
+  margin-left: auto;
+}
+
+@media (max-width: 520px) {
+  .calendarReading-controls > button:nth-of-type(2) {
+    width: 100%;
+  }
 }
 
 .calendarReading-controls .ant-select {
