@@ -18,20 +18,31 @@ function finishSignOut(generation: number) {
 }
 
 export const userApi = {
+  async unlinkExternal(provider: 'Google' | 'Yandex') {
+    const generation = getSessionGeneration();
+    await instanceAxios.post(`/user/external/${provider}/unlink`, {});
+
+    return finishSignOut(generation);
+  },
   async unlinkTelegram() {
     const generation = getSessionGeneration();
     await instanceAxios.post('/user/telegram/unlink', {});
 
     return finishSignOut(generation);
   },
-  async loginTelegram(initData: string) {
-    const { data } = await instanceAxios.post<{ linked: boolean }>('/user/telegram/login', {
+  async loginTelegram(initData: string, createAccount?: boolean) {
+    const { data } = await instanceAxios.post<{
+      linked: boolean;
+      telegram?: string;
+      browserRequest?: string;
+    }>('/user/telegram/login', {
       initData,
+      createAccount,
     });
 
     if (typeof data?.linked !== 'boolean') throw new Error('Invalid Telegram login response');
 
-    return data.linked;
+    return data;
   },
   auth(email: string, password: string, rememberMe: boolean) {
     const generation = getSessionGeneration();

@@ -1,9 +1,17 @@
+import { createContext } from 'react';
+
+export const TelegramRequest = createContext<string | undefined>(undefined);
+export const TelegramChecking = createContext<((busy: boolean) => void) | undefined>(undefined);
+
 type WebApp = {
+  openLink?(url: string): void;
   initData: string;
   colorScheme: 'dark' | 'light';
   ready(): void;
   expand(): void;
   disableVerticalSwipes?(): void;
+  onEvent?(event: 'activated', callback: () => void): void;
+  offEvent?(event: 'activated', callback: () => void): void;
   openTelegramLink?(url: string): void;
   requestWriteAccess?(callback: (allowed: boolean) => void): void;
   BackButton?: {
@@ -24,6 +32,60 @@ export function getTelegram() {
   const app = window.Telegram?.WebApp;
 
   return app?.initData ? app : undefined;
+}
+
+export function onTelegramResume(app: WebApp, check: () => Promise<void>) {
+  let timer: number | undefined;
+  let running = false;
+  let queued = false;
+  let active = true;
+
+  const run = async () => {
+    window.clearTimeout(timer);
+    if (!active || document.hidden) return;
+    if (running) {
+      queued = true;
+
+      return;
+    }
+
+    running = true;
+    try {
+      do {
+        queued = false;
+        await check();
+      } while (active && queued && !document.hidden);
+    } finally {
+      running = false;
+    }
+  };
+
+  const resume = () => {
+    // One return can trigger several events in different orders across WebViews.
+    window.clearTimeout(timer);
+    if (!document.hidden) timer = window.setTimeout(run, 150);
+  };
+
+  const onShow = (event: PageTransitionEvent) => {
+    if (event.persisted) resume();
+  };
+
+  app.onEvent?.('activated', resume);
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('focus', resume);
+  window.addEventListener('pageshow', onShow);
+
+  const dispose = () => {
+    if (!active) return;
+    active = false;
+    window.clearTimeout(timer);
+    app.offEvent?.('activated', resume);
+    document.removeEventListener('visibilitychange', resume);
+    window.removeEventListener('focus', resume);
+    window.removeEventListener('pageshow', onShow);
+  };
+
+  return { run, dispose };
 }
 
 export type SharedItem = 'book' | 'post' | 'profile';
@@ -54,7 +116,11 @@ export function telegramPath(start: string | null) {
 }
 
 export async function initializeTelegram() {
-  if (!new URLSearchParams(location.hash.slice(1)).has('tgWebAppData')) return;
+  if (!new URLSearchParams(location.hash.slice(1)).has('tgWebAppData')) {
+    if (history.state?.telegramLaunch) throw new Error('Reopen Telegram Mini App');
+
+    return;
+  }
 
   if (!window.Telegram?.WebApp) {
     await new Promise<void>((resolve, reject) => {
@@ -83,7 +149,7 @@ export async function initializeTelegram() {
   }
 
   const path = telegramPath(new URLSearchParams(app.initData).get('start_param'));
-  history.replaceState(null, '', path ?? '/books');
+  history.replaceState({ telegramLaunch: true }, '', path ?? '/books');
   app.expand();
   app.disableVerticalSwipes?.();
   app.ready();

@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getTelegram } from './telegram';
 import { AppShell } from './app/AppShell';
+
+const TelegramBrowser = lazy(() => import('./components/account/TelegramBrowser'));
 
 const App = () => {
   const navigate = useNavigate();
@@ -31,6 +33,13 @@ const App = () => {
       button.hide();
     };
   }, [navigate, pathname, key]);
+
+  if (pathname === '/telegram')
+    return (
+      <Suspense fallback={null}>
+        <TelegramBrowser />
+      </Suspense>
+    );
 
   return <AppShell />;
 };

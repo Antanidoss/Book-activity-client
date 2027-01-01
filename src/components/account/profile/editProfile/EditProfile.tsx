@@ -225,6 +225,7 @@ const EditProfile: React.FC<{
       {currentUser && !currentUser.isDemo && (
         <TelegramSettings
           key={'telegram-' + currentUser.id}
+          userId={currentUser.id}
           userName={userName}
           disabled={signingOut}
         />
