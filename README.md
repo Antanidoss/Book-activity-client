@@ -4,6 +4,14 @@ Frontend for a social reading app where users can browse books, track active rea
 
 Readers can feature up to four achievement badges below their profile's follower counts. In the badge picker, clicking the × on a selected badge removes it from the preview. Save applies the selection and keeps the badge in the reader's collection.
 
+## Telegram Login on the web
+
+The browser shows Telegram alongside Google and Yandex ID when the API lists `Telegram` in `GET /user/external`. Configure Telegram OpenID Connect on the server only. The browser follows the API's redirect and uses HttpOnly cookies.
+
+Linked readers return to their original page. For an unknown Telegram ID, existing readers should sign in as usual and link Telegram in Settings → Account. New readers can explicitly create an account without email or password. Opening the callback link alone never creates an account. If the temporary session expires, start sign-in again.
+
+The Telegram row in Settings → Account keeps its bot preferences and uses browser linking when enabled. Otherwise it opens the Mini App. The Mini App always uses its own sign-in and linking flow.
+
 ## Telegram Mini App
 
 On launch, Telegram Desktop and Telegram for macOS users with Mini Apps API 8.0 or later get a fullscreen request. If the client declines it, the app opens in its usual window. Mobile and web clients keep their usual launch behavior.

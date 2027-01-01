@@ -22,10 +22,12 @@ export default function TelegramSettings({
   userName,
   userId,
   disabled,
+  webLink,
 }: {
   userName: string;
   userId: string;
   disabled?: boolean;
+  webLink: React.ReactNode;
 }) {
   const telegram = getTelegram();
   const [settings, setSettings] = useState<Settings>();
@@ -132,14 +134,16 @@ export default function TelegramSettings({
     ) : (
       <Flex align="center" gap={10} wrap>
         {provider}
-        <Button
-          aria-label="Привязать Telegram через мини-приложение"
-          href={botUrl + '?startapp=settings'}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Привязать
-        </Button>
+        {webLink ?? (
+          <Button
+            aria-label="Привязать Telegram через мини-приложение"
+            href={botUrl + '?startapp=settings'}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Привязать
+          </Button>
+        )}
       </Flex>
     );
 

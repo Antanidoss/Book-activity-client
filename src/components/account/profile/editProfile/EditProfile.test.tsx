@@ -27,7 +27,8 @@ vi.mock('api', () => ({
   isBadStatusCode: (status: number) => status >= 400,
 }));
 vi.mock('../../ExternalLoginButtons', () => ({
-  default: ({ children }: React.PropsWithChildren) => children,
+  default: ({ children }: { children: (link: React.ReactNode) => React.ReactNode }) =>
+    children(null),
 }));
 vi.mock('store', () => ({
   useAppDispatch: () => mocks.dispatch,
@@ -244,6 +245,12 @@ it.each([
   expect(screen.getByRole('tab', { name: 'Аккаунт', selected: true })).toBeTruthy();
   expect(screen.getByRole(role).textContent).toBeTruthy();
 });
+it('explains how to retry a Telegram link after the recent login window', () => {
+  window.history.replaceState(null, '', '/settings?errorCode=1013');
+  setup(vi.fn());
+  expect(screen.getByRole('alert').textContent).toContain('привяжите Telegram в течение 5 минут');
+});
+
 it('keeps edits open if categories fail after profile save', async () => {
   mocks.update.mockResolvedValue({ status: 200 });
   mocks.categories.mockRejectedValue(new Error('offline'));

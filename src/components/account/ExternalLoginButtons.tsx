@@ -8,7 +8,10 @@ import { getTelegram, onTelegramResume, TelegramRequest } from '../../telegram';
 import { getSessionGeneration, notifyOtherTabs, recheckSession } from '../../session';
 import googleIcon from './google-sign-in.png';
 import yandexIcon from './yandex-sign-in.svg';
+import telegramIcon from 'components/common/telegram.svg';
 
+const icons = { Google: googleIcon, Yandex: yandexIcon, Telegram: telegramIcon };
+type SignInProvider = keyof typeof icons;
 type Provider = 'Google' | 'Yandex';
 
 async function enabledProviders(signal: AbortSignal): Promise<unknown> {
@@ -22,7 +25,7 @@ type Props = {
   disabled?: boolean;
   onChecking?: (checking: boolean) => void;
   link?: boolean;
-  children?: React.ReactNode;
+  children?: (telegramLink: React.ReactNode) => React.ReactNode;
   rememberMe?: boolean;
   returnTo?: string;
 };
@@ -41,21 +44,26 @@ export default function ExternalLoginButtons({
   const [waiting, setWaiting] = useState(false);
   const subscription = useRef<ReturnType<typeof onTelegramResume>>();
   const [providers, setProviders] = useState<{ provider: Provider; linked: boolean }[]>([]);
+  const [telegramEnabled, setTelegramEnabled] = useState<boolean>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [pending, setPending] = useState<Provider>();
+  const [pending, setPending] = useState<SignInProvider>();
 
   useEffect(() => {
     const controller = new AbortController();
     setLoadFailed(false);
     Promise.all([
-      enabledProviders(controller.signal),
+      enabledProviders(controller.signal).then((enabled) => {
+        if (!Array.isArray(enabled)) throw new Error();
+        if (!controller.signal.aborted) setTelegramEnabled(enabled.includes('Telegram'));
+
+        return enabled;
+      }),
       link ? instanceAxios.get<unknown>('/user/external/linkable').then(({ data }) => data) : [],
     ])
       .then(([enabled, available]) => {
         if (controller.signal.aborted) return;
         if (
-          !Array.isArray(enabled) ||
           !Array.isArray(available) ||
           !available.every((p) => typeof p === 'string' && enabled.includes(p))
         )
@@ -114,7 +122,7 @@ export default function ExternalLoginButtons({
     }
   };
 
-  const start = async (provider: Provider) => {
+  const start = async (provider: SignInProvider) => {
     if (!link && telegram && request) {
       const url = new URL('/telegram', location.origin);
       url.hash = new URLSearchParams({ provider, request }).toString();
@@ -146,11 +154,22 @@ export default function ExternalLoginButtons({
   const retry = loadFailed && (
     <Button onClick={() => setAttempt((n) => n + 1)}>{translate('Reload sign-in options')}</Button>
   );
-  if (!providers.length && !(link && children)) return retry;
+  if (link) {
+    const linkButton = (provider: SignInProvider) => (
+      <Button
+        aria-label={translate(`Link ${provider}`)}
+        loading={pending === provider}
+        disabled={disabled || !!pending || (provider === 'Telegram' && !telegramEnabled)}
+        onClick={() => void start(provider)}
+      >
+        {translate('Link')}
+      </Button>
+    );
+    const telegramRow = children?.(
+      !telegram && (telegramEnabled ?? !loadFailed) ? linkButton('Telegram') : null,
+    );
+    if (!providers.length && !telegramRow) return retry;
 
-  if (!link && telegram && !request) return null;
-
-  if (link)
     return (
       <Flex
         vertical
@@ -164,7 +183,7 @@ export default function ExternalLoginButtons({
           <Flex key={provider} align="center" gap={10} wrap style={{ minHeight: 42 }}>
             <LoginProvider
               name={provider === 'Google' ? 'Google' : 'Яндекс ID'}
-              icon={provider === 'Google' ? googleIcon : yandexIcon}
+              icon={icons[provider]}
               linked={linked}
             />
             {linked ? (
@@ -187,27 +206,26 @@ export default function ExternalLoginButtons({
                 </Button>
               </Popconfirm>
             ) : (
-              <Button
-                aria-label={translate(`Link ${provider}`)}
-                loading={pending === provider}
-                disabled={!!pending}
-                onClick={() => void start(provider)}
-              >
-                {translate('Link')}
-              </Button>
+              linkButton(provider)
             )}
           </Flex>
         ))}
         {retry}
-        {children}
+        {telegramRow}
       </Flex>
     );
+  }
+
+  if (telegram && !request) return null;
+  const signInProviders: SignInProvider[] = providers.map(({ provider }) => provider);
+  if (!telegram && telegramEnabled) signInProviders.push('Telegram');
+  if (!signInProviders.length) return retry;
 
   return (
     <Space direction="vertical" style={{ marginTop: 16 }}>
       <Typography.Text strong>{translate('Sign in with')}</Typography.Text>
       <Space wrap>
-        {providers.map(({ provider }) => {
+        {signInProviders.map((provider) => {
           const label = translate(`Sign in with ${provider}`);
 
           return (
@@ -218,7 +236,7 @@ export default function ExternalLoginButtons({
                 style={{ width: 40, height: 40, padding: 0, border: 0 }}
                 icon={
                   <img
-                    src={provider === 'Google' ? googleIcon : yandexIcon}
+                    src={icons[provider]}
                     alt=""
                     style={{ display: 'block' }}
                     width={40}
