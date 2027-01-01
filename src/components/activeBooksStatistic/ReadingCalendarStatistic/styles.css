@@ -1,4 +1,5 @@
 .calendarReading {
+  container-type: inline-size;
   max-width: 1000px;
   margin: 0 auto;
 }
@@ -11,16 +12,52 @@
 }
 
 .calendarReading-controls > button {
+  margin-left: auto;
   height: 44px;
 }
 
-.calendarReading-controls > button:first-of-type {
-  margin-left: auto;
+.calendarReading-share {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 16px;
+  background: linear-gradient(115deg, var(--tint), var(--inset));
+  border-radius: 12px;
+  color: var(--text);
 }
 
-@media (max-width: 520px) {
-  .calendarReading-controls > button:nth-of-type(2) {
-    width: 100%;
+.calendarReading-share figure {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+}
+
+.calendarReading-share img {
+  display: block;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+
+.calendarReading-share h4 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.calendarReading-share > button {
+  height: 44px;
+}
+
+@container (max-width: 500px) {
+  .calendarReading-share {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .calendarReading-share > button {
+    grid-column: 1 / -1;
   }
 }
 

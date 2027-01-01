@@ -75,7 +75,19 @@ test('monthly reading card previews and exports the chosen book as a story', asy
     });
   }, isMobile);
   await page.goto('/profile');
-  await page.getByRole('button', { name: 'Поделиться', exact: true }).click();
+  const intro = page.getByRole('region', { name: 'Мой месяц в книгах' });
+  await expect(intro.getByText('Пример')).toBeVisible();
+  await expect
+    .poll(() => intro.getByRole('img').evaluate((img) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(intro.getByText(/книги, страницы и дни чтения/i)).toBeVisible();
+  expect(await intro.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    expect(await intro.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+
+  await intro.getByRole('button', { name: 'Посмотреть карточку' }).click();
   const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
   const image = dialog.getByRole('img', {
     name: /Мой декабрь в книгах.*5 книг.*1.847 страниц.*23 дня чтения.*12 дней подряд/,
@@ -118,7 +130,7 @@ test('monthly reading card retries and clears the previous result on month chang
   const current = '**/api/diary/month?month=2027-01-01';
   await page.route(current, (route) => route.fulfill({ status: 503 }));
   await page.goto('/profile');
-  await page.getByRole('button', { name: 'Поделиться', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Посмотреть карточку' }).press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
   await expect(dialog.getByRole('alert')).toHaveText('Не удалось загрузить итоги месяца.');
   await page.route(current, (route) =>
