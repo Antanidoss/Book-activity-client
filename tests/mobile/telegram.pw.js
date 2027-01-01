@@ -231,11 +231,22 @@ test('launching Telegram settings waits for the signed exchange and enables only
   });
   await page.goto('/#tgWebAppData=' + encodeURIComponent(initData));
   await expect(page).toHaveURL(/\/settings$/);
+  const summary = page.getByRole('button', { name: /Telegram привязан/ });
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText(user.email)).toBeInViewport();
+  await summary.press('Enter');
+  await expect(page.getByRole('switch')).toHaveCount(0);
   await page.getByRole('button', { name: 'Разрешить сообщения' }).click();
-  await page.getByRole('switch', { name: /Статистика чтения/ }).click();
+  await page.getByText('По понедельникам в 09:00 UTC').click();
+  await expect(page.getByRole('switch', { name: /Статистика чтения/ })).toBeChecked();
   await expect
     .poll(() => saves)
     .toEqual([{ notifications: false, reminders: false, weekly: true }]);
+  await expect(summary).toContainText('Уведомления · 1 из 3');
+  const panel = page.getByRole('tabpanel');
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await summary.click();
+  await expect(page.getByRole('switch')).toHaveCount(0);
   expect(exchanges).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

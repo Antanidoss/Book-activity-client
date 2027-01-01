@@ -163,31 +163,36 @@ export default function ExternalLoginButtons({
               width={32}
               height={32}
             />
-            <span style={{ flex: 1 }}>{provider === 'Google' ? 'Google' : 'Яндекс ID'}</span>
+            <div style={{ flex: 1 }}>
+              <span>{provider === 'Google' ? 'Google' : 'Яндекс ID'}</span>
+              {linked && (
+                <div style={{ color: 'var(--muted)', fontSize: 13 }}>
+                  <Typography.Text type="success">
+                    <CheckCircleFilled aria-hidden />
+                  </Typography.Text>{' '}
+                  <span>{translate('Linked')}</span>
+                </div>
+              )}
+            </div>
             {linked ? (
-              <Flex align="center" gap={6} wrap>
-                <Typography.Text type="success">
-                  <CheckCircleFilled aria-hidden />
-                </Typography.Text>
-                <span>{translate('Linked')}</span>
-                <Popconfirm
-                  title={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}?`}
-                  description="Вы выйдете из Book Activity на всех устройствах."
-                  okText="Отвязать и выйти"
-                  cancelText="Отмена"
+              <Popconfirm
+                title={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}?`}
+                description="Вы выйдете из Book Activity на всех устройствах."
+                okText="Отвязать и выйти"
+                cancelText="Отмена"
+                disabled={!!pending}
+                onConfirm={() => unlink(provider)}
+              >
+                <Button
+                  type="text"
+                  danger
                   disabled={!!pending}
-                  onConfirm={() => unlink(provider)}
+                  loading={pending === provider}
+                  aria-label={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}`}
                 >
-                  <Button
-                    danger
-                    disabled={!!pending}
-                    loading={pending === provider}
-                    aria-label={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}`}
-                  >
-                    Отвязать
-                  </Button>
-                </Popconfirm>
-              </Flex>
+                  Отвязать
+                </Button>
+              </Popconfirm>
             ) : (
               <Button
                 aria-label={translate(`Link ${provider}`)}

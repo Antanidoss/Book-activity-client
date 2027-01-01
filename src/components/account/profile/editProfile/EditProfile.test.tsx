@@ -105,9 +105,18 @@ it('retries a failed settings lookup and allows opting out without another grant
   setup(vi.fn());
   fireEvent.click(screen.getByRole('tab', { name: 'Аккаунт' }));
   fireEvent.click(await screen.findByRole('button', { name: /настройки Telegram повторно/ }));
-  fireEvent.click(await screen.findByRole('switch', { name: /Уведомления/, checked: true }));
+  const summary = await screen.findByRole('button', { name: /Telegram привязан/, expanded: false });
+  expect(summary.textContent).toContain('Уведомления · 1 из 3');
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Отвязать Telegram' })).toBeNull();
+  fireEvent.click(summary);
+  fireEvent.click(screen.getByRole('switch', { name: /Уведомления/, checked: true }));
   await screen.findByRole('switch', { name: /Уведомления/, checked: false });
   expect(instanceAxios.put).toHaveBeenCalledWith('/user/telegram/settings', off);
+  fireEvent.click(summary);
+  expect(summary.textContent).toContain('Уведомления выключены');
+  fireEvent.click(summary);
+  expect(screen.getAllByRole('switch')).toHaveLength(3);
 });
 
 it('requires explicit linking and permission before sending any bot preferences', async () => {
@@ -131,7 +140,7 @@ it('requires explicit linking and permission before sending any bot preferences'
   expect(screen.getByRole('status').textContent).toMatch(/запустите бота/i);
   fireEvent.click(screen.getByRole('link', { name: '@BookActivityBot' }));
   expect(openTelegramLink).toHaveBeenCalledWith('https://t.me/BookActivityBot');
-  expect(screen.getByRole<HTMLButtonElement>('switch', { name: /17:00 UTC/ }).disabled).toBe(true);
+  expect(screen.queryByRole('switch')).toBeNull();
   fireEvent.click(grant);
   act(() => requestWriteAccess.mock.calls[1][0](true));
   expect(instanceAxios.put).not.toHaveBeenCalled();
@@ -157,19 +166,20 @@ it('ignores completion of an old link request after switching accounts', async (
   fireEvent.click(await screen.findByRole('button', { name: 'Привязать Telegram' }));
   advanceSessionGeneration();
   await act(async () => finish());
-  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByText('Telegram привязан')).toBeNull();
 });
 
 it('allows browser opt-in after starting the bot, keeps previous choices on error and confirms unlinking', async () => {
   vi.mocked(instanceAxios.get).mockResolvedValue({ data: { linked: true, ...off } });
   setup(vi.fn());
   fireEvent.click(screen.getByRole('tab', { name: 'Аккаунт' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Telegram привязан/ }));
   const chat = await screen.findByRole('link', { name: '@BookActivityBot' });
   expect(chat.getAttribute('href')).toBe('https://t.me/BookActivityBot');
-  const weekly = screen.getByRole<HTMLButtonElement>('switch', { name: /09:00 UTC/ });
-  expect(weekly.disabled).toBe(true);
-  fireEvent.click(screen.getByRole('checkbox', { name: /бот.*запущен/i }));
-  fireEvent.click(weekly);
+  expect(screen.queryByRole('switch')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /бот.*запущен/i }));
+  expect(instanceAxios.put).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('switch', { name: /09:00 UTC/ }));
   await screen.findByRole('switch', { name: /09:00 UTC/, checked: true });
   vi.mocked(instanceAxios.put).mockRejectedValueOnce(new Error('offline'));
   await act(async () => {
