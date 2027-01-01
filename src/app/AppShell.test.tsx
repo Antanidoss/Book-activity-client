@@ -158,29 +158,40 @@ it('waits for the Telegram cookie exchange before opening even a public profile'
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.queryByText('Reader profile')).toBeNull();
     await act(async () => finish({ linked: false }));
-    expect(screen.getByText('Reader profile')).toBeTruthy();
+    expect(screen.queryByText('Reader profile')).toBeNull();
   } finally {
     vi.useRealTimers();
   }
 });
 
-it.each(['Войти в существующий аккаунт', 'Создать новый аккаунт'])(
-  'keeps a public link open and offers %s to link Telegram',
-  async (action) => {
-    mocks.loginTelegram.mockResolvedValue({
-      linked: false,
-      telegram: '@tg (42)',
-      browserRequest: 'proof',
-    });
-    mocks.current.mockResolvedValue({ success: true, result: user });
-    launchTelegram('/profile?userId=other');
-    await screen.findByText('Reader profile');
-    expect(mocks.current).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('link', { name: action }));
-    expect(screen.getByLabelText<HTMLInputElement>('Account').value).toBe('/profile?userId=other');
-    expect(screen.getByText(/Telegram/)).toBeTruthy();
-  },
-);
+it('locks shared content until the Telegram reader chooses', async () => {
+  mocks.loginTelegram.mockResolvedValue({
+    linked: false,
+    telegram: '@tg (42)',
+    browserRequest: 'proof',
+  });
+  launchTelegram('/profile?userId=other');
+  await screen.findByText('У вас уже есть аккаунт Book Activity?');
+  expect(screen.queryByText('Reader profile')).toBeNull();
+  expect(screen.queryByText('Inbox')).toBeNull();
+  expect(mocks.current).not.toHaveBeenCalled();
+  expect(mocks.loginTelegram).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Да, войти в свой аккаунт' }));
+  expect(screen.getByLabelText<HTMLInputElement>('Account').value).toBe('/profile?userId=other');
+});
+
+it('requests registration only on explicit choice and restores the requested screen', async () => {
+  mocks.loginTelegram
+    .mockResolvedValueOnce({ linked: false, telegram: '@tg (42)' })
+    .mockResolvedValueOnce({ linked: true });
+  mocks.current.mockResolvedValue({ success: true, result: { ...user, email: null } });
+  launchTelegram('/profile?userId=other');
+  fireEvent.click(await screen.findByRole('button', { name: 'Нет, создать через Telegram' }));
+  await screen.findByText('Reader profile');
+  expect(mocks.loginTelegram).toHaveBeenLastCalledWith('signed-launch-data', true);
+  expect(mocks.loginTelegram).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText('Связать аккаунты')).toBeNull();
+});
 
 it.each([true, false])(
   'offers the signed identity after password login, confirm=%s',
@@ -192,7 +203,7 @@ it.each([true, false])(
       browserRequest: 'proof',
     });
     const store = launchTelegram('/settings');
-    await screen.findByText('Войти в существующий аккаунт');
+    await screen.findByText('Да, войти в свой аккаунт');
     act(() => {
       store.dispatch(setCurrentUser(user));
     });
@@ -207,6 +218,43 @@ it.each([true, false])(
         initData: 'signed-launch-data',
       });
     else expect(post).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['expired', 'other reader', 'same reader', 'offline'])(
+  'checks the existing Telegram session after a long pause (%s)',
+  async (scenario) => {
+    mocks.loginTelegram.mockResolvedValue({ linked: true });
+    mocks.current.mockResolvedValue({ success: true, result: user });
+    const store = launchTelegram('/settings');
+    const settings = await screen.findByText('Private settings');
+    if (scenario === 'expired')
+      mocks.current.mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } });
+    if (scenario === 'other reader')
+      mocks.current.mockResolvedValueOnce({ success: true, result: { ...user, id: 'other' } });
+    if (scenario === 'offline') mocks.current.mockRejectedValueOnce(new Error('offline'));
+    vi.useFakeTimers();
+    try {
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      fireEvent(document, new Event('visibilitychange'));
+      await act(() => vi.advanceTimersByTimeAsync(35 * 60_000));
+      expect(mocks.current).toHaveBeenCalledOnce();
+      hidden.mockReturnValue(false);
+      fireEvent(document, new Event('visibilitychange'));
+      fireEvent.focus(window);
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(mocks.current).toHaveBeenCalledTimes(2);
+      expect(mocks.loginTelegram).toHaveBeenCalledOnce();
+      if (scenario === 'same reader' || scenario === 'offline') {
+        expect(screen.getByText('Private settings')).toBe(settings);
+      } else {
+        expect(store.getState().users.currentUser).toBeNull();
+        expect(screen.queryByText('Private settings')).toBeNull();
+        expect(screen.getByText(/заново откройте/i)).toBeTruthy();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   },
 );
 

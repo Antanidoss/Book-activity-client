@@ -30,13 +30,14 @@ export const userApi = {
 
     return finishSignOut(generation);
   },
-  async loginTelegram(initData: string) {
+  async loginTelegram(initData: string, createAccount?: boolean) {
     const { data } = await instanceAxios.post<{
       linked: boolean;
       telegram?: string;
       browserRequest?: string;
     }>('/user/telegram/login', {
       initData,
+      createAccount,
     });
 
     if (typeof data?.linked !== 'boolean') throw new Error('Invalid Telegram login response');
