@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, Card, Typography } from 'antd';
-import { BookOutlined, CloseOutlined, HistoryOutlined, LockOutlined } from '@ant-design/icons';
+import { CloseOutlined, HistoryOutlined, LockOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { instanceAxios } from 'api/instanceAxios';
 import BookCover from 'components/common/BookCover';
@@ -56,6 +56,7 @@ export default function ReadingMemory({ userId }: { userId: string }) {
 
   if (!memory) return null;
 
+  const bookUrl = `/book?bookId=${memory.book.id}`;
   const toggle = () => {
     writeSetting(storageKey, hidden ? '' : memory.day);
     setHidden(!hidden);
@@ -82,14 +83,18 @@ export default function ReadingMemory({ userId }: { userId: string }) {
         />
       </div>
       <div className={styles.content}>
-        <BookCover
-          className={styles.cover}
-          alt={memory.book.title}
-          coverUrl={memory.book.coverUrl}
-          openLibraryCoverId={memory.book.openLibraryCoverId}
-        />
+        <Link className={styles.coverLink} to={bookUrl} tabIndex={-1}>
+          <BookCover
+            className={styles.cover}
+            alt={memory.book.title}
+            coverUrl={memory.book.coverUrl}
+            openLibraryCoverId={memory.book.openLibraryCoverId}
+          />
+        </Link>
         <div>
-          <h3>{memory.book.title}</h3>
+          <h3>
+            <Link to={bookUrl}>{memory.book.title}</Link>
+          </h3>
           <Typography.Text type="secondary">{memory.authors.join(', ')}</Typography.Text>
         </div>
         <blockquote style={{ ...quoteStyle, padding: '12px 16px' }}>
@@ -107,17 +112,11 @@ export default function ReadingMemory({ userId }: { userId: string }) {
           </div>
         </blockquote>
       </div>
-      <div className={styles.actions}>
-        <Link className={styles.open} to={`/book?bookId=${memory.book.id}`}>
-          <BookOutlined aria-hidden="true" />
-          Открыть книгу
-        </Link>
-        {!memory.isQuote && (
-          <span>
-            <LockOutlined /> Видно только вам
-          </span>
-        )}
-      </div>
+      {!memory.isQuote && (
+        <div className={styles.privacy}>
+          <LockOutlined /> Видно только вам
+        </div>
+      )}
     </Card>
   );
 }
