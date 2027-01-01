@@ -21,7 +21,7 @@ import YandexAd from 'components/common/YandexAd';
 
 import Composer, { type MentionedBook } from './Composer';
 import ReadingMemory from './ReadingMemory';
-import { FeedHeader, StoryShelf } from 'components/stories/Stories';
+import { FeedHeader } from 'components/stories/Stories';
 import PostText from './PostText';
 import './posts.css';
 
@@ -611,7 +611,7 @@ function GuestFeed() {
       size="middle"
       style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'flex' }}
     >
-      <StoryShelf />
+      <FeedHeader />
       <Card>
         <Link to="/login" state={{ returnTo: '/feed' }}>
           {'Войдите, чтобы подписываться и публиковать посты'}

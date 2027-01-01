@@ -23,6 +23,8 @@ test('guests can finish a story in the feed without posting events', async ({ pa
     return route.fulfill({ status: 401 });
   });
   await page.goto('/feed');
+  await expect(page.getByRole('button', { name: /Что нового.*2 новые истории/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Лента', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Новая история — Обновление' }).click();
   await expect(page.getByRole('heading', { name: 'Новости' })).toBeVisible();
   await page.getByRole('button', { name: 'Следующая история' }).click();
@@ -106,6 +108,10 @@ test('story covers scroll inside the feed and a completed story stays read after
   await page.getByRole('button', { name: 'Готово' }).click();
   await expect(page.getByLabel('Есть новые истории')).toHaveCount(0);
   await page.reload();
+  const updates = page.getByRole('button', { name: /Что нового.*Просмотрено/ });
+  await expect(updates).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'ДНК читателя', exact: true })).toBeHidden();
+  await updates.click();
   await expect(page.getByRole('button', { name: 'ДНК читателя', exact: true })).toBeVisible();
   await expect(page.getByLabel('Есть новые истории')).toHaveCount(0);
 });

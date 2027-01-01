@@ -47,6 +47,9 @@ export const formatReaderCount = (count: number, kind: 'common' | 'ratings' | 'r
 
 export const formatBookCount = (count: number) => formatCount(count, readingUnits.books);
 
+export const formatNewStoryCount = (count: number) =>
+  formatCount(count, ['новая история', 'новые истории', 'новых историй']);
+
 const cardUnits = {
   days: readingUnits.days,
   pages: ['страница', 'страницы', 'страниц'],
