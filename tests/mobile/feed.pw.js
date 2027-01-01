@@ -25,8 +25,11 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
       },
     }),
   );
-  await page.route('**/api/feed/list?avatarUrls=true', (route) =>
-    route.fulfill({
+  await page.route('**/api/feed/list?avatarUrls=true', (route) => {
+    const { before } = route.request().postDataJSON();
+    if (before) return route.fulfill({ json: { before, items: [] } });
+
+    return route.fulfill({
       json: {
         before: '2026-01-02T00:00:00Z',
         items: [
@@ -65,8 +68,8 @@ test('feed opens the post editor and displays book covers and quotes', async ({ 
           },
         ],
       },
-    }),
-  );
+    });
+  });
   await page.route('**/api/books/*/cover-300-1.webp', (route) =>
     route.fulfill({ contentType: 'image/png', body: Buffer.from(pixel, 'base64') }),
   );
