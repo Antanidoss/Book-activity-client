@@ -110,8 +110,11 @@ instanceAxios.interceptors.response.use(
         (requestSession === undefined || requestSession === getSessionGeneration())
       )
         endSession();
-    } else if (error.config?.url === '/api/stories') {
-      // Background refresh must not interrupt reading when stories are offline.
+    } else if (
+      error.config?.url === '/api/stories' ||
+      (error.config?.method === 'get' && error.config.url?.startsWith('/api/stories/'))
+    ) {
+      // List refresh runs in the background. The viewer handles slide errors inline.
       return Promise.reject(error);
     } else if (error.response?.status === 403) {
       message.error(translate('You do not have permission to perform this action.'));

@@ -1,9 +1,12 @@
+import { useRef } from 'react';
 import { Button } from 'antd';
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
   CloseOutlined,
+  LeftOutlined,
   ReadOutlined,
+  RightOutlined,
 } from '@ant-design/icons';
 import dna from './dna.svg';
 import star from './star.svg';
@@ -45,32 +48,47 @@ export function StoryCover({ story }: { story: Pick<StoryContent, 'title' | 'the
 }
 
 type CardProps = {
-  story: StoryContent;
+  story: StoryContent | Pick<StoryContent, 'theme'>;
   index: number;
-  onNext?: () => void;
+  onNext: () => void;
   onBack?: () => void;
   onClose?: () => void;
+  onRetry?: () => void;
 };
 
-export function StoryCard({ story, index, onNext, onBack, onClose }: CardProps) {
-  const slide = story.slides[index];
-  const last = index === story.slides.length - 1;
+export function StoryCard({ story, index, onNext, onBack, onClose, onRetry }: CardProps) {
+  const content = 'slides' in story ? story : undefined;
+  const slide = content?.slides[index];
+  const last = content && index === content.slides.length - 1;
   const backgroundColor = storyThemes[story.theme];
+  const card = useRef<HTMLDivElement>(null);
+
+  // Keep Escape and Tab inside the dialog when this button disappears.
+  function moveFocus(action: () => void) {
+    return () => {
+      card.current?.focus({ preventScroll: true });
+      action();
+    };
+  }
+
+  const back = index === 1 && onBack ? moveFocus(onBack) : onBack;
 
   return (
-    <div className={styles.story} style={{ backgroundColor }}>
+    <div className={styles.story} style={{ backgroundColor }} ref={card} tabIndex={-1}>
       <div className={styles.inside}>
         <div className={styles.segments} aria-hidden>
-          {story.slides.map((_, i) => (
-            <span key={i} style={{ opacity: i > index ? 0.25 : 1 }} />
-          ))}
+          {content ? (
+            content.slides.map((_, i) => <span key={i} style={{ opacity: i > index ? 0.25 : 1 }} />)
+          ) : (
+            <span style={{ opacity: 0.25 }} />
+          )}
         </div>
         <div className={styles.bar}>
           {index > 0 && onBack ? (
             <Button
               type="text"
               aria-label="Предыдущий слайд"
-              onClick={onBack}
+              onClick={back}
               icon={<ArrowLeftOutlined />}
             />
           ) : (
@@ -78,7 +96,7 @@ export function StoryCard({ story, index, onNext, onBack, onClose }: CardProps) 
           )}
           Book Activity
           <span className={styles.count}>
-            {index + 1} / {story.slides.length}
+            {content && `${index + 1} / ${content.slides.length}`}
           </span>
           {onClose && (
             <Button
@@ -89,24 +107,66 @@ export function StoryCard({ story, index, onNext, onBack, onClose }: CardProps) 
             />
           )}
         </div>
-        {slide.image ? (
-          <img className={styles.picture} src={slide.image} alt="" />
-        ) : (
-          <StoryArt theme={story.theme} index={index} />
-        )}
-        <div aria-live="polite" aria-atomic="true">
-          <h2>{slide.title || 'Заголовок'}</h2>
-          <p>{slide.text || 'Текст слайда'}</p>
+        <div className={styles.visual}>
+          {slide?.image ? (
+            <img className={styles.picture} src={slide.image} alt="" />
+          ) : (
+            <StoryArt theme={story.theme} index={index} />
+          )}
+          {index > 0 && onBack && (
+            <Button
+              className={styles.prev}
+              aria-label="Листать назад"
+              icon={<LeftOutlined />}
+              onClick={back}
+            />
+          )}
+          {onClose && slide && !last && (
+            <Button
+              className={styles.next}
+              aria-label="Листать вперёд"
+              icon={<RightOutlined />}
+              onClick={index + 2 === content?.slides.length ? moveFocus(onNext) : onNext}
+            />
+          )}
         </div>
-        <Button
-          className={styles.action}
-          style={{ color: backgroundColor }}
-          onClick={onNext}
-          icon={(!last || story.target !== 0) && <ArrowRightOutlined />}
-          iconPosition="end"
-        >
-          {last ? actions[story.target] : 'Дальше'}
-        </Button>
+        {slide && content ? (
+          <>
+            <div aria-live="polite" aria-atomic="true">
+              <h2>{slide.title || 'Заголовок'}</h2>
+              <p>{slide.text || 'Текст слайда'}</p>
+            </div>
+            <Button
+              className={styles.action}
+              style={{ color: backgroundColor }}
+              onClick={onNext}
+              icon={(!last || content.target !== 0) && <ArrowRightOutlined />}
+              iconPosition="end"
+            >
+              {last ? actions[content.target] : 'Дальше'}
+            </Button>
+          </>
+        ) : onRetry ? (
+          <>
+            <h2 role="alert">Не удалось загрузить историю</h2>
+            <Button
+              className={styles.action}
+              style={{ color: backgroundColor }}
+              onClick={moveFocus(onRetry)}
+            >
+              Повторить
+            </Button>
+          </>
+        ) : (
+          <div className={styles.loading} role="status" aria-label="Загрузка истории">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+        )}
       </div>
     </div>
   );

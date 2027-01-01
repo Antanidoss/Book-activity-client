@@ -11,10 +11,11 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
-  it('keeps background story refresh failures silent', async () => {
+  it('avoids duplicate notifications for story refresh and inline viewer errors', async () => {
     const { instanceAxios } = await import('./instanceAxios');
     const adapter: AxiosAdapter = async (config) => Promise.reject({ config });
     await expect(instanceAxios.get('/api/stories', { adapter })).rejects.toBeDefined();
+    await expect(instanceAxios.get('/api/stories/abc', { adapter })).rejects.toBeDefined();
     expect(showError).not.toHaveBeenCalled();
   });
 

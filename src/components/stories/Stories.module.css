@@ -55,14 +55,6 @@
 .open:hover {
   transform: translateY(-2px);
 }
-.loading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px;
-  background: var(--surface);
-  border-radius: 16px;
-}
 @media (max-width: 580px) {
   .shelf,
   .archive {

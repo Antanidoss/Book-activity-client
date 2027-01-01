@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StoryProvider, FeedLabel } from './StoryProvider';
@@ -99,6 +100,66 @@ it('can refresh after a timed-out request', async () => {
   expect(await screen.findByText(story.title)).toBeTruthy();
 });
 
+it('keeps the viewer open for retry and only caches successful slides until refresh', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: [story] })
+    .mockRejectedValueOnce(new Error('timeout'))
+    .mockResolvedValueOnce({ data: story })
+    .mockResolvedValueOnce({ data: [{ ...story, title: 'Изменено' }] })
+    .mockResolvedValueOnce({ data: { ...story, slides: [{ title: 'Новый слайд', text: '' }] } });
+  api.post.mockResolvedValue({});
+  render(content());
+  fireEvent.click(await screen.findByText(story.title));
+  expect(screen.getByLabelText('Загрузка истории')).toBeTruthy();
+  const retry = await screen.findByText('Повторить');
+  retry.focus();
+  fireEvent.click(retry);
+  expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+  expect(api.post).not.toHaveBeenCalled();
+  expect(await screen.findByText('Первый слайд')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Закрыть историю'));
+  fireEvent.click(screen.getByText(story.title));
+  expect(screen.getByText('Первый слайд')).toBeTruthy();
+  expect(api.get).toHaveBeenCalledTimes(3);
+  fireEvent.click(screen.getByLabelText('Закрыть историю'));
+  fireEvent.focus(window);
+  fireEvent.click(await screen.findByText('Изменено'));
+  expect(await screen.findByText('Новый слайд')).toBeTruthy();
+});
+
+it('records one view per opening in Strict Mode, including cache hits', async () => {
+  api.get.mockImplementation(async (url) => ({ data: url === '/api/stories' ? [story] : story }));
+  api.post.mockResolvedValue({});
+  render(<StrictMode>{content()}</StrictMode>);
+  for (let i = 0; i < 2; i++) {
+    fireEvent.click(await screen.findByText(story.title));
+    expect(await screen.findByText('Первый слайд')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Закрыть историю'));
+  }
+
+  expect(api.post).toHaveBeenCalledTimes(2);
+});
+
+it('rechecks a shortened guest deadline from the slides before the list refreshes', async () => {
+  const item = { ...story, endsAt: new Date(Date.now() + 60000).toISOString() };
+  api.get
+    .mockResolvedValueOnce({ data: [story] })
+    .mockResolvedValueOnce({ data: item })
+    .mockRejectedValueOnce(new Error('expired'));
+  render(content(true, true));
+  fireEvent.click(await screen.findByText(story.title));
+  expect(await screen.findByText('Первый слайд')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Закрыть историю'));
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(item.endsAt));
+  try {
+    fireEvent.click(screen.getByText(story.title));
+    expect(await screen.findByText('Повторить')).toBeTruthy();
+    expect(screen.queryByText('Первый слайд')).toBeNull();
+  } finally {
+    now.mockRestore();
+  }
+});
+
 it('only records completion on the final slide and follows the selected route', async () => {
   api.get.mockResolvedValueOnce({ data: [story] }).mockResolvedValueOnce({ data: story });
   api.post.mockResolvedValue({});
@@ -107,8 +168,13 @@ it('only records completion on the final slide and follows the selected route', 
   expect(await screen.findByText('Первый слайд')).toBeTruthy();
   expect(api.post).toHaveBeenCalledWith('/api/stories/abc/events', { event: 'view' });
   expect(screen.getByLabelText('Есть новые истории')).toBeTruthy();
-  fireEvent.click(screen.getByText('Дальше'));
+  expect(screen.queryByLabelText('Листать назад')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Листать вперёд'));
   await waitFor(() => expect(screen.queryByLabelText('Есть новые истории')).toBeNull());
+  expect(screen.queryByLabelText('Листать вперёд')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Листать назад'));
+  expect(screen.getByText('Первый слайд')).toBeTruthy();
+  fireEvent.click(screen.getByText('Дальше'));
   fireEvent.click(screen.getByLabelText('Предыдущий слайд'));
   fireEvent.click(screen.getByText('Дальше'));
   fireEvent.click(screen.getByText('Посмотреть мою ДНК'));
@@ -135,7 +201,9 @@ it('supports a single slide without a link', async () => {
   api.post.mockResolvedValue({});
   render(content());
   fireEvent.click(await screen.findByText(story.title));
-  fireEvent.click(await screen.findByText('Готово'));
+  const finish = await screen.findByText('Готово');
+  expect(screen.queryByLabelText(/Листать/)).toBeNull();
+  fireEvent.click(finish);
   expect(api.post).toHaveBeenCalledWith('/api/stories/abc/events', { event: 'complete' });
   expect(screen.queryByRole('dialog')).toBeNull();
 });
