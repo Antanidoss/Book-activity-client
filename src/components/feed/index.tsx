@@ -245,7 +245,10 @@ export const FeedCard = React.memo(function FeedCard({
             </Dropdown>
           )}
         </div>
-        <Typography.Text type="secondary">
+        <Typography.Text
+          type="secondary"
+          className={item.type === 'review' ? 'review-meta' : undefined}
+        >
           <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>
             {new Date(item.createdAt).toLocaleString('ru-RU', {
               day: 'numeric',
@@ -281,7 +284,10 @@ export const FeedCard = React.memo(function FeedCard({
             <PostInFeed item={item} />
           )
         ) : item.content ? (
-          <p style={item.type === 'quote' ? quoteStyle : { whiteSpace: 'pre-wrap' }}>
+          <p
+            className={item.type === 'review' ? 'feed-review' : undefined}
+            style={item.type === 'quote' ? quoteStyle : undefined}
+          >
             {item.content}
           </p>
         ) : null}

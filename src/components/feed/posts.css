@@ -191,3 +191,13 @@
 .feed-card-header > button {
   flex-shrink: 0;
 }
+
+.ant-typography.review-meta {
+  line-height: 32px;
+}
+
+.feed-review {
+  margin-top: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
