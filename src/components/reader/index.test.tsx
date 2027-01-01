@@ -111,6 +111,7 @@ vi.mock('./BookViewer', () => ({
 import Reader from './index';
 
 afterEach(() => {
+  vi.useRealTimers();
   Modal.destroyAll();
   cleanup();
   vi.unstubAllGlobals();
@@ -147,6 +148,17 @@ beforeEach(() => {
     },
   );
 });
+
+async function startReading(label = 'Read page five') {
+  const button = await screen.findByText(label);
+  vi.useFakeTimers();
+  fireEvent.click(button);
+}
+
+async function advanceAutosave() {
+  await act(async () => vi.advanceTimersByTimeAsync(800));
+  vi.useRealTimers();
+}
 
 function open() {
   return render(
@@ -207,11 +219,12 @@ test('recovers a turn before EPUB indexing and saves only the calculated progres
 
 test('retrying the same PDF waits for a decision before saving the previous page', async () => {
   open();
-  fireEvent.click(await screen.findByText('Read page five'));
+  await startReading();
   fireEvent.click(screen.getByText('Fail range'));
   fireEvent.click(screen.getByText('Повторить загрузку'));
-  await screen.findByRole('button', { name: 'С этого устройства · стр. 5' });
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 850)));
+  await act(async () => vi.advanceTimersByTimeAsync(0));
+  screen.getByRole('button', { name: 'С этого устройства · стр. 5' });
+  await advanceAutosave();
   expect(mocks.position).not.toHaveBeenCalled();
   expect(localStorage.getItem('reader-position:book-id')).toContain('page:5');
 });
@@ -750,16 +763,13 @@ test('keeps wheel scrolling in scroll mode and leaves form arrow keys alone', as
 
 test('saves page progress with the file version', async () => {
   open();
-  fireEvent.click(await screen.findByText('Read page five'));
-  await waitFor(
-    () =>
-      expect(mocks.position).toHaveBeenCalledWith(
-        'book-id',
-        expect.objectContaining({ version: 'file-v1', positionVersion: 'position-v1' }),
-        'page:5',
-        0.5,
-      ),
-    { timeout: 2500 },
+  await startReading();
+  await advanceAutosave();
+  expect(mocks.position).toHaveBeenCalledWith(
+    'book-id',
+    expect.objectContaining({ version: 'file-v1', positionVersion: 'position-v1' }),
+    'page:5',
+    0.5,
   );
   expect(mocks.file).toHaveBeenCalledWith('book-id', 'file-v1', true);
   expect(sessionStorage.getItem('reader-position:book-id')).toBeNull();
@@ -778,9 +788,9 @@ test('keeps a note in the form when saving fails', async () => {
 
 test('returning to the saved page before debounce does not record skipped pages', async () => {
   open();
-  fireEvent.click(await screen.findByText('Read page five'));
+  await startReading();
   fireEvent.click(screen.getByText('Return to page two'));
-  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await advanceAutosave();
   expect(mocks.position).not.toHaveBeenCalled();
 });
 test('does not restore an old reading after a reread starts in another tab', async () => {
@@ -854,10 +864,9 @@ test('recovers an unsaved position only after the user chooses it', async () => 
 test('offers conflict resolution without discarding the local position', async () => {
   mocks.position.mockResolvedValue(null);
   open();
-  fireEvent.click(await screen.findByText('Read page five'));
-  expect(
-    await screen.findByRole('button', { name: 'С этого устройства · стр. 5' }, { timeout: 2500 }),
-  ).toBeTruthy();
+  await startReading();
+  await advanceAutosave();
+  expect(await screen.findByRole('button', { name: 'С этого устройства · стр. 5' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Из аккаунта' })).toBeTruthy();
   expect(sessionStorage.getItem('reader-position:book-id')).toContain('page:5');
 });
@@ -870,16 +879,13 @@ test('saves EPUB location and attaches private note to it', async () => {
     positionVersion: 'position-v1',
   });
   open();
-  fireEvent.click(await screen.findByText('Read EPUB passage'));
-  await waitFor(
-    () =>
-      expect(mocks.position).toHaveBeenCalledWith(
-        'book-id',
-        expect.objectContaining({ version: 'epub-v1' }),
-        'epub:1:3',
-        0.4,
-      ),
-    { timeout: 2500 },
+  await startReading('Read EPUB passage');
+  await advanceAutosave();
+  expect(mocks.position).toHaveBeenCalledWith(
+    'book-id',
+    expect.objectContaining({ version: 'epub-v1' }),
+    'epub:1:3',
+    0.4,
   );
   await openNotes();
   fireEvent.change(screen.getByLabelText('Текст заметки'), {
@@ -901,10 +907,9 @@ test('retries unsaved progress when the connection returns', async () => {
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({ positionVersion: 'new-version' });
   open();
-  fireEvent.click(await screen.findByText('Read page five'));
-  expect(
-    await screen.findByText('Позиция не сохранена. Попробуйте ещё раз.', {}, { timeout: 2500 }),
-  ).toBeTruthy();
+  await startReading();
+  await advanceAutosave();
+  expect(await screen.findByText('Позиция не сохранена. Попробуйте ещё раз.', {})).toBeTruthy();
   fireEvent(window, new Event('online'));
   await waitFor(() => expect(mocks.position).toHaveBeenCalledTimes(2));
 });
@@ -1233,16 +1238,13 @@ test('still saves progress to the server when session storage is unavailable', a
   });
   try {
     open();
-    fireEvent.click(await screen.findByText('Read page five'));
-    await waitFor(
-      () =>
-        expect(mocks.position).toHaveBeenCalledWith(
-          'book-id',
-          expect.objectContaining({ version: 'file-v1' }),
-          'page:5',
-          0.5,
-        ),
-      { timeout: 2500 },
+    await startReading();
+    await advanceAutosave();
+    expect(mocks.position).toHaveBeenCalledWith(
+      'book-id',
+      expect.objectContaining({ version: 'file-v1' }),
+      'page:5',
+      0.5,
     );
   } finally {
     storage.mockRestore();
@@ -1259,8 +1261,9 @@ test('opens a book and saves when reading or clearing session storage fails', as
   try {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Пропустить' }));
-    fireEvent.click(await screen.findByText('Read page five'));
-    await waitFor(() => expect(mocks.position).toHaveBeenCalledTimes(1), { timeout: 2500 });
+    await startReading();
+    await advanceAutosave();
+    expect(mocks.position).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(remove).toHaveBeenCalled());
     expect(screen.queryByText('Saved')).toBeNull();
   } finally {
@@ -1404,9 +1407,10 @@ test('does not show routine progress statuses while saving', async () => {
     }),
   );
   open();
-  fireEvent.click(await screen.findByText('Read page five'));
+  await startReading();
   expect(screen.queryByText('Waiting to save…')).toBeNull();
-  await waitFor(() => expect(mocks.position).toHaveBeenCalledTimes(1), { timeout: 2500 });
+  await advanceAutosave();
+  expect(mocks.position).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('Saving…')).toBeNull();
   finish({ positionVersion: 'next' });
   await waitFor(() => expect(sessionStorage.getItem('reader-position:book-id')).toBeNull());
@@ -1466,15 +1470,12 @@ test('restores the percentage for a migrated EPUB even when its position has not
     progressRestorePending: true,
   });
   open();
-  fireEvent.click(await screen.findByText('Read EPUB passage'));
-  await waitFor(
-    () =>
-      expect(mocks.position).toHaveBeenCalledWith(
-        'book-id',
-        expect.objectContaining({ progressRestorePending: true }),
-        'epub:1:3',
-        0.4,
-      ),
-    { timeout: 2500 },
+  await startReading('Read EPUB passage');
+  await advanceAutosave();
+  expect(mocks.position).toHaveBeenCalledWith(
+    'book-id',
+    expect.objectContaining({ progressRestorePending: true }),
+    'epub:1:3',
+    0.4,
   );
 });

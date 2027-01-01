@@ -36,11 +36,18 @@ vi.mock('api/instanceAxios', () => ({
   instanceAxios: { put: mocks.put, post: mocks.post, get: mocks.get, delete: mocks.delete },
 }));
 vi.mock('@apollo/client', () => ({ gql: () => ({}), useLazyQuery: () => [vi.fn(), {}] }));
-vi.mock('antd', async (importOriginal) => {
+vi.mock('antd', async () => {
   const Box = ({ children, style }: any) => <div style={style}>{children}</div>;
 
   return {
-    ...(await importOriginal<typeof import('antd')>()),
+    Alert: (await import('antd/lib/alert')).default,
+    Checkbox: (await import('antd/lib/checkbox')).default,
+    Dropdown: (await import('antd/lib/dropdown')).default,
+    Form: (await import('antd/lib/form')).default,
+    Input: (await import('antd/lib/input')).default,
+    Segmented: (await import('antd/lib/segmented')).default,
+    Tag: (await import('antd/lib/tag')).default,
+    Upload: (await import('antd/lib/upload')).default,
     Button: ({ children, onClick, ...props }: any) => (
       <button onClick={onClick} {...props}>
         {children}
