@@ -38,6 +38,12 @@ test('a new Telegram reader chooses once and enters without email or password', 
 }) => {
   await mockTelegram(page);
   const attempts = [];
+  let storyRequests = 0;
+  await page.route('**/api/stories', (route) => {
+    storyRequests++;
+
+    return route.fulfill({ json: [] });
+  });
   await page.route('**/user/telegram/login', (route) => {
     const body = route.request().postDataJSON();
     attempts.push(body);
@@ -59,8 +65,10 @@ test('a new Telegram reader chooses once and enters without email or password', 
   await expect(page.getByRole('button', { name: 'Уведомления' })).toHaveCount(0);
   const initData = 'start_param=settings&hash=test';
   expect(attempts).toEqual([{ initData }]);
+  expect(storyRequests).toBe(0);
   await page.getByRole('button', { name: 'Нет, создать через Telegram' }).click();
   await expect(page.getByText('Telegram привязан')).toBeVisible();
+  await expect.poll(() => storyRequests).toBeGreaterThan(0);
   expect(attempts).toEqual([{ initData }, { initData, createAccount: true }]);
   await expect(page).toHaveURL(/\/settings$/);
 });

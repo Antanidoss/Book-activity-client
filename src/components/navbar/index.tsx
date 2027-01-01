@@ -13,6 +13,7 @@ import {
 } from '@ant-design/icons';
 import { userSelectors, useAppSelector } from 'store';
 import { ROUT_PAGE_NAME } from 'common';
+import { FeedLabel } from 'components/stories/StoryProvider';
 import styles from './index.module.css';
 
 type Props = {
@@ -54,7 +55,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
   };
 
   const items: MenuProps['items'] = [
-    getItem('Лента', ROUT_PAGE_NAME.FEED, React.createElement(HomeOutlined), onClickMenuItem),
+    getItem(<FeedLabel />, ROUT_PAGE_NAME.FEED, React.createElement(HomeOutlined), onClickMenuItem),
     !currentUser
       ? getItem(
           'Войти',
