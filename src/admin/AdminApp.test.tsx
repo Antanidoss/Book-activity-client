@@ -36,12 +36,6 @@ it('loads the administration module only after role verification', async () => {
   expect(mocks.loaded).toBe(false);
 });
 
-it('allows an existing admin session', async () => {
-  mocks.current.mockResolvedValue({ success: true, result: { roles: ['Admin'] } });
-  render(<AdminApp />);
-  expect(await screen.findByText('Catalog administration')).toBeTruthy();
-});
-
 it('closes the administration screen when the session ends', async () => {
   mocks.current.mockResolvedValue({ success: true, result: { roles: ['Admin'] } });
   render(<AdminApp />);

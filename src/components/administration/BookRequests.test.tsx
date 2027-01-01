@@ -52,9 +52,14 @@ it('returns to the previous queue page after processing the only request on page
     if (index >= 0) requests.splice(index, 1);
   });
   render(<BookRequests />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Следующие заявки' }));
+  const nextPage = async () => {
+    const label = await screen.findByText('Следующие заявки');
+    fireEvent.click(label.closest('button')!);
+  };
+
+  await nextPage();
   await screen.findByText('Request 21');
-  fireEvent.click(screen.getByRole('button', { name: 'Следующие заявки' }));
+  await nextPage();
   await screen.findByText('Request 41');
   fireEvent.click(screen.getByRole('button', { name: 'Книга уже добавлена' }));
   fireEvent.click(screen.getByRole('radio', { name: /Книга в каталоге/ }));
@@ -62,6 +67,7 @@ it('returns to the previous queue page after processing the only request on page
   await waitFor(() => expect(mocks.useExisting).toHaveBeenCalledWith('41', 'catalog-id'));
   expect(await screen.findByText('Request 21')).toBeTruthy();
   expect(screen.queryByText('Request 1')).toBeNull();
+  expect(mocks.pending.mock.calls.map(([skip]) => skip)).toEqual([0, 20, 40, 40, 20]);
 });
 
 it('opens the catalog creation form with the submitted title and ISBN', async () => {
