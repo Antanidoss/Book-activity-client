@@ -37,6 +37,18 @@ it('keeps a normal browser and its anchor untouched', async () => {
   expect(location.hash).toBe('#reader-dna');
 });
 
+it('disables swipe-to-minimize when scrolling inside the Mini App', async () => {
+  const disableVerticalSwipes = vi.fn();
+  vi.stubGlobal('Telegram', {
+    WebApp: { initData: 'payload', ready: vi.fn(), expand: vi.fn(), disableVerticalSwipes },
+  });
+  history.replaceState(null, '', '/#tgWebAppData=payload');
+
+  await initializeTelegram();
+
+  expect(disableVerticalSwipes).toHaveBeenCalledOnce();
+});
+
 it('opens a shared book before mounting the router and removes the launch payload', async () => {
   const app = { initData: 'start_param=book_' + id, ready: vi.fn(), expand: vi.fn() };
   vi.stubGlobal('Telegram', { WebApp: app });
