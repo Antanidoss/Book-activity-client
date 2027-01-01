@@ -8,6 +8,7 @@ type WebApp = {
   colorScheme: 'dark' | 'light';
   ready(): void;
   expand(): void;
+  disableVerticalSwipes?(): void;
   openTelegramLink?(url: string): void;
   requestWriteAccess?(callback: (allowed: boolean) => void): void;
   BackButton?: {
@@ -89,5 +90,6 @@ export async function initializeTelegram() {
   const path = telegramPath(new URLSearchParams(app.initData).get('start_param'));
   history.replaceState(null, '', path ?? '/books');
   app.expand();
+  app.disableVerticalSwipes?.();
   app.ready();
 }
