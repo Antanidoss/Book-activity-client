@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { DownloadOutlined, ShareAltOutlined } from '@ant-design/icons';
+import { DownloadOutlined, EyeOutlined, ShareAltOutlined } from '@ant-design/icons';
 import { Button, Flex, Modal, Select, Spin } from 'antd';
 import { getReadingMonth, type ReadingMonth } from 'components/diary/api';
 import { createReadingCard } from './readingCard';
+import example from './month-example.jpg';
 
 type Props = { year: number; today: Date; firstYear: number };
 
@@ -18,13 +19,29 @@ export default function ShareReadingMonth({ year, today, firstYear }: Props) {
 
   return (
     <>
-      <Button
-        icon={<ShareAltOutlined aria-hidden />}
-        aria-haspopup="dialog"
-        onClick={() => setMonth(year === today.getUTCFullYear() ? current : year + '-12')}
-      >
-        Поделиться
-      </Button>
+      <section className="calendarReading-share" aria-labelledby="monthly-card-title">
+        <figure>
+          <img
+            src={example}
+            alt="Вертикальная карточка с итогами чтения за декабрь"
+            width={72}
+            height={128}
+          />
+          <figcaption>Пример</figcaption>
+        </figure>
+        <div>
+          <h4 id="monthly-card-title">Мой месяц в книгах</h4>
+          Книги, страницы и дни чтения на одной карточке. Поделитесь ею с друзьями или добавьте в
+          историю.
+        </div>
+        <Button
+          icon={<EyeOutlined aria-hidden />}
+          aria-haspopup="dialog"
+          onClick={() => setMonth(year === today.getUTCFullYear() ? current : year + '-12')}
+        >
+          Посмотреть карточку
+        </Button>
+      </section>
       {month && (
         <Modal
           open
