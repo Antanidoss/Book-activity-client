@@ -150,11 +150,11 @@ export default function ExternalLoginButtons({
             />
             <span style={{ flex: 1 }}>{provider === 'Google' ? 'Google' : 'Яндекс ID'}</span>
             {linked ? (
-              <Flex align="center" gap={6}>
+              <Flex align="center" gap={6} wrap>
                 <Typography.Text type="success">
                   <CheckCircleFilled aria-hidden />
                 </Typography.Text>
-                {translate('Linked')}
+                <span>{translate('Linked')}</span>
                 <Popconfirm
                   title={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}?`}
                   description="Вы выйдете из Book Activity на всех устройствах."
