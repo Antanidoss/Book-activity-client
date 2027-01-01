@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Button, Flex, Popconfirm, Space, Tooltip, Typography } from 'antd';
-import { CheckCircleFilled } from '@ant-design/icons';
+import LoginProvider from './LoginProvider';
 import { translate } from 'app/language';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
 import { userApi } from 'api/users';
@@ -22,12 +22,14 @@ type Props = {
   disabled?: boolean;
   onChecking?: (checking: boolean) => void;
   link?: boolean;
+  children?: React.ReactNode;
   rememberMe?: boolean;
   returnTo?: string;
 };
 
 export default function ExternalLoginButtons({
   link = false,
+  children,
   rememberMe,
   returnTo,
   disabled,
@@ -141,53 +143,49 @@ export default function ExternalLoginButtons({
     }
   };
 
-  if (loadFailed)
-    return (
-      <Button onClick={() => setAttempt((n) => n + 1)}>
-        {translate('Reload sign-in options')}
-      </Button>
-    );
-  if (!providers.length) return null;
+  const retry = loadFailed && (
+    <Button onClick={() => setAttempt((n) => n + 1)}>{translate('Reload sign-in options')}</Button>
+  );
+  if (!providers.length && !(link && children)) return retry;
 
   if (!link && telegram && !request) return null;
 
   if (link)
     return (
-      <Flex vertical gap={10} style={{ marginTop: 16 }}>
+      <Flex
+        vertical
+        gap={10}
+        role="group"
+        aria-label={translate('Sign-in options')}
+        style={{ marginTop: 16 }}
+      >
         <Typography.Text strong>{translate('Sign-in options')}</Typography.Text>
         {providers.map(({ provider, linked }) => (
           <Flex key={provider} align="center" gap={10} wrap style={{ minHeight: 42 }}>
-            <img
-              src={provider === 'Google' ? googleIcon : yandexIcon}
-              alt=""
-              width={32}
-              height={32}
+            <LoginProvider
+              name={provider === 'Google' ? 'Google' : 'Яндекс ID'}
+              icon={provider === 'Google' ? googleIcon : yandexIcon}
+              linked={linked}
             />
-            <span style={{ flex: 1 }}>{provider === 'Google' ? 'Google' : 'Яндекс ID'}</span>
             {linked ? (
-              <Flex align="center" gap={6} wrap>
-                <Typography.Text type="success">
-                  <CheckCircleFilled aria-hidden />
-                </Typography.Text>
-                <span>{translate('Linked')}</span>
-                <Popconfirm
-                  title={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}?`}
-                  description="Вы выйдете из Book Activity на всех устройствах."
-                  okText="Отвязать и выйти"
-                  cancelText="Отмена"
+              <Popconfirm
+                title={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}?`}
+                description="Вы выйдете из Book Activity на всех устройствах."
+                okText="Отвязать и выйти"
+                cancelText="Отмена"
+                disabled={!!pending}
+                onConfirm={() => unlink(provider)}
+              >
+                <Button
+                  type="text"
+                  danger
                   disabled={!!pending}
-                  onConfirm={() => unlink(provider)}
+                  loading={pending === provider}
+                  aria-label={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}`}
                 >
-                  <Button
-                    danger
-                    disabled={!!pending}
-                    loading={pending === provider}
-                    aria-label={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}`}
-                  >
-                    Отвязать
-                  </Button>
-                </Popconfirm>
-              </Flex>
+                  Отвязать
+                </Button>
+              </Popconfirm>
             ) : (
               <Button
                 aria-label={translate(`Link ${provider}`)}
@@ -200,6 +198,8 @@ export default function ExternalLoginButtons({
             )}
           </Flex>
         ))}
+        {retry}
+        {children}
       </Flex>
     );
 

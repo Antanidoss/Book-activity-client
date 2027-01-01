@@ -14,6 +14,7 @@ import {
 import { userSelectors, useAppSelector } from 'store';
 import { ROUT_PAGE_NAME } from 'common';
 import { FeedLabel } from 'components/stories/StoryProvider';
+import telegramIcon from 'components/common/telegram.svg';
 import styles from './index.module.css';
 
 type Props = {
@@ -161,13 +162,7 @@ const Navbar: React.FC<Props> = ({ onNavigate }) => {
         title="Канал Book Activity в Telegram"
         onClick={onNavigate}
       >
-        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="12" fill="#229ED9" />
-          <path
-            fill="white"
-            d="M5.4 11.6 17.5 6.9q1.2-.5 1 .8l-1.8 9.1q-.2 1.2-1.3.5l-4.2-3.1q-.6-.5 0-1l4.3-4q.3-.4-.2-.2l-5.9 3.8q-.6.4-1.4.1l-2.6-.8q-.7-.2 0-.5Z"
-          />
-        </svg>
+        <img src={telegramIcon} width={26} height={26} alt="" />
       </a>
     </div>
   );

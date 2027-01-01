@@ -77,6 +77,11 @@ test('profile and account keep drafts and fit a narrow screen', async ({ page })
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: { ...reader, email } } }),
   );
+  await page.route('**/user/telegram/settings', (route) =>
+    route.fulfill({
+      json: { linked: false, notifications: false, reminders: false, weekly: false },
+    }),
+  );
   await page.route('**/user/external', (route) => route.fulfill({ json: ['Google', 'Yandex'] }));
   await page.route('**/user/external/linkable', (route) => route.fulfill({ json: ['Google'] }));
   await page.goto('/settings');
@@ -88,8 +93,10 @@ test('profile and account keep drafts and fit a narrow screen', async ({ page })
   await expect(page.getByText(email)).toBeVisible();
   await page.getByRole('button', { name: 'Изменить почту' }).click();
   await page.getByLabel('Новая почта').fill('reader@example.org');
-  await expect(page.getByRole('button', { name: 'Привязать Google' })).toBeVisible();
-  await expect(page.getByText('Яндекс ID', { exact: true })).toBeVisible();
+  const methods = page.getByRole('group', { name: 'Способы входа' });
+  await expect(methods.getByRole('button', { name: 'Привязать Google' })).toBeVisible();
+  await expect(methods.getByText('Яндекс ID', { exact: true })).toBeVisible();
+  await expect(methods.getByRole('link', { name: /Привязать Telegram/ })).toBeVisible();
   await expect(page.getByText('Привязан', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Привязать Яндекс ID' })).toHaveCount(0);
   const panel = page.getByRole('tabpanel');
