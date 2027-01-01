@@ -33,6 +33,29 @@ async function mockTelegram(page) {
   );
 }
 
+test('fullscreen Telegram keeps the sidebar channel link in view', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Only desktop has a persistent sidebar');
+  await mockTelegram(page);
+  await page.route('**/user/telegram/login', (route) => route.fulfill({ json: { linked: true } }));
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: user } }),
+  );
+  await page.goto('/#tgWebAppData=launch');
+  const channel = page.getByRole('link', { name: 'Канал Book Activity в Telegram' });
+  await expect(channel).toBeInViewport({ ratio: 1 });
+  await page.addStyleTag({
+    content: `
+      :root { --tg-viewport-stable-height: 100vh; --tg-content-safe-area-inset-top: 56px; }
+      main { min-height: 200vh; }
+    `,
+  });
+  await expect(channel).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.scrollTo(0, 400));
+  const profile = page.getByRole('link', { name: 'Открыть профиль: Reader' });
+  expect((await profile.boundingBox()).y).toBeGreaterThanOrEqual(56);
+  await expect(channel).toBeInViewport({ ratio: 1 });
+});
+
 test('a new Telegram reader chooses once and enters without email or password', async ({
   page,
 }) => {
