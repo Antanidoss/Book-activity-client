@@ -41,7 +41,7 @@ function Viewer({ id, close, finish }: { id: string; close: () => void; finish: 
   useEffect(() => {
     const controller = new AbortController();
     instanceAxios
-      .get<StoryContent>(url, { signal: controller.signal })
+      .get<StoryContent>(url, { signal: controller.signal, timeout: 30000 })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
         setStory(data);
@@ -158,7 +158,10 @@ export function StoryArchive() {
     setArchive(undefined);
     setFailed(false);
     instanceAxios
-      .get<StorySummary[]>('/api/stories?archive=true', { signal: controller.signal })
+      .get<StorySummary[]>('/api/stories?archive=true', {
+        signal: controller.signal,
+        timeout: 15000,
+      })
       .then(({ data }) => {
         if (!controller.signal.aborted) setArchive(data);
       })
