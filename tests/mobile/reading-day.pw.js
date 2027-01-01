@@ -82,6 +82,11 @@ test('monthly reading card previews and exports the chosen book as a story', asy
     .toBeGreaterThan(0);
   await expect(intro.getByText(/книги, страницы и дни чтения/i)).toBeVisible();
   expect(await intro.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    expect(await intro.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+
   await intro.getByRole('button', { name: 'Посмотреть карточку' }).click();
   const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
   const image = dialog.getByRole('img', {
