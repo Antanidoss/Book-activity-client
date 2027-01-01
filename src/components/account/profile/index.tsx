@@ -1,3 +1,4 @@
+import { TelegramShare } from '../../common/TelegramShare';
 import { formatFollowCount, translate } from 'app/language';
 import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 'antd';
 import React, { useEffect, useRef, useState } from 'react';
@@ -391,7 +392,11 @@ const Profile: React.FC = () => {
               {[profile?.firstName, profile?.lastName].filter(Boolean).join(' ') ||
                 profile?.userName}
             </Title>
-            {profile?.userName && <div>@{profile.userName}</div>}
+            {profile?.userName && (
+              <div>
+                @{profile.userName} <TelegramShare kind="profile" id={profile.id} />
+              </div>
+            )}
           </div>
 
           {profile?.description && (

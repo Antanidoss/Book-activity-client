@@ -132,6 +132,10 @@
   border-bottom: 1px solid var(--border);
 }
 
+.account > section + section {
+  padding-top: 16px;
+}
+
 .account .logout {
   margin-top: 18px;
   color: var(--danger);
