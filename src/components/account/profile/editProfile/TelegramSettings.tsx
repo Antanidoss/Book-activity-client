@@ -12,13 +12,15 @@ const options = [
   ['weekly', 'Статистика чтения по понедельникам в 09:00 UTC'],
 ] as const;
 type Preferences = Record<(typeof options)[number][0], boolean>;
-type Settings = Preferences & { linked: boolean };
+type Settings = Preferences & { linked: boolean; telegramId?: string };
 
 export default function TelegramSettings({
   userName,
+  userId,
   disabled,
 }: {
   userName: string;
+  userId: string;
   disabled?: boolean;
 }) {
   const telegram = getTelegram();
@@ -77,13 +79,14 @@ export default function TelegramSettings({
 
       if (action === 'link') {
         if (!telegram?.initData) return;
-        await instanceAxios.post('/user/telegram/link', { initData: telegram.initData });
+        await instanceAxios.post('/user/telegram/link', { initData: telegram.initData, userId });
       } else {
         await instanceAxios.put(settingsUrl, action);
       }
 
       if (generation !== getSessionGeneration()) return;
       setSettings({
+        telegramId: settings?.telegramId,
         linked: true,
         ...(action === 'link' ? { notifications: false, reminders: false, weekly: false } : action),
       });
@@ -109,6 +112,7 @@ export default function TelegramSettings({
     <section>
       <Flex vertical gap={12}>
         <Typography.Text strong>{linked ? 'Telegram привязан' : 'Telegram'}</Typography.Text>
+        {linked && settings.telegramId && <span>ID Telegram — {settings.telegramId}</span>}
         {!linked ? (
           telegram?.initData ? (
             <>
