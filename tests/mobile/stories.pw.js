@@ -39,6 +39,16 @@ test('story covers scroll inside the feed and a completed story stays read after
   );
   await cover.click();
   await expect(page.getByRole('heading', { name: 'Всё о книгах' })).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await expect
+    .poll(() =>
+      dialog
+        .locator('img')
+        .evaluate((image) =>
+          Math.abs(image.clientWidth - image.closest('[role="dialog"]').clientWidth),
+        ),
+    )
+    .toBeLessThan(2);
   await page.getByRole('button', { name: 'Дальше' }).click();
   await page.getByRole('button', { name: 'Готово' }).click();
   await expect(page.getByLabel('Есть новые истории')).toHaveCount(0);

@@ -78,6 +78,7 @@
 .story .art,
 .picture {
   width: 115%;
+  max-width: none;
   margin: 0 -7.5%;
   height: 69cqw;
   object-fit: cover;
