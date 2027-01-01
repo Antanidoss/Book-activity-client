@@ -47,6 +47,15 @@ export const formatReaderCount = (count: number, kind: 'common' | 'ratings' | 'r
 
 export const formatBookCount = (count: number) => formatCount(count, readingUnits.books);
 
+const cardUnits = {
+  days: readingUnits.days,
+  pages: ['страница', 'страницы', 'страниц'],
+  completed: ['книга прочитана', 'книги прочитаны', 'книг прочитано'],
+};
+
+export const readingUnit = (count: number, unit: keyof typeof cardUnits) =>
+  countUnit(count, cardUnits[unit]);
+
 export const formatGoalCount = (count: number, unit: keyof typeof readingUnits) =>
   formatCount(count, readingUnits[unit]);
 
