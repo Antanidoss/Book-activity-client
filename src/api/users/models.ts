@@ -4,7 +4,7 @@ export type GetCurrentUser = {
   hasPassword: boolean;
   isDemo: boolean;
   userName: string;
-  email: string;
+  email: string | null;
 
   avatarImage: string | null;
   roles: string[];

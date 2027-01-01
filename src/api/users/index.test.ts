@@ -59,7 +59,7 @@ describe('Telegram', () => {
       };
     };
 
-    expect(await userApi.loginTelegram('signed&hash=encoded%20value')).toBe(true);
+    expect(await userApi.loginTelegram('signed&hash=encoded%20value')).toEqual({ linked: true });
     expect(requests).toEqual([
       ['post', '/user/telegram/login', { initData: 'signed&hash=encoded%20value' }, true],
     ]);
@@ -68,6 +68,7 @@ describe('Telegram', () => {
 
   it.each([
     [1003, /откройте.*Telegram/i],
+    [1017, /последний способ входа/i],
     [1013, /войдите.*5 минут/i],
     ['1013', /Что-то пошло не так/],
   ])('reports a safe linking error for code %s', async (errorCode, expected) => {
