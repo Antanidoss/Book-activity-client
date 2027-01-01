@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ApolloProvider, gql, useQuery } from '@apollo/client';
 import users, { setCurrentUser } from '../store/users/slice';
 import common, { updateAppInitialized } from '../store/common/slice';
@@ -13,14 +13,21 @@ import { endSession, notifyOtherTabs, recheckSession } from '../session';
 import { LanguageProvider } from './language';
 
 const mocks = vi.hoisted(() => ({
+  telegram: vi.fn(),
+  loginTelegram: vi.fn(),
   current: vi.fn(),
   preload: vi.fn(),
   logout: vi.fn(),
   timer: vi.fn(),
   desktop: true,
 }));
+vi.mock('../telegram', () => ({ getTelegram: mocks.telegram }));
 vi.mock('api', () => ({
-  userApi: { getCurrentUser: mocks.current, logout: mocks.logout },
+  userApi: {
+    getCurrentUser: mocks.current,
+    logout: mocks.logout,
+    loginTelegram: mocks.loginTelegram,
+  },
   instanceAxios: { get: mocks.timer.mockResolvedValue({ status: 204, data: '' }) },
 }));
 vi.mock('components/navbar', () => ({ default: () => null }));
@@ -29,8 +36,9 @@ vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./routes', () => ({
   preloadRoute: mocks.preload,
   appRoutes: [
-    { path: '/registration', element: <input aria-label="Account" /> },
-    { path: '/login', element: <input aria-label="Account" /> },
+    { path: '/registration', element: <Account /> },
+    { path: '/login', element: <Account /> },
+    { path: '/settings', element: <div>Private settings</div> },
     { path: '/reset-password', element: <input aria-label="Account" /> },
     { path: '/books', element: <Catalog /> },
     { path: '/books/request', element: <div>Request form</div> },
@@ -57,6 +65,7 @@ vi.mock('antd', () => {
   );
 
   return {
+    Alert: ({ message }: { message: React.ReactNode }) => <div>{message}</div>,
     Button: Box,
     Drawer: Box,
     Select,
@@ -79,9 +88,128 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.logout.mockReset();
+  mocks.current.mockReset();
+  mocks.telegram.mockReset();
+  mocks.loginTelegram.mockReset();
   mocks.desktop = true;
 });
 const user = { id: 'reader', userName: 'Reader', roles: [], avatarImage: null };
+
+function Account() {
+  return <input aria-label="Account" defaultValue={useLocation().state?.returnTo} />;
+}
+
+function launchTelegram(path: string) {
+  mocks.telegram.mockReturnValue({ initData: 'signed-launch-data' });
+  const store = configureStore({ reducer: { users, common } });
+  render(
+    <React.StrictMode>
+      <Provider store={store}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppShell />
+        </MemoryRouter>
+      </Provider>
+    </React.StrictMode>,
+  );
+
+  return store;
+}
+
+it('exchanges Telegram data once before reading the cookie and stays signed out on logout', async () => {
+  let finish!: (linked: boolean) => void;
+  mocks.loginTelegram.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  mocks.current.mockResolvedValue({ success: true, result: user });
+  apolloClient.writeQuery({ query, data: { privateNote: 'previous account' } });
+  const store = launchTelegram('/settings');
+  expect(mocks.current).not.toHaveBeenCalled();
+  expect(mocks.loginTelegram).toHaveBeenCalledWith('signed-launch-data');
+  await act(async () => finish(true));
+  expect(screen.getByText('Private settings')).toBeTruthy();
+  expect(apolloClient.readQuery({ query })).toBeNull();
+  expect(mocks.current).toHaveBeenCalledOnce();
+  await act(async () => endSession());
+  expect(store.getState().users.isAuthenticated).toBe(false);
+  expect(screen.queryByText('Private settings')).toBeNull();
+  expect(mocks.loginTelegram).toHaveBeenCalledOnce();
+  expect(JSON.stringify(localStorage)).not.toContain('signed-launch-data');
+});
+
+it('waits for the Telegram cookie exchange before opening even a public profile', async () => {
+  vi.useFakeTimers();
+  try {
+    let finish!: (linked: boolean) => void;
+    mocks.loginTelegram.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    launchTelegram('/profile?userId=other');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByText('Reader profile')).toBeNull();
+    await act(async () => finish(false));
+    expect(screen.getByText('Reader profile')).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(['Войти', 'Создать аккаунт'])(
+  'keeps a public link open and offers %s to link Telegram',
+  async (action) => {
+    mocks.loginTelegram.mockResolvedValue(false);
+    mocks.current.mockResolvedValue({ success: true, result: user });
+    launchTelegram('/profile?userId=other');
+    await screen.findByText('Reader profile');
+    expect(mocks.current).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('link', { name: action }));
+    expect(screen.getByLabelText<HTMLInputElement>('Account').value).toBe('/settings');
+    expect(screen.getByText(/Telegram/)).toBeTruthy();
+  },
+);
+
+it('never restores a stale cookie after Telegram verification fails', async () => {
+  mocks.loginTelegram.mockRejectedValue(new Error('offline'));
+  mocks.current.mockResolvedValue({ success: true, result: user });
+  launchTelegram('/settings');
+  await screen.findByText(/Откройте мини-приложение заново/);
+  expect(screen.queryByRole('link', { name: 'Создать аккаунт' })).toBeNull();
+  expect(mocks.current).not.toHaveBeenCalled();
+  expect(screen.queryByText('Private settings')).toBeNull();
+});
+
+it('drops the Mini App session when another tab switches accounts', async () => {
+  mocks.loginTelegram.mockResolvedValue(true);
+  mocks.current.mockResolvedValueOnce({ success: true, result: user });
+  const store = launchTelegram('/settings');
+  await screen.findByText('Private settings');
+  mocks.current.mockResolvedValue({ success: true, result: { ...user, id: 'another' } });
+  await act(async () => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'book-activity-session-changed' }));
+  });
+  expect(store.getState().users.currentUser).toBeNull();
+  expect(mocks.loginTelegram).toHaveBeenCalledOnce();
+  expect(mocks.current).toHaveBeenCalledOnce();
+});
+
+it('does not reuse a late Telegram login after the session ends', async () => {
+  let finish!: (linked: boolean) => void;
+  mocks.loginTelegram.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  mocks.current.mockResolvedValue({ success: true, result: user });
+  const store = launchTelegram('/settings');
+  await act(async () => endSession());
+  await act(async () => finish(true));
+  expect(store.getState().common.appInitialized).toBe(true);
+  expect(store.getState().users.isAuthenticated).toBe(false);
+  expect(mocks.current).not.toHaveBeenCalled();
+});
 
 function Catalog() {
   const { data } = useQuery(query);

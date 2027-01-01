@@ -3,7 +3,36 @@ import { apolloClient } from '../../query/apolloClient';
 import { endSession, getSessionGeneration, notifyOtherTabs, recheckSession } from '../../session';
 import { AuthUser, GetCurrentUser } from './models';
 
+function finishSignOut(generation: number) {
+  if (generation === getSessionGeneration()) {
+    endSession();
+    notifyOtherTabs();
+
+    return true;
+  }
+
+  notifyOtherTabs();
+  recheckSession();
+
+  return false;
+}
+
 export const userApi = {
+  async unlinkTelegram() {
+    const generation = getSessionGeneration();
+    await instanceAxios.post('/user/telegram/unlink', {});
+
+    return finishSignOut(generation);
+  },
+  async loginTelegram(initData: string) {
+    const { data } = await instanceAxios.post<{ linked: boolean }>('/user/telegram/login', {
+      initData,
+    });
+
+    if (typeof data?.linked !== 'boolean') throw new Error('Invalid Telegram login response');
+
+    return data.linked;
+  },
   auth(email: string, password: string, rememberMe: boolean) {
     const generation = getSessionGeneration();
 
@@ -61,17 +90,8 @@ export const userApi = {
   async logout() {
     const generation = getSessionGeneration();
     await instanceAxios.post('/user/logout');
-    if (generation === getSessionGeneration()) {
-      endSession();
-      notifyOtherTabs();
 
-      return true;
-    }
-
-    notifyOtherTabs();
-    recheckSession();
-
-    return false;
+    return finishSignOut(generation);
   },
   addUser(
     userName: string,

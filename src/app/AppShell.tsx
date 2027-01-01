@@ -1,7 +1,7 @@
 import { ThemeButton } from 'app/appearance';
 import { getTourStatus, setTourStatus } from './tourStatus';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { Button, Drawer, Grid, Layout } from 'antd';
+import { Alert, Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import { ReadingTimeZoneProvider } from 'components/diary/ReadingTimeZone';
@@ -25,9 +25,12 @@ import { appRoutes, preloadRoute } from './routes';
 import styles from './AppShell.module.css';
 import { ROLE_NAME, ROUT_PAGE_NAME } from 'common';
 import { apolloClient } from 'query/apolloClient';
+import { getTelegram } from '../telegram';
 import {
   advanceSessionGeneration,
+  endSession,
   getSessionGeneration,
+  notifyOtherTabs,
   SESSION_CHANGED,
   SESSION_ENDED,
   SESSION_RECHECK,
@@ -52,6 +55,9 @@ export const AppShell: React.FC = () => {
   const location = useLocation();
   const initialPath = useRef(location.pathname);
   const initialGeneration = useRef(getSessionGeneration());
+  const telegram = getTelegram();
+  const telegramLogin = useRef<Promise<boolean>>();
+  const [telegramFailed, setTelegramFailed] = useState(false);
   const dispatch = useAppDispatch();
   const screens = Grid.useBreakpoint();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -81,15 +87,23 @@ export const AppShell: React.FC = () => {
     };
 
     const onStorage = (event: StorageEvent) => {
-      if (event.key === SESSION_CHANGED) recheck();
+      if (event.key !== SESSION_CHANGED) return;
+      // Another tab's new cookie may belong to a different Telegram account.
+      if (getTelegram()?.initData) endSession();
+      else recheck();
     };
 
-    window.addEventListener(SESSION_ENDED, clearSession);
+    const onSessionEnded = () => {
+      clearSession();
+      dispatch(updateAppInitialized(true));
+    };
+
+    window.addEventListener(SESSION_ENDED, onSessionEnded);
     window.addEventListener(SESSION_RECHECK, recheck);
     window.addEventListener('storage', onStorage);
 
     return () => {
-      window.removeEventListener(SESSION_ENDED, clearSession);
+      window.removeEventListener(SESSION_ENDED, onSessionEnded);
       window.removeEventListener(SESSION_RECHECK, recheck);
       window.removeEventListener('storage', onStorage);
     };
@@ -108,18 +122,29 @@ export const AppShell: React.FC = () => {
     }
 
     let active = true;
-    const generation = getSessionGeneration();
-
-    const session = userApi.getCurrentUser();
+    let generation = getSessionGeneration();
     // Let fast session checks avoid a second, anonymous request for the same page.
     const timer = window.setTimeout(() => setShowPublic(true), 120);
-    if (sessionVersion === 0) {
-      void preloadRoute(initialPath.current)?.catch(() => {});
-    }
 
     const restore = async () => {
       try {
-        const res = await session;
+        if (sessionVersion === 0 && telegram?.initData) {
+          // React may restart the effect. Only the first launch may replace the cookie.
+          telegramLogin.current ??= userApi.loginTelegram(telegram.initData);
+          const linked = await telegramLogin.current;
+          if (!active || generation !== getSessionGeneration()) return;
+          notifyOtherTabs();
+          generation = getSessionGeneration();
+          await apolloClient.clearStore();
+          if (!active || generation !== getSessionGeneration()) return;
+          if (!linked) {
+            dispatch(clearCurrentUser());
+
+            return;
+          }
+        }
+
+        const res = await userApi.getCurrentUser();
         if (!active || generation !== getSessionGeneration()) return;
         if (res.success && res.result) {
           if (res.result.registrationSession && !getTourStatus(res.result.id)) {
@@ -133,19 +158,25 @@ export const AppShell: React.FC = () => {
 
         dispatch(clearCurrentUser());
       } catch {
-        if (active && generation === getSessionGeneration()) dispatch(clearCurrentUser());
+        if (active && generation === getSessionGeneration()) {
+          if (sessionVersion === 0 && telegram?.initData) setTelegramFailed(true);
+          dispatch(clearCurrentUser());
+        }
       } finally {
         if (active && generation === getSessionGeneration()) dispatch(updateAppInitialized(true));
       }
     };
 
     void restore();
+    if (sessionVersion === 0) {
+      void preloadRoute(initialPath.current)?.catch(() => {});
+    }
 
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [dispatch, initialized, sessionVersion, authenticated]);
+  }, [dispatch, initialized, sessionVersion, authenticated, telegram?.initData]);
 
   useEffect(() => {
     if (isDesktop) {
@@ -178,7 +209,19 @@ export const AppShell: React.FC = () => {
     (matches(ROUT_PAGE_NAME.ALL_USERS) && history.state?.readers?.viewer) ||
     (matches(ROUT_PAGE_NAME.USER_PROFILE) && !new URLSearchParams(location.search).get('userId'));
   const canStart =
-    sessionVersion === 0 && !authenticated && (accountForm || (showPublic && !needsSession));
+    !telegram &&
+    sessionVersion === 0 &&
+    !authenticated &&
+    (accountForm || (showPublic && !needsSession));
+  if (telegramFailed) {
+    return (
+      <Alert
+        type="error"
+        message="Не удалось проверить вход через Telegram. Откройте мини-приложение заново."
+      />
+    );
+  }
+
   if (isAdmin || (!initialized && !canStart)) {
     return <CustomSpin loading />;
   }
@@ -189,8 +232,33 @@ export const AppShell: React.FC = () => {
     matches(ROUT_PAGE_NAME.ALL_BOOKS) ||
     matches(ROUT_PAGE_NAME.REQUEST_BOOK) ||
     matches(ROUT_PAGE_NAME.ALL_USERS);
+  const telegramGuest = initialized && !authenticated && !!telegram?.initData;
+  const linkState = { returnTo: ROUT_PAGE_NAME.USER_SETTINGS };
   const routeContent = (
     <Suspense fallback={<CustomSpin loading />}>
+      {telegramGuest && (!accountForm || signingIn) && (
+        <Alert
+          type="info"
+          style={{ marginBottom: 16 }}
+          message={
+            <>
+              {!signingIn && (
+                <>
+                  <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={linkState}>
+                    Войти
+                  </Link>
+                  {' или '}
+                  <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={linkState}>
+                    Создать аккаунт
+                  </Link>
+                  {'. '}
+                </>
+              )}
+              После входа можно привязать Telegram в разделе «Настройки» → «Аккаунт».
+            </>
+          }
+        />
+      )}
       <Routes key={keepInput ? sessionVersion : currentUser?.id}>
         {appRoutes.map((route) => (
           <Route
@@ -198,16 +266,18 @@ export const AppShell: React.FC = () => {
             path={route.path}
             element={
               !authenticated && privateRoutes.includes(route.path) ? (
-                <div className="page-card">
-                  <h2>{'Войдите, чтобы посмотреть свою читательскую активность'}</h2>
-                  <p>{'Следите за своими книгами и статистикой чтения.'}</p>
-                  <Link
-                    to={ROUT_PAGE_NAME.USER_LOGIN}
-                    state={{ returnTo: location.pathname + location.search }}
-                  >
-                    {'Войти'}
-                  </Link>
-                </div>
+                telegramGuest ? null : (
+                  <div className="page-card">
+                    <h2>{'Войдите, чтобы посмотреть свою читательскую активность'}</h2>
+                    <p>{'Следите за своими книгами и статистикой чтения.'}</p>
+                    <Link
+                      to={ROUT_PAGE_NAME.USER_LOGIN}
+                      state={{ returnTo: location.pathname + location.search }}
+                    >
+                      {'Войти'}
+                    </Link>
+                  </div>
+                )
               ) : (
                 route.element
               )

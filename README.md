@@ -4,6 +4,12 @@ Frontend for a social reading app where users can browse books, track active rea
 
 Readers can feature up to four achievement badges below their profile's follower counts. In the badge picker, clicking the × on a selected badge removes it from the preview. Save applies the selection and keeps the badge in the reader's collection.
 
+## Telegram Mini App
+
+The same reader build runs at `https://book-activity.app` in the browser and in the Main Mini App of [@BookActivityBot](https://t.me/BookActivityBot). Only a Telegram launch loads the official SDK. Keep the bot token on the API server. Deploy the API with the Telegram endpoints before this client.
+
+Open [account settings in Telegram](https://t.me/BookActivityBot?startapp=settings), sign in or register with email verification, then explicitly link the account within five minutes. A linked reader can enable bot messages, reminders and weekly summaries individually. Unlinking signs out all sessions. The Mini App uses the saved theme or starts with Telegram's theme, handles the native back button and accepts `book_<uuid>`, `post_<uuid>`, `profile_<uuid>`, `reading`, `settings` and `feed` as launch destinations. Share links contain public identifiers only.
+
 ## Stack
 
 - React 18

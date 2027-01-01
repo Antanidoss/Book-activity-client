@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { Button } from 'antd';
 import { MoonOutlined, SunOutlined } from '@ant-design/icons';
+import { getTelegram } from '../telegram';
 
 type Mode = 'light' | 'dark';
 const storageKey = 'book-activity-theme';
@@ -9,7 +10,9 @@ export const useAppearance = () => useContext(AppearanceContext);
 
 function readPreference(): Mode {
   try {
-    return localStorage.getItem(storageKey) === 'light' ? 'light' : 'dark';
+    const saved = localStorage.getItem(storageKey);
+
+    return saved === 'light' || saved === 'dark' ? saved : (getTelegram()?.colorScheme ?? 'dark');
   } catch {
     return 'dark';
   }

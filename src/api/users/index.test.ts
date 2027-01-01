@@ -20,6 +20,66 @@ afterEach(() => {
   localStorage.removeItem('language');
 });
 
+describe('Telegram', () => {
+  it('ends the current session and signals other tabs only after successful unlinking', async () => {
+    const ended = vi.fn();
+    window.addEventListener('session-ended', ended);
+    const requests: unknown[] = [];
+    instanceAxios.defaults.adapter = async (config) => {
+      requests.push([config.method, config.url, JSON.parse(config.data)]);
+      if (requests.length === 1) throw new Error('offline');
+
+      return { config, status: 204, statusText: 'No Content', headers: {}, data: null };
+    };
+
+    try {
+      await expect(userApi.unlinkTelegram()).rejects.toThrow('offline');
+      expect(ended).not.toHaveBeenCalled();
+      await userApi.unlinkTelegram();
+      expect(requests[1]).toEqual(['post', '/user/telegram/unlink', {}]);
+      expect(ended).toHaveBeenCalledOnce();
+      expect(localStorage.getItem('book-activity-session-changed')).toBeTruthy();
+    } finally {
+      window.removeEventListener('session-ended', ended);
+      localStorage.removeItem('book-activity-session-changed');
+    }
+  });
+
+  it('posts the unmodified launch data and accepts only an explicit linked result', async () => {
+    const requests: unknown[] = [];
+    instanceAxios.defaults.adapter = async (config) => {
+      requests.push([config.method, config.url, JSON.parse(config.data), config.withCredentials]);
+
+      return {
+        config,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        data: { linked: requests.length === 1 ? true : 'false' },
+      };
+    };
+
+    expect(await userApi.loginTelegram('signed&hash=encoded%20value')).toBe(true);
+    expect(requests).toEqual([
+      ['post', '/user/telegram/login', { initData: 'signed&hash=encoded%20value' }, true],
+    ]);
+    await expect(userApi.loginTelegram('other')).rejects.toThrow();
+  });
+
+  it.each([
+    [1003, /откройте.*Telegram/i],
+    [1013, /войдите.*5 минут/i],
+    ['1013', /Что-то пошло не так/],
+  ])('reports a safe linking error for code %s', async (errorCode, expected) => {
+    instanceAxios.defaults.adapter = async (config) => {
+      throw { config, response: { status: 400, data: { errorCode, message: 'sensitive' } } };
+    };
+
+    await expect(instanceAxios.post('/user/telegram/link', {})).rejects.toBeDefined();
+    expect(showError).toHaveBeenLastCalledWith(expect.stringMatching(expected));
+  });
+});
+
 describe('registration errors', () => {
   it.each([
     { errorCode: 99999, message: 'private server detail' },
