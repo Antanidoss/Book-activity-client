@@ -18,7 +18,7 @@ vi.mock('components/common/ImageCropModal', () => ({
 }));
 // @vitest-environment jsdom
 import { observeView } from './FeedSlot';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -513,21 +513,22 @@ it('unmounts distant cards and restores them without losing an open discussion',
         {} as IntersectionObserver,
       ),
     );
-  const comments = screen.getAllByRole('button', { name: 'Комментарии' })[0];
+  const firstCard = () => within(document.getElementById('feed-item-post-0')!);
+  const comments = firstCard().getByRole('button', { name: 'Комментарии' });
   await act(async () => fireEvent.click(comments));
   change(false);
   expect(screen.queryByText('Post 1')).toBeNull();
   expect(screen.getByText('Post 0')).toBeTruthy();
   change(true);
   expect(screen.getByText('Post 1')).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: 'Комментарии' })[0]).toBe(comments);
+  expect(firstCard().getByRole('button', { name: 'Комментарии' })).toBe(comments);
   await act(async () => fireEvent.click(comments));
-  await act(async () => fireEvent.click(screen.getAllByRole('button', { name: 'Нравится' })[0]));
-  expect(screen.getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+  await act(async () => fireEvent.click(firstCard().getByRole('button', { name: 'Нравится' })));
+  expect(firstCard().getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
   change(false);
   expect(screen.queryByText('Post 0')).toBeNull();
   change(true);
-  expect(screen.getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
+  expect(firstCard().getByRole('button', { name: 'Убрать лайк' })).toBeTruthy();
 });
 
 it('restarts the view timer when layout shifts move a tall card across half the viewport', () => {
