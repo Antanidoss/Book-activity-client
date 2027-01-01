@@ -6,12 +6,18 @@ test('guests can finish a story in the feed without posting events', async ({ pa
     route.fulfill({ json: { success: true, result: null } }),
   );
   await page.route('**/api/feed/guest**', (route) => route.fulfill({ json: [] }));
-  await page.route('**/api/stories', (route) => route.fulfill({ json: [story] }));
+  const second = { ...story, id: '2', title: 'Цитаты' };
+  await page.route('**/api/stories', (route) => route.fulfill({ json: [story, second] }));
   await page.route('**/api/stories/1', (route) =>
     route.fulfill({ json: { ...story, target: 4, slides: [{ title: 'Новости', text: 'Текст' }] } }),
   );
+  await page.route('**/api/stories/2', (route) =>
+    route.fulfill({
+      json: { ...second, target: 0, slides: [{ title: 'Отрывок', text: 'Текст' }] },
+    }),
+  );
   const events = [];
-  await page.route('**/api/stories/1/events', (route) => {
+  await page.route('**/api/stories/*/events', (route) => {
     events.push(route.request().postData());
 
     return route.fulfill({ status: 401 });
@@ -19,6 +25,12 @@ test('guests can finish a story in the feed without posting events', async ({ pa
   await page.goto('/feed');
   await page.getByRole('button', { name: 'Новая история — Обновление' }).click();
   await expect(page.getByRole('heading', { name: 'Новости' })).toBeVisible();
+  await page.getByRole('button', { name: 'Следующая история' }).click();
+  await expect(page.getByRole('heading', { name: 'Отрывок' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Следующая история' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Обновление', exact: true }).click();
   await page.getByRole('button', { name: 'В ленту' }).click();
   await expect(page.getByRole('button', { name: 'Обновление', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/feed$/);
