@@ -32,6 +32,18 @@ async function openMenu(action: string) {
   fireEvent.click(await screen.findByRole('menuitem', { name: translate(action) }));
 }
 
+it.each(['Reading', 'Finished', 'Want to read', shelf.id])(
+  'selects %s when it is first in the saved order',
+  async (first) => {
+    const saved = [first, ...order.filter((id) => id !== first)];
+    api.get.mockResolvedValue({ data: { shelves: [shelf], order: saved, allIndex: 2 } });
+    render(<ShelfTabs {...props} value={undefined} />);
+    expect(props.onChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(props.onChange).toHaveBeenCalledWith(first));
+    expect(props.onChange).toHaveBeenCalledOnce();
+  },
+);
+
 it('defaults All to first for legacy layouts and restores its saved position on refresh', async () => {
   api.get
     .mockResolvedValueOnce(layout)
@@ -39,12 +51,13 @@ it('defaults All to first for legacy layouts and restores its saved position on 
   const { rerender } = render(<ShelfTabs {...props} />);
   fireEvent.click(await screen.findByRole('radio', { name: shelf.name }));
   expect(props.onChange).toHaveBeenCalledWith(shelf.id);
-  expect(api.get).toHaveBeenCalledWith('/shelves/layout');
+  expect(api.get).toHaveBeenCalledWith('/shelves/layout', { timeout: 10_000 });
   expect(labels()).toEqual(
     ['All', 'Finished', 'Summer', 'Reading', 'Want to read'].map((key) => translate(key)),
   );
   rerender(<ShelfTabs {...props} version={1} />);
   await waitFor(() => expect(labels()).toEqual([...defaults, 'All'].map((key) => translate(key))));
+  expect(props.onChange).toHaveBeenCalledOnce();
   expect(screen.getByRole<HTMLInputElement>('radio', { name: translate('All') }).checked).toBe(
     true,
   );
@@ -55,8 +68,9 @@ it('keeps the default filters usable after failed or malformed loads and can ret
     .mockRejectedValueOnce(new Error())
     .mockResolvedValueOnce({ data: { shelves: [null], order } })
     .mockResolvedValueOnce(layout);
-  render(<ShelfTabs {...props} />);
+  render(<ShelfTabs {...props} value={undefined} />);
   fireEvent.click(await screen.findByRole('button', { name: translate('Try again') }));
+  expect(props.onChange).toHaveBeenCalledWith('All');
   await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole('radio', { name: translate('Reading') }));
   expect(props.onChange).toHaveBeenCalledWith('Reading');

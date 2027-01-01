@@ -43,8 +43,10 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
 
     return route.fulfill({ status: 204 });
   });
+  const requests = [];
   await page.route('**/graphql', (route) => {
-    const { variables } = route.request().postDataJSON();
+    const { query, variables } = route.request().postDataJSON();
+    if (query.includes('libraryPage(')) requests.push(variables);
     const book = {
       id: 'plan',
       title: variables?.shelfId === id ? 'Летняя книга' : 'Вся библиотека',
@@ -140,8 +142,11 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
     await expect(tab('Все')).toBeChecked();
     const reading = tab('Читаю');
     const first = await reading.boundingBox();
+    await shelf.hover();
     await page.mouse.down();
-    await page.mouse.move((await tab('Все').boundingBox()).x, current.y + current.height / 2);
+    await page.mouse.move((await tab('Все').boundingBox()).x, first.y + first.height / 2, {
+      steps: 5,
+    });
     await expect.poll(async () => (await reading.boundingBox()).x).toBeGreaterThan(first.x + 60);
     await page.mouse.up();
   }
@@ -149,13 +154,20 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
   await expect.poll(() => order.indexOf(id)).toBe(0);
   await expect(tab('Все')).toBeChecked();
   await expect(page.getByRole('radio').first()).toHaveAccessibleName(title);
+  await page.locator('[data-tour-nav="/feed"]:visible').click();
+  await expect(tab(title)).toHaveCount(0);
+  requests.length = 0;
+  await page.locator('[data-tour-nav="/activeBooks"]:visible').click();
+  await expect(tab(title)).toBeChecked();
+  await expect(page.getByRole('heading', { name: 'Летняя книга' })).toBeVisible();
+  expect(requests.map((variables) => variables.shelfId)).toEqual([id]);
   await button('Действия с полкой Все').click();
   await expect(
     page.getByRole('menuitem', { name: /Редактировать полку|Удалить полку/ }),
   ).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Переместить влево' }).click();
   await expect.poll(() => order.indexOf('All')).toBe(0);
-  await tab(title).click();
+  await expect(tab(title)).toBeChecked();
   await button('Действия с полкой ' + title).click();
   await page.getByRole('menuitem', { name: 'Редактировать полку' }).click();
   await expect(dialog).toHaveCSS('opacity', '1');
@@ -196,5 +208,6 @@ test('personal shelves stay beside reading statuses after drag, reload and delet
   await expect.poll(() => order.indexOf('All')).toBe(1);
   await page.reload();
   await expect(page.getByRole('radio').nth(1)).toHaveAccessibleName('Все');
-  await expect(all).toBeChecked();
+  await expect(tab('Читаю')).toBeChecked();
+  await expect.poll(() => requests.at(-1)?.withFullRead).toBe(false);
 });

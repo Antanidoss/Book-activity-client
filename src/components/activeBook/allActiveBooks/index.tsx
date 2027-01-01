@@ -41,7 +41,7 @@ const AllCurUserActiveBooks: React.FC = () => {
   const [diaryVersion, setDiaryVersion] = useState(0);
   const [shelfVersion, setShelfVersion] = useState(0);
   const nextBookRefresh = useRef(0);
-  const [status, setStatus] = useState('All');
+  const [status, setStatus] = useState<string>();
   const [activeBooks, setActiveBooks] = useState<LibraryBook[]>();
   const activeBookIds = useMemo(
     () => activeBooks?.flatMap(({ id }) => (typeof id === 'string' ? [id] : [])) ?? [],
@@ -58,9 +58,10 @@ const AllCurUserActiveBooks: React.FC = () => {
     fetchPolicy: 'network-only',
   });
 
-  const personal = !!shelfVariables(status).shelfId;
+  const personal = status && !!shelfVariables(status).shelfId;
 
   useEffect(() => {
+    if (!status) return;
     if (status === 'Want to read') {
       nextBookRefresh.current = Date.now() + freshMs;
 
@@ -123,7 +124,7 @@ const AllCurUserActiveBooks: React.FC = () => {
       setActiveBooks(undefined);
       setLoading('reading');
       setStatus(value);
-      dispatch(updateActiveBookPageNumber(1));
+      if (status || value !== 'All') dispatch(updateActiveBookPageNumber(1));
     },
     [dispatch, status],
   );
@@ -177,7 +178,7 @@ const AllCurUserActiveBooks: React.FC = () => {
         value={status}
         onChange={changeShelf}
       />
-      <ActiveBookFilter status={status} />
+      {status && <ActiveBookFilter status={status} />}
 
       {status === 'Want to read' ? (
         <WantedBooks filter={activeBookFilter} />
