@@ -132,34 +132,21 @@
   border-bottom: 1px solid var(--border);
 }
 
-.account > section + section {
-  padding-top: 16px;
-}
-
 .account .telegram {
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 6px 0;
-  text-align: left;
+  gap: 10px;
+  padding: 0;
+  text-align: right;
 }
 
-.telegram > span:first-of-type {
-  flex: 1;
-}
-
-.account strong,
 .preferences {
   overflow-wrap: anywhere;
+  padding-top: 12px;
 }
 
 .hint {
   display: block;
   color: var(--muted);
   font-size: 13px;
-}
-
-.preferences {
-  padding-top: 12px;
 }
 
 .preferences a {

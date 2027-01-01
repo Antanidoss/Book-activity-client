@@ -191,6 +191,18 @@ it.each([
   },
 );
 
+it('keeps Telegram available when the other sign-in methods fail to load', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  get.mockResolvedValue({ data: [] });
+  render(
+    <ExternalLoginButtons link>
+      <button>Telegram</button>
+    </ExternalLoginButtons>,
+  );
+  await screen.findByRole('button', { name: 'Загрузить способы входа ещё раз' });
+  expect(screen.getByRole('group', { name: 'Способы входа' }).textContent).toContain('Telegram');
+});
+
 it('does not infer linked services from an invalid response', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(['Google'])));
   get.mockResolvedValue({ data: [null] });

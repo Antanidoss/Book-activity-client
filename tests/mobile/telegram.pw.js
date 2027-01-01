@@ -67,7 +67,11 @@ test('a new Telegram reader chooses once and enters without email or password', 
   expect(attempts).toEqual([{ initData }]);
   expect(storyRequests).toBe(0);
   await page.getByRole('button', { name: 'Нет, создать через Telegram' }).click();
-  await expect(page.getByText('Telegram привязан')).toBeVisible();
+  await expect(
+    page
+      .getByRole('group', { name: 'Способы входа' })
+      .getByRole('button', { name: /Telegram Привязан/ }),
+  ).toBeVisible();
   await expect.poll(() => storyRequests).toBeGreaterThan(0);
   expect(attempts).toEqual([{ initData }, { initData, createAccount: true }]);
   await expect(page).toHaveURL(/\/settings$/);
@@ -143,7 +147,11 @@ test('an existing reader chooses sign-in and approves the Telegram link after lo
   await expect(page.getByText('@reader (42)')).toBeVisible();
   expect(links).toHaveLength(0);
   await page.getByRole('button', { name: 'Связать аккаунты' }).click();
-  await expect(page.getByText('Telegram привязан')).toBeVisible();
+  await expect(
+    page
+      .getByRole('group', { name: 'Способы входа' })
+      .getByRole('button', { name: /Telegram Привязан/ }),
+  ).toBeVisible();
   expect(links).toEqual([{ userId: user.id, initData: 'start_param=settings&hash=test' }]);
 });
 
@@ -172,7 +180,11 @@ test('returning from OAuth opens the original Telegram page without a second cli
   await expect.poll(() => page.evaluate(() => window.browserLink)).toContain('provider=Google');
   await page.evaluate(() => window.activated());
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.getByText('Telegram привязан')).toBeVisible();
+  await expect(
+    page
+      .getByRole('group', { name: 'Способы входа' })
+      .getByRole('button', { name: /Telegram Привязан/ }),
+  ).toBeVisible();
   expect(sessions).toBe(1);
   expired = true;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -207,6 +219,7 @@ test('launching Telegram settings waits for the signed exchange and enables only
 
     return route.fulfill({ json: { success: true, result: user } });
   });
+  await page.route('**/user/external', (route) => route.fulfill({ json: [] }));
   await page.route('**/user/external/linkable', (route) => route.fulfill({ json: [] }));
   await page.route('**/graphql', (route) =>
     route.fulfill({
@@ -231,7 +244,9 @@ test('launching Telegram settings waits for the signed exchange and enables only
   });
   await page.goto('/#tgWebAppData=' + encodeURIComponent(initData));
   await expect(page).toHaveURL(/\/settings$/);
-  const summary = page.getByRole('button', { name: /Telegram привязан/ });
+  const methods = page.getByRole('group', { name: 'Способы входа' });
+  const summary = methods.getByRole('button', { name: /Telegram Привязан/ });
+  await expect(methods.getByText('Способы входа')).toBeVisible();
   await expect(summary).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByText(user.email)).toBeInViewport();
   await summary.press('Enter');
@@ -242,7 +257,7 @@ test('launching Telegram settings waits for the signed exchange and enables only
   await expect
     .poll(() => saves)
     .toEqual([{ notifications: false, reminders: false, weekly: true }]);
-  await expect(summary).toContainText('Уведомления · 1 из 3');
+  await expect(summary).toContainText('1 из 3');
   const panel = page.getByRole('tabpanel');
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await summary.click();
