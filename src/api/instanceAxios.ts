@@ -3,6 +3,8 @@ import axios from 'axios';
 import { message } from 'antd';
 import { endSession, getSessionGeneration } from '../session';
 
+export const telegramLinkExpired =
+  'Войдите в Book Activity заново и привяжите Telegram в течение 5 минут.';
 export const SERVER_ADDRESS = import.meta.env.VITE_SERVER_ADDRESS;
 export const instanceAxios = axios.create({
   withCredentials: true,
@@ -123,6 +125,7 @@ instanceAxios.interceptors.response.use(
       message.error(translate('Too many attempts. Please try again later.'));
     } else if (
       error.config?.url?.startsWith('/user/telegram/') &&
+      error.config.url !== '/user/telegram/register' &&
       error.response?.data?.errorCode === 1003
     ) {
       message.error('Не удалось подтвердить аккаунт. Заново откройте Book Activity в Telegram.');
@@ -130,7 +133,7 @@ instanceAxios.interceptors.response.use(
       error.config?.url === '/user/telegram/link' &&
       error.response?.data?.errorCode === 1013
     ) {
-      message.error('Войдите в Book Activity заново и привяжите Telegram в течение 5 минут.');
+      message.error(telegramLinkExpired);
     } else {
       message.error(apiErrorMessage(error.response?.data));
     }

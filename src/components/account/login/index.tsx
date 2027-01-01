@@ -1,5 +1,5 @@
 import { translate } from 'app/language';
-import { Form, Input, Checkbox, Button, Card, Typography } from 'antd';
+import { Form, Input, Checkbox, Button, Card, Flex, Typography } from 'antd';
 import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { SessionPending } from 'app/sessionPending';
 import { getTelegram, TelegramChecking } from '../../../telegram';
@@ -23,7 +23,9 @@ const Login: React.FC = () => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const externalSuccess = params.get('external') === 'success';
-  const errorCode = params.get('errorCode');
+  const signup = getTelegram() ? null : params.get('telegramSignup');
+  const invalidSignup = signup !== null && !/^[a-f0-9]{32}$/i.test(signup);
+  const errorCode = invalidSignup ? '1003' : params.get('errorCode');
   const target = params.get('returnTo') ?? location.state?.returnTo;
   const returnTo = localReturnTo(target);
   const [rememberMe, setRememberMe] = useState(true);
@@ -54,12 +56,45 @@ const Login: React.FC = () => {
     }
   }, [externalSuccess, isAuthenticated, navigate, returnTo]);
 
-  if (errorCode === '1014' && !isAuthenticated) {
-    const back = () => {
-      setCodeSent(false);
-      navigate(ROUT_PAGE_NAME.USER_LOGIN, { replace: true, state: { returnTo } });
+  const back = () => {
+    setCodeSent(false);
+    navigate(ROUT_PAGE_NAME.USER_LOGIN, { replace: true, state: { returnTo } });
+  };
+
+  if (signup && !errorCode && !externalSuccess && !isAuthenticated) {
+    const create = async () => {
+      setLoading(true);
+      try {
+        await userApi.registerTelegram(signup);
+        notifyOtherTabs();
+        recheckSession();
+      } catch {
+        back();
+      } finally {
+        setLoading(false);
+      }
     };
 
+    return (
+      <Card className="page-card" style={{ maxWidth: 560, margin: '40px auto' }}>
+        <Title level={2}>У вас уже есть аккаунт Book Activity?</Title>
+        <Paragraph>
+          Если у вас уже есть аккаунт, войдите привычным способом и привяжите Telegram в разделе
+          «Настройки» → «Аккаунт». Новый аккаунт можно создать без почты и пароля.
+        </Paragraph>
+        <Flex vertical gap={12}>
+          <Button type="primary" disabled={loading} onClick={back}>
+            Да, войти в свой аккаунт
+          </Button>
+          <Button disabled={checking} loading={loading} onClick={create}>
+            Нет, создать через Telegram
+          </Button>
+        </Flex>
+      </Card>
+    );
+  }
+
+  if (errorCode === '1014' && !isAuthenticated) {
     return (
       <Card className="page-card" style={{ maxWidth: 560, margin: '40px auto' }}>
         <Title level={2}>{translate('Confirm your Yandex email')}</Title>

@@ -21,7 +21,7 @@ async function mockTelegram(page) {
       },
     };
   });
-  await page.route('**/user/external', (route) => route.fulfill({ json: ['Google'] }));
+  await page.route('**/user/external', (route) => route.fulfill({ json: ['Google', 'Telegram'] }));
   await page.route('**/user/external/linkable', (route) => route.fulfill({ json: [] }));
   await page.route('**/user/telegram/settings', (route) =>
     route.fulfill({
@@ -287,4 +287,51 @@ test('launching Telegram settings waits for the signed exchange and enables only
   await expect(page.getByRole('switch')).toHaveCount(0);
   expect(exchanges).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('a browser reader explicitly creates a Telegram account before returning to settings', async ({
+  page,
+}) => {
+  const nonce = '0123456789abcdef0123456789abcdef';
+  const registrations = [];
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({
+      json: { success: true, result: registrations.length ? { ...user, email: null } : null },
+    }),
+  );
+  await page.route('**/graphql', (route) =>
+    route.fulfill({ json: { data: { userById: { ...user, favoriteCategories: [] } } } }),
+  );
+  await page.route('**/user/external', (route) => route.fulfill({ json: ['Telegram'] }));
+  await page.route('**/user/external/Telegram/login', (route) =>
+    route.fulfill({ json: { url: `/login?telegramSignup=${nonce}&returnTo=%2Fsettings` } }),
+  );
+  await page.route('**/user/telegram/register', (route) => {
+    registrations.push(route.request().postDataJSON());
+
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/login?returnTo=%2Fsettings');
+  await page.getByRole('button', { name: 'Войти через Telegram' }).click();
+  await expect(page.getByText('У вас уже есть аккаунт Book Activity?')).toBeVisible();
+  expect(registrations).toEqual([]);
+  await page.getByRole('button', { name: 'Нет, создать через Telegram' }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('tab', { name: 'Аккаунт' })).toBeVisible();
+  expect(registrations).toEqual([{ nonce }]);
+});
+
+test('an expired browser signup lets the reader restart Telegram login', async ({ page }) => {
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: null } }),
+  );
+  await page.route('**/user/external', (route) => route.fulfill({ json: ['Telegram'] }));
+  await page.route('**/user/telegram/register', (route) =>
+    route.fulfill({ status: 400, json: { errorCode: 1003 } }),
+  );
+  await page.goto('/login?telegramSignup=0123456789abcdef0123456789abcdef&returnTo=/settings');
+  await page.getByRole('button', { name: 'Нет, создать через Telegram' }).click();
+  await expect(page.getByText('Не удалось завершить вход. Попробуйте ещё раз.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Войти через Telegram' })).toBeVisible();
+  expect(page.url()).not.toContain('telegramSignup');
 });
