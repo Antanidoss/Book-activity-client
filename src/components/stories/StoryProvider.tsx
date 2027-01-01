@@ -33,6 +33,7 @@ export function StoryProvider({ enabled, children }: { enabled: boolean; childre
       try {
         const { data } = await instanceAxios.get<StorySummary[]>('/api/stories', {
           signal: controller.signal,
+          timeout: 15000,
         });
         if (!controller.signal.aborted && Array.isArray(data)) {
           setStories(data);

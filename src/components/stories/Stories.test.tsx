@@ -67,6 +67,16 @@ it('does not request stories for guests, hides an empty shelf and refreshes on f
   view.rerender(content(false));
   expect(screen.queryByText(story.title)).toBeNull();
 });
+it('can refresh after a timed-out request', async () => {
+  api.get.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({ data: [story] });
+  await act(async () => {
+    render(content());
+  });
+  expect(api.get.mock.calls[0][1].timeout).toBeGreaterThan(0);
+  fireEvent.focus(window);
+  expect(await screen.findByText(story.title)).toBeTruthy();
+});
+
 it('only records completion on the final slide and follows the selected route', async () => {
   api.get.mockResolvedValueOnce({ data: [story] }).mockResolvedValueOnce({ data: story });
   api.post.mockResolvedValue({});

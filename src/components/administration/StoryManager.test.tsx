@@ -103,6 +103,7 @@ it('serializes autosaves for an incomplete draft and uses the latest version whe
   expect(api.put).toHaveBeenLastCalledWith(
     url,
     expect.objectContaining({ version: 1, slides: [{ title: 'Новое', text: 'Описание' }] }),
+    { timeout: 30000 },
   );
   await screen.findByText('Черновик сохранён');
   const before = Date.now();
@@ -161,6 +162,7 @@ it('preserves exact live dates, rejects stale writes without losing edits or sho
   expect(api.put).toHaveBeenCalledWith(
     path + '/abc',
     expect.objectContaining({ startsAt: live.startsAt, endsAt: live.endsAt, version: 5 }),
+    { timeout: 30000 },
   );
 });
 
@@ -171,6 +173,7 @@ it('withdraws a published story by clearing both dates', async () => {
   expect(api.put).toHaveBeenCalledWith(
     path + '/abc',
     expect.objectContaining({ startsAt: null, endsAt: null, version: 5 }),
+    { timeout: 30000 },
   );
 });
 
@@ -193,8 +196,25 @@ it('keeps scheduled edits private until saved, including the original publicatio
         endsAt: live.endsAt,
         slides: [{ title: 'Вступление', text: 'Новая версия' }],
       }),
+      { timeout: 30000 },
     ),
   );
+});
+
+it('keeps the configured end when rescheduling and rejects a start past the end', async () => {
+  const startsAt = '2099-03-13T09:00:00.000Z';
+  api.get
+    .mockResolvedValueOnce({ data: [{ ...row, startsAt }] })
+    .mockResolvedValueOnce({ data: { ...live, startsAt } });
+  await open('Редактировать');
+  change('Начало', '2099-03-15T10:00');
+  click('Сохранить изменения');
+  expect(screen.getByRole('alert').textContent).toMatch(/окончани/i);
+  expect(api.put).not.toHaveBeenCalled();
+  change('Начало', '2099-03-12T10:00');
+  click('Сохранить изменения');
+  await screen.findByText('В ленте');
+  expect(api.put.mock.calls[0][1].endsAt).toBe(live.endsAt);
 });
 
 it('limits drafts to one through ten slides and flushes pending edits when leaving', async () => {
@@ -235,5 +255,6 @@ it('reopens a partially filled draft, validates missing text and retries a faile
       endsAt: null,
       slides: [{ title: 'Начало', text: 'Продолжение' }],
     }),
+    { timeout: 30000 },
   );
 });

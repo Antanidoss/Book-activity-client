@@ -51,11 +51,15 @@ function useStorySave(initial: EditableStory, story: StoryContent, back: () => v
       setError('');
       attempted.current = story;
       try {
-        const { data } = await instanceAxios.put<{ version: number }>(storiesPath + '/' + id, {
-          ...story,
-          ...dates,
-          version,
-        });
+        const { data } = await instanceAxios.put<{ version: number }>(
+          storiesPath + '/' + id,
+          {
+            ...story,
+            ...dates,
+            version,
+          },
+          { timeout: 30000 },
+        );
         setVersion(data.version);
         setSaved(story);
         if (!auto) back();
@@ -110,7 +114,7 @@ export default function StoryEditor({ initial, back, preview }: Props) {
   const locked = uploading || saving === 'manual';
   const changedStart = schedule !== scheduled || (schedule && start !== initialStart);
   const changedDates = changedStart || end !== undefined;
-  const originalEnd = !expired && !changedStart ? endsAt : null;
+  const originalEnd = expired ? null : endsAt;
   const defaultEnd = originalEnd
     ? new Date(originalEnd)
     : new Date((schedule && start ? Date.parse(start) : opened) + week);
@@ -393,7 +397,6 @@ export default function StoryEditor({ initial, back, preview }: Props) {
           value={schedule}
           onChange={(e) => {
             setSchedule(e.target.value);
-            setEnd(undefined);
             setValidation('');
           }}
         >
