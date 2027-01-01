@@ -6,7 +6,7 @@ Readers can feature up to four achievement badges below their profile's follower
 
 ## Telegram Mini App
 
-On launch, Telegram Desktop and Telegram for macOS users with Mini Apps API 8.0 or later get a fullscreen request. If the client declines it, the app opens in its usual window. Mobile and web clients keep their usual launch behavior.
+On launch, Telegram Desktop and Telegram for macOS users with Mini Apps API 8.0 or later get a fullscreen request. In fullscreen, the sidebar fits below Telegram's controls so the channel link stays visible at the bottom. If the client declines the request, the app opens in its usual window. Mobile and web clients keep their usual launch behavior.
 
 The same reader build runs at `https://book-activity.app` in the browser and in the Main Mini App of [@BookActivityBot](https://t.me/BookActivityBot). Only a Telegram launch loads the official SDK. Keep the bot token on the API server. Deploy the API with the Telegram endpoints before this client.
 
