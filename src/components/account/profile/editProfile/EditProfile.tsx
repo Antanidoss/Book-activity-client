@@ -222,14 +222,6 @@ const EditProfile: React.FC<{
         <p role="alert">{translate(apiErrorKey({ errorCode: Number(params.get('errorCode')) }))}</p>
       )}
       {linked && <p role="status">{translate('Account linked.')}</p>}
-      {currentUser && !currentUser.isDemo && (
-        <TelegramSettings
-          key={'telegram-' + currentUser.id}
-          userId={currentUser.id}
-          userName={userName}
-          disabled={signingOut}
-        />
-      )}
       {currentUser?.email && !currentUser.isDemo && (
         <ChangeEmail
           key={currentUser.id}
@@ -237,7 +229,16 @@ const EditProfile: React.FC<{
           hasPassword={currentUser.hasPassword !== false}
         />
       )}
-      <ExternalLoginButtons link />
+      <ExternalLoginButtons link>
+        {currentUser && !currentUser.isDemo && (
+          <TelegramSettings
+            key={'telegram-' + currentUser.id}
+            userId={currentUser.id}
+            userName={userName}
+            disabled={signingOut}
+          />
+        )}
+      </ExternalLoginButtons>
       <Button
         block
         danger

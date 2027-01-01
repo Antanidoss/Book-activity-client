@@ -1,10 +1,11 @@
-import { DownOutlined, ExportOutlined, UpOutlined } from '@ant-design/icons';
+import { DownOutlined, UpOutlined } from '@ant-design/icons';
 import { Button, Flex, Popconfirm, Switch, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { userApi } from 'api';
 import { instanceAxios } from 'api/instanceAxios';
 import { getSessionGeneration } from '../../../../session';
 import { botUrl, getTelegram } from '../../../../telegram';
+import LoginProvider from '../../LoginProvider';
 import telegramIcon from 'components/common/telegram.svg';
 import styles from './EditProfile.module.css';
 
@@ -112,43 +113,34 @@ export default function TelegramSettings({
     );
 
   const { linked, notifications, reminders, weekly } = settings;
-  const icon = <img src={telegramIcon} width={32} height={32} alt="" />;
+  const provider = <LoginProvider name="Telegram" icon={telegramIcon} linked={linked} />;
 
   if (!linked)
-    return (
-      <section>
-        {telegram ? (
-          <Flex vertical gap={10}>
-            <Flex align="center" gap={10}>
-              {icon}
-              <strong>Привязать Telegram к @{userName}?</strong>
-            </Flex>
-            <Typography.Text type="secondary">
-              Подтвердите привязку в течение 5 минут после входа. Если прошло больше 15 минут с
-              открытия мини-приложения, откройте его заново.
-            </Typography.Text>
-            <Button type="primary" disabled={busy} loading={saving} onClick={() => save('link')}>
-              Привязать Telegram
-            </Button>
-          </Flex>
-        ) : (
-          <Button
-            type="text"
-            block
-            className={styles.telegram}
-            href={botUrl + '?startapp=settings'}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {icon}
-            <span>
-              <strong>Открыть в Telegram</strong>
-              <span className={styles.hint}>Войдите в мини-приложение для привязки аккаунта</span>
-            </span>
-            <ExportOutlined aria-hidden />
-          </Button>
-        )}
-      </section>
+    return telegram ? (
+      <Flex vertical gap={10}>
+        <Flex align="center" gap={10}>
+          {provider}
+        </Flex>
+        <Typography.Text type="secondary" style={{ overflowWrap: 'anywhere' }}>
+          Подтвердите привязку к @{userName} в течение 5 минут после входа. Если прошло больше 15
+          минут с открытия мини-приложения, откройте его заново.
+        </Typography.Text>
+        <Button type="primary" disabled={busy} loading={saving} onClick={() => save('link')}>
+          Привязать Telegram
+        </Button>
+      </Flex>
+    ) : (
+      <Flex align="center" gap={10} wrap>
+        {provider}
+        <Button
+          aria-label="Привязать Telegram через мини-приложение"
+          href={botUrl + '?startapp=settings'}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Привязать
+        </Button>
+      </Flex>
     );
 
   const count = options.filter(([key]) => settings[key]).length;
@@ -176,11 +168,11 @@ export default function TelegramSettings({
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
-        {icon}
+        {provider}
         <span>
-          <strong>Telegram привязан</strong>
+          Уведомления
           <span className={styles.hint}>
-            {count ? `Уведомления · ${count} из ${options.length}` : 'Уведомления выключены'}
+            {count ? `${count} из ${options.length}` : 'Выключены'}
           </span>
         </span>
         {expanded ? <UpOutlined aria-hidden /> : <DownOutlined aria-hidden />}
