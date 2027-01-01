@@ -181,6 +181,64 @@ it('only records completion on the final slide and follows the selected route', 
   expect(screen.getByText('/profile#reader-dna')).toBeTruthy();
   expect(api.post.mock.calls.map((call) => call[1].event)).toEqual(['view', 'complete', 'click']);
 });
+it('opens the next cover from the last slide without triggering the story link', async () => {
+  const next = { ...story, id: 'second', title: 'Цитаты', seen: true, target: 0 };
+  api.get
+    .mockResolvedValueOnce({ data: [story, next] })
+    .mockResolvedValueOnce({ data: story })
+    .mockResolvedValueOnce({ data: next });
+  api.post.mockResolvedValue({});
+  render(content());
+  fireEvent.click(await screen.findByText(story.title));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(await screen.findByText('Дальше'));
+  expect(screen.getByText('Посмотреть мою ДНК')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Следующая история'));
+  expect(await screen.findByText('Первый слайд')).toBeTruthy();
+  expect(screen.getByRole('dialog')).toBe(dialog);
+  expect(screen.queryByLabelText('Листать назад')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Листать вперёд'));
+  expect(screen.queryByLabelText('Следующая история')).toBeNull();
+  fireEvent.click(screen.getByText('Готово'));
+  expect(api.post.mock.calls.map(([url, data]) => [url, data.event])).toEqual([
+    ['/api/stories/abc/events', 'view'],
+    ['/api/stories/abc/events', 'complete'],
+    ['/api/stories/second/events', 'view'],
+    ['/api/stories/second/events', 'complete'],
+  ]);
+});
+
+it('keeps focus in the dialog if the next story disappears on refresh', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: [story, { ...story, id: 'second', title: 'Цитаты' }] })
+    .mockResolvedValueOnce({ data: story })
+    .mockResolvedValueOnce({ data: [story] });
+  render(content(true, true));
+  fireEvent.click(await screen.findByText(story.title));
+  fireEvent.click(await screen.findByText('Дальше'));
+  screen.getByLabelText('Следующая история').focus();
+  fireEvent.focus(window);
+  await waitFor(() => expect(screen.queryByLabelText('Следующая история')).toBeNull());
+  expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+});
+
+it('uses the archive order even when the feed has no active stories', async () => {
+  const first = { ...story, slides: story.slides.slice(0, 1) };
+  const second = { ...story, id: 'older', title: 'Архив' };
+  api.get
+    .mockResolvedValueOnce({ data: [] })
+    .mockResolvedValueOnce({ data: [first, second] })
+    .mockResolvedValueOnce({ data: first })
+    .mockResolvedValueOnce({ data: second });
+  api.post.mockResolvedValue({});
+  render(content());
+  fireEvent.click(screen.getByText('Что нового'));
+  fireEvent.click(await screen.findByText(story.title));
+  fireEvent.click(await screen.findByLabelText('Следующая история'));
+  expect(await screen.findByText('Дальше')).toBeTruthy();
+  expect(api.get.mock.calls.at(-1)?.[0]).toBe('/api/stories/older');
+});
+
 it('loads expired stories on demand and never counts an abandoned request', async () => {
   api.get
     .mockResolvedValueOnce({ data: [] })
