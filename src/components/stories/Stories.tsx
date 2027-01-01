@@ -1,6 +1,6 @@
 import { useCallback, useRef, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Button, Modal, Spin } from 'antd';
-import { CloseOutlined, ReadOutlined } from '@ant-design/icons';
+import { ReadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common/constants';
 import { instanceAxios } from 'api/instanceAxios';
@@ -16,12 +16,28 @@ const targets = [
   ROUT_PAGE_NAME.FEED,
 ];
 
-function Viewer({ id, close, finish }: { id: string; close: () => void; finish: () => void }) {
+type PublishedStory = StoryContent & { endsAt: string };
+
+type ViewerProps = {
+  item: StorySummary;
+  cache: WeakMap<StorySummary, PublishedStory>;
+  close: () => void;
+  finish: () => void;
+};
+
+function Viewer({ item, cache, close, finish }: ViewerProps) {
+  const { id } = item;
   const { guest, markSeen } = useContext(StoriesContext);
   const navigate = useNavigate();
-  const [story, setStory] = useState<StoryContent>();
+  const [story, setStory] = useState(() => {
+    const cached = cache.get(item);
+
+    return cached && (!guest || Date.parse(cached.endsAt) > Date.now()) ? cached : undefined;
+  });
+  const [failed, setFailed] = useState(false);
   const [index, setIndex] = useState(0);
   const url = '/api/stories/' + id;
+  const opened = useRef(false);
   const completed = useRef(false);
   const record = useCallback(
     (event: 'view' | 'complete' | 'click') => {
@@ -45,20 +61,29 @@ function Viewer({ id, close, finish }: { id: string; close: () => void; finish: 
     [url, markSeen, id, guest],
   );
   useEffect(() => {
+    if (failed || opened.current) return;
+    if (story) {
+      opened.current = true;
+      record(story.slides.length === 1 ? 'complete' : 'view');
+
+      return;
+    }
+
     const controller = new AbortController();
     instanceAxios
-      .get<StoryContent>(url, { signal: controller.signal, timeout: 30000 })
+      .get<PublishedStory>(url, { signal: controller.signal, timeout: 30000 })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
+        if (!data.slides?.length) return setFailed(true);
+        cache.set(item, data);
         setStory(data);
-        record(data.slides.length === 1 ? 'complete' : 'view');
       })
       .catch(() => {
-        if (!controller.signal.aborted) close();
+        if (!controller.signal.aborted) setFailed(true);
       });
 
     return () => controller.abort();
-  }, [url, record, close]);
+  }, [url, record, story, failed, item, cache]);
   const next = () => {
     if (!story) return;
     if (index < story.slides.length - 1) {
@@ -90,20 +115,14 @@ function Viewer({ id, close, finish }: { id: string; close: () => void; finish: 
       closable={false}
       styles={{ content: { padding: 0, background: 'transparent', boxShadow: 'none' } }}
     >
-      {story ? (
-        <StoryCard
-          story={story}
-          index={index}
-          onNext={next}
-          onBack={() => setIndex(index - 1)}
-          onClose={close}
-        />
-      ) : (
-        <div className={styles.loading}>
-          <Spin />
-          <Button aria-label="Закрыть историю" icon={<CloseOutlined />} onClick={close} />
-        </div>
-      )}
+      <StoryCard
+        story={story ?? { theme: item.theme }}
+        index={index}
+        onNext={next}
+        onBack={() => setIndex(index - 1)}
+        onClose={close}
+        onRetry={failed ? () => setFailed(false) : undefined}
+      />
     </Modal>
   );
 }
@@ -125,7 +144,9 @@ export function FeedHeader({ children }: { children: ReactNode }) {
 export function StoryShelf({ archive, onExit }: { archive?: StorySummary[]; onExit?: () => void }) {
   const { stories, seen } = useContext(StoriesContext);
   const items = archive ?? stories;
-  const [selected, setSelected] = useState<string>();
+  // Refreshed summaries replace the keys, releasing old slides and their images.
+  const [cache] = useState(() => new WeakMap<StorySummary, PublishedStory>());
+  const [selected, setSelected] = useState<StorySummary>();
   const close = useCallback(() => setSelected(undefined), []);
   if (!items.length && !selected) return null;
 
@@ -144,7 +165,7 @@ export function StoryShelf({ archive, onExit }: { archive?: StorySummary[]; onEx
               type="button"
               className={styles.open}
               data-unread={unread}
-              onClick={() => setSelected(item.id)}
+              onClick={() => setSelected(item)}
               aria-label={unread ? 'Новая история — ' + item.title : item.title}
             >
               <StoryCover story={item} />
@@ -152,7 +173,7 @@ export function StoryShelf({ archive, onExit }: { archive?: StorySummary[]; onEx
           );
         })}
       </section>
-      {selected && <Viewer id={selected} close={close} finish={onExit ?? close} />}
+      {selected && <Viewer item={selected} cache={cache} close={close} finish={onExit ?? close} />}
     </>
   );
 }

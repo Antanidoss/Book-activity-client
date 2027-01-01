@@ -75,21 +75,88 @@
   flex: 1;
   background: currentColor;
 }
+.visual {
+  position: relative;
+  flex: 1;
+  min-height: 32cqw;
+  max-height: 69cqw;
+}
 .story .art,
 .picture {
+  position: absolute;
+  inset: 0;
   width: 115%;
   max-width: none;
   margin: 0 -7.5%;
-  height: 69cqw;
+  height: 100%;
   object-fit: cover;
   mask-image: linear-gradient(transparent, #000 12%, #000 86%, transparent);
 }
 .picture {
   object-fit: contain;
   width: 100%;
-  margin: 3cqw 0;
+  margin: 0;
   mask-image: none;
   border-radius: 3cqw;
+}
+.story .visual button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 42px;
+  height: 42px;
+  background: #0c102899;
+  border: 1px solid #fff4;
+  border-radius: 50%;
+  color: inherit;
+  font-size: 19px;
+}
+.story .visual button:hover {
+  background: #0c1028df;
+  color: inherit;
+}
+.prev {
+  left: -3.5cqw;
+}
+.next {
+  right: -3.5cqw;
+}
+.loading {
+  display: grid;
+  gap: 2.5cqw;
+  margin-top: 4cqw;
+}
+.loading span {
+  height: 4cqw;
+  border-radius: 1.5cqw;
+  background: currentColor;
+  opacity: 0.18;
+}
+.loading span:nth-child(-n + 2) {
+  height: 7cqw;
+  width: 85%;
+}
+.loading span:nth-child(2) {
+  width: 60%;
+  margin-bottom: 2cqw;
+}
+.loading span:nth-child(5) {
+  width: 72%;
+}
+.loading span:last-child {
+  height: 13cqw;
+  border-radius: 3.5cqw;
+  margin-top: 12.5cqw;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading {
+    animation: pulse 1s ease-in-out infinite alternate;
+  }
+}
+@keyframes pulse {
+  to {
+    opacity: 0.5;
+  }
 }
 .story h2 {
   font:
