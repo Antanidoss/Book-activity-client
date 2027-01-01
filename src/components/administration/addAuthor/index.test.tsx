@@ -23,19 +23,24 @@ afterEach(() => {
   mocks.add.mockReset();
 });
 
-it('reports a rejected author instead of claiming success', async () => {
-  mocks.add.mockResolvedValue({ success: false });
-  const success = vi.spyOn(message, 'success');
-  const error = vi.spyOn(message, 'error');
-  render(<AddAuthor />);
-  fireEvent.change(screen.getByLabelText('Имя'), { target: { value: 'Jane' } });
-  fireEvent.change(screen.getByLabelText('Фамилия'), { target: { value: 'Austen' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
-  await waitFor(() =>
-    expect(error).toHaveBeenCalledWith('Не удалось добавить автора. Попробуйте ещё раз.'),
-  );
-  expect(success).not.toHaveBeenCalled();
-});
+it.each(['rejected response', 'network error'])(
+  'reports a %s without claiming success',
+  async (failure) => {
+    if (failure === 'network error') mocks.add.mockRejectedValue(new Error('offline'));
+    else mocks.add.mockResolvedValue({ success: false });
+
+    const success = vi.spyOn(message, 'success');
+    const error = vi.spyOn(message, 'error');
+    render(<AddAuthor />);
+    fireEvent.change(screen.getByLabelText('Имя'), { target: { value: 'Jane' } });
+    fireEvent.change(screen.getByLabelText('Фамилия'), { target: { value: 'Austen' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() =>
+      expect(error).toHaveBeenCalledWith('Не удалось добавить автора. Попробуйте ещё раз.'),
+    );
+    expect(success).not.toHaveBeenCalled();
+  },
+);
 
 it('reports a successful author creation', async () => {
   mocks.add.mockResolvedValue({ success: true });
@@ -46,20 +51,6 @@ it('reports a successful author creation', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
   await waitFor(() => expect(success).toHaveBeenCalledWith('Автор добавлен'));
   expect(mocks.add).toHaveBeenCalledWith('Jane', 'Austen');
-});
-
-it('reports a network error without claiming success', async () => {
-  mocks.add.mockRejectedValue(new Error('offline'));
-  const success = vi.spyOn(message, 'success');
-  const error = vi.spyOn(message, 'error');
-  render(<AddAuthor />);
-  fireEvent.change(screen.getByLabelText('Имя'), { target: { value: 'Jane' } });
-  fireEvent.change(screen.getByLabelText('Фамилия'), { target: { value: 'Austen' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
-  await waitFor(() =>
-    expect(error).toHaveBeenCalledWith('Не удалось добавить автора. Попробуйте ещё раз.'),
-  );
-  expect(success).not.toHaveBeenCalled();
 });
 
 it('does not send an author without required names', async () => {
