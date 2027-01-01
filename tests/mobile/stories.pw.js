@@ -38,8 +38,13 @@ test('story covers scroll inside the feed and a completed story stays read after
   await page.route('**/api/feed/memory', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/feed/list**', (route) => route.fulfill({ json: { items: [] } }));
   await page.route('**/api/stories', (route) => route.fulfill({ json: stories }));
-  await page.route('**/api/stories/0', (route) =>
-    route.fulfill({
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/stories/0', async (route) => {
+    await pending;
+    await route.fulfill({
       json: {
         ...stories[0],
         target: 0,
@@ -48,8 +53,8 @@ test('story covers scroll inside the feed and a completed story stays read after
           { title: 'Ваши оценки', text: 'Оцените книги' },
         ],
       },
-    }),
-  );
+    });
+  });
   await page.route('**/api/stories/0/events', (route) => {
     if (route.request().postDataJSON().event === 'complete') stories[0].seen = true;
 
@@ -63,8 +68,14 @@ test('story covers scroll inside the feed and a completed story stays read after
     true,
   );
   await cover.click();
-  await expect(page.getByRole('heading', { name: 'Всё о книгах' })).toBeVisible();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Загрузка истории')).toBeVisible();
+  const height = () => dialog.evaluate((node) => node.clientHeight);
+  const loadingHeight = await height();
+  expect(loadingHeight).toBeGreaterThan(400);
+  release();
+  await expect(page.getByRole('heading', { name: 'Всё о книгах' })).toBeVisible();
+  expect(await height()).toBe(loadingHeight);
   await expect
     .poll(() =>
       dialog
@@ -74,6 +85,11 @@ test('story covers scroll inside the feed and a completed story stays read after
         ),
     )
     .toBeLessThan(2);
+  await dialog.getByLabel('Листать вперёд').click();
+  await expect(dialog.getByText('Ваши оценки')).toBeVisible();
+  await expect(dialog.locator(':focus')).toHaveCount(1);
+  await dialog.getByLabel('Листать назад').click();
+  await expect(dialog.locator(':focus')).toHaveCount(1);
   await page.getByRole('button', { name: 'Дальше' }).click();
   await page.getByRole('button', { name: 'Готово' }).click();
   await expect(page.getByLabel('Есть новые истории')).toHaveCount(0);
