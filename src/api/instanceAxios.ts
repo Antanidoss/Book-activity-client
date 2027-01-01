@@ -73,6 +73,9 @@ export const apiErrorKey = (data: unknown): string => {
     return 'Укажите оценку от 0 до 5. Текст отзыва необязателен, до 1000 символов.';
   if (code === 4029) return 'Отзыв недоступен. Обновите страницу.';
   if (code === 4031) return 'Аккаунт изменился. Обновите страницу перед публикацией.';
+  if (code === 4301) return 'Проверьте содержание истории и время публикации.';
+  if (code === 4302) return 'История недоступна.';
+  if (code === 4303) return 'История уже изменена. Обновите её перед сохранением.';
   if (code === 4027) return 'Enter a book description of up to 5000 characters.';
 
   return 'Something went wrong. Please try again.';
@@ -106,6 +109,9 @@ instanceAxios.interceptors.response.use(
         (requestSession === undefined || requestSession === getSessionGeneration())
       )
         endSession();
+    } else if (error.config?.url === '/api/stories') {
+      // Background refresh must not interrupt reading when stories are offline.
+      return Promise.reject(error);
     } else if (error.response?.status === 403) {
       message.error(translate('You do not have permission to perform this action.'));
     } else if (error.response?.status === 429) {
