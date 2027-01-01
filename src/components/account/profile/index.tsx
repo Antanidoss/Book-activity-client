@@ -466,7 +466,11 @@ const Profile: React.FC = () => {
                 </Paragraph>
               </div>
 
-              <ReadingCalendarStatistic statistic={activeBooksStatistic} userId={profile?.id} />
+              <ReadingCalendarStatistic
+                statistic={activeBooksStatistic}
+                userId={profile.id}
+                isOwner={currentUser?.id === profile.id}
+              />
               <DetailedStatistics userId={profile.id} isOwner={currentUser?.id === profile.id} />
             </Space>
           </Card>
