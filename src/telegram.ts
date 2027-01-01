@@ -9,6 +9,10 @@ type WebApp = {
   colorScheme: 'dark' | 'light';
   ready(): void;
   expand(): void;
+  platform?: string;
+  isFullscreen?: boolean;
+  isVersionAtLeast?(version: string): boolean;
+  requestFullscreen?(): void;
   disableVerticalSwipes?(): void;
   onEvent?(event: 'activated', callback: () => void): void;
   offEvent?(event: 'activated', callback: () => void): void;
@@ -152,5 +156,17 @@ export async function initializeTelegram() {
   history.replaceState({ telegramLaunch: true }, '', path ?? '/books');
   app.expand();
   app.disableVerticalSwipes?.();
+  if (
+    (app.platform === 'tdesktop' || app.platform === 'macos') &&
+    !app.isFullscreen &&
+    app.isVersionAtLeast?.('8.0')
+  ) {
+    try {
+      app.requestFullscreen?.();
+    } catch {
+      // A rejected fullscreen request must not prevent the Mini App from opening.
+    }
+  }
+
   app.ready();
 }
