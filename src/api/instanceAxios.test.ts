@@ -11,6 +11,13 @@ beforeAll(() => {
 beforeEach(() => showError.mockClear());
 
 describe('REST errors', () => {
+  it('keeps background story refresh failures silent', async () => {
+    const { instanceAxios } = await import('./instanceAxios');
+    const adapter: AxiosAdapter = async (config) => Promise.reject({ config });
+    await expect(instanceAxios.get('/api/stories', { adapter })).rejects.toBeDefined();
+    expect(showError).not.toHaveBeenCalled();
+  });
+
   it('rejects cancelled requests without showing an error notification', async () => {
     const { instanceAxios } = await import('./instanceAxios');
     const controller = new AbortController();
@@ -64,6 +71,9 @@ describe('REST errors', () => {
     [4028, 'Текст отзыва необязателен'],
     [4029, 'Отзыв недоступен'],
     [4031, 'Аккаунт изменился'],
+    [4301, 'Проверьте содержание истории'],
+    [4302, 'История недоступна'],
+    [4303, 'История уже изменена'],
   ] as const)('localizes request error %s', async (errorCode, expected) => {
     const { apiErrorMessage } = await import('./instanceAxios');
     expect(apiErrorMessage({ errorCode })).toContain(expected);

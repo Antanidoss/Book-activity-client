@@ -1,0 +1,48 @@
+import { test, expect } from '@playwright/test';
+
+test('story covers scroll inside the feed and a completed story stays read after reopening', async ({
+  page,
+}) => {
+  const stories = ['ДНК читателя', 'Цели чтения', 'Ночная тема', 'Любимые цитаты'].map(
+    (title, theme) => ({ title, theme, id: String(theme), seen: theme !== 0 }),
+  );
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
+  );
+  await page.route('**/api/reader/timer', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/feed/memory', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/feed/list**', (route) => route.fulfill({ json: { items: [] } }));
+  await page.route('**/api/stories', (route) => route.fulfill({ json: stories }));
+  await page.route('**/api/stories/0', (route) =>
+    route.fulfill({
+      json: {
+        ...stories[0],
+        target: 0,
+        slides: [
+          { title: 'Всё о книгах', text: 'Откройте профиль' },
+          { title: 'Ваши оценки', text: 'Оцените книги' },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/stories/0/events', (route) => {
+    if (route.request().postDataJSON().event === 'complete') stories[0].seen = true;
+
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/feed');
+  const cover = page.getByRole('button', { name: 'Новая история — ДНК читателя' });
+  await expect(cover).toBeVisible();
+  await expect(page.getByLabel('Есть новые истории').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await cover.click();
+  await expect(page.getByRole('heading', { name: 'Всё о книгах' })).toBeVisible();
+  await page.getByRole('button', { name: 'Дальше' }).click();
+  await page.getByRole('button', { name: 'Готово' }).click();
+  await expect(page.getByLabel('Есть новые истории')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'ДНК читателя', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Есть новые истории')).toHaveCount(0);
+});
