@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Button } from 'antd';
 import {
   ArrowLeftOutlined,
@@ -51,27 +51,35 @@ type CardProps = {
   story: StoryContent | Pick<StoryContent, 'theme'>;
   index: number;
   onNext: () => void;
+  onNextStory?: () => void;
   onBack?: () => void;
   onClose?: () => void;
   onRetry?: () => void;
 };
 
-export function StoryCard({ story, index, onNext, onBack, onClose, onRetry }: CardProps) {
+export function StoryCard({
+  story,
+  index,
+  onNext,
+  onNextStory,
+  onBack,
+  onClose,
+  onRetry,
+}: CardProps) {
   const content = 'slides' in story ? story : undefined;
   const slide = content?.slides[index];
   const last = content && index === content.slides.length - 1;
   const backgroundColor = storyThemes[story.theme];
   const card = useRef<HTMLDivElement>(null);
 
-  // Keep Escape and Tab inside the dialog when this button disappears.
-  function moveFocus(action: () => void) {
-    return () => {
+  // Changing slides, refreshing the list or retrying can remove the focused button.
+  useLayoutEffect(() => {
+    if (onClose && document.activeElement === document.body) {
       card.current?.focus({ preventScroll: true });
-      action();
-    };
-  }
+    }
+  }, [index, onClose, onNextStory, onRetry]);
 
-  const back = index === 1 && onBack ? moveFocus(onBack) : onBack;
+  const forward = last ? onNextStory : onNext;
 
   return (
     <div className={styles.story} style={{ backgroundColor }} ref={card} tabIndex={-1}>
@@ -88,7 +96,7 @@ export function StoryCard({ story, index, onNext, onBack, onClose, onRetry }: Ca
             <Button
               type="text"
               aria-label="Предыдущий слайд"
-              onClick={back}
+              onClick={onBack}
               icon={<ArrowLeftOutlined />}
             />
           ) : (
@@ -118,15 +126,15 @@ export function StoryCard({ story, index, onNext, onBack, onClose, onRetry }: Ca
               className={styles.prev}
               aria-label="Листать назад"
               icon={<LeftOutlined />}
-              onClick={back}
+              onClick={onBack}
             />
           )}
-          {onClose && slide && !last && (
+          {onClose && slide && forward && (
             <Button
               className={styles.next}
-              aria-label="Листать вперёд"
+              aria-label={last ? 'Следующая история' : 'Листать вперёд'}
               icon={<RightOutlined />}
-              onClick={index + 2 === content?.slides.length ? moveFocus(onNext) : onNext}
+              onClick={forward}
             />
           )}
         </div>
@@ -149,11 +157,7 @@ export function StoryCard({ story, index, onNext, onBack, onClose, onRetry }: Ca
         ) : onRetry ? (
           <>
             <h2 role="alert">Не удалось загрузить историю</h2>
-            <Button
-              className={styles.action}
-              style={{ color: backgroundColor }}
-              onClick={moveFocus(onRetry)}
-            >
+            <Button className={styles.action} style={{ color: backgroundColor }} onClick={onRetry}>
               Повторить
             </Button>
           </>

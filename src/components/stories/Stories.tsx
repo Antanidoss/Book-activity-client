@@ -23,9 +23,10 @@ type ViewerProps = {
   cache: WeakMap<StorySummary, PublishedStory>;
   close: () => void;
   finish: () => void;
+  onNextStory?: () => void;
 };
 
-function Viewer({ item, cache, close, finish }: ViewerProps) {
+function Viewer({ item, cache, close, finish, onNextStory }: ViewerProps) {
   const { id } = item;
   const { guest, markSeen } = useContext(StoriesContext);
   const navigate = useNavigate();
@@ -104,26 +105,15 @@ function Viewer({ item, cache, close, finish }: ViewerProps) {
   };
 
   return (
-    <Modal
-      open
-      centered
-      title={null}
-      aria-label="История Book Activity"
-      width={370}
-      footer={null}
-      onCancel={close}
-      closable={false}
-      styles={{ content: { padding: 0, background: 'transparent', boxShadow: 'none' } }}
-    >
-      <StoryCard
-        story={story ?? { theme: item.theme }}
-        index={index}
-        onNext={next}
-        onBack={() => setIndex(index - 1)}
-        onClose={close}
-        onRetry={failed ? () => setFailed(false) : undefined}
-      />
-    </Modal>
+    <StoryCard
+      story={story ?? { theme: item.theme }}
+      index={index}
+      onNext={next}
+      onNextStory={onNextStory}
+      onBack={() => setIndex(index - 1)}
+      onClose={close}
+      onRetry={failed ? () => setFailed(false) : undefined}
+    />
   );
 }
 
@@ -147,6 +137,8 @@ export function StoryShelf({ archive, onExit }: { archive?: StorySummary[]; onEx
   // Refreshed summaries replace the keys, releasing old slides and their images.
   const [cache] = useState(() => new WeakMap<StorySummary, PublishedStory>());
   const [selected, setSelected] = useState<StorySummary>();
+  const position = selected ? items.findIndex((item) => item.id === selected.id) : -1;
+  const following = position >= 0 ? items[position + 1] : undefined;
   const close = useCallback(() => setSelected(undefined), []);
   if (!items.length && !selected) return null;
 
@@ -173,7 +165,28 @@ export function StoryShelf({ archive, onExit }: { archive?: StorySummary[]; onEx
           );
         })}
       </section>
-      {selected && <Viewer item={selected} cache={cache} close={close} finish={onExit ?? close} />}
+      {selected && (
+        <Modal
+          open
+          centered
+          title={null}
+          aria-label="История Book Activity"
+          width={370}
+          footer={null}
+          onCancel={close}
+          closable={false}
+          styles={{ content: { padding: 0, background: 'transparent', boxShadow: 'none' } }}
+        >
+          <Viewer
+            key={selected.id}
+            item={selected}
+            cache={cache}
+            close={close}
+            finish={onExit ?? close}
+            onNextStory={following ? () => setSelected(following) : undefined}
+          />
+        </Modal>
+      )}
     </>
   );
 }
