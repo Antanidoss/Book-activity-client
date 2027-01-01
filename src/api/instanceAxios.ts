@@ -111,10 +111,11 @@ instanceAxios.interceptors.response.use(
       )
         endSession();
     } else if (
+      error.config?.url === '/api/diary/month/story' ||
       error.config?.url === '/api/stories' ||
       (error.config?.method === 'get' && error.config.url?.startsWith('/api/stories/'))
     ) {
-      // List refresh runs in the background. The viewer handles slide errors inline.
+      // Background refreshes stay silent. The viewer and card dialog show errors inline.
       return Promise.reject(error);
     } else if (error.response?.status === 403) {
       message.error(translate('You do not have permission to perform this action.'));

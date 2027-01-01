@@ -17,6 +17,7 @@ type WebApp = {
   onEvent?(event: 'activated', callback: () => void): void;
   offEvent?(event: 'activated', callback: () => void): void;
   openTelegramLink?(url: string): void;
+  shareToStory?(mediaUrl: string): void;
   requestWriteAccess?(callback: (allowed: boolean) => void): void;
   BackButton?: {
     show(): void;
