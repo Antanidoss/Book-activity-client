@@ -1,6 +1,7 @@
 import { ThemeButton } from 'app/appearance';
+import { isAxiosError } from 'axios';
 import { getTourStatus, setTourStatus } from './tourStatus';
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
@@ -25,7 +26,8 @@ import { appRoutes, preloadRoute } from './routes';
 import styles from './AppShell.module.css';
 import { ROLE_NAME, ROUT_PAGE_NAME } from 'common';
 import { apolloClient } from 'query/apolloClient';
-import { getTelegram, TelegramRequest } from '../telegram';
+import { getTelegram, onTelegramResume, TelegramChecking, TelegramRequest } from '../telegram';
+import TelegramWelcome from 'components/account/TelegramWelcome';
 import TelegramConfirmation from 'components/account/TelegramConfirmation';
 import { instanceAxios } from 'api/instanceAxios';
 import {
@@ -62,14 +64,28 @@ export const AppShell: React.FC = () => {
   const [pendingLink, setPendingLink] =
     useState<Awaited<ReturnType<typeof userApi.loginTelegram>>>();
   const [telegramFailed, setTelegramFailed] = useState(false);
+  const [busyLocation, setBusyLocation] = useState<typeof location>();
+  const onChecking = useCallback(
+    (busy: boolean) => {
+      setBusyLocation(busy ? location : undefined);
+    },
+    [location],
+  );
   const dispatch = useAppDispatch();
   const screens = Grid.useBreakpoint();
   const [menuOpen, setMenuOpen] = useState(false);
   const [sessionVersion, setSessionVersion] = useState(0);
+  const requestedVersion = useRef(0);
   const [showPublic, setShowPublic] = useState(false);
   const adminLogoutStarted = useRef(false);
   const isDesktop = Boolean(screens.lg);
   const isAdmin = currentUser?.roles?.includes(ROLE_NAME.ADMIN) ?? false;
+
+  useEffect(() => {
+    if (telegram && !authenticated && !history.state?.telegramLaunch) {
+      history.replaceState({ ...history.state, telegramLaunch: true }, '');
+    }
+  }, [telegram, authenticated, location.key]);
 
   useEffect(() => {
     try {
@@ -79,8 +95,10 @@ export const AppShell: React.FC = () => {
     }
 
     const clearSession = () => {
+      requestedVersion.current += 1;
+      setSessionVersion(requestedVersion.current);
+      setPendingLink(undefined);
       dispatch(clearCurrentUser());
-      setSessionVersion((version) => version + 1);
       void apolloClient.clearStore();
     };
 
@@ -114,7 +132,8 @@ export const AppShell: React.FC = () => {
   }, [dispatch]);
 
   useEffect(() => {
-    if (initialized) {
+    // Redux can render before the local reset commits. Never reuse the initial guest response.
+    if (initialized || sessionVersion !== requestedVersion.current) {
       return;
     }
 
@@ -173,7 +192,7 @@ export const AppShell: React.FC = () => {
     };
 
     void restore();
-    if (sessionVersion === 0) {
+    if (sessionVersion === 0 && !telegram?.initData) {
       void preloadRoute(initialPath.current)?.catch(() => {});
     }
 
@@ -182,6 +201,31 @@ export const AppShell: React.FC = () => {
       window.clearTimeout(timer);
     };
   }, [dispatch, initialized, sessionVersion, authenticated, telegram?.initData]);
+
+  useEffect(() => {
+    if (!telegram || !initialized || !currentUser?.id) return;
+    let active = true;
+    const subscription = onTelegramResume(telegram, async () => {
+      const generation = getSessionGeneration();
+      try {
+        // The launch signature can expire before the cookie. Never replay it on resume.
+        const response = await userApi.getCurrentUser();
+        if (response.success && response.result?.id === currentUser.id) return;
+      } catch (error) {
+        // A temporary loss of connectivity does not invalidate the session.
+        if (!isAxiosError(error) || error.response?.status !== 401) return;
+      }
+
+      if (active && generation === getSessionGeneration()) {
+        endSession();
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.dispose();
+    };
+  }, [telegram, initialized, currentUser?.id]);
 
   useEffect(() => {
     if (isDesktop) {
@@ -238,7 +282,19 @@ export const AppShell: React.FC = () => {
     matches(ROUT_PAGE_NAME.REQUEST_BOOK) ||
     matches(ROUT_PAGE_NAME.ALL_USERS);
   const telegramGuest = initialized && !authenticated && !!telegram?.initData;
-  const linkState = { returnTo: location.pathname + location.search };
+  // Back can change the route while the server is still setting the session cookie.
+  if (telegramGuest && busyLocation && busyLocation !== location) return <CustomSpin loading />;
+
+  if (telegramGuest && (!accountForm || matches(ROUT_PAGE_NAME.USER_REGISTRATION))) {
+    return (
+      <TelegramWelcome
+        initData={telegram.initData}
+        ended={sessionVersion > 0}
+        onChecking={onChecking}
+      />
+    );
+  }
+
   if (
     telegram &&
     currentUser &&
@@ -267,21 +323,6 @@ export const AppShell: React.FC = () => {
 
   const routeContent = (
     <Suspense fallback={<CustomSpin loading />}>
-      {telegramGuest && !accountForm && (
-        <section className={`page-card ${styles.telegramWelcome}`}>
-          <h2>Добро пожаловать в Book Activity!</h2>
-          <p>Уже есть аккаунт? Войдите, чтобы открыть свои книги и связать профиль с Telegram.</p>
-          <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={linkState}>
-            Войти в существующий аккаунт
-          </Link>
-          <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={linkState}>
-            Создать новый аккаунт
-          </Link>
-        </section>
-      )}
-      {telegramGuest && signingIn && (
-        <Alert type="info" message="После входа вы сможете подтвердить привязку Telegram." />
-      )}
       <Routes key={keepInput ? sessionVersion : currentUser?.id}>
         {appRoutes.map((route) => (
           <Route
@@ -289,18 +330,16 @@ export const AppShell: React.FC = () => {
             path={route.path}
             element={
               !authenticated && privateRoutes.includes(route.path) ? (
-                telegramGuest ? null : (
-                  <div className="page-card">
-                    <h2>{'Войдите, чтобы посмотреть свою читательскую активность'}</h2>
-                    <p>{'Следите за своими книгами и статистикой чтения.'}</p>
-                    <Link
-                      to={ROUT_PAGE_NAME.USER_LOGIN}
-                      state={{ returnTo: location.pathname + location.search }}
-                    >
-                      {'Войти'}
-                    </Link>
-                  </div>
-                )
+                <div className="page-card">
+                  <h2>{'Войдите, чтобы посмотреть свою читательскую активность'}</h2>
+                  <p>{'Следите за своими книгами и статистикой чтения.'}</p>
+                  <Link
+                    to={ROUT_PAGE_NAME.USER_LOGIN}
+                    state={{ returnTo: location.pathname + location.search }}
+                  >
+                    {'Войти'}
+                  </Link>
+                </div>
               ) : (
                 route.element
               )
@@ -316,7 +355,8 @@ export const AppShell: React.FC = () => {
     </Suspense>
   );
 
-  const content = matchPath(ROUT_PAGE_NAME.READER, location.pathname) ? (
+  const hideNavigation = telegramGuest || matches(ROUT_PAGE_NAME.READER);
+  const content = hideNavigation ? (
     routeContent
   ) : (
     <Layout className={styles.shell}>
@@ -425,7 +465,9 @@ export const AppShell: React.FC = () => {
         <ReadingTimeZoneProvider enabled={authenticated && !accountForm}>
           <PostDraftProvider>
             <TelegramRequest.Provider value={pendingLink?.browserRequest}>
-              <SessionPending.Provider value={!initialized}>{content}</SessionPending.Provider>
+              <TelegramChecking.Provider value={telegramGuest ? onChecking : undefined}>
+                <SessionPending.Provider value={!initialized}>{content}</SessionPending.Provider>
+              </TelegramChecking.Provider>
             </TelegramRequest.Provider>
           </PostDraftProvider>
         </ReadingTimeZoneProvider>

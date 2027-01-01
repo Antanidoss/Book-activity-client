@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { Button, notification } from 'antd';
 import { AppProviders } from './app/providers/AppProviders';
-import { initializeTelegram } from './telegram';
+import { botUrl, initializeTelegram } from './telegram';
 
 const coverCdn = import.meta.env.VITE_COVER_CDN_URL;
 if (coverCdn) {
@@ -34,7 +34,7 @@ initializeTelegram().then(
     root.render(
       <p role="alert">
         Не удалось открыть Book Activity в Telegram.{' '}
-        <Button onClick={() => location.reload()}>Повторить</Button>
+        <Button href={botUrl + '?startapp'}>Открыть заново в Telegram</Button>
       </p>,
     );
   },

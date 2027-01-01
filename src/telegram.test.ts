@@ -1,12 +1,55 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { initializeTelegram, telegramPath, shareUrl, getTelegram } from './telegram';
+import {
+  initializeTelegram,
+  telegramPath,
+  shareUrl,
+  getTelegram,
+  onTelegramResume,
+} from './telegram';
 
 const id = '34f471cf-5054-4e6e-918b-3feab83bddd8';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+  sessionStorage.clear();
   history.replaceState(null, '', '/');
+});
+
+it('does not turn an unfinished Telegram launch into an ordinary guest on reload', async () => {
+  vi.stubGlobal('Telegram', { WebApp: { initData: 'secret', ready() {}, expand() {} } });
+  history.replaceState(null, '', '/#tgWebAppData=secret');
+  await initializeTelegram();
+  vi.unstubAllGlobals();
+  expect(JSON.stringify(sessionStorage)).not.toContain('secret');
+  await expect(initializeTelegram()).rejects.toThrow();
+});
+
+it('coalesces another foreground transition while checking the first return', async () => {
+  vi.useFakeTimers();
+  let finish!: () => void;
+  const check = vi.fn().mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  vi.stubGlobal('Telegram', { WebApp: { initData: 'launch' } });
+  const subscription = onTelegramResume(getTelegram()!, check);
+  try {
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(300);
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(300);
+    expect(check).toHaveBeenCalledOnce();
+    finish();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(check).toHaveBeenCalledTimes(2);
+  } finally {
+    subscription.dispose();
+  }
 });
 
 it.each([
