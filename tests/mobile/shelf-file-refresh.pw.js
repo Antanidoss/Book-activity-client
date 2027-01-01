@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function openShelf(page, count = 1) {
-  const shelf = { hasFile: false, positions: 0, pages: 0 };
+  const shelf = { hasFile: false, positions: 0, pages: 0, calls: await mockPanels(page) };
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
   );
@@ -46,6 +46,8 @@ async function openShelf(page, count = 1) {
   await expect(page.getByRole('button', { name: 'Добавить файл книги' }).first()).toBeVisible();
   await expect(page.getByText('40%', { exact: true }).first()).toBeVisible();
   expect(shelf.positions).toBe(0);
+  await expect(page.getByRole('heading', { name: 'Мои цели' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Создать полку' })).toBeVisible();
   expect(shelf.pages).toBe(1);
 
   return shelf;
@@ -89,9 +91,7 @@ async function upload(page, shelf) {
   await expect(page.getByText('70%', { exact: true })).toBeVisible();
 }
 
-test('fresh focus skips all requests and upload refreshes book and diary only', async ({
-  page,
-}) => {
+async function mockPanels(page) {
   const calls = { diary: 0, timer: 0, shelves: 0 };
   await page.route('**/api/diary/time-zone', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/diary?*', (route) => {
@@ -117,9 +117,15 @@ test('fresh focus skips all requests and upload refreshes book and diary only', 
 
     return route.fulfill({ json: { shelves: [], order: ['Reading', 'Finished', 'Want to read'] } });
   });
+
+  return calls;
+}
+
+test('fresh focus skips all requests and upload refreshes book and diary only', async ({
+  page,
+}) => {
   const shelf = await openShelf(page);
-  await expect(page.getByRole('heading', { name: 'Мои цели' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Создать полку' })).toBeVisible();
+  const { calls } = shelf;
   const initial = { ...calls };
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await upload(page, shelf);
