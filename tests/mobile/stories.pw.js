@@ -1,5 +1,30 @@
 import { test, expect } from '@playwright/test';
 
+test('guests can finish a story in the feed without posting events', async ({ page }) => {
+  const story = { id: '1', title: 'Обновление', theme: 0, seen: false };
+  await page.route('**/user/getCurrentUser', (route) =>
+    route.fulfill({ json: { success: true, result: null } }),
+  );
+  await page.route('**/api/feed/guest**', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/stories', (route) => route.fulfill({ json: [story] }));
+  await page.route('**/api/stories/1', (route) =>
+    route.fulfill({ json: { ...story, target: 4, slides: [{ title: 'Новости', text: 'Текст' }] } }),
+  );
+  const events = [];
+  await page.route('**/api/stories/1/events', (route) => {
+    events.push(route.request().postData());
+
+    return route.fulfill({ status: 401 });
+  });
+  await page.goto('/feed');
+  await page.getByRole('button', { name: 'Новая история — Обновление' }).click();
+  await expect(page.getByRole('heading', { name: 'Новости' })).toBeVisible();
+  await page.getByRole('button', { name: 'В ленту' }).click();
+  await expect(page.getByRole('button', { name: 'Обновление', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/feed$/);
+  expect(events).toEqual([]);
+});
+
 test('story covers scroll inside the feed and a completed story stays read after reopening', async ({
   page,
 }) => {

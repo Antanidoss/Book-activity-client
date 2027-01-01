@@ -9,21 +9,27 @@ export type StorySummary = {
   seen: boolean;
 };
 export const StoriesContext = createContext<{
+  guest: boolean;
   stories: StorySummary[];
   markSeen: (id: string) => void;
   seen: ReadonlySet<string>;
-}>({ stories: [], markSeen: () => {}, seen: new Set() });
+}>({ guest: true, stories: [], markSeen: () => {}, seen: new Set() });
 
-export function StoryProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+export function StoryProvider({
+  enabled,
+  guest,
+  children,
+}: {
+  enabled: boolean;
+  guest: boolean;
+  children: ReactNode;
+}) {
   const [stories, setStories] = useState<StorySummary[]>([]);
   const [seen, setSeen] = useState(new Set<string>());
   useEffect(() => {
-    if (!enabled) {
-      setStories([]);
-      setSeen(new Set());
-
-      return;
-    }
+    setStories([]);
+    setSeen(new Set());
+    if (!enabled) return;
 
     const controller = new AbortController();
     let busy = false;
@@ -56,14 +62,14 @@ export function StoryProvider({ enabled, children }: { enabled: boolean; childre
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [enabled]);
+  }, [enabled, guest]);
   const markSeen = useCallback(
     (id: string) => setSeen((previous) => new Set(previous).add(id)),
     [],
   );
 
   return (
-    <StoriesContext.Provider value={{ stories: enabled ? stories : [], markSeen, seen }}>
+    <StoriesContext.Provider value={{ guest, stories: enabled ? stories : [], markSeen, seen }}>
       {children}
     </StoriesContext.Provider>
   );

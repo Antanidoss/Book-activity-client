@@ -17,7 +17,7 @@ const targets = [
 ];
 
 function Viewer({ id, close, finish }: { id: string; close: () => void; finish: () => void }) {
-  const { markSeen } = useContext(StoriesContext);
+  const { guest, markSeen } = useContext(StoriesContext);
   const navigate = useNavigate();
   const [story, setStory] = useState<StoryContent>();
   const [index, setIndex] = useState(0);
@@ -25,6 +25,12 @@ function Viewer({ id, close, finish }: { id: string; close: () => void; finish: 
   const completed = useRef(false);
   const record = useCallback(
     (event: 'view' | 'complete' | 'click') => {
+      if (guest) {
+        if (event === 'complete') markSeen(id);
+
+        return;
+      }
+
       if (event === 'complete' && completed.current) return;
       if (event === 'complete') completed.current = true;
       void instanceAxios
@@ -36,7 +42,7 @@ function Viewer({ id, close, finish }: { id: string; close: () => void; finish: 
           if (event === 'complete') completed.current = false;
         });
     },
-    [url, markSeen, id],
+    [url, markSeen, id, guest],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -65,7 +71,10 @@ function Viewer({ id, close, finish }: { id: string; close: () => void; finish: 
     if (story.target) {
       record('click');
       finish();
-      navigate(targets[story.target]);
+      const target = targets[story.target];
+      if (guest && (story.target === 1 || story.target === 2)) {
+        navigate(ROUT_PAGE_NAME.USER_LOGIN, { state: { returnTo: target } });
+      } else navigate(target);
     } else close();
   };
 
