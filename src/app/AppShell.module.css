@@ -1,3 +1,26 @@
+.telegramWelcome {
+  max-width: 540px;
+  margin: 16px auto 24px;
+  padding: 24px;
+  text-align: center;
+}
+
+.telegramWelcome a {
+  display: block;
+  padding: 12px;
+  border-radius: 24px;
+  font-weight: 600;
+}
+
+.telegramWelcome a:first-of-type {
+  background: var(--button-fill);
+  color: white;
+}
+
+.telegramWelcome a:first-of-type:hover {
+  background: var(--button-hover);
+}
+
 .shell {
   min-height: var(--tg-viewport-stable-height, 100vh);
   padding: var(--tg-content-safe-area-inset-top, 0px) var(--tg-safe-area-inset-right, 0px) 0

@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Button, Flex, Space, Tooltip, Typography } from 'antd';
+import { useContext, useEffect, useState } from 'react';
+import { Button, Flex, Popconfirm, Space, Tooltip, Typography } from 'antd';
 import { CheckCircleFilled } from '@ant-design/icons';
 import { translate } from 'app/language';
 import { instanceAxios, SERVER_ADDRESS } from 'api/instanceAxios';
+import { userApi } from 'api/users';
+import { getTelegram, TelegramRequest } from '../../telegram';
+import { getSessionGeneration, notifyOtherTabs, recheckSession } from '../../session';
 import googleIcon from './google-sign-in.png';
 import yandexIcon from './yandex-sign-in.svg';
 
@@ -28,6 +31,10 @@ export default function ExternalLoginButtons({
   returnTo,
   disabled,
 }: Props) {
+  const request = useContext(TelegramRequest);
+  const telegram = getTelegram();
+  const [browser, setBrowser] = useState<'opened' | 'incomplete'>();
+  const [waiting, setWaiting] = useState(false);
   const [providers, setProviders] = useState<{ provider: Provider; linked: boolean }[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -61,7 +68,46 @@ export default function ExternalLoginButtons({
     return () => controller.abort();
   }, [attempt, link]);
 
+  const resume = async () => {
+    if (!telegram) return;
+    const generation = getSessionGeneration();
+    setWaiting(true);
+    try {
+      const result = await userApi.loginTelegram(telegram.initData);
+      // The browser applies Set-Cookie even if another session action finished first.
+      if (result.linked || generation !== getSessionGeneration()) {
+        notifyOtherTabs();
+        recheckSession();
+      } else {
+        setBrowser('incomplete');
+      }
+    } catch {
+      // The API interceptor displays the failure.
+    } finally {
+      setWaiting(false);
+    }
+  };
+
+  const unlink = async (provider: Provider) => {
+    setPending(provider);
+    try {
+      await userApi.unlinkExternal(provider);
+    } catch {
+      setPending(undefined);
+    }
+  };
+
   const start = async (provider: Provider) => {
+    if (!link && telegram && request) {
+      const url = new URL('/telegram', location.origin);
+      url.hash = new URLSearchParams({ provider, request }).toString();
+      if (telegram.openLink) telegram.openLink(url.href);
+      else window.open(url.href, '_blank', 'noopener,noreferrer');
+      setBrowser('opened');
+
+      return;
+    }
+
     setPending(provider);
     const values = new URLSearchParams();
     if (!link) {
@@ -88,6 +134,8 @@ export default function ExternalLoginButtons({
     );
   if (!providers.length) return null;
 
+  if (!link && telegram && !request) return null;
+
   if (link)
     return (
       <Flex vertical gap={10} style={{ marginTop: 16 }}>
@@ -107,6 +155,23 @@ export default function ExternalLoginButtons({
                   <CheckCircleFilled aria-hidden />
                 </Typography.Text>
                 {translate('Linked')}
+                <Popconfirm
+                  title={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}?`}
+                  description="Вы выйдете из Book Activity на всех устройствах."
+                  okText="Отвязать и выйти"
+                  cancelText="Отмена"
+                  disabled={!!pending}
+                  onConfirm={() => unlink(provider)}
+                >
+                  <Button
+                    danger
+                    disabled={!!pending}
+                    loading={pending === provider}
+                    aria-label={`Отвязать ${provider === 'Google' ? 'Google' : 'Яндекс ID'}`}
+                  >
+                    Отвязать
+                  </Button>
+                </Popconfirm>
               </Flex>
             ) : (
               <Button
@@ -153,6 +218,21 @@ export default function ExternalLoginButtons({
           );
         })}
       </Space>
+      {browser === 'incomplete' && (
+        <span role="alert">
+          Привязка не найдена. Завершите вход в браузере и повторите проверку.
+        </span>
+      )}
+      {browser && (
+        <>
+          {browser === 'opened' && (
+            <span role="status">Завершите вход и подтвердите привязку в браузере.</span>
+          )}
+          <Button onClick={resume} loading={waiting}>
+            Я подтвердил привязку
+          </Button>
+        </>
+      )}
     </Space>
   );
 }

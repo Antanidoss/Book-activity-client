@@ -25,7 +25,9 @@ import { appRoutes, preloadRoute } from './routes';
 import styles from './AppShell.module.css';
 import { ROLE_NAME, ROUT_PAGE_NAME } from 'common';
 import { apolloClient } from 'query/apolloClient';
-import { getTelegram } from '../telegram';
+import { getTelegram, TelegramRequest } from '../telegram';
+import TelegramConfirmation from 'components/account/TelegramConfirmation';
+import { instanceAxios } from 'api/instanceAxios';
 import {
   advanceSessionGeneration,
   endSession,
@@ -56,7 +58,9 @@ export const AppShell: React.FC = () => {
   const initialPath = useRef(location.pathname);
   const initialGeneration = useRef(getSessionGeneration());
   const telegram = getTelegram();
-  const telegramLogin = useRef<Promise<boolean>>();
+  const telegramLogin = useRef<ReturnType<typeof userApi.loginTelegram>>();
+  const [pendingLink, setPendingLink] =
+    useState<Awaited<ReturnType<typeof userApi.loginTelegram>>>();
   const [telegramFailed, setTelegramFailed] = useState(false);
   const dispatch = useAppDispatch();
   const screens = Grid.useBreakpoint();
@@ -131,13 +135,14 @@ export const AppShell: React.FC = () => {
         if (sessionVersion === 0 && telegram?.initData) {
           // React may restart the effect. Only the first launch may replace the cookie.
           telegramLogin.current ??= userApi.loginTelegram(telegram.initData);
-          const linked = await telegramLogin.current;
+          const launch = await telegramLogin.current;
           if (!active || generation !== getSessionGeneration()) return;
           notifyOtherTabs();
           generation = getSessionGeneration();
           await apolloClient.clearStore();
           if (!active || generation !== getSessionGeneration()) return;
-          if (!linked) {
+          if (!launch.linked) {
+            setPendingLink(launch);
             dispatch(clearCurrentUser());
 
             return;
@@ -233,31 +238,49 @@ export const AppShell: React.FC = () => {
     matches(ROUT_PAGE_NAME.REQUEST_BOOK) ||
     matches(ROUT_PAGE_NAME.ALL_USERS);
   const telegramGuest = initialized && !authenticated && !!telegram?.initData;
-  const linkState = { returnTo: ROUT_PAGE_NAME.USER_SETTINGS };
+  const linkState = { returnTo: location.pathname + location.search };
+  if (
+    telegram &&
+    currentUser &&
+    !currentUser.isDemo &&
+    !accountForm &&
+    pendingLink?.telegram &&
+    sessionVersion === 0
+  ) {
+    const dismiss = () => setPendingLink(undefined);
+
+    return (
+      <TelegramConfirmation
+        userName={currentUser.userName}
+        telegram={pendingLink.telegram}
+        onCancel={dismiss}
+        onConfirm={async () => {
+          await instanceAxios.post('/user/telegram/link', {
+            initData: telegram.initData,
+            userId: currentUser.id,
+          });
+          dismiss();
+        }}
+      />
+    );
+  }
+
   const routeContent = (
     <Suspense fallback={<CustomSpin loading />}>
-      {telegramGuest && (!accountForm || signingIn) && (
-        <Alert
-          type="info"
-          style={{ marginBottom: 16 }}
-          message={
-            <>
-              {!signingIn && (
-                <>
-                  <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={linkState}>
-                    Войти
-                  </Link>
-                  {' или '}
-                  <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={linkState}>
-                    Создать аккаунт
-                  </Link>
-                  {'. '}
-                </>
-              )}
-              После входа можно привязать Telegram в разделе «Настройки» → «Аккаунт».
-            </>
-          }
-        />
+      {telegramGuest && !accountForm && (
+        <section className={`page-card ${styles.telegramWelcome}`}>
+          <h2>Добро пожаловать в Book Activity!</h2>
+          <p>Уже есть аккаунт? Войдите, чтобы открыть свои книги и связать профиль с Telegram.</p>
+          <Link to={ROUT_PAGE_NAME.USER_LOGIN} state={linkState}>
+            Войти в существующий аккаунт
+          </Link>
+          <Link to={ROUT_PAGE_NAME.USER_REGISTRATION} state={linkState}>
+            Создать новый аккаунт
+          </Link>
+        </section>
+      )}
+      {telegramGuest && signingIn && (
+        <Alert type="info" message="После входа вы сможете подтвердить привязку Telegram." />
       )}
       <Routes key={keepInput ? sessionVersion : currentUser?.id}>
         {appRoutes.map((route) => (
@@ -401,7 +424,9 @@ export const AppShell: React.FC = () => {
       <TimerProvider enabled={authenticated && !signingIn}>
         <ReadingTimeZoneProvider enabled={authenticated && !accountForm}>
           <PostDraftProvider>
-            <SessionPending.Provider value={!initialized}>{content}</SessionPending.Provider>
+            <TelegramRequest.Provider value={pendingLink?.browserRequest}>
+              <SessionPending.Provider value={!initialized}>{content}</SessionPending.Provider>
+            </TelegramRequest.Provider>
           </PostDraftProvider>
         </ReadingTimeZoneProvider>
       </TimerProvider>

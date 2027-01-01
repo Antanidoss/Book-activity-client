@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { advanceSessionGeneration, SESSION_CHANGED, SESSION_RECHECK } from '../../session';
+import { TelegramRequest } from '../../telegram';
 import ExternalLoginButtons from './ExternalLoginButtons';
 
 const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const loginTelegram = vi.hoisted(() => vi.fn());
+vi.mock('api/users', () => ({ userApi: { loginTelegram } }));
 vi.mock('api/instanceAxios', () => ({
   SERVER_ADDRESS: 'https://books.example/api',
   instanceAxios: { get, post },
@@ -38,6 +42,45 @@ it('submits only enabled providers with the selected session and destination', a
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   expect(screen.queryAllByRole('button')).toHaveLength(1);
 });
+
+it.each([true, false])(
+  'opens external OAuth and reconciles the cookie after a late response (linked=%s)',
+  async (linked) => {
+    const openLink = vi.fn();
+    vi.stubGlobal('Telegram', { WebApp: { initData: 'private', openLink } });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(['Google'])));
+    render(
+      <TelegramRequest.Provider value="proof">
+        <ExternalLoginButtons />
+      </TelegramRequest.Provider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Войти через Google' }));
+    expect(openLink).toHaveBeenCalledWith(
+      location.origin + '/telegram#provider=Google&request=proof',
+    );
+    expect(post).not.toHaveBeenCalled();
+    const recheck = vi.fn();
+    window.addEventListener(SESSION_RECHECK, recheck);
+    localStorage.removeItem(SESSION_CHANGED);
+    try {
+      let finish!: () => void;
+      loginTelegram.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ linked });
+          }),
+      );
+      fireEvent.click(screen.getByText('Я подтвердил привязку'));
+      advanceSessionGeneration();
+      finish();
+      await waitFor(() => expect(recheck).toHaveBeenCalledOnce());
+      expect(localStorage.getItem(SESSION_CHANGED)).toBeTruthy();
+    } finally {
+      window.removeEventListener(SESSION_RECHECK, recheck);
+      localStorage.removeItem(SESSION_CHANGED);
+    }
+  },
+);
 
 it('starts an explicit link from settings', async () => {
   vi.stubGlobal(
@@ -76,7 +119,7 @@ it.each([
       expect(screen.getByText(name).parentElement?.textContent).toContain('Привязан');
     }
 
-    expect(screen.queryAllByRole('button')).toHaveLength(available.length);
+    expect(screen.queryAllByRole('button')).toHaveLength(enabled.length);
     if (!enabled.includes('Google')) expect(screen.queryByText('Google')).toBeNull();
   },
 );

@@ -1,4 +1,9 @@
+import { createContext } from 'react';
+
+export const TelegramRequest = createContext<string | undefined>(undefined);
+
 type WebApp = {
+  openLink?(url: string): void;
   initData: string;
   colorScheme: 'dark' | 'light';
   ready(): void;
