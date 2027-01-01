@@ -3,6 +3,8 @@ import { Avatar, Button, Card, ConfigProvider, Form, Input, Tabs, Typography, me
 import { LogoutOutlined, ReadOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 import { apiErrorKey } from 'api/instanceAxios';
 import ChangeEmail from './ChangeEmail';
+import TelegramSettings from './TelegramSettings';
+import { getTelegram } from '../../../../telegram';
 import ExternalLoginButtons from '../../ExternalLoginButtons';
 import { useEffect, useRef, useState } from 'react';
 import { isBadStatusCode, userApi } from 'api';
@@ -219,6 +221,13 @@ const EditProfile: React.FC<{
         <p role="alert">{translate(apiErrorKey({ errorCode: Number(params.get('errorCode')) }))}</p>
       )}
       {linked && <p role="status">{translate('Account linked.')}</p>}
+      {currentUser && !currentUser.isDemo && (
+        <TelegramSettings
+          key={'telegram-' + currentUser.id}
+          userName={userName}
+          disabled={signingOut}
+        />
+      )}
       {currentUser?.email && !currentUser.isDemo && (
         <ChangeEmail
           key={currentUser.id}
@@ -256,7 +265,9 @@ const EditProfile: React.FC<{
         {onSignOut ? (
           <Tabs
             className={styles.tabs}
-            defaultActiveKey={linked || params.has('errorCode') ? 'account' : 'profile'}
+            defaultActiveKey={
+              linked || params.has('errorCode') || getTelegram()?.initData ? 'account' : 'profile'
+            }
             items={[
               {
                 key: 'profile',

@@ -1,3 +1,4 @@
+import { TelegramShare } from '../common/TelegramShare';
 import { postAssetVersion } from './postAssetVersion';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Avatar, Button, Card, Dropdown, Modal, Space, Tag, Typography } from 'antd';
@@ -262,6 +263,7 @@ export const FeedCard = React.memo(function FeedCard({
             'Отзыв'
           )}
           {!item.following && onSeen ? ' · Рекомендация' : ''}
+          {item.type === 'post' && <TelegramShare kind="post" id={item.id} />}
         </Typography.Text>
         {item.type === 'post' ? (
           item.title ? (

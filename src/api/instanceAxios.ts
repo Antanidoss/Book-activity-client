@@ -110,8 +110,16 @@ instanceAxios.interceptors.response.use(
       message.error(translate('You do not have permission to perform this action.'));
     } else if (error.response?.status === 429) {
       message.error(translate('Too many attempts. Please try again later.'));
-    } else if (error.response?.status === 400) {
-      message.error(apiErrorMessage(error.response?.data));
+    } else if (
+      error.config?.url?.startsWith('/user/telegram/') &&
+      error.response?.data?.errorCode === 1003
+    ) {
+      message.error('Не удалось подтвердить аккаунт. Заново откройте Book Activity в Telegram.');
+    } else if (
+      error.config?.url === '/user/telegram/link' &&
+      error.response?.data?.errorCode === 1013
+    ) {
+      message.error('Войдите в Book Activity заново и привяжите Telegram в течение 5 минут.');
     } else {
       message.error(apiErrorMessage(error.response?.data));
     }
