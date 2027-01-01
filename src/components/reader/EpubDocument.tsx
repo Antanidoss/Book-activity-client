@@ -181,14 +181,18 @@ function EpubDocument({
       });
     };
 
-    if (saved && ready.current) {
-      // flow() first reports the old page boundary, then display() restores the actual passage.
-      saved.changingFlow = true;
-      if (rendition.location) rendition.once('relocated', restore);
-      else restore();
-    }
+    // flow() clears the iframe, so run it after any pending EPUB.js display operation.
+    void rendition.q.enqueue(() => {
+      if (!live || renditionRef.current !== rendition) return;
+      if (saved && ready.current) {
+        // flow() first reports the old page boundary, then display() restores the actual passage.
+        saved.changingFlow = true;
+        if (rendition.location) rendition.once('relocated', restore);
+        else restore();
+      }
 
-    rendition.flow(scroll ? 'scrolled-continuous' : 'paginated');
+      rendition.flow(scroll ? 'scrolled-continuous' : 'paginated');
+    });
 
     return () => {
       live = false;
