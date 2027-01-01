@@ -44,6 +44,24 @@ export interface Diary {
 
 const url = '/api/diary';
 
+export interface ReadingMonth {
+  books: number;
+  pages: number;
+  incompletePages: boolean;
+  days: number;
+  streak: number;
+  titles: string[];
+}
+
+export async function getReadingMonth(month: string, signal: AbortSignal) {
+  const { data } = await instanceAxios.get<ReadingMonth>(url + '/month', {
+    params: { month: month + '-01' },
+    signal,
+  });
+
+  return data;
+}
+
 export async function getDiary(query: string) {
   const { data } = await instanceAxios.get<Diary>(url + '?' + query);
 
