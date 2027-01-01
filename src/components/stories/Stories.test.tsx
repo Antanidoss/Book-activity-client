@@ -34,13 +34,18 @@ const story = {
 function Location() {
   const location = useLocation();
 
-  return <div>{location.pathname + location.hash}</div>;
+  return (
+    <div>
+      {location.pathname + location.hash}
+      <span>{location.state?.returnTo}</span>
+    </div>
+  );
 }
 
-function content(enabled = true) {
+function content(enabled = true, guest = false) {
   return (
     <MemoryRouter>
-      <StoryProvider enabled={enabled}>
+      <StoryProvider enabled={enabled} guest={guest}>
         <FeedLabel />
         <StoryShelf />
         <StoryArchive />
@@ -55,7 +60,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it('does not request stories for guests, hides an empty shelf and refreshes on focus', async () => {
+it('skips requests when disabled, hides an empty shelf and refreshes on focus', async () => {
   const view = render(content(false));
   expect(api.get).not.toHaveBeenCalled();
   api.get.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [story] });
@@ -67,6 +72,23 @@ it('does not request stories for guests, hides an empty shelf and refreshes on f
   view.rerender(content(false));
   expect(screen.queryByText(story.title)).toBeNull();
 });
+it('keeps guest progress local and returns to the personal destination after login', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: [story] })
+    .mockResolvedValueOnce({ data: story })
+    .mockResolvedValueOnce({ data: [story] });
+  const view = render(content(true, true));
+  fireEvent.click(await screen.findByText(story.title));
+  fireEvent.click(await screen.findByText('Дальше'));
+  expect(screen.queryByLabelText('Есть новые истории')).toBeNull();
+  fireEvent.click(screen.getByText('Посмотреть мою ДНК'));
+  expect(screen.getByText('/login')).toBeTruthy();
+  expect(screen.getByText('/profile#reader-dna')).toBeTruthy();
+  expect(api.post).not.toHaveBeenCalled();
+  view.rerender(content());
+  expect(await screen.findByLabelText('Есть новые истории')).toBeTruthy();
+});
+
 it('can refresh after a timed-out request', async () => {
   api.get.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({ data: [story] });
   await act(async () => {

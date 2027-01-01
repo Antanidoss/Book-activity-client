@@ -467,7 +467,8 @@ export const AppShell: React.FC = () => {
           <PostDraftProvider>
             <TelegramRequest.Provider value={pendingLink?.browserRequest}>
               <StoryProvider
-                enabled={authenticated && !accountForm && !matches(ROUT_PAGE_NAME.READER)}
+                enabled={initialized && !accountForm && !matches(ROUT_PAGE_NAME.READER)}
+                guest={!authenticated}
               >
                 <TelegramChecking.Provider value={telegramGuest ? onChecking : undefined}>
                   <SessionPending.Provider value={!initialized}>{content}</SessionPending.Provider>
