@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StoryProvider, FeedLabel } from './StoryProvider';
-import { StoryShelf, StoryArchive } from './Stories';
+import { FeedHeader, StoryArchive } from './Stories';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('api/instanceAxios', () => ({ instanceAxios: api }));
@@ -43,12 +43,12 @@ function Location() {
   );
 }
 
-function content(enabled = true, guest = false) {
+function content(enabled = true, guest = false, inFeed = true) {
   return (
     <MemoryRouter>
       <StoryProvider enabled={enabled} guest={guest}>
         <FeedLabel />
-        <StoryShelf />
+        {inFeed && <FeedHeader />}
         <StoryArchive />
         <Location />
       </StoryProvider>
@@ -73,6 +73,79 @@ it('skips requests when disabled, hides an empty shelf and refreshes on focus', 
   view.rerender(content(false));
   expect(screen.queryByText(story.title)).toBeNull();
 });
+
+it('keeps an open story readable after the last cover expires', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: [story] })
+    .mockResolvedValueOnce({ data: story })
+    .mockResolvedValueOnce({ data: [] });
+  render(content(true, true));
+  fireEvent.click(await screen.findByText(story.title));
+  await screen.findByText('Первый слайд');
+  fireEvent.focus(window);
+  await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+  fireEvent.click(screen.getByText('Дальше'));
+  expect(screen.getByText('Второй слайд')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Закрыть историю'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('keeps the visit order while viewing and puts completed stories last on return', async () => {
+  const read = { ...story, id: 'read', title: 'Цитаты', seen: true };
+  const other = { ...story, id: 'other', title: 'Telegram' };
+  api.get
+    .mockResolvedValueOnce({ data: [read, story, other] })
+    .mockResolvedValueOnce({ data: story });
+  const view = render(content(true, true));
+  const section = within(await screen.findByRole('region', { name: 'Истории Book Activity' }));
+  expect(section.getByText('2 новые истории')).toBeTruthy();
+  const covers = () =>
+    within(screen.getByRole('region', { name: 'Истории Book Activity' }))
+      .getAllByRole('button')
+      .slice(1)
+      .map((el) => el.getAttribute('aria-label'));
+  expect(covers()).toEqual(['Новая история — ДНК читателя', 'Новая история — Telegram', 'Цитаты']);
+  fireEvent.click(section.getByText(story.title));
+  fireEvent.click(await screen.findByText('Дальше'));
+  expect(screen.getByLabelText('Следующая история')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Закрыть историю'));
+  expect(section.getByText('1 новая история')).toBeTruthy();
+  expect(covers()).toEqual(['ДНК читателя', 'Новая история — Telegram', 'Цитаты']);
+  view.rerender(content(true, true, false));
+  view.rerender(content(true, true));
+  expect(screen.getByText('Смотреть')).toBeTruthy();
+  expect(covers()).toEqual(['Новая история — Telegram', 'Цитаты', 'ДНК читателя']);
+});
+
+it('collapses on the next visit and reopens only for a newly arrived story', async () => {
+  const newer = { ...story, id: 'next', title: 'Новинка' };
+  api.get
+    .mockResolvedValueOnce({ data: [story] })
+    .mockResolvedValueOnce({ data: story })
+    .mockResolvedValueOnce({ data: [newer, story] })
+    .mockResolvedValueOnce({ data: [newer, story] })
+    .mockResolvedValueOnce({ data: [{ ...newer, id: 'third', title: 'Ещё одна' }, story] });
+  const view = render(content(true, true));
+  fireEvent.click(await screen.findByText(story.title));
+  fireEvent.click(await screen.findByText('Дальше'));
+  fireEvent.click(screen.getByLabelText('Закрыть историю'));
+  expect(screen.getByText('Ещё раз')).toBeTruthy();
+  view.rerender(content(true, true, false));
+  view.rerender(content(true, true));
+  const toggle = screen.getByRole('button', { name: /Просмотрено/ });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.focus(window);
+  await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'));
+  fireEvent.click(toggle);
+  await act(async () => {
+    fireEvent.focus(window);
+  });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.focus(window);
+  await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'));
+  expect(screen.getByText('Ещё одна')).toBeTruthy();
+});
+
 it('keeps guest progress local and returns to the personal destination after login', async () => {
   api.get
     .mockResolvedValueOnce({ data: [story] })
@@ -233,7 +306,8 @@ it('uses the archive order even when the feed has no active stories', async () =
   api.post.mockResolvedValue({});
   render(content());
   fireEvent.click(screen.getByText('Что нового'));
-  fireEvent.click(await screen.findByText(story.title));
+  const archive = await screen.findByRole('region', { name: 'Истории Book Activity' });
+  fireEvent.click(within(archive).getByText(story.title));
   fireEvent.click(await screen.findByLabelText('Следующая история'));
   expect(await screen.findByText('Дальше')).toBeTruthy();
   expect(api.get.mock.calls.at(-1)?.[0]).toBe('/api/stories/older');
