@@ -45,8 +45,10 @@
 
 .sidebar {
   position: sticky;
-  top: 0;
-  height: var(--tg-viewport-stable-height, 100vh);
+  top: var(--tg-content-safe-area-inset-top, 0px);
+  height: calc(
+    var(--tg-viewport-stable-height, 100vh) - var(--tg-content-safe-area-inset-top, 0px)
+  );
   padding: 20px 14px;
   background: var(--nav);
   border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
