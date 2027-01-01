@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { DownloadOutlined, EyeOutlined, ShareAltOutlined } from '@ant-design/icons';
+import { useEffect, useRef, useState } from 'react';
+import { DownloadOutlined, EyeOutlined, SendOutlined, ShareAltOutlined } from '@ant-design/icons';
 import { Button, Flex, Modal, Select, Spin } from 'antd';
-import { getReadingMonth, type ReadingMonth } from 'components/diary/api';
+import { getReadingMonth, prepareReadingStory, type ReadingMonth } from 'components/diary/api';
+import { getTelegram } from '../../../telegram';
 import { createReadingCard } from './readingCard';
 import example from './month-example.jpg';
 
@@ -142,6 +143,8 @@ function CardImage({
 }) {
   const [card, setCard] = useState<{ file: File; alt: string; url: string }>();
   const [error, setError] = useState('');
+  const [preparing, setPreparing] = useState(false);
+  const upload = useRef<AbortController>();
 
   useEffect(() => {
     let active = true;
@@ -156,6 +159,7 @@ function CardImage({
 
     return () => {
       active = false;
+      upload.current?.abort();
       if (url) URL.revokeObjectURL(url);
     };
   }, [month, summary, favorite]);
@@ -163,11 +167,31 @@ function CardImage({
   if (!card)
     return error ? <span role="alert">{error}</span> : <Spin aria-label="Создаём карточку" />;
 
-  const payload = {
-    files: [card.file],
-    text: 'А сколько читаешь ты? Открыть Book Activity',
-    url: 'https://book-activity.app/books',
-  };
+  const payload = { files: [card.file] };
+  const telegram = getTelegram();
+  const canCreateStory = telegram?.shareToStory && telegram.isVersionAtLeast?.('7.8');
+
+  async function createStory() {
+    if (!telegram?.shareToStory || upload.current) return;
+
+    const controller = new AbortController();
+    upload.current = controller;
+    setError('');
+    setPreparing(true);
+    try {
+      const url = await prepareReadingStory(payload.files[0], controller.signal);
+      if (!controller.signal.aborted) telegram.shareToStory(url);
+    } catch {
+      if (!controller.signal.aborted) {
+        setError(
+          'Не удалось открыть редактор Telegram. Скачайте PNG и добавьте его в историю вручную.',
+        );
+      }
+    } finally {
+      upload.current = undefined;
+      setPreparing(false);
+    }
+  }
 
   async function share() {
     setError('');
@@ -187,13 +211,32 @@ function CardImage({
         style={{ alignSelf: 'center', width: 'min(100%, 30vh)', borderRadius: 12 }}
       />
       {error && <span role="alert">{error}</span>}
+      {canCreateStory && (
+        <>
+          <Button
+            type="primary"
+            icon={<SendOutlined aria-hidden />}
+            loading={preparing}
+            onClick={createStory}
+          >
+            Создать историю в Telegram
+          </Button>
+          <small>
+            Telegram получит карточку по ссылке на 5 минут. Публикацию вы подтвердите в редакторе.
+          </small>
+        </>
+      )}
       <Flex justify="center" wrap gap={8}>
         <Button href={card.url} download={card.file.name} icon={<DownloadOutlined aria-hidden />}>
           Скачать PNG
         </Button>
         {typeof navigator.share === 'function' && navigator.canShare?.(payload) && (
-          <Button type="primary" icon={<ShareAltOutlined aria-hidden />} onClick={share}>
-            Отправить
+          <Button
+            type={canCreateStory ? 'default' : 'primary'}
+            icon={<ShareAltOutlined aria-hidden />}
+            onClick={share}
+          >
+            Поделиться карточкой
           </Button>
         )}
       </Flex>

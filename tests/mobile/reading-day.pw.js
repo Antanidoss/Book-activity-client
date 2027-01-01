@@ -66,10 +66,13 @@ test('monthly reading card previews and exports the chosen book as a story', asy
     }),
   );
   await page.addInitScript((mobile) => {
-    Object.defineProperty(navigator, 'canShare', { value: () => mobile });
+    Object.defineProperty(navigator, 'canShare', {
+      value: (data) => mobile && Object.keys(data).join() === 'files',
+    });
     Object.defineProperty(navigator, 'share', {
-      value: async ({ files, url }) => {
-        document.title = [files[0].name, files[0].type, url].join(' ');
+      value: async (data) => {
+        const [file] = data.files;
+        document.title = [Object.keys(data), data.files.length, file.name, file.type].join(' ');
         throw new DOMException('Cancelled', 'AbortError');
       },
     });
@@ -100,12 +103,11 @@ test('monthly reading card previews and exports the chosen book as a story', asy
   await expect(image).toHaveJSProperty('naturalWidth', 1080);
   await expect(image).toHaveJSProperty('naturalHeight', 1920);
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  const send = dialog.getByRole('button', { name: 'Отправить' });
+  await expect(dialog.getByText('Создать историю в Telegram')).toHaveCount(0);
+  const send = dialog.getByRole('button', { name: 'Поделиться карточкой' });
   if (isMobile) {
     await send.click();
-    await expect(page).toHaveTitle(
-      'book-activity-2026-12.png image/png https://book-activity.app/books',
-    );
+    await expect(page).toHaveTitle('files 1 book-activity-2026-12.png image/png');
     await expect(dialog.getByRole('alert')).toHaveCount(0);
   } else {
     await expect(send).toHaveCount(0);
@@ -121,6 +123,82 @@ test('monthly reading card previews and exports the chosen book as a story', asy
   await expect(image).toHaveAttribute('alt', /Дюна/);
   await expect(image).toHaveJSProperty('naturalHeight', 1920);
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('Telegram opens the story editor only on request with the selected PNG', async ({
+  page,
+  isMobile,
+}) => {
+  await mockReadingCalendar(page);
+  await page.addInitScript((supported) => {
+    window.Telegram = {
+      WebApp: {
+        initData: 'hash=test',
+        isVersionAtLeast: (version) => supported && version === '7.8',
+        shareToStory: (...args) => {
+          window.storyArgs = args;
+        },
+      },
+    };
+  }, isMobile);
+  await page.route('**/user/telegram/login', (route) => route.fulfill({ json: { linked: true } }));
+  await page.route('**/api/diary/month?month=2026-12-01', (route) =>
+    route.fulfill({ json: { books: 1, pages: 42, days: 2, streak: 2, titles: ['Дюна'] } }),
+  );
+  const key = 'f1768a8e-0502-4301-a70f-737633a13944';
+  const uploads = [];
+  await page.route('**/api/diary/month/story', (route) => {
+    uploads.push(route.request());
+
+    return route.fulfill(uploads.length === 1 ? { status: 503 } : { json: { key } });
+  });
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Посмотреть карточку' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
+  await dialog.getByRole('combobox', { name: 'Любимая книга' }).click();
+  await page.getByTitle('Дюна').click();
+  const preview = dialog.getByAltText(/Любимая книга.*Дюна/);
+  await expect(preview).toBeVisible();
+  const story = dialog.getByRole('button', { name: 'Создать историю в Telegram' });
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(uploads).toHaveLength(0);
+  if (!isMobile) {
+    await expect(story).toHaveCount(0);
+
+    return;
+  }
+
+  await story.click();
+  await expect(dialog.getByRole('alert')).toContainText('Скачайте PNG');
+  expect(await page.evaluate(() => window.storyArgs)).toBeUndefined();
+  await story.click();
+  const url = new URL(uploads[0].url() + '.png?key=' + key);
+  await expect.poll(() => page.evaluate(() => window.storyArgs)).toEqual([url.href]);
+  expect(uploads).toHaveLength(2);
+  const png = await preview.evaluate(async (img) => {
+    const blob = await (await fetch(img.src)).blob();
+
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.readAsDataURL(blob);
+    });
+  });
+  expect(uploads[1].postDataBuffer().includes(Buffer.from(png, 'base64'))).toBe(true);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+
+  const path = '**/api/diary/month/story';
+  const aborted = page.waitForEvent(
+    'requestfailed',
+    (request) => request.url() === uploads[0].url(),
+  );
+  await page.route(path, () => {});
+  const pending = page.waitForRequest(path);
+  await story.click();
+  await pending;
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await aborted;
 });
 
 test('monthly reading card retries and clears the previous result on month change', async ({
