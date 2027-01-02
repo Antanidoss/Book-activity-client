@@ -146,7 +146,7 @@ it('exchanges Telegram data once before reading the cookie and stays signed out 
   expect(JSON.stringify(localStorage)).not.toContain('signed-launch-data');
 });
 
-it.each(['same reader', 'other reader', 'expired'])(
+it.each(['same reader', 'other reader', 'expired', 'unauthorized'])(
   'restores only the original reader on Telegram reload (%s)',
   async (scenario) => {
     mocks.loginTelegram.mockResolvedValue({ linked: true });
@@ -158,6 +158,8 @@ it.each(['same reader', 'other reader', 'expired'])(
     if (scenario === 'other reader')
       mocks.current.mockResolvedValue({ success: true, result: { ...user, id: 'other' } });
     if (scenario === 'expired') mocks.current.mockResolvedValue({ success: true, result: null });
+    if (scenario === 'unauthorized')
+      mocks.current.mockRejectedValue({ isAxiosError: true, response: { status: 401 } });
     const store = launchTelegram('/settings', '');
     if (scenario === 'same reader') {
       await screen.findByText('Private settings');
@@ -170,6 +172,25 @@ it.each(['same reader', 'other reader', 'expired'])(
     expect(mocks.loginTelegram).toHaveBeenCalledOnce();
   },
 );
+
+it('can retry a Telegram reload after a network error without signing in again', async () => {
+  mocks.loginTelegram.mockResolvedValue({ linked: true });
+  mocks.current.mockResolvedValue({ success: true, result: user });
+  launchTelegram('/settings');
+  await screen.findByText('Private settings');
+  cleanup();
+
+  mocks.current.mockRejectedValue(new Error('offline'));
+  launchTelegram('/settings', '');
+  await screen.findByText(/Не удалось проверить вход/);
+  expect(screen.queryByText('Private settings')).toBeNull();
+  cleanup();
+
+  mocks.current.mockResolvedValue({ success: true, result: user });
+  launchTelegram('/settings');
+  await screen.findByText('Private settings');
+  expect(mocks.loginTelegram).toHaveBeenCalledOnce();
+});
 
 it('waits for the Telegram cookie exchange before opening even a public profile', async () => {
   vi.useFakeTimers();

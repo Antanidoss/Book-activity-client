@@ -83,13 +83,14 @@ export const AppShell: React.FC = () => {
   const isAdmin = currentUser?.roles?.includes(ROLE_NAME.ADMIN) ?? false;
 
   useLayoutEffect(() => {
-    if (telegram && initialized) {
+    // A failed cookie lookup must leave the last confirmed reader intact for retry.
+    if (telegram && (currentUser?.id || pendingLink || sessionVersion > 0)) {
       history.replaceState(
         { ...history.state, telegramLaunch: true, telegramReaderId: currentUser?.id },
         '',
       );
     }
-  }, [telegram, initialized, currentUser?.id, location.key]);
+  }, [telegram, currentUser?.id, pendingLink, sessionVersion, location]);
 
   useEffect(() => {
     try {
@@ -153,9 +154,9 @@ export const AppShell: React.FC = () => {
     // Let fast session checks avoid a second, anonymous request for the same page.
     const timer = window.setTimeout(() => setShowPublic(true), 120);
 
+    const reloadReader = sessionVersion === 0 && telegram && history.state?.telegramReaderId;
     const restore = async () => {
       try {
-        const reloadReader = sessionVersion === 0 && telegram && history.state?.telegramReaderId;
         if (sessionVersion === 0 && telegram?.initData && !reloadReader) {
           // React may restart the effect. Only the first launch may replace the cookie.
           telegramLogin.current ??= userApi.loginTelegram(telegram.initData);
@@ -192,9 +193,15 @@ export const AppShell: React.FC = () => {
         }
 
         dispatch(clearCurrentUser());
-      } catch {
+      } catch (error) {
         if (active && generation === getSessionGeneration()) {
-          if (sessionVersion === 0 && telegram?.initData) setTelegramFailed(true);
+          if (reloadReader && isAxiosError(error) && error.response?.status === 401) {
+            endSession();
+
+            return;
+          }
+
+          if (sessionVersion === 0 && telegram) setTelegramFailed(true);
           dispatch(clearCurrentUser());
         }
       } finally {
