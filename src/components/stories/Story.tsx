@@ -5,7 +5,6 @@ import {
   ArrowRightOutlined,
   CloseOutlined,
   LeftOutlined,
-  ReadOutlined,
   RightOutlined,
 } from '@ant-design/icons';
 import dna from './dna.svg';
@@ -100,7 +99,7 @@ export function StoryCard({
               icon={<ArrowLeftOutlined />}
             />
           ) : (
-            <ReadOutlined />
+            <img src="/favicon.svg" alt="" style={{ width: '1em', height: '1em' }} />
           )}
           Book Activity
           <span className={styles.count}>

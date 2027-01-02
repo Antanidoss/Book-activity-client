@@ -89,15 +89,10 @@
 }
 
 .brandMark {
-  display: grid;
-  place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
-  color: #fffdf8;
-  font-size: 22px;
-  background: linear-gradient(135deg, #1f6feb 0%, #102542 100%);
-  box-shadow: 0 16px 24px rgba(31, 111, 235, 0.24);
+  flex-shrink: 0;
+  filter: drop-shadow(0 16px 12px rgba(31, 111, 235, 0.24));
 }
 
 .brandTitle {
