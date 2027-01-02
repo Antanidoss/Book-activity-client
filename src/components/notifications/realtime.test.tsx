@@ -25,16 +25,7 @@ vi.mock('api', () => ({ notificationApi: {}, isBadStatusCode: () => false }));
 vi.mock('react-router-dom', () => ({ Link: ({ children }: any) => <span>{children}</span> }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
-  const List = Object.assign(
-    ({ dataSource, renderItem }: any) => (
-      <div>
-        {dataSource.map((item: any) => (
-          <div key={item.id}>{renderItem(item)}</div>
-        ))}
-      </div>
-    ),
-    { Item: Object.assign(Box, { Meta: ({ description }: any) => <div>{description}</div> }) },
-  );
+  const alerts = { open: vi.fn() };
 
   return {
     Avatar: Box,
@@ -44,7 +35,6 @@ vi.mock('antd', () => {
     Image: Box,
     Spin: () => <div>Loading</div>,
     Pagination: () => null,
-    List,
     Popover: ({ content, open, onOpenChange, children }: any) => (
       <div>
         <button onClick={() => onOpenChange(!open)}>Toggle</button>
@@ -54,7 +44,7 @@ vi.mock('antd', () => {
     ),
     Space: Box,
     Typography: { Text: Box },
-    notification: { open: vi.fn() },
+    notification: { useNotification: () => [alerts, null] },
   };
 });
 import Notifications from './index';

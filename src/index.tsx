@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { Button, notification } from 'antd';
+import { Button } from 'antd';
 import { AppProviders } from './app/providers/AppProviders';
 import { botUrl, initializeTelegram } from './telegram';
 
@@ -14,12 +14,6 @@ if (coverCdn) {
 }
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
-
-notification.config({
-  placement: 'topRight',
-  duration: 3,
-  maxCount: 4,
-});
 
 initializeTelegram().then(
   () =>
