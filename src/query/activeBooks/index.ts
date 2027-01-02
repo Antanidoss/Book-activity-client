@@ -31,6 +31,7 @@ export const GET_ACTIVE_BOOKS = gql`
           title
           coverUrl
           coverPreview
+          publicEditionId
           personalCoverUrl
           openLibraryCoverId
           averageRating

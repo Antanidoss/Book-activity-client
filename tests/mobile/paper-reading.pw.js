@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
 import { mockBookDna } from './dna.js';
-import { expectRoundedSelection } from './segmented.js';
 
 test('adds a paper book and resumes its saved page from My books', async ({ page }) => {
   let currentPage = null;
@@ -8,6 +7,7 @@ test('adds a paper book and resumes its saved page from My books', async ({ page
   const book = {
     id: 'book',
     title: 'Бумажная книга',
+    publicEditionId: 'edition',
     description: '',
     bookAuthors: [],
     bookCategories: [],
@@ -64,20 +64,30 @@ test('adds a paper book and resumes its saved page from My books', async ({ page
     return route.fulfill({ status: 204 });
   });
   await page.goto('/book?bookId=book');
-  await page.getByRole('button', { name: 'Добавить в мои книги' }).click();
+  await page.getByRole('button', { name: 'Читать сейчас' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('button', { name: 'Выбрать полки' })).toHaveAttribute(
     'aria-expanded',
     'false',
   );
-  await expect(dialog.getByRole('radio', { name: 'Файл' })).toBeChecked();
-  await expectRoundedSelection(dialog.getByRole('radiogroup', { name: 'Формат чтения' }), 'Файл');
-  for (const label of ['Файл', 'На бумаге', 'Прочитана']) {
-    const option = dialog.getByText(label, { exact: true });
-    expect(await option.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const formats = dialog.getByRole('radiogroup', { name: 'Формат чтения' });
+  const onSite = formats.getByRole('radio', { name: 'Читать на сайте' });
+  await expect(onSite).toBeChecked();
+  const rows = formats.locator('label');
+  await expect(rows).toHaveCount(4);
+  for (const row of await rows.all()) {
+    const size = await row.evaluate((el) => ({
+      height: el.offsetHeight,
+      fits: el.scrollWidth <= el.clientWidth && el.clientWidth <= el.parentElement.clientWidth,
+    }));
+    expect(size.height).toBeGreaterThanOrEqual(44);
+    expect(size.fits).toBe(true);
   }
 
-  await dialog.getByText('На бумаге', { exact: true }).click();
+  await onSite.press('ArrowDown');
+  await expect(formats.getByRole('radio', { name: 'Загрузить файл' })).toBeChecked();
+  await dialog.getByText('Читаю самостоятельно', { exact: true }).click();
+  await expect(formats.getByRole('radio', { name: 'Читаю самостоятельно' })).toBeChecked();
   await dialog.getByLabel('Всего страниц').fill('200');
   await dialog.getByLabel('Текущая страница').fill('20');
   await dialog.getByRole('button', { name: 'Добавить книгу' }).click();

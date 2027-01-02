@@ -14,6 +14,7 @@ export type GetBooksItem = {
   coverPreview?: string | null;
   openLibraryCoverId?: number | null;
   isActiveBook: boolean;
+  publicEditionId?: string | null;
   averageRating: number;
   bookOpinionsCount: number;
   bookAuthors: Array<{ author: { firstName: string; surname: string } }>;
@@ -34,6 +35,7 @@ export type GetBookInfoItem = {
   personalCoverUrl?: string | null;
   openLibraryCoverId?: number | null;
   isActiveBook: boolean;
+  publicEditionId?: string | null;
   bookOpinionsCount: number;
   bookAuthors: Array<{ author: { id: string; firstName: string; surname: string } }>;
   hasOpinion: boolean;

@@ -1,8 +1,23 @@
-.format :global(.ant-segmented-item) {
-  flex: auto;
+.format {
+  width: 100%;
 }
 
-.format :global(.ant-segmented-item-label) {
-  padding-inline: 4px;
-  line-height: 36px;
+.format label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.format label:has(:enabled:not(:checked)):hover {
+  background: var(--hover);
+}
+
+.format label:has(:checked) {
+  background: var(--tint);
+  border-color: var(--accent);
 }

@@ -162,3 +162,10 @@
     flex: 1;
   }
 }
+
+@media (max-width: 420px) {
+  .heading .sections :global(.ant-segmented-item-label) {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+}

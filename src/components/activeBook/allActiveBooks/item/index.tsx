@@ -7,7 +7,7 @@ import { translate } from 'app/language';
 import { Button, Dropdown, Modal, Progress, message } from 'antd';
 import { isAxiosError } from 'axios';
 import React, { useCallback, useEffect, useState } from 'react';
-import { useLinkClickHandler } from 'react-router-dom';
+import { useLinkClickHandler, useNavigate } from 'react-router-dom';
 import {
   CalendarOutlined,
   CheckCircleOutlined,
@@ -23,7 +23,7 @@ import {
   FileTextOutlined,
 } from '@ant-design/icons';
 import { GetActiveBooksItem } from 'query';
-import { activeBookApi, isBadStatusCode } from 'api';
+import { activeBookApi, apiErrorKey, isBadStatusCode } from 'api';
 import AddBookOpinion from '../../../bookOpinion/addBookOpinion';
 import BookOpinionView from '../../../bookOpinion/bookOpinionView';
 import BookNotes from './BookNotes';
@@ -237,9 +237,10 @@ const ActiveBookForList: React.FC<{
               {translate('Read', 'Read (action)')}
             </Button>
           ) : (
-            <UploadBookFile
+            <AttachBookFile
               id={id}
-              onUploaded={() => {
+              publicBookId={book.publicEditionId ? book.id : undefined}
+              onAttached={() => {
                 setActiveBook((current) => ({ ...current, hasFile: true }));
                 refreshReading();
               }}
@@ -297,17 +298,49 @@ const ActiveBookForList: React.FC<{
   );
 };
 
-function UploadBookFile({ id, onUploaded }: { id: string; onUploaded: () => void }) {
+function AttachBookFile({
+  id,
+  publicBookId,
+  onAttached,
+}: {
+  id: string;
+  publicBookId?: string;
+  onAttached: () => void;
+}) {
+  const navigate = useNavigate();
   const [fileError, setFileError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'public' | 'upload'>();
 
   return (
     <>
+      {publicBookId && (
+        <Button
+          type="primary"
+          className={styles.main}
+          loading={busy === 'public'}
+          disabled={!!busy}
+          onClick={async () => {
+            setBusy('public');
+            setFileError('');
+            try {
+              const { activeBookId } = await readerApi.publicEdition(publicBookId);
+              onAttached();
+              navigate(`/reader/${activeBookId}`);
+            } catch (error) {
+              setFileError(apiErrorKey(isAxiosError(error) ? error.response?.data : undefined));
+            } finally {
+              setBusy(undefined);
+            }
+          }}
+        >
+          {translate('Read now')}
+        </Button>
+      )}
       <Button
-        type="primary"
+        type={publicBookId ? 'default' : 'primary'}
         className={styles.main}
-        loading={busy}
-        disabled={busy}
+        loading={busy === 'upload'}
+        disabled={!!busy}
         onClick={() => document.getElementById(`book-file-${id}`)?.click()}
       >
         {translate('Add book file')}
@@ -328,15 +361,15 @@ function UploadBookFile({ id, onUploaded }: { id: string; onUploaded: () => void
             return;
           }
 
-          setBusy(true);
+          setBusy('upload');
           setFileError('');
           try {
             await readerApi.upload(id, file);
-            onUploaded();
+            onAttached();
           } catch {
             setFileError('Upload failed. Check the file and try again.');
           } finally {
-            setBusy(false);
+            setBusy(undefined);
           }
         }}
       />
