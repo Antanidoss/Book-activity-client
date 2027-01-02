@@ -254,17 +254,32 @@ for (const [path, heading] of pages) {
     }
 
     if (path === '/profile') {
-      for (const section of ['dna', 'goals', 'shelves', 'posts', 'reviews', 'quotes']) {
+      const tabs = page.getByRole('navigation', { name: 'Разделы профиля' });
+      await expect(tabs.getByRole('link')).toHaveCount(4);
+      expect(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await page.getByText('Последний отзыв').click();
+      await expect(page.getByRole('link', { name: 'Отзывы', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await page.goBack();
+      await expect(page.getByText('Последний отзыв')).toBeVisible();
+      await expect(page.getByText('Последняя цитата')).toHaveCount(0);
+      await tabs.getByText('Статистика').click();
+      for (const section of ['dna', 'goals']) {
         await page.locator('#profile-' + section).scrollIntoViewIfNeeded();
         await expect(page.locator('#profile-' + section)).not.toHaveAttribute('tabindex', '0');
       }
 
       await expect(page.locator('#reader-dna')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Мои цели' })).toBeVisible();
+      await tabs.getByText('Публикации').click();
+      await page.getByRole('link', { name: 'Отзывы', exact: true }).click();
       const actions = await page.getByRole('button', { name: 'Действия с отзывом' }).boundingBox();
       const book = await page.getByRole('link', { name: 'Алая чума' }).boundingBox();
       expect(book.y - (actions.y + actions.height)).toBeGreaterThanOrEqual(12);
       for (const name of ['Отзывы на книги', 'Цитаты']) {
+        if (name === 'Цитаты') await page.getByRole('link', { name, exact: true }).click();
         const heading = page.getByRole('heading', { name, exact: true });
         await expect.soft(heading.locator('..')).toHaveCSS('border-bottom-width', '1px');
       }
@@ -289,9 +304,8 @@ for (const [path, heading] of pages) {
       const name = page.getByRole('heading', { name: 'Reader', exact: true });
       const avatarBox = await avatar.boundingBox();
       const nameBox = await name.boundingBox();
-      expect
-        .soft(Math.abs(avatarBox.x + avatarBox.width / 2 - nameBox.x - nameBox.width / 2))
-        .toBeLessThan(1);
+      expect(avatarBox.x + avatarBox.width).toBeLessThanOrEqual(nameBox.x);
+      await page.getByRole('link', { name: 'Книги', exact: true }).click();
       const shelves = page.getByRole('region', { name: 'Статус чтения' });
       await expect(shelves.getByText('Сейчас читает')).toBeVisible();
       await expect(shelves.getByText('Прочитано', { exact: true })).toBeVisible();
@@ -300,6 +314,7 @@ for (const [path, heading] of pages) {
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click();
       await page.evaluate(() => localStorage.setItem('language', 'ru'));
+      await page.getByRole('link', { name: 'Статистика', exact: true }).click();
       await page.reload();
       await page.getByText('Подробная статистика', { exact: true }).click();
       const panel = page

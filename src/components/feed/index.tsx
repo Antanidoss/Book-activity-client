@@ -394,26 +394,26 @@ export function PostPage() {
 
 const profilePageSize = 4;
 
-export function ProfilePosts({ userId }: { userId: string }) {
+export function ProfilePosts({ userId, preview = false }: { userId: string; preview?: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
   const [restore, setRestore] = useState<
     { shown: number; href: string; postId?: string } | undefined
   >(() => {
     const saved = history.state?.profilePosts;
 
-    return saved?.userId === userId ? saved : undefined;
+    return !preview && saved?.userId === userId ? saved : undefined;
   });
   const [visible, setVisible] = useState(profilePageSize);
   const [nextCursor, setNextCursor] = useState<Item>();
   const deletedPosts = useRef(new Set<string>());
   const [firstPageFailed, setFirstPageFailed] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const current = useAppSelector(userSelectors.curUser);
   const requestVersion = useRef(0);
   const load = useCallback(
     (cursor?: Item, shown = 0, buffered = 0, target = shown + profilePageSize) => {
       const version = ++requestVersion.current;
-      const take = Math.min(20, target - shown - buffered + 1);
+      const take = preview ? 1 : Math.min(20, target - shown - buffered + 1);
       setLoading(true);
       void instanceAxios
         .get<Item[]>(`/api/feed/posts/${userId}`, {
@@ -442,7 +442,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
           if (version === requestVersion.current) setLoading(false);
         });
     },
-    [userId],
+    [userId, preview],
   );
   const initialCount = useRef(restore?.shown);
   useEffect(() => {
@@ -507,7 +507,19 @@ export function ProfilePosts({ userId }: { userId: string }) {
     setItems((previous) => previous.filter((post) => post.id !== id));
   }, []);
 
-  if (!items.length && current?.id !== userId && !firstPageFailed) return null;
+  if (preview && !firstPageFailed) {
+    const post = items[0];
+
+    return post ? (
+      <Link to={`/post/${post.id}`}>
+        <span>Последний пост</span>
+        <strong>{post.title || post.preview || post.content}</strong>
+      </Link>
+    ) : null;
+  }
+
+  if (!items.length && current?.id !== userId && !firstPageFailed)
+    return loading ? null : <p>Постов пока нет.</p>;
 
   return (
     <Space
@@ -520,7 +532,7 @@ export function ProfilePosts({ userId }: { userId: string }) {
       }}
     >
       {items.length > 0 && <Typography.Title level={4}>{'Посты'}</Typography.Title>}
-      {current?.id === userId && <Composer onCreated={() => load()} />}
+      {!preview && current?.id === userId && <Composer onCreated={() => load()} />}
       {firstPageFailed && (
         <div role="alert">
           Не удалось загрузить посты.{' '}

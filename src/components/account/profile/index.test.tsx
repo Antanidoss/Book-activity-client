@@ -8,7 +8,8 @@ vi.mock('components/common/ImageCropModal', () => ({
     ) : null,
 }));
 // @vitest-environment jsdom
-vi.mock('components/common/Quotes', () => ({ default: () => null }));
+vi.mock('components/common/Quotes', () => ({ default: () => <p>All quotes</p> }));
+vi.mock('./ProfileOverview', () => ({ default: () => <p>Latest activity</p> }));
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
@@ -61,8 +62,8 @@ vi.mock('./editProfile/EditProfile', () => ({
     return <button onClick={props.onClose}>Close editor</button>;
   },
 }));
-vi.mock('./ProfileReviews', () => ({ default: () => null }));
-vi.mock('./ProfileBooks', () => ({ default: () => null }));
+vi.mock('./ProfileReviews', () => ({ default: () => <p>All reviews</p> }));
+vi.mock('./ProfileBooks', () => ({ default: () => <p>All shelves</p> }));
 vi.mock('./ProfileAchievements', () => ({
   default: ({ userId, isOwner }: { userId: string; isOwner: boolean }) => (
     <section aria-label={`Achievements for ${userId}`}>{isOwner && 'Manage badges'}</section>
@@ -216,6 +217,8 @@ it('shows a public reader profile when reading statistics are unavailable', asyn
   expect(await screen.findByText('Reader')).toBeTruthy();
   expect(mocks.dna).not.toHaveBeenCalled();
   expect(screen.getByText('Подписаться')).toBeTruthy();
+  expect(activeBooksStatisticApi.getActiveBooksStatistic).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('link', { name: 'Статистика' }));
   expect(await screen.findByText('Не удалось загрузить статистику.')).toBeTruthy();
   fireEvent.click(screen.getByText('Повторить'));
   await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
@@ -284,11 +287,11 @@ it('shows owner controls and uploads a new avatar without changing text', async 
   );
   await screen.findByText('Jane Smith');
   expect(screen.getAllByText('Bio')).toHaveLength(1);
-  expect(screen.getByText('Jane Smith').parentElement?.nextElementSibling).toBe(
-    screen.getByText('Bio'),
-  );
+
   expect(screen.queryByText('О себе')).toBeNull();
   expect(screen.getByText('Редактировать профиль')).toBeTruthy();
+  expect(screen.queryByText('ДНК читателя')).toBeNull();
+  fireEvent.click(screen.getByRole('link', { name: 'Статистика' }));
   expect(await screen.findByText('ДНК читателя')).toBeTruthy();
   expect(mocks.dna).toHaveBeenCalledWith('/api/dna');
   const achievements = screen.getByRole('region', { name: 'Achievements for me' });
@@ -426,7 +429,7 @@ it('does not apply an upload response after the session changes', async () => {
   expect(mocks.dispatch).not.toHaveBeenCalled();
   expect(screen.queryByAltText('profile avatar')).toBeNull();
 });
-vi.mock('components/feed', () => ({ ProfilePosts: () => null }));
+vi.mock('components/feed', () => ({ ProfilePosts: () => <p>Reader posts</p> }));
 
 it('defers lower sections until proximity or keyboard focus and keeps them mounted', async () => {
   let intersect: IntersectionObserverCallback;
@@ -450,6 +453,8 @@ it('defers lower sections until proximity or keyboard focus and keeps them mount
     </MemoryRouter>,
   );
   await screen.findByText('Reader');
+  expect(calendar).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('link', { name: 'Статистика' }));
   expect(calendar).toHaveBeenCalledWith('me', true);
   expect(mocks.dna).not.toHaveBeenCalled();
   const dna = container.querySelector('#profile-dna')!;
@@ -466,8 +471,37 @@ it('defers lower sections until proximity or keyboard focus and keeps them mount
   notify(false);
   expect(mocks.dna).toHaveBeenCalledTimes(1);
   expect(screen.getByText('ДНК читателя')).toBeTruthy();
-  const quotes = container.querySelector('#profile-quotes')!;
-  expect(quotes.getAttribute('tabindex')).toBe('0');
-  fireEvent.focus(quotes);
-  expect(quotes.hasAttribute('tabindex')).toBe(false);
+  const goals = container.querySelector('#profile-goals')!;
+  expect(goals.getAttribute('tabindex')).toBe('0');
+  fireEvent.focus(goals);
+  expect(goals.hasAttribute('tabindex')).toBe(false);
+});
+
+it('keeps the reader selected across sections and publication filters', async () => {
+  mocks.profile.mockResolvedValue({ data: { userById: { id: 'other', userName: 'Reader' } } });
+  render(
+    <MemoryRouter initialEntries={['/profile?userId=other']}>
+      <Profile />
+    </MemoryRouter>,
+  );
+  await screen.findByText('Latest activity');
+  expect(screen.queryByText('All shelves')).toBeNull();
+  expect(screen.queryByText('Reader posts')).toBeNull();
+  const open = (name: string) => fireEvent.click(screen.getByRole('link', { name }));
+  open('Книги');
+  expect(screen.getByText('All shelves')).toBeTruthy();
+  open('Публикации');
+  expect(screen.getByText('Reader posts')).toBeTruthy();
+  open('Отзывы');
+  expect(screen.queryByText('Reader posts')).toBeNull();
+  expect(screen.getByText('All reviews')).toBeTruthy();
+  open('Цитаты');
+  expect(screen.queryByText('All reviews')).toBeNull();
+  expect(screen.getByText('All quotes')).toBeTruthy();
+  open('Статистика');
+  await screen.findByText('Активность чтения');
+  expect(mocks.dna).not.toHaveBeenCalled();
+  open('Обзор');
+  expect(screen.getByText('Latest activity')).toBeTruthy();
+  expect(mocks.profile).toHaveBeenCalledOnce();
 });

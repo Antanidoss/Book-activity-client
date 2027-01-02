@@ -1094,9 +1094,9 @@ it('keeps all 20 legacy posts and retries from the last one after a failed next 
   expect(screen.queryByRole('button', { name: 'Загрузить ещё' })).toBeNull();
 });
 
-it('hides an empty posts section in another reader’s profile', async () => {
+it('shows an empty state for the selected posts filter in another reader’s profile', async () => {
   mocks.get.mockResolvedValue({ data: [] });
-  const { container } = render(
+  render(
     <MemoryRouter>
       <ProfilePosts userId="u1" />
     </MemoryRouter>,
@@ -1104,7 +1104,23 @@ it('hides an empty posts section in another reader’s profile', async () => {
   await waitFor(() => expect(mocks.get).toHaveBeenCalled());
   await act(async () => {});
   expect(screen.queryByText('Посты')).toBeNull();
-  expect(container.firstChild).toBeNull();
+  expect(screen.getByText('Постов пока нет.')).toBeTruthy();
+});
+
+it('shows one post link without a composer or pagination in the overview', async () => {
+  mocks.get.mockResolvedValueOnce({
+    data: [
+      { id: 'p1', title: 'Новая запись' },
+      { id: 'p2', title: 'Старая запись' },
+    ],
+  });
+  render(<ProfilePosts userId="me" preview />, { wrapper: MemoryRouter });
+  expect((await screen.findByRole('link', { name: /Новая запись/ })).getAttribute('href')).toBe(
+    '/post/p1',
+  );
+  expect(screen.queryByText('Старая запись')).toBeNull();
+  expect(screen.queryByText('Загрузить ещё')).toBeNull();
+  expect(screen.queryByText('Создать пост')).toBeNull();
 });
 
 it('keeps post creation available in an empty own profile', async () => {
