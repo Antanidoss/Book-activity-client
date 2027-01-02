@@ -29,9 +29,9 @@ vi.mock('query', () => ({
 }));
 vi.mock('store', () => ({
   userSelectors: { userId: 'viewer' },
-  bookSelectors: { filter: 'filter', anchorIndex: 'skip', sort: 'sort' },
-  useAppSelector: (selector: 'filter' | 'skip' | 'sort') =>
-    ({ filter: mocks.filter, skip: mocks.skip, sort: 'NEWEST' })[selector],
+  bookSelectors: { filter: 'filter', anchorIndex: 'skip', sort: 'sort', totalCount: 'total' },
+  useAppSelector: (selector: 'filter' | 'skip' | 'sort' | 'total') =>
+    ({ filter: mocks.filter, skip: mocks.skip, sort: 'NEWEST', total: 0 })[selector],
   useAppDispatch: () => mocks.dispatch,
   updateBookTotalCount: (n: number) => n,
   updateBookAnchor: (n: number) => ({ type: 'anchor', payload: n }),
@@ -39,7 +39,6 @@ vi.mock('store', () => ({
   clearBookFilter: () => ({}),
 }));
 vi.mock('common', () => ({ isBookDefaultFilter: () => false }));
-vi.mock('commonComponents', () => ({ CustomSpin: () => <div>Loading</div> }));
 vi.mock('./filter', () => ({ default: () => <div>Book filter</div> }));
 vi.mock('./LibraryTour', () => ({ default: () => null }));
 vi.mock('./pagination', () => ({ default: () => null }));

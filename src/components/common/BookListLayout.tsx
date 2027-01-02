@@ -31,15 +31,19 @@ function initialSidebarCount() {
 export default function BookListLayout({
   list,
   children,
+  loadingCards,
   pagination,
   onPageSizeChange,
 }: {
   list: BookList;
   children: ReactNode;
+  loadingCards?: ReactNode[] | null;
   pagination?: ReactNode;
   onPageSizeChange?: (size: number) => void;
 }) {
-  const itemCount = Children.count(children);
+  const bookCount = Children.count(children);
+  // Keep existing ad slots only while the incoming page has room for them.
+  const itemCount = loadingCards ? Math.min(bookCount, loadingCards.length) : bookCount;
   const blocks = adBlocks[list === 'picks' ? 'catalog' : list];
   const shelfRef = useRef<HTMLDivElement>(null);
   const adsRef = useRef<HTMLDivElement>(null);
@@ -127,8 +131,13 @@ export default function BookListLayout({
 
   const layout = (
     <div className={`${styles.layout} ${styles[list]}`}>
-      <div ref={shelfRef} className={styles.shelf}>
-        {children}
+      <div
+        ref={shelfRef}
+        className={styles.shelf}
+        role={loadingCards ? 'status' : undefined}
+        aria-label={loadingCards ? 'Загрузка книг' : undefined}
+      >
+        {loadingCards ?? children}
       </div>
       {compact && pagination}
       <div ref={adsRef} className={styles.ads}>
