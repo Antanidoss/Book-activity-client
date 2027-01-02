@@ -10,27 +10,46 @@ import { bookFileAccept, isBookFile } from 'components/reader/bookFile';
 import ShelfPicker from './ShelfPicker';
 import styles from './index.module.css';
 
+type StartMode = 'file' | 'paper' | 'public';
+
 const AddActiveBook: React.FC<{
   bookId: string;
   onAddActiveBookSuccess?: () => void;
   buttonLabel?: string;
   compactTitle?: string;
-}> = ({ bookId, onAddActiveBookSuccess, buttonLabel, compactTitle }) => {
-  const [initialMode, setInitialMode] = useState<'file' | 'paper'>();
+  available?: boolean;
+}> = ({ bookId, onAddActiveBookSuccess, buttonLabel, compactTitle, available }) => {
+  const [initialMode, setInitialMode] = useState<StartMode>();
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthenticated = useAppSelector(userSelectors.isAuthenticated);
   useEffect(() => {
     if (!isAuthenticated || !takeBookAction(bookId, 'read', location.hash)) return;
-    setInitialMode('paper');
+    setInitialMode(available ? 'public' : 'paper');
     navigate(location.pathname + location.search, { replace: true });
-  }, [bookId, isAuthenticated, location.hash, location.pathname, location.search, navigate]);
+  }, [
+    available,
+    bookId,
+    isAuthenticated,
+    location.hash,
+    location.pathname,
+    location.search,
+    navigate,
+  ]);
 
-  const label = translate(isAuthenticated ? (buttonLabel ?? 'Add to my books') : 'Sign in to add');
+  const label = translate(
+    available
+      ? isAuthenticated
+        ? 'Read now'
+        : 'Sign in to read'
+      : isAuthenticated
+        ? (buttonLabel ?? 'Add to my books')
+        : 'Sign in to add',
+  );
   const show = () => {
     if (!isAuthenticated)
       navigate('/login', { state: { returnTo: bookActionReturnTo(bookId, 'read') } });
-    else setInitialMode('file');
+    else setInitialMode(available ? 'public' : 'file');
   };
 
   return (
@@ -68,12 +87,13 @@ function AddBookDialog({
   afterClose,
 }: {
   bookId: string;
-  initialMode: 'file' | 'paper';
+  initialMode: StartMode;
   onAdded?: () => void;
   afterClose: () => void;
 }) {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(true);
-  const [mode, setMode] = useState<'file' | 'paper' | 'completed'>(initialMode);
+  const [mode, setMode] = useState<StartMode | 'completed'>(initialMode);
   const [totalPages, setTotalPages] = useState('');
   const [currentPage, setCurrentPage] = useState('0');
   const [file, setFile] = useState<File | null>(null);
@@ -125,7 +145,17 @@ function AddBookDialog({
           ? await readerApi.paper(bookId, total, page, shelfIds)
           : mode === 'completed'
             ? await readerApi.completed(bookId, shelfIds)
-            : await readerApi.create(bookId, file!, shelfIds);
+            : mode === 'public'
+              ? await readerApi.publicEdition(bookId, shelfIds)
+              : await readerApi.create(bookId, file!, shelfIds);
+      if (mode === 'public') {
+        onAdded?.();
+        setOpen(false);
+        navigate(`/reader/${result.activeBookId}`);
+
+        return;
+      }
+
       setCreatedId(result.activeBookId);
       setUploadResult('success');
     } catch {
@@ -163,7 +193,13 @@ function AddBookDialog({
               disabled={creatingShelf}
               onClick={() => void submit()}
             >
-              {translate(uploadResult === 'error' && mode === 'file' ? 'Retry upload' : 'Add book')}
+              {translate(
+                mode === 'public'
+                  ? 'Read now'
+                  : uploadResult === 'error' && mode === 'file'
+                    ? 'Retry upload'
+                    : 'Add book',
+              )}
             </Button>
           </>
         )
@@ -201,8 +237,11 @@ function AddBookDialog({
             value={mode}
             disabled={busy}
             options={[
+              ...(initialMode === 'public'
+                ? [{ value: 'public' as const, label: translate('Read on site') }]
+                : []),
               { value: 'file', label: translate('File') },
-              { value: 'paper', label: translate('On paper') },
+              { value: 'paper', label: translate('Read independently') },
               { value: 'completed', label: translate('Completed') },
             ]}
             onChange={(value) => {
@@ -211,6 +250,7 @@ function AddBookDialog({
               setUploadResult(null);
             }}
           />
+          {mode === 'public' && <Typography.Text>{translate('No file needed')}</Typography.Text>}
           {mode === 'paper' && (
             <Flex vertical gap="small">
               <label>

@@ -6,3 +6,13 @@
   padding-inline: 4px;
   line-height: 36px;
 }
+
+@media (max-width: 480px) {
+  .format :global(.ant-segmented-group) {
+    flex-wrap: wrap;
+  }
+
+  .format :global(.ant-segmented-item) {
+    flex: 1 0 100%;
+  }
+}

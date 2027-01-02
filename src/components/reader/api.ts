@@ -49,6 +49,13 @@ export const readerApi = {
     instanceAxios.put(`${base(id)}/complete`, JSON.stringify(expectedUpdate), {
       headers: { 'Content-Type': 'application/json' },
     }),
+  publicEdition: async (bookId: string, shelfIds?: string[]) =>
+    (
+      await instanceAxios.post<{ activeBookId: string }>('/api/reader/public', bookId, {
+        ...shelfParams(shelfIds),
+        headers: { 'Content-Type': 'application/json' },
+      })
+    ).data,
   completed: async (bookId: string, shelfIds?: string[]) =>
     (
       await instanceAxios.post<{ activeBookId: string }>('/api/reader/completed', bookId, {

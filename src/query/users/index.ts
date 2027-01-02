@@ -190,6 +190,7 @@ export const GET_WANTED_BOOKS = gql`
         personalCoverUrl
         openLibraryCoverId
         isActiveBook
+        publicEditionId
       }
     }
   }
