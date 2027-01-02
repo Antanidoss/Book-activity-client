@@ -93,7 +93,7 @@ test('story covers scroll inside the feed and a completed story stays read after
   await expect
     .poll(() =>
       dialog
-        .locator('img')
+        .locator('img:not([src="/favicon.svg"])')
         .evaluate((image) =>
           Math.abs(image.clientWidth - image.closest('[role="dialog"]').clientWidth),
         ),
