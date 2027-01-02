@@ -48,7 +48,7 @@ export const appRoutes = [
   { path: ROUT_PAGE_NAME.USER_SETTINGS, element: <Profile />, preload: loadProfile },
   {
     path: ROUT_PAGE_NAME.ACTIVE_BOOK_STATISTIC,
-    element: <Navigate to={ROUT_PAGE_NAME.USER_PROFILE} replace />,
+    element: <Navigate to={`${ROUT_PAGE_NAME.USER_PROFILE}?tab=statistics`} replace />,
     preload: loadProfile,
   },
   page(ROUT_PAGE_NAME.ALL_USERS, () => import('components/users/allUsers')),

@@ -26,7 +26,11 @@ type Shelves = {
 };
 const previewLimit = 6;
 
-function useRefreshShelves(refetch: () => Promise<unknown>, loading: boolean, failed: boolean) {
+export function useRefreshShelves(
+  refetch: () => Promise<unknown>,
+  loading: boolean,
+  failed: boolean,
+) {
   const nextRefresh = useRef(0);
   useEffect(() => {
     nextRefresh.current = loading ? Infinity : failed ? 0 : Date.now() + freshMs;

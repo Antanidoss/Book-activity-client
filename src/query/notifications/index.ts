@@ -25,3 +25,11 @@ export const GET_NOTIFICATIONS = gql`
 `;
 
 export * from './models';
+
+export const GET_NOTIFICATION_AVATAR = gql`
+  query NotificationAvatar($userId: UUID!) {
+    userById(userId: $userId) {
+      avatarDataBase64
+    }
+  }
+`;

@@ -77,7 +77,7 @@ test('monthly reading card previews and exports the chosen book as a story', asy
       },
     });
   }, isMobile);
-  await page.goto('/profile');
+  await page.goto('/statistic');
   const intro = page.getByRole('region', { name: 'Мой месяц в книгах' });
   await expect(intro.getByText('Пример')).toBeVisible();
   await expect
@@ -152,7 +152,7 @@ test('Telegram opens the story editor only on request with the selected PNG', as
 
     return route.fulfill(uploads.length === 1 ? { status: 503 } : { json: { key } });
   });
-  await page.goto('/profile');
+  await page.goto('/profile?tab=statistics');
   await page.getByRole('button', { name: 'Посмотреть карточку' }).click();
   const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
   await dialog.getByRole('combobox', { name: 'Любимая книга' }).click();
@@ -207,7 +207,7 @@ test('monthly reading card retries and clears the previous result on month chang
   await mockReadingCalendar(page, '2027-01-01');
   const current = '**/api/diary/month?month=2027-01-01';
   await page.route(current, (route) => route.fulfill({ status: 503 }));
-  await page.goto('/profile');
+  await page.goto('/profile?tab=statistics');
   await page.getByRole('button', { name: 'Посмотреть карточку' }).press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Мой месяц в книгах' });
   await expect(dialog.getByRole('alert')).toHaveText('Не удалось загрузить итоги месяца.');
@@ -258,7 +258,7 @@ test('reading day shows covers, handles long titles and returns focus to the cal
   await mockReadingCalendar(page);
   const details = '**/activeBookStatistic/getActiveBooksStatisticByDay?**';
   await page.route(details, (route) => route.fulfill({ status: 503, json: {} }));
-  await page.goto('/profile');
+  await page.goto('/profile?tab=statistics');
   const scroller = page.locator('#calendarStatistics-table').locator('..');
   const day = page.locator(`[data-date="${date}"] button`);
   await expect(day).toBeVisible();
@@ -344,7 +344,7 @@ test('narrow calendar loads weeks on scroll and keeps keyboard access across the
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await mockReadingCalendar(page);
-  await page.goto('/profile');
+  await page.goto('/profile?tab=statistics');
   const table = page.locator('#calendarStatistics-table');
   const scroller = table.locator('..');
   const day = (date) => table.locator(`[data-date="${date}-2026"] button`);
@@ -386,7 +386,7 @@ test('calendar restores focus when the day moves offscreen while its dialog is o
   await page.route('**/activeBookStatistic/getActiveBooksStatisticByDay?**', (route) =>
     route.fulfill({ json: { success: true, result: [] } }),
   );
-  await page.goto('/profile');
+  await page.goto('/profile?tab=statistics');
   const day = page.locator('[data-date="15-06-2026"] button');
   await day.press('Enter');
   const dialog = page.getByRole('dialog', { name: /Чтение за день/ });
@@ -407,7 +407,7 @@ test('calendar keeps the current month visible on resize until manually scrolled
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await mockReadingCalendar(page, '2026-06-15');
-  await page.goto('/profile');
+  await page.goto('/profile?tab=statistics');
 
   const table = page.locator('#calendarStatistics-table');
   const scroller = table.locator('..');

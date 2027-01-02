@@ -1,19 +1,7 @@
-import { notificationLink, translate, translateNotification } from 'app/language';
+import { translate } from 'app/language';
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Avatar,
-  Badge,
-  Button,
-  Empty,
-  List,
-  Popover,
-  Pagination,
-  Spin,
-  Typography,
-  notification,
-} from 'antd';
-import { BellOutlined, CloseOutlined, UserOutlined } from '@ant-design/icons';
-import { Link } from 'react-router-dom';
+import { Badge, Button, Empty, Popover, Pagination, Spin, notification } from 'antd';
+import { BellOutlined, DeleteOutlined } from '@ant-design/icons';
 import { notificationApi, isBadStatusCode, SERVER_ADDRESS } from 'api';
 import {
   GetNotifications,
@@ -24,6 +12,8 @@ import {
 import { useLazyQuery } from '@apollo/client';
 import { commonSelectors, userSelectors, useAppSelector } from 'store';
 import { SignalRNotification, signalRUtil } from 'common';
+import { NotificationContent } from './NotificationContent';
+import styles from './notifications.module.css';
 
 const Notifications: React.FC<{ initialOpen?: boolean }> = ({ initialOpen = false }) => {
   const currentUserId = useAppSelector(userSelectors.userId);
@@ -38,6 +28,7 @@ const NotificationBell: React.FC<{ authenticated: boolean; initialOpen: boolean 
   authenticated,
   initialOpen,
 }) => {
+  const [alerts, holder] = notification.useNotification({ maxCount: 4, duration: 3 });
   const [open, setOpen] = useState(initialOpen);
   const [notifications, setNotifications] = useState<GetNotificationsItem[]>([]);
   const [page, setPage] = useState(1);
@@ -61,24 +52,21 @@ const NotificationBell: React.FC<{ authenticated: boolean; initialOpen: boolean 
     const disconnect = signalRUtil.connectToUserNotificationHub((data: SignalRNotification) => {
       if (!active) return;
       setAttempt((value) => value + 1);
-      notification.open({
-        message: translate('New activity'),
-        icon: (
-          <Avatar
-            src={
-              data.FromUserAvatarDataBase64
-                ? 'data:image/png;base64,' + data.FromUserAvatarDataBase64
-                : undefined
-            }
-            icon={<UserOutlined />}
-          />
-        ),
-        description: notificationLink(data.MessageNotification) ? (
-          <a href={notificationLink(data.MessageNotification)!} style={{ whiteSpace: 'pre-wrap' }}>
-            {translateNotification(data.MessageNotification)}
-          </a>
-        ) : (
-          translateNotification(data.MessageNotification)
+      alerts.open({
+        key: data.NotificationId,
+        message: (
+          <div className={styles.alert}>
+            <NotificationContent
+              description={data.MessageNotification}
+              senderId={data.FromUserId}
+              src={
+                data.FromUserAvatarDataBase64
+                  ? 'data:image/png;base64,' + data.FromUserAvatarDataBase64
+                  : undefined
+              }
+              onOpen={() => alerts.destroy(data.NotificationId)}
+            />
+          </div>
         ),
       });
     });
@@ -87,7 +75,7 @@ const NotificationBell: React.FC<{ authenticated: boolean; initialOpen: boolean 
       active = false;
       disconnect();
     };
-  }, [authenticated]);
+  }, [authenticated, alerts]);
 
   useEffect(() => {
     if (!authenticated) return;
@@ -145,9 +133,11 @@ const NotificationBell: React.FC<{ authenticated: boolean; initialOpen: boolean 
   };
 
   const content = loading ? (
-    <Spin />
+    <div className={styles.status}>
+      <Spin />
+    </div>
   ) : error ? (
-    <div>
+    <div className={styles.status}>
       {translate('Could not load notifications.')}{' '}
       <Button onClick={() => setAttempt((value) => value + 1)}>{translate('Try again')}</Button>
     </div>
@@ -162,93 +152,74 @@ const NotificationBell: React.FC<{ authenticated: boolean; initialOpen: boolean 
         showSizeChanger={false}
         size="small"
       />
-      <List
-        itemLayout="horizontal"
-        dataSource={notifications}
-        style={{ width: 360, maxWidth: '100%', maxHeight: 420, overflowY: 'auto' }}
-        renderItem={(item) => (
-          <List.Item
-            actions={[
-              <Button
-                key="close"
-                aria-label={translate('Remove notification')}
-                disabled={removing.includes(item.id)}
-                type="text"
-                size="small"
-                icon={<CloseOutlined />}
-                onClick={() => removeNotification(item.id)}
-              />,
-            ]}
-          >
-            <List.Item.Meta
-              avatar={
-                item.fromUser ? (
-                  <Link to={`/profile?userId=${item.fromUser.id}`} onClick={() => setOpen(false)}>
-                    <Avatar
-                      crossOrigin="use-credentials"
-                      src={
-                        item.fromUser.avatarUrl
-                          ? `${SERVER_ADDRESS?.replace(/\/$/, '') ?? ''}${item.fromUser.avatarUrl}`
-                          : undefined
-                      }
-                      icon={<UserOutlined />}
-                    />
-                  </Link>
-                ) : (
-                  <Avatar icon={<UserOutlined />} />
-                )
+      <ul className={styles.list}>
+        {notifications.map(({ id, description, fromUser }) => (
+          <li key={id} className={styles.row}>
+            <NotificationContent
+              description={description}
+              senderId={fromUser?.id}
+              src={
+                fromUser?.avatarUrl
+                  ? (SERVER_ADDRESS?.replace(/\/$/, '') ?? '') + fromUser.avatarUrl
+                  : undefined
               }
-              title={<Typography.Text strong>{translate('Reader update')}</Typography.Text>}
-              description={
-                notificationLink(item.description) ? (
-                  <Link
-                    to={notificationLink(item.description)!}
-                    style={{ whiteSpace: 'pre-wrap' }}
-                    onClick={() => setOpen(false)}
-                  >
-                    {translateNotification(item.description)}
-                  </Link>
-                ) : (
-                  <span style={{ whiteSpace: 'pre-wrap' }}>
-                    {translateNotification(item.description)}
-                  </span>
-                )
-              }
+              onOpen={() => setOpen(false)}
             />
-          </List.Item>
-        )}
-      />
+            <Button
+              aria-label={translate('Remove notification')}
+              disabled={removing.includes(id)}
+              type="text"
+              shape="circle"
+              size="large"
+              className={styles.remove}
+              icon={<DeleteOutlined />}
+              onClick={() => removeNotification(id)}
+            />
+          </li>
+        ))}
+      </ul>
     </>
   ) : (
-    <div style={{ width: 320, maxWidth: '100%', padding: 12 }}>
+    <div className={styles.status}>
       <Empty description={translate('No notifications yet')} />
     </div>
   );
 
   return (
-    <Popover
-      destroyOnHidden
-      open={open}
-      onOpenChange={(next) => {
-        if (next && authenticated) setLoading(true);
-        setOpen(next);
-      }}
-      trigger="click"
-      placement="bottomRight"
-      content={content}
-      styles={{ root: { maxWidth: 'calc(100vw - 16px)' }, body: { padding: 8 } }}
-    >
-      <Badge count={totalCount} size="small">
-        <Button
-          autoFocus={initialOpen}
-          shape="round"
-          size="large"
-          type="text"
-          aria-label={translate('Updates')}
-          icon={<BellOutlined />}
-        />
-      </Badge>
-    </Popover>
+    <>
+      {holder}
+      <Popover
+        destroyOnHidden
+        open={open}
+        onOpenChange={(next) => {
+          if (next && authenticated) setLoading(true);
+          setOpen(next);
+        }}
+        trigger="click"
+        placement="bottomRight"
+        arrow={false}
+        align={{ offset: [11, 14] }}
+        content={
+          <div className={styles.panel}>
+            <h2>{translate('Updates')}</h2>
+            {content}
+          </div>
+        }
+        styles={{ root: { maxWidth: 'calc(100vw - 16px)' }, body: { padding: 0 } }}
+      >
+        <Badge count={totalCount} size="small">
+          <Button
+            autoFocus={initialOpen}
+            shape="round"
+            size="large"
+            type="text"
+            aria-expanded={open}
+            aria-label={translate('Updates')}
+            icon={<BellOutlined />}
+          />
+        </Badge>
+      </Popover>
+    </>
   );
 };
 
