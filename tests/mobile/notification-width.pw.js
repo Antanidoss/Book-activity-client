@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-test('notification sender and remove action both fit within the viewport', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
   );
+  await page.route('**/api/reader/timer', (route) => route.fulfill({ status: 204 }));
+});
+
+test('notification sender and remove action both fit within the viewport', async ({ page }) => {
   await page.route('**/graphql', (route) =>
     route.fulfill({
       json: {
@@ -54,9 +58,6 @@ test('recovers a broken sender image from the profile and uses initials without 
       avatarUrl: i === 0 ? null : '/userNotification/user' + i + '/avatar',
     },
   }));
-  await page.route('**/user/getCurrentUser', (route) =>
-    route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
-  );
   await page.route('**/userNotification/*/avatar', (route) =>
     route.request().url().includes('user2')
       ? route.fulfill({ contentType: 'image/png', body: Buffer.from(image, 'base64') })
