@@ -4,6 +4,24 @@
   gap: 16px;
 }
 
+.skeleton > div {
+  border-radius: 8px;
+}
+
+.skeleton span {
+  display: block;
+  width: 85%;
+  height: 12px;
+  margin-top: 10px;
+  border-radius: 4px;
+  background: var(--inset);
+}
+
+.skeleton span:last-child {
+  width: 60%;
+  margin-bottom: 18px;
+}
+
 .heading h3 {
   margin: 0;
   font-size: clamp(17px, 4vw, 21px);
