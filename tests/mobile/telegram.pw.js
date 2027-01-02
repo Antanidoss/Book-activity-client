@@ -100,21 +100,40 @@ test('a new Telegram reader chooses once and enters without email or password', 
   await expect(page).toHaveURL(/\/settings$/);
 });
 
-test('reloading after navigation blocks a cookie for a different reader', async ({ page }) => {
-  await mockTelegram(page);
-  await page.route('**/user/telegram/login', (route) => route.fulfill({ json: { linked: true } }));
-  let reader = user;
-  await page.route('**/user/getCurrentUser', (route) =>
-    route.fulfill({ json: { success: true, result: reader } }),
-  );
-  await page.goto('/#tgWebAppData=launch');
-  await page.getByText('Библиотека', { exact: true }).click();
-  await expect(page).toHaveURL(/\/books$/);
-  reader = { ...user, id: 'another' };
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Сеанс завершён' })).toBeVisible();
-  await expect(page).toHaveURL(/\/books$/);
-});
+for (const navigation of ['route', 'anchors']) {
+  test(`reloading after navigation (${navigation}) blocks a cookie for a different reader`, async ({
+    page,
+  }) => {
+    await mockTelegram(page);
+    await page.route('**/user/telegram/login', (route) =>
+      route.fulfill({ json: { linked: true } }),
+    );
+    let reader = user;
+    await page.route('**/user/getCurrentUser', (route) =>
+      route.fulfill({ json: { success: true, result: reader } }),
+    );
+    await page.goto('/#tgWebAppData=launch');
+    const library = page.getByText('Библиотека', { exact: true });
+    if (navigation === 'route') {
+      await library.click();
+    } else {
+      await expect(library).toBeVisible();
+      await page.evaluate(() => {
+        location.hash = 'reviews';
+      });
+      await page.evaluate(() => {
+        location.hash = 'quotes';
+      });
+    }
+
+    const destination = navigation === 'route' ? /\/books$/ : /\/settings#quotes$/;
+    await expect(page).toHaveURL(destination);
+    reader = { ...user, id: 'another' };
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Сеанс завершён' })).toBeVisible();
+    await expect(page).toHaveURL(destination);
+  });
+}
 
 test('password recovery keeps the Telegram choice and original destination', async ({ page }) => {
   await mockTelegram(page);
