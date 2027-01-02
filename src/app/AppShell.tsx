@@ -1,7 +1,7 @@
 import { ThemeButton } from 'app/appearance';
 import { isAxiosError } from 'axios';
 import { getTourStatus, setTourStatus } from './tourStatus';
-import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Button, Drawer, Grid, Layout } from 'antd';
 import { BookOutlined, HomeOutlined, MenuOutlined, ReadOutlined } from '@ant-design/icons';
 import { Link, Route, Routes, useLocation, matchPath } from 'react-router-dom';
@@ -82,11 +82,14 @@ export const AppShell: React.FC = () => {
   const isDesktop = Boolean(screens.lg);
   const isAdmin = currentUser?.roles?.includes(ROLE_NAME.ADMIN) ?? false;
 
-  useEffect(() => {
-    if (telegram && !authenticated && !history.state?.telegramLaunch) {
-      history.replaceState({ ...history.state, telegramLaunch: true }, '');
+  useLayoutEffect(() => {
+    if (telegram && initialized) {
+      history.replaceState(
+        { ...history.state, telegramLaunch: true, telegramReaderId: currentUser?.id },
+        '',
+      );
     }
-  }, [telegram, authenticated, location.key]);
+  }, [telegram, initialized, currentUser?.id, location.key]);
 
   useEffect(() => {
     try {
@@ -112,7 +115,7 @@ export const AppShell: React.FC = () => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== SESSION_CHANGED) return;
       // Another tab's new cookie may belong to a different Telegram account.
-      if (getTelegram()?.initData) endSession();
+      if (getTelegram()) endSession();
       else recheck();
     };
 
@@ -152,7 +155,8 @@ export const AppShell: React.FC = () => {
 
     const restore = async () => {
       try {
-        if (sessionVersion === 0 && telegram?.initData) {
+        const reloadReader = sessionVersion === 0 && telegram && history.state?.telegramReaderId;
+        if (sessionVersion === 0 && telegram?.initData && !reloadReader) {
           // React may restart the effect. Only the first launch may replace the cookie.
           telegramLogin.current ??= userApi.loginTelegram(telegram.initData);
           const launch = await telegramLogin.current;
@@ -171,6 +175,12 @@ export const AppShell: React.FC = () => {
 
         const res = await userApi.getCurrentUser();
         if (!active || generation !== getSessionGeneration()) return;
+        if (reloadReader && (!res.success || res.result?.id !== reloadReader)) {
+          endSession();
+
+          return;
+        }
+
         if (res.success && res.result) {
           if (res.result.registrationSession && !getTourStatus(res.result.id)) {
             setTourStatus(res.result.id, 'pending');
@@ -193,7 +203,7 @@ export const AppShell: React.FC = () => {
     };
 
     void restore();
-    if (sessionVersion === 0 && !telegram?.initData) {
+    if (sessionVersion === 0 && !telegram) {
       void preloadRoute(initialPath.current)?.catch(() => {});
     }
 
@@ -201,7 +211,7 @@ export const AppShell: React.FC = () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [dispatch, initialized, sessionVersion, authenticated, telegram?.initData]);
+  }, [dispatch, initialized, sessionVersion, authenticated, telegram]);
 
   useEffect(() => {
     if (!telegram || !initialized || !currentUser?.id) return;
@@ -282,7 +292,7 @@ export const AppShell: React.FC = () => {
     matches(ROUT_PAGE_NAME.ALL_BOOKS) ||
     matches(ROUT_PAGE_NAME.REQUEST_BOOK) ||
     matches(ROUT_PAGE_NAME.ALL_USERS);
-  const telegramGuest = initialized && !authenticated && !!telegram?.initData;
+  const telegramGuest = initialized && !authenticated && !!telegram;
   // Back can change the route while the server is still setting the session cookie.
   if (telegramGuest && busyLocation && busyLocation !== location) return <CustomSpin loading />;
 
@@ -290,7 +300,7 @@ export const AppShell: React.FC = () => {
     return (
       <TelegramWelcome
         initData={telegram.initData}
-        ended={sessionVersion > 0}
+        ended={sessionVersion > 0 || !telegram.initData}
         onChecking={onChecking}
       />
     );

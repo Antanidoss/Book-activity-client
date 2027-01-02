@@ -33,10 +33,12 @@ declare global {
   }
 }
 
+let reloadedApp: WebApp | undefined;
+
 export function getTelegram() {
   const app = window.Telegram?.WebApp;
 
-  return app?.initData ? app : undefined;
+  return app?.initData || app === reloadedApp ? app : undefined;
 }
 
 export function onTelegramResume(app: WebApp, check: () => Promise<void>) {
@@ -121,10 +123,11 @@ export function telegramPath(start: string | null) {
 }
 
 export async function initializeTelegram() {
-  if (!new URLSearchParams(location.hash.slice(1)).has('tgWebAppData')) {
-    if (history.state?.telegramLaunch) throw new Error('Reopen Telegram Mini App');
-
-    return;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const launch = params.has('tgWebAppData');
+  if (!launch) {
+    if (!history.state?.telegramLaunch) return;
+    if (!history.state.telegramReaderId) throw new Error('Reopen Telegram Mini App');
   }
 
   if (!window.Telegram?.WebApp) {
@@ -143,18 +146,31 @@ export async function initializeTelegram() {
     });
   }
 
-  const app = getTelegram();
-  if (!app) throw new Error('Telegram launch data missing');
+  const app = window.Telegram?.WebApp;
+  if (!app || (launch && !app.initData)) throw new Error('Telegram launch data missing');
 
-  try {
-    // The SDK caches the signed launch even after logout. Keep it in memory only.
-    sessionStorage.removeItem('__telegram__initParams');
-  } catch {
-    // WebView storage can be unavailable.
+  if (launch) {
+    try {
+      // Keep SDK capabilities across reloads without caching signed launch data.
+      sessionStorage.removeItem('__telegram__initParams');
+      const tgWebAppVersion = params.get('tgWebAppVersion');
+      const tgWebAppPlatform = params.get('tgWebAppPlatform');
+      if (tgWebAppVersion && tgWebAppPlatform) {
+        sessionStorage.setItem(
+          '__telegram__initParams',
+          JSON.stringify({ tgWebAppVersion, tgWebAppPlatform }),
+        );
+      }
+    } catch {
+      // WebView storage can be unavailable.
+    }
+
+    const path = telegramPath(new URLSearchParams(app.initData).get('start_param'));
+    history.replaceState({ telegramLaunch: true }, '', path ?? '/books');
+  } else {
+    reloadedApp = app;
   }
 
-  const path = telegramPath(new URLSearchParams(app.initData).get('start_param'));
-  history.replaceState({ telegramLaunch: true }, '', path ?? '/books');
   app.expand();
   app.disableVerticalSwipes?.();
   if (

@@ -118,7 +118,7 @@ export default function TelegramSettings({
   const provider = <LoginProvider name="Telegram" icon={telegramIcon} linked={linked} />;
 
   if (!linked)
-    return telegram ? (
+    return telegram?.initData ? (
       <Flex vertical gap={10}>
         <Flex align="center" gap={10}>
           {provider}
