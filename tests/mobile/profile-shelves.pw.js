@@ -26,6 +26,7 @@ test('profile shows six ordered shelves, expands and pages through a personal sh
     route.fulfill({ json: { success: true, result: user } }),
   );
   await page.route('**/api/feed/posts/**', (route) => route.fulfill({ json: [] }));
+  let reading = { totalCount: 1, items: [{ book: books[0] }] };
   await page.route('**/graphql', (route) => {
     const { variables } = route.request().postDataJSON();
     const skip = variables?.skip ?? 0;
@@ -44,7 +45,8 @@ test('profile shows six ordered shelves, expands and pages through a personal sh
           },
           notifications: empty,
           quotes: empty,
-          reading: empty,
+          reading,
+          profileReviews: empty,
           finished: empty,
           wanted: empty,
           profileShelves: { order, shelves },
@@ -57,7 +59,13 @@ test('profile shows six ordered shelves, expands and pages through a personal sh
     });
   });
   await page.goto('/profile');
-  await page.locator('#profile-shelves').scrollIntoViewIfNeeded();
+  await expect(page.getByRole('link', { name: 'Книга 1', exact: true })).toBeInViewport();
+  await expect(page.getByText('Советую прочитать')).toHaveCount(0);
+  await expect(page.getByText('Активность чтения')).toHaveCount(0);
+  reading = { totalCount: 4, items: books.slice(1, 4).map((book) => ({ book })) };
+  await page.evaluate(() => window.dispatchEvent(new Event('shelves-updated')));
+  await expect(page.getByText('Все книги в процессе чтения (4)')).toBeVisible();
+  await page.getByRole('link', { name: 'Книги', exact: true }).press('Enter');
   const region = page.getByRole('region', { name: 'Статус чтения' });
   const all = region.getByRole('button', { name: /^Все · / });
   await expect(all).toHaveCount(6);

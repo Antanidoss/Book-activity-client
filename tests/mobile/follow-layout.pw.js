@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }) => {
         data: {
           notifications: { items: [], totalCount: 0 },
           quotes: { items: [], totalCount: 0 },
+          profileReviews: { items: [], totalCount: 0 },
           reading: { items: [], totalCount: 0 },
           finished: { items: [], totalCount: 0 },
           wanted: { items: [], totalCount: 0 },
@@ -67,7 +68,7 @@ test.beforeEach(async ({ page }) => {
 
 test('follow lists do not duplicate shelves on a public profile', async ({ page }) => {
   await page.goto('/profile?userId=other');
-  await page.locator('#profile-shelves').scrollIntoViewIfNeeded();
+  await page.getByRole('link', { name: 'Книги', exact: true }).click();
   const shelves = page.getByRole('region', { name: 'Статус чтения' });
   const dialog = page.getByRole('dialog');
   await expect(shelves).toBeVisible();
@@ -85,6 +86,7 @@ test('follow buttons align for short and long reader names', async ({ page }) =>
     .locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
   await expect(profileCard).toBeVisible();
   const heightBefore = (await profileCard.boundingBox()).height;
+  await page.getByRole('link', { name: 'Статистика', exact: true }).click();
   const calendarCard = page
     .getByRole('heading', { name: 'Активность чтения' })
     .locator('xpath=ancestor::div[contains(@class, "ant-card")][1]');
@@ -126,7 +128,7 @@ test('reloading a post after closing its editor keeps the post in reading mode',
   await page.route('**/api/feed/post/mine?avatarUrls=true', (route) =>
     route.fulfill({ json: post }),
   );
-  await page.reload();
+  await page.getByRole('link', { name: 'Публикации' }).click();
   await page.locator('#profile-posts').scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: 'Действия с постом' }).click();
   await page.getByRole('menuitem', { name: /Редактировать/ }).click();
@@ -218,7 +220,7 @@ test('back restores the expanded profile and the post that was opened', async ({
   await page.route('**/api/feed/post/p5?avatarUrls=true', (route) =>
     route.fulfill({ json: posts[5] }),
   );
-  await page.reload();
+  await page.getByRole('link', { name: 'Публикации' }).click();
   const section = page.locator('#profile-posts');
   await section.scrollIntoViewIfNeeded();
   const more = section.getByRole('button', { name: 'Загрузить ещё' });

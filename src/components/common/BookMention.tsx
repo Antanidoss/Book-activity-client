@@ -13,6 +13,7 @@ export default function BookMention({
   book: {
     id: string;
     title: string;
+    personalCoverUrl?: string | null;
     coverUrl?: string | null;
     openLibraryCoverId?: number | null;
   };
@@ -22,6 +23,7 @@ export default function BookMention({
   const content = (
     <>
       <BookCover
+        personalCoverUrl={book.personalCoverUrl}
         coverUrl={book.coverUrl}
         openLibraryCoverId={book.openLibraryCoverId}
         alt={book.title}
