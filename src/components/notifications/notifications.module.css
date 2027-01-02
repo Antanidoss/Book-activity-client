@@ -1,0 +1,145 @@
+.panel {
+  width: min(380px, calc(100vw - 24px));
+  color: var(--text);
+}
+
+.panel h2 {
+  margin: 0;
+  padding: 14px 16px 12px;
+  font-size: 16px;
+  line-height: 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel :global(.ant-pagination) {
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.status {
+  padding: 20px;
+  text-align: center;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  max-height: min(440px, 55dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.reader {
+  flex: 1;
+  min-width: 0;
+}
+
+.row,
+.reader,
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.row {
+  padding: 14px 8px 14px 16px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.portrait {
+  display: block;
+  position: relative;
+  width: 42px;
+}
+
+.portrait .avatar {
+  background: var(--tint);
+  color: var(--accent-strong);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.event {
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  color: white;
+  font-size: 10px;
+}
+
+.follow {
+  background: #226acc;
+}
+.like {
+  background: #c6385c;
+}
+.comment {
+  background: #147969;
+}
+.book {
+  background: #965f12;
+}
+
+.row .copy,
+.alert .copy {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.copy strong {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.reader:hover strong,
+.reader:focus-visible strong,
+a.copy:hover strong,
+a.copy:focus-visible strong {
+  color: var(--accent-strong);
+}
+
+.excerpt {
+  margin-top: 4px;
+  padding-left: 8px;
+  border-left: 2px solid var(--control-border);
+  color: var(--text);
+}
+
+.row .remove {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.row .remove:hover {
+  color: var(--danger);
+}
+
+.alert .copy,
+.copy .excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.alert .copy > * {
+  display: block;
+}

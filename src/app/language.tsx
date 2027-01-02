@@ -84,7 +84,7 @@ type SocialNotification = {
   commentId?: string;
 };
 
-export const parseSocialNotification = (text: string): SocialNotification | undefined => {
+const parseSocialNotification = (text: string): SocialNotification | undefined => {
   if (!text.startsWith('social:')) return undefined;
   try {
     const value = JSON.parse(text.slice(7));
@@ -96,6 +96,9 @@ export const parseSocialNotification = (text: string): SocialNotification | unde
   return undefined;
 };
 
+const validId = (id: unknown) =>
+  typeof id === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id);
+
 const parseBookRequestNotice = (
   text: string,
 ): { bookId: string; title: string; alreadyAdded: boolean } | undefined => {
@@ -104,8 +107,7 @@ const parseBookRequestNotice = (
   try {
     const value = JSON.parse(text.slice(prefix.length));
     if (
-      typeof value?.bookId === 'string' &&
-      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value.bookId) &&
+      validId(value?.bookId) &&
       typeof value.title === 'string' &&
       typeof value.alreadyAdded === 'boolean'
     )
@@ -117,42 +119,59 @@ const parseBookRequestNotice = (
   return undefined;
 };
 
-export const notificationLink = (text: string): string | undefined => {
-  const request = parseBookRequestNotice(text);
-  if (request) return `/book?bookId=${request.bookId}`;
-  const value = parseSocialNotification(text);
-  if (!value?.postId || !/^[a-f0-9-]{36}$/i.test(value.postId)) return undefined;
-  const comment =
-    value.commentId && /^[a-f0-9-]{36}$/i.test(value.commentId)
-      ? '?comment=' + value.commentId
-      : '';
-
-  return '/post/' + value.postId + comment;
+type FormattedNotification = {
+  name?: string;
+  action: string;
+  text?: string;
+  kind: 'follow' | 'comment' | 'like' | 'book' | 'other';
+  href?: string;
 };
 
-export const translateNotification = (text: string): string => {
+const socialActions = {
+  reply: 'Ответ на ваш комментарий',
+  postComment: 'Комментарий к вашему посту',
+  postLike: 'Лайк на ваш пост',
+  commentLike: 'Лайк на ваш комментарий',
+  quoteLike: 'Лайк на вашу цитату',
+};
+
+export function formatNotification(text: string): FormattedNotification {
   const request = parseBookRequestNotice(text);
-  if (request)
-    return request.alreadyAdded
-      ? `Книга «${request.title}» из вашей заявки уже есть в библиотеке.`
-      : `По вашей заявке в библиотеку добавлена книга «${request.title}».`;
-  const social = parseSocialNotification(text);
-  if (social) {
-    const messages: Record<string, string> = {
-      reply: 'ответил(а) на ваш комментарий',
-      postComment: 'прокомментировал(а) ваш пост',
-      postLike: 'оценил(а) ваш пост',
-      commentLike: 'оценил(а) ваш комментарий',
-      quoteLike: 'оценил(а) вашу цитату',
+  if (request) {
+    return {
+      kind: 'book',
+      href: `/book?bookId=${request.bookId}`,
+      action: request.alreadyAdded
+        ? `Книга «${request.title}» из вашей заявки уже есть в библиотеке.`
+        : `По вашей заявке в библиотеку добавлена книга «${request.title}».`,
     };
-    const message = messages[social.kind];
-    if (message) return social.name + ': ' + message + (social.text ? '\n' + social.text : '');
+  }
+
+  const social = parseSocialNotification(text);
+  if (social && Object.hasOwn(socialActions, social.kind)) {
+    const { name, kind, postId, commentId } = social;
+    const comment = validId(commentId) ? '?comment=' + commentId : '';
+
+    return {
+      name,
+      action: socialActions[kind as keyof typeof socialActions],
+      kind: kind.endsWith('Like') ? 'like' : 'comment',
+      text: typeof social.text === 'string' ? social.text : undefined,
+      href: validId(postId) ? '/post/' + postId + comment : undefined,
+    };
   }
 
   const subscribed = text.match(/^(.*) has subscribed to you$/s);
-  if (subscribed) return `${subscribed[1]}: новая подписка на вас`;
+  if (subscribed)
+    return { name: subscribed[1], action: 'Теперь среди ваших подписчиков', kind: 'follow' };
   const book = text.match(/^(.*) has made the book id "(.*)" active$/s);
-  if (book) return `${book[1]}: новая книга с ID "${book[2]}"`;
+  if (book)
+    return {
+      name: book[1],
+      action: 'Новая книга на полке',
+      kind: 'book',
+      href: validId(book[2]) ? '/book?bookId=' + book[2] : undefined,
+    };
 
-  return text;
-};
+  return { action: text, kind: 'other' };
+}
