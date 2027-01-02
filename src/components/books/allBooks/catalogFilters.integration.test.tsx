@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import books, { updateBookFilter, updateBookAnchor } from 'store/books/slice';
+import books, { updateBookFilter, updateBookAnchor, updateBookTotalCount } from 'store/books/slice';
 import AllBooks from './index';
 import users from 'store/users/slice';
 
@@ -24,6 +24,45 @@ window.matchMedia = vi.fn().mockReturnValue({
 });
 const preview = vi.fn();
 afterEach(cleanup);
+
+it('replaces the previous page with loading cards until the last page arrives', async () => {
+  const store = configureStore({ reducer: { books, users } });
+  store.dispatch(updateBookTotalCount(1));
+  const page = (title: string) => ({
+    data: {
+      books: {
+        totalCount: 42,
+        items: [{ id: title, title, bookAuthors: [], isActiveBook: true }],
+      },
+    },
+  });
+  let finish!: (result: ReturnType<typeof page>) => void;
+  getBooks.mockResolvedValueOnce(page('Dune')).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const { container } = render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/books?view=all']}>
+        <AllBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  expect(screen.getByRole('status', { name: 'Загрузка книг' }).children).toHaveLength(40);
+  expect(container.querySelector('[id^="yandex_rtb_"]')).toBeNull();
+  await screen.findByText('Dune');
+  fireEvent.click(screen.getByTitle('2'));
+  expect(getBooks.mock.lastCall![0].variables.skip).toBe(40);
+  expect(screen.queryByText('Dune')).toBeNull();
+  expect(screen.getByRole('status', { name: 'Загрузка книг' }).children).toHaveLength(2);
+  expect(container.querySelector('.ant-spin')).toBeNull();
+  expect(screen.getByTitle('1')).toBeTruthy();
+
+  finish(page('Solaris'));
+  await screen.findByText('Solaris');
+  expect(screen.queryByRole('status', { name: 'Загрузка книг' })).toBeNull();
+});
 
 it('previews matching books without changing the current query until Show all', async () => {
   const store = configureStore({ reducer: { books, users } });

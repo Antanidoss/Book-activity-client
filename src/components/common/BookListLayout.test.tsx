@@ -24,6 +24,18 @@ it('keeps desktop pagination below the sidebar without ResizeObserver', () => {
   expect(container.querySelector('[id^="yandex_rtb_"]')).toBeNull();
 });
 
+it('hides the mobile banner while a short last page loads', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const { container } = render(
+    <BookListLayout list="catalog" loadingCards={[<div key="last" />]}>
+      {Array.from({ length: 30 }, (_, index) => (
+        <article key={index} />
+      ))}
+    </BookListLayout>,
+  );
+  expect(container.querySelector('[id^="yandex_rtb_"]')).toBeNull();
+});
+
 it.each([
   ['picks', 0, []],
   ['picks', 2, []],

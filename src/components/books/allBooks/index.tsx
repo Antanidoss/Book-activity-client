@@ -28,7 +28,7 @@ import {
   useAppDispatch,
   useAppSelector,
 } from 'store';
-import { CustomSpin } from 'commonComponents';
+import coverStyles from 'commonComponents/BookCover.module.css';
 import { isBookDefaultFilter, ROUT_PAGE_NAME } from 'common';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import controls from 'commonComponents/BookFilters.module.css';
@@ -39,9 +39,12 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
   const viewer = useAppSelector(userSelectors.userId);
   const sort = useAppSelector(bookSelectors.sort);
   const anchorIndex = useAppSelector(bookSelectors.anchorIndex);
+  const totalCount = useAppSelector(bookSelectors.totalCount);
   const [pageSize, setPageSize] = useState(0);
   const pageNumber = pageSize ? Math.floor(anchorIndex / pageSize) + 1 : 1;
   const paginationSkip = (pageNumber - 1) * pageSize;
+  const remaining = totalCount - paginationSkip;
+  const cardCount = paginationSkip > 0 && remaining > 0 ? Math.min(remaining, pageSize) : pageSize;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -306,7 +309,21 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       )}
 
       {!showPicks && (
-        <BookListLayout list="catalog" onPageSizeChange={setPageSize}>
+        <BookListLayout
+          list="catalog"
+          onPageSizeChange={setPageSize}
+          loadingCards={
+            loading
+              ? Array.from({ length: cardCount }, (_, index) => (
+                  <div key={index} className={styles.skeleton} aria-hidden="true">
+                    <div className={coverStyles.loading} />
+                    <span />
+                    <span />
+                  </div>
+                ))
+              : null
+          }
+        >
           {error
             ? null
             : books?.map((item, index) => (
@@ -316,18 +333,13 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       )}
       {showPicks ? (
         <LibraryPicks showTour={!children} />
-      ) : loading && !books?.length ? (
-        <CustomSpin loading />
       ) : error ? (
         <Empty description={error}>
           <Button onClick={() => setAttempt(attempt + 1)}>{translate('Try again')}</Button>
         </Empty>
       ) : books?.length ? (
-        <>
-          <BookPagination current={pageNumber} pageSize={pageSize} />
-          {loading && <CustomSpin loading />}
-        </>
-      ) : (
+        <BookPagination current={pageNumber} pageSize={pageSize} />
+      ) : loading ? null : (
         <Empty
           description={
             hasFilters ? translate('No books match your filters') : translate('No books available')
