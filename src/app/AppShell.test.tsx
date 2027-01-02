@@ -93,6 +93,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   cleanup();
+  history.replaceState(null, '');
   vi.clearAllMocks();
   mocks.logout.mockReset();
   mocks.current.mockReset();
@@ -106,8 +107,8 @@ function Account() {
   return <input aria-label="Account" defaultValue={useLocation().state?.returnTo} />;
 }
 
-function launchTelegram(path: string) {
-  mocks.telegram.mockReturnValue({ initData: 'signed-launch-data' });
+function launchTelegram(path: string, initData = 'signed-launch-data') {
+  mocks.telegram.mockReturnValue({ initData });
   const store = configureStore({ reducer: { users, common } });
   render(
     <React.StrictMode>
@@ -144,6 +145,31 @@ it('exchanges Telegram data once before reading the cookie and stays signed out 
   expect(mocks.loginTelegram).toHaveBeenCalledOnce();
   expect(JSON.stringify(localStorage)).not.toContain('signed-launch-data');
 });
+
+it.each(['same reader', 'other reader', 'expired'])(
+  'restores only the original reader on Telegram reload (%s)',
+  async (scenario) => {
+    mocks.loginTelegram.mockResolvedValue({ linked: true });
+    mocks.current.mockResolvedValue({ success: true, result: user });
+    launchTelegram('/settings');
+    await screen.findByText('Private settings');
+    cleanup();
+
+    if (scenario === 'other reader')
+      mocks.current.mockResolvedValue({ success: true, result: { ...user, id: 'other' } });
+    if (scenario === 'expired') mocks.current.mockResolvedValue({ success: true, result: null });
+    const store = launchTelegram('/settings', '');
+    if (scenario === 'same reader') {
+      await screen.findByText('Private settings');
+      fireEvent(window, new StorageEvent('storage', { key: 'book-activity-session-changed' }));
+    }
+
+    await screen.findByText('Сеанс завершён');
+    expect(store.getState().users.currentUser).toBeNull();
+    expect(screen.queryByText('Private settings')).toBeNull();
+    expect(mocks.loginTelegram).toHaveBeenCalledOnce();
+  },
+);
 
 it('waits for the Telegram cookie exchange before opening even a public profile', async () => {
   vi.useFakeTimers();
