@@ -31,14 +31,23 @@ it('uses Russian even with a saved English preference', () => {
 });
 
 it('translates known notifications while preserving names and unknown content', async () => {
-  const { translate, translateNotification } = await import('./language');
+  const { translate, formatNotification } = await import('./language');
   document.documentElement.lang = 'ru';
   expect(translate('Search')).toBe('Поиск');
-  expect(translateNotification('Анна has subscribed to you')).toBe('Анна: новая подписка на вас');
-  expect(translateNotification('Анна has made the book id "123" active')).toBe(
-    'Анна: новая книга с ID "123"',
-  );
-  expect(translateNotification('User-written text')).toBe('User-written text');
+  expect(formatNotification('Анна has subscribed to you')).toMatchObject({
+    name: 'Анна',
+    action: 'Теперь среди ваших подписчиков',
+    kind: 'follow',
+  });
+  const bookId = '11111111-1111-1111-1111-111111111111';
+  expect(formatNotification(`Анна has made the book id "${bookId}" active`)).toMatchObject({
+    name: 'Анна',
+    kind: 'book',
+    action: 'Новая книга на полке',
+    href: '/book?bookId=' + bookId,
+  });
+  expect(formatNotification('Анна has made the book id "../bad" active').href).toBeUndefined();
+  expect(formatNotification('User-written text').action).toBe('User-written text');
   document.documentElement.lang = 'en';
   expect(translate('Search')).toBe('Поиск');
 });
@@ -63,30 +72,37 @@ it('uses pseudonym consistently in Russian profile messages', async () => {
 it.each([true, false])(
   'links resolved book requests to the catalog (existing: %s)',
   async (alreadyAdded) => {
-    const { notificationLink, translateNotification } = await import('./language');
+    const { formatNotification } = await import('./language');
     const bookId = '11111111-1111-1111-1111-111111111111';
     const notice = 'book-request:' + JSON.stringify({ bookId, title: 'Солярис', alreadyAdded });
-    expect(notificationLink(notice)).toBe('/book?bookId=' + bookId);
-    expect(translateNotification(notice)).toBe(
+    expect(formatNotification(notice).href).toBe('/book?bookId=' + bookId);
+    expect(formatNotification(notice).action).toBe(
       alreadyAdded
         ? 'Книга «Солярис» из вашей заявки уже есть в библиотеке.'
         : 'По вашей заявке в библиотеку добавлена книга «Солярис».',
     );
-    expect(notificationLink('book-request:{}')).toBeUndefined();
+    expect(formatNotification('book-request:{}').href).toBeUndefined();
   },
 );
 
 it('formats social notifications and links to a specific comment', async () => {
   document.documentElement.lang = 'ru';
-  const { translateNotification, notificationLink } = await import('./language');
+  const { formatNotification } = await import('./language');
   const postId = '11111111-1111-1111-1111-111111111111';
   const commentId = '22222222-2222-2222-2222-222222222222';
   const notice =
     'social:' + JSON.stringify({ kind: 'reply', name: 'Анна', text: 'Привет!', postId, commentId });
-  expect(translateNotification(notice)).toBe('Анна: ответил(а) на ваш комментарий\nПривет!');
-  expect(notificationLink(notice)).toBe('/post/' + postId + '?comment=' + commentId);
-  expect(notificationLink('social:{bad')).toBeUndefined();
+  expect(formatNotification(notice)).toMatchObject({
+    name: 'Анна',
+    action: 'Ответ на ваш комментарий',
+    text: 'Привет!',
+    kind: 'comment',
+  });
+  expect(formatNotification(notice).href).toBe('/post/' + postId + '?comment=' + commentId);
+  expect(formatNotification('social:{bad').href).toBeUndefined();
   expect(
-    notificationLink('social:' + JSON.stringify({ kind: 'postLike', name: 'A', postId: '../bad' })),
+    formatNotification(
+      'social:' + JSON.stringify({ kind: 'postLike', name: 'A', postId: '../bad' }),
+    ).href,
   ).toBeUndefined();
 });

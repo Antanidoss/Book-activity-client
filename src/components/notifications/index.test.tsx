@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   connect: vi.fn(),
   disconnect: vi.fn(),
   remove: vi.fn(),
+  open: vi.fn(),
   authenticated: true,
 }));
 vi.mock('@apollo/client', () => ({
@@ -28,34 +29,16 @@ vi.mock('common', () => ({ signalRUtil: { connectToUserNotificationHub: mocks.co
 vi.mock('react-router-dom', () => ({ Link: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@ant-design/icons', () => ({
   BellOutlined: () => null,
-  CloseOutlined: () => null,
+  DeleteOutlined: () => null,
+  UserAddOutlined: () => null,
+  HeartFilled: () => null,
+  CommentOutlined: () => null,
+  ReadOutlined: () => null,
   UserOutlined: () => <span>Default avatar</span>,
 }));
 vi.mock('antd', () => {
   const Box = ({ children }: any) => <div>{children}</div>;
-  const List = ({ dataSource, renderItem }: any) => (
-    <div>
-      {dataSource.map((item: any) => (
-        <div key={item.id}>{renderItem(item)}</div>
-      ))}
-    </div>
-  );
-  List.Item = Object.assign(
-    ({ children, actions }: any) => (
-      <div>
-        {children}
-        {actions}
-      </div>
-    ),
-    {
-      Meta: ({ avatar, description }: any) => (
-        <div>
-          {avatar}
-          {description}
-        </div>
-      ),
-    },
-  );
+  const alerts = { open: mocks.open };
 
   return {
     Avatar: ({ src, crossOrigin, icon, children }: any) =>
@@ -83,7 +66,6 @@ vi.mock('antd', () => {
         Next page
       </button>
     ),
-    List,
     Popover: ({ children, content, open, onOpenChange }: any) => (
       <div>
         <div onClick={() => onOpenChange(!open)}>{children}</div>
@@ -92,7 +74,7 @@ vi.mock('antd', () => {
     ),
     Space: Box,
     Typography: { Text: Box },
-    notification: { open: vi.fn() },
+    notification: { useNotification: () => [alerts, null] },
   };
 });
 import Notifications from './index';
@@ -129,11 +111,9 @@ it('shows the sender avatar or a default icon when no avatar is available', asyn
   render(<Notifications />);
   toggleInbox();
   await screen.findByText('With avatar');
-  expect(screen.getAllByRole('img', { name: 'avatar' })).toHaveLength(1);
-  expect(screen.getByRole('img').getAttribute('crossorigin')).toBe('use-credentials');
-  expect((screen.getByRole('img', { name: 'avatar' }) as HTMLImageElement).src).toBe(
-    'https://api.example/userNotification/a/avatar',
-  );
+  const image = screen.getByAltText<HTMLImageElement>('avatar');
+  expect(image.getAttribute('crossorigin')).toBe('use-credentials');
+  expect(image.src).toBe('https://api.example/userNotification/a/avatar');
   expect(screen.getAllByText('Default avatar')).toHaveLength(2);
 });
 it('keeps live notifications received before the initial list and disconnects on unmount', async () => {
@@ -261,4 +241,19 @@ it('shows an accessible notification button without visible text', async () => {
   expect(button.textContent).toBe('');
   await screen.findByText('Total: 0');
   expect(mocks.get).not.toHaveBeenCalled();
+});
+
+it('shows the same sender and action for new subscriptions in live alerts', () => {
+  mocks.connect.mockReturnValue(mocks.disconnect);
+  render(<Notifications />);
+  act(() =>
+    mocks.connect.mock.calls[0][0]({
+      NotificationId: 'n',
+      FromUserId: 'a',
+      MessageNotification: 'elena_reads has subscribed to you',
+    }),
+  );
+  render(mocks.open.mock.calls[0][0].message);
+  expect(screen.getByText('elena_reads')).toBeTruthy();
+  expect(screen.getByText('Теперь среди ваших подписчиков')).toBeTruthy();
 });

@@ -27,7 +27,7 @@ test('opening a post from a notification dismisses the notification panel', asyn
     route.fulfill({
       json: {
         data: {
-          activeBooks: { items: [], totalCount: 0 },
+          books: { items: [], totalCount: 0 },
           notifications: {
             totalCount: 1,
             items: [
@@ -42,7 +42,7 @@ test('opening a post from a notification dismisses the notification panel', asyn
       },
     }),
   );
-  await page.goto('/activeBooks');
+  await page.goto('/books');
   const updates = page.getByRole('button', { name: 'Уведомления' });
   if (isMobile) await updates.tap();
   else await updates.click();

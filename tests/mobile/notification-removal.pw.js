@@ -16,7 +16,7 @@ test('double clicking remove while a notification is pending sends one deletion'
     route.fulfill({
       json: {
         data: {
-          activeBooks: { items: [], totalCount: 0 },
+          books: { items: [], totalCount: 0 },
           notifications: { items: notifications, totalCount: notifications.length },
         },
       },
@@ -28,7 +28,7 @@ test('double clicking remove while a notification is pending sends one deletion'
     notifications = [];
     await route.fulfill({ status: 204 });
   });
-  await page.goto('/activeBooks');
+  await page.goto('/books');
   await page.getByRole('button', { name: 'Уведомления' }).click();
   await page.getByRole('button', { name: 'Удалить уведомление' }).dblclick();
   await expect.poll(() => removeCalls).toBeGreaterThan(0);
