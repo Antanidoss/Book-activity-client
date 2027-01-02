@@ -141,6 +141,7 @@ const setup = (tags: string[] | null = [], description = 'A book description', h
                   isbn: '9780306406157',
                   isWanted: false,
                   isActiveBook: mocks.added,
+                  publicEditionId: 'edition',
                   coverUrl: '/api/books/first/cover?v=42',
                   openLibraryCoverId: null,
                   hasOpinion: mocks.added,
@@ -317,6 +318,14 @@ it('renders shelf and reading actions together without duplicate keys', async ({
   await screen.findByRole('button', { name: translate('Choose shelves') });
   expect(screen.getByRole('button', { name: 'Add to my books' })).toBeTruthy();
   expect(errors.mock.calls.some(([message]) => String(message).includes('same key'))).toBe(false);
+});
+
+it('routes a previously added public book to the shelf instead of asking to add it again', async () => {
+  mocks.added = true;
+  setup();
+  const link = await screen.findByRole('link', { name: 'В ваших книгах' });
+  expect(link.getAttribute('href')).toBe('/activeBooks');
+  expect(screen.queryByText('Add to my books')).toBeNull();
 });
 
 it('shows the book advertising block', async () => {

@@ -381,6 +381,7 @@ const BookInfo: React.FC = () => {
                 ) : (
                   <AddActiveBook
                     key={`reading:${bookInfo.id}`}
+                    available={!!bookInfo.publicEditionId}
                     bookId={bookInfo.id}
                     onAddActiveBookSuccess={onAddActiveBookSuccess}
                   />

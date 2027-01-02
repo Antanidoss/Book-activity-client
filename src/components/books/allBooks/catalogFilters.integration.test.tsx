@@ -256,3 +256,22 @@ it('sorts from page one and applies a keyboard-selected rating range to the same
   fireEvent.click(await screen.findByRole('button', { name: 'Рейтинг: 4,5–5 ×' }));
   await expectQuery({ sort: 'POPULAR', ratingRange: { from: 0, to: 5 } });
 });
+
+it('limits the catalog to public editions and clears the restriction on All books', async () => {
+  const store = configureStore({ reducer: { books, users } });
+  getBooks.mockClear().mockResolvedValue({ data: { books: { items: [], totalCount: 0 } } });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/books?view=read']}>
+        <AllBooks />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await waitFor(() =>
+    expect(getBooks.mock.lastCall?.[0].variables.filter.publicEditionId).toEqual({ neq: null }),
+  );
+  fireEvent.click(screen.getByText('Все книги'));
+  await waitFor(() =>
+    expect(getBooks.mock.lastCall?.[0].variables.filter.publicEditionId).toBeUndefined(),
+  );
+});

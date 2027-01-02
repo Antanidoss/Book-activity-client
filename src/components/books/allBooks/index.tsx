@@ -78,8 +78,9 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
     ],
     [params],
   );
+  const readable = params.get('view') === 'read';
   const showPicks =
-    !hasFilters && !tags.length && sort === 'NEWEST' && params.get('view') !== 'all';
+    !readable && !hasFilters && !tags.length && sort === 'NEWEST' && params.get('view') !== 'all';
 
   const searchTags = (values: string[]) => {
     const next = new URLSearchParams(params);
@@ -113,6 +114,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       sort,
       ratingRange: { from: bookFilter.averageRatingFrom, to: bookFilter.averageRatingTo },
       filter: {
+        ...(readable && { publicEditionId: { neq: null } }),
         and: [
           {
             bookAuthors: bookFilter.author
@@ -133,7 +135,7 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
         ],
       },
     }),
-    [paginationSkip, pageSize, bookFilter, sort],
+    [paginationSkip, pageSize, bookFilter, sort, readable],
   );
 
   useEffect(() => {
@@ -219,14 +221,16 @@ const AllBooks: React.FC<React.PropsWithChildren> = ({ children }) => {
       {children}
       <div className={styles.heading}>
         <Segmented
+          className={styles.sections}
           aria-label="Раздел библиотеки"
           shape="round"
           size="large"
           options={[
             { value: 'picks', label: 'Подборки' },
             { value: 'all', label: 'Все книги' },
+            { value: 'read', label: 'Читать сейчас' },
           ]}
-          value={showPicks ? 'picks' : 'all'}
+          value={showPicks ? 'picks' : readable ? 'read' : 'all'}
           onChange={(view) => {
             if (view === 'picks') clearFilters();
             else {

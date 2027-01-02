@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   saveReview: vi.fn(),
@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   updatePaperPage: vi.fn(),
   state: vi.fn(),
   upload: vi.fn(),
+  publicEdition: vi.fn(),
   notes: vi.fn(),
 }));
 vi.mock('components/reader/api', () => ({ readerApi: mocks }));
@@ -17,6 +18,7 @@ beforeEach(() => {
   mocks.updatePaperPage.mockReset().mockResolvedValue({});
   mocks.state.mockReset().mockResolvedValue(null);
   mocks.upload.mockReset().mockResolvedValue({});
+  mocks.publicEdition.mockReset().mockResolvedValue({ activeBookId: 'id' });
   mocks.notes.mockReset().mockResolvedValue([]);
 });
 vi.mock('./addBookNote', () => ({ default: () => null }));
@@ -280,6 +282,39 @@ test('rejects invalid files and reports upload failures', async () => {
   fireEvent.change(input, { target: { files: [new File(['x'], 'book.epub')] } });
   expect((await screen.findByRole('alert')).textContent).toContain('Не удалось загрузить файл');
   expect(screen.getByText('Добавить файл книги')).toBeTruthy();
+});
+
+test('opens a completed book without repeating the add dialog and lets the reader retry', async () => {
+  const refresh = vi.fn();
+  const activeBook = {
+    ...book,
+    readingFraction: 1,
+    book: { ...book.book, publicEditionId: 'edition' },
+  };
+  mocks.publicEdition.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { data: { errorCode: 4105 } },
+  });
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route
+          path="/"
+          element={<ActiveBookForList activeBook={activeBook} refreshBooks={refresh} />}
+        />
+        <Route path="/reader/id" element={<div>Читалка</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  const open = screen.getByRole('button', { name: 'Читать сейчас' });
+  fireEvent.click(open);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect((await screen.findByRole('alert')).textContent).toContain('Текст книги больше недоступен');
+  expect(refresh).not.toHaveBeenCalled();
+  fireEvent.click(open);
+  await screen.findByText('Читалка');
+  expect(mocks.publicEdition).toHaveBeenCalledWith(book.book.id);
+  expect(refresh).toHaveBeenCalledOnce();
 });
 
 test('opens the reader when a file is already attached', async () => {

@@ -72,12 +72,12 @@ test('adds a paper book and resumes its saved page from My books', async ({ page
   );
   await expect(dialog.getByRole('radio', { name: 'Файл' })).toBeChecked();
   await expectRoundedSelection(dialog.getByRole('radiogroup', { name: 'Формат чтения' }), 'Файл');
-  for (const label of ['Файл', 'На бумаге', 'Прочитана']) {
+  for (const label of ['Файл', 'Читаю самостоятельно', 'Прочитана']) {
     const option = dialog.getByText(label, { exact: true });
     expect(await option.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 
-  await dialog.getByText('На бумаге', { exact: true }).click();
+  await dialog.getByText('Читаю самостоятельно', { exact: true }).click();
   await dialog.getByLabel('Всего страниц').fill('200');
   await dialog.getByLabel('Текущая страница').fill('20');
   await dialog.getByRole('button', { name: 'Добавить книгу' }).click();

@@ -17,6 +17,7 @@ const cardFields = `
   ${suggestionFields}
   coverPreview
   isActiveBook
+  publicEditionId
   averageRating
   bookOpinionsCount
 `;
@@ -131,6 +132,7 @@ export const GET_BOOK_INFO = gql`
       isbn
       isWanted
       isActiveBook
+      publicEditionId
       coverUrl
       personalCoverUrl
       openLibraryCoverId

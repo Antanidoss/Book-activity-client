@@ -7,6 +7,7 @@ import { ConfigProvider } from 'antd';
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  publicEdition: vi.fn(),
   completed: vi.fn(),
   paper: vi.fn(),
   authenticated: true,
@@ -56,13 +57,37 @@ function open() {
   return done;
 }
 
+test('opens the catalog edition without asking for a file and supports retry', async () => {
+  mocks.publicEdition
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce({ activeBookId: 'a1' });
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route path="/" element={<AddActiveBook bookId="book-id" available />} />
+        <Route path="/reader/a1" element={<p>Читалка</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByText('Читать сейчас'));
+  expect(screen.getByRole('radio', { name: 'На сайте' })).toHaveProperty('checked', true);
+  expect(screen.queryByText('Выбрать файл')).toBeNull();
+  const submit = screen.getAllByRole('button', { name: 'Читать сейчас' }).at(-1)!;
+  fireEvent.click(submit);
+  await screen.findByText(translate('Could not add the book. Try again.'));
+  fireEvent.click(submit);
+  await screen.findByText('Читалка');
+  expect(mocks.publicEdition).toHaveBeenCalledWith('book-id', []);
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
 function toggleShelves() {
   fireEvent.click(screen.getByRole('button', { name: /Выбрать полки/ }));
 }
 
 test('unmounts the cancelled form and reopens it with the original defaults', async () => {
   const done = open();
-  fireEvent.click(screen.getByRole('radio', { name: 'На бумаге' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Читаю самостоятельно' }));
   fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
   await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   expect(done).not.toHaveBeenCalled();
@@ -97,7 +122,10 @@ test('sends a guest to login with a resumable action for the selected book', () 
       <AddActiveBook bookId="book-id" />
     </MemoryRouter>,
   );
-  expect(screen.getByRole('radio', { name: 'На бумаге' })).toHaveProperty('checked', true);
+  expect(screen.getByRole('radio', { name: 'Читаю самостоятельно' })).toHaveProperty(
+    'checked',
+    true,
+  );
 });
 
 test('keeps existing shelves and adds selections including an inline creation across format changes', async () => {
@@ -335,7 +363,7 @@ test('validates paper pages and adds a print book without uploading a file', asy
   });
   mocks.paper.mockResolvedValue({ activeBookId: 'paper-id' });
   open();
-  fireEvent.click(screen.getByRole('radio', { name: 'На бумаге' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Читаю самостоятельно' }));
   toggleShelves();
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Shelf 9' }));
   expect(screen.queryByRole('button', { name: 'Создать полку' })).toBeNull();

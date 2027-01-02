@@ -33,6 +33,7 @@ export const PlannedBook = memo(function PlannedBook({
         <AddActiveBook
           bookId={book.id}
           buttonLabel="Started reading"
+          available={!!book.publicEditionId}
           onAddActiveBookSuccess={refresh}
         />
         <ShelfButton bookId={book.id} />

@@ -57,6 +57,7 @@ const BookOfList: React.FC<{
           ) : (
             <AddActiveBook
               compactTitle={book.title}
+              available={!!book.publicEditionId}
               bookId={book.id}
               onAddActiveBookSuccess={() => onAdded(book.id)}
             />
@@ -98,6 +99,9 @@ const BookOfList: React.FC<{
           <span>Нет оценок</span>
         )}
       </div>
+      {book.publicEditionId && !book.isActiveBook && (
+        <Link to={bookUrl}>{translate('Read now')}</Link>
+      )}
       <GoogleBooksCredit coverUrl={book.coverUrl} />
     </article>
   );

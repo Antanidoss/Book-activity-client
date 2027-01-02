@@ -51,6 +51,7 @@ export const apiErrorKey = (data: unknown): string => {
     return 'Enter a positive page count and a whole page number from zero to the total.';
   if (code === 4102) return 'Check the saved book and its current page, then try again.';
   if (code === 4103) return 'Book not found.';
+  if (code === 4105) return 'Public edition unavailable.';
   if (code === 4104) return 'Reading progress has changed. Check the book and try again.';
   if (code === 4010) return 'Choose up to four different badges you have earned.';
   if (code === 4011) return 'The image cannot be read. Export it again as PNG or JPG.';
