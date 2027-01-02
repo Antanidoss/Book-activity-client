@@ -277,7 +277,7 @@ const EditProfile: React.FC<{
           <Tabs
             className={styles.tabs}
             defaultActiveKey={
-              linked || params.has('errorCode') || getTelegram()?.initData ? 'account' : 'profile'
+              linked || params.has('errorCode') || getTelegram() ? 'account' : 'profile'
             }
             items={[
               {

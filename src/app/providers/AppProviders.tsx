@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { ApolloProvider } from '@apollo/client';
 import { store } from 'store/redux-store';
 import { apolloClient } from 'query';
+import { getTelegram } from '../../telegram';
 import { LanguageProvider } from '../language';
 import { AppearanceProvider, useAppearance } from '../appearance';
 import ruRU from 'antd/locale/ru_RU';
@@ -60,7 +61,8 @@ const LocalizedApp: React.FC<Props> = ({ children }) => {
   }, [mode]);
 
   return (
-    <BrowserRouter>
+    // Mark the new Telegram history entry before a lazy route finishes loading.
+    <BrowserRouter useTransitions={getTelegram() ? false : undefined}>
       <Provider store={store}>
         <ApolloProvider client={apolloClient}>
           <ConfigProvider

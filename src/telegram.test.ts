@@ -26,6 +26,29 @@ it('does not turn an unfinished Telegram launch into an ordinary guest on reload
   await expect(initializeTelegram()).rejects.toThrow();
 });
 
+it('keeps the current route and SDK capabilities on reload without caching the signature', async () => {
+  mockLaunch('ios');
+  history.replaceState(null, '', '/#tgWebAppData=payload&tgWebAppVersion=8.0&tgWebAppPlatform=ios');
+  await initializeTelegram();
+  expect(JSON.parse(sessionStorage.getItem('__telegram__initParams')!)).toEqual({
+    tgWebAppVersion: '8.0',
+    tgWebAppPlatform: 'ios',
+  });
+
+  history.replaceState(
+    { telegramLaunch: true, telegramReaderId: id, idx: 2 },
+    '',
+    '/book?bookId=' + id,
+  );
+  const app = { initData: '', ready: vi.fn(), expand: vi.fn() };
+  vi.stubGlobal('Telegram', { WebApp: app });
+  await initializeTelegram();
+  expect(getTelegram()).toBe(app);
+  expect(location.pathname + location.search).toBe('/book?bookId=' + id);
+  expect(history.state.idx).toBe(2);
+  expect(app.ready).toHaveBeenCalledOnce();
+});
+
 it('coalesces another foreground transition while checking the first return', async () => {
   vi.useFakeTimers();
   let finish!: () => void;

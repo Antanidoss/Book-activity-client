@@ -101,6 +101,13 @@ it('opens the Mini App for linking from a browser without transmitting launch da
   expect(instanceAxios.post).not.toHaveBeenCalled();
 });
 
+it('offers a fresh Telegram launch for linking after a Mini App reload', async () => {
+  mocks.telegram.mockReturnValue({ initData: '' });
+  setup(vi.fn());
+  const link = await screen.findByRole('link', { name: /Привязать Telegram/ });
+  expect(link.getAttribute('href')).toBe('https://t.me/BookActivityBot?startapp=settings');
+});
+
 it('retries a failed settings lookup and allows opting out without another grant', async () => {
   vi.mocked(instanceAxios.get)
     .mockRejectedValueOnce(new Error('offline'))
