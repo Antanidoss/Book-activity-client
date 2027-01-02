@@ -70,7 +70,7 @@ test('opens the catalog edition without asking for a file and supports retry', a
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByText('Читать сейчас'));
-  expect(screen.getByRole('radio', { name: 'На сайте' })).toHaveProperty('checked', true);
+  expect(screen.getByRole('radio', { name: 'Читать на сайте' })).toHaveProperty('checked', true);
   expect(screen.queryByText('Выбрать файл')).toBeNull();
   const submit = screen.getAllByRole('button', { name: 'Читать сейчас' }).at(-1)!;
   fireEvent.click(submit);
@@ -92,7 +92,8 @@ test('unmounts the cancelled form and reopens it with the original defaults', as
   await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   expect(done).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Добавить в мои книги'));
-  expect(screen.getByRole('radio', { name: 'Файл' })).toHaveProperty('checked', true);
+  expect(screen.getAllByRole('radio')).toHaveLength(3);
+  expect(screen.getByRole('radio', { name: 'Загрузить файл' })).toHaveProperty('checked', true);
 });
 
 test('sends a guest to login with a resumable action for the selected book', () => {
@@ -312,7 +313,7 @@ test('shows the file upload flow in Russian', async () => {
     </LanguageProvider>,
   );
   fireEvent.click(screen.getByText('Добавить в мои книги'));
-  expect(screen.getByRole('radio', { name: 'Файл' })).toHaveProperty('checked', true);
+  expect(screen.getByRole('radio', { name: 'Загрузить файл' })).toHaveProperty('checked', true);
   expect(screen.getByRole('button', { name: 'Выбрать полки' }).getAttribute('aria-expanded')).toBe(
     'false',
   );

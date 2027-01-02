@@ -2,7 +2,7 @@ import { translate } from 'app/language';
 import { bookActionReturnTo, takeBookAction } from 'components/books/bookActionReturn';
 import React, { useEffect, useState } from 'react';
 import { PlusOutlined, UploadOutlined } from '@ant-design/icons';
-import { Alert, Button, Flex, Input, Modal, Segmented, Typography, Upload } from 'antd';
+import { Alert, Button, Flex, Input, Modal, Radio, Typography, Upload } from 'antd';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userSelectors, useAppSelector } from 'store';
 import { readerApi } from 'components/reader/api';
@@ -230,26 +230,26 @@ function AddBookDialog({
         </>
       ) : (
         <Flex vertical gap="middle">
-          <Segmented<typeof mode>
-            className={styles.format}
-            shape="round"
-            aria-label={translate('Reading format')}
-            value={mode}
-            disabled={busy}
-            options={[
-              ...(initialMode === 'public'
-                ? [{ value: 'public' as const, label: translate('Read on site') }]
-                : []),
-              { value: 'file', label: translate('File') },
-              { value: 'paper', label: translate('Read independently') },
-              { value: 'completed', label: translate('Completed') },
-            ]}
-            onChange={(value) => {
-              setMode(value);
-              setError('');
-              setUploadResult(null);
-            }}
-          />
+          <div role="radiogroup" aria-label={translate('Reading format')}>
+            <Radio.Group
+              className={styles.format}
+              value={mode}
+              disabled={busy}
+              options={[
+                ...(initialMode === 'public'
+                  ? [{ value: 'public', label: translate('Read on site') }]
+                  : []),
+                { value: 'file', label: translate('Upload file') },
+                { value: 'paper', label: translate('Read independently') },
+                { value: 'completed', label: translate('Completed') },
+              ]}
+              onChange={({ target }) => {
+                setMode(target.value);
+                setError('');
+                setUploadResult(null);
+              }}
+            />
+          </div>
           {mode === 'public' && <Typography.Text>{translate('No file needed')}</Typography.Text>}
           {mode === 'paper' && (
             <Flex vertical gap="small">
