@@ -2,7 +2,7 @@ import { TelegramShare } from '../../common/TelegramShare';
 import { formatFollowCount, translate } from 'app/language';
 import { Avatar, Button, Card, Image, Space, Typography, Upload, message } from 'antd';
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ROUT_PAGE_NAME } from 'common';
 import { setTourStatus } from 'app/tourStatus';
 import { EditOutlined, UserOutlined } from '@ant-design/icons';
@@ -27,11 +27,20 @@ import ProfileReviews from './ProfileReviews';
 import ReaderDna from 'components/dna/ReaderDna';
 import DiaryPanel from 'components/diary/DiaryPanel';
 import ProfileBooks from './ProfileBooks';
+import ProfileOverview from './ProfileOverview';
 import ProfileAchievements from './ProfileAchievements';
 import styles from './index.module.css';
 import ImageCropModal from 'components/common/ImageCropModal';
 
 const { Paragraph, Title } = Typography;
+
+const tabs = {
+  overview: 'Обзор',
+  books: 'Книги',
+  publications: 'Публикации',
+  statistics: 'Статистика',
+};
+const filters = { posts: 'Посты', reviews: 'Отзывы', quotes: 'Цитаты' };
 
 const observeSection = sharedObserver({ rootMargin: '180px 0px' });
 
@@ -99,13 +108,27 @@ const Profile: React.FC = () => {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [statisticsFailed, setStatisticsFailed] = useState(false);
-  const [dnaVersion, setDnaVersion] = useState(0);
   const [statisticsAttempt, setStatisticsAttempt] = useState(0);
   const [activeBooksStatistic, setActiveBooksStatistic] = useState<ActiveBooksStatistic>();
   const [userProfile, setUserProfile] = useState<GetUserProfile>();
 
   const [getUserProfile] = useLazyQuery<GetUserProfile>(GET_USER_PROFILE);
   const userId = isSettings ? currentUser?.id : (query.get('userId') ?? currentUser?.id);
+
+  const requestedTab = location.hash === '#reader-dna' ? 'statistics' : query.get('tab');
+  const tab = requestedTab && Object.hasOwn(tabs, requestedTab) ? requestedTab : 'overview';
+  const type = query.get('type');
+  const filter = type && Object.hasOwn(filters, type) ? type : 'posts';
+  const showStatistics = tab === 'statistics' && !isSettings;
+  const sectionUrl = (section: string, publication?: string) => {
+    const params = new URLSearchParams(query);
+    if (section === 'overview') params.delete('tab');
+    else params.set('tab', section);
+    if (publication) params.set('type', publication);
+    else params.delete('type');
+
+    return { search: params.toString() };
+  };
 
   const zone = useReadingTimeZone(currentUser?.id === userId);
 
@@ -115,7 +138,7 @@ const Profile: React.FC = () => {
     let active = true;
     setActiveBooksStatistic(undefined);
     setStatisticsFailed(false);
-    if (userId && !isSettings) {
+    if (userId && showStatistics) {
       void activeBooksStatisticApi
         .getActiveBooksStatistic(userId, true)
         .then(({ data }) => {
@@ -129,7 +152,7 @@ const Profile: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [userId, isSettings, statisticsAttempt, zone]);
+  }, [userId, showStatistics, statisticsAttempt, zone]);
 
   useEffect(() => {
     if (!userId) {
@@ -339,12 +362,12 @@ const Profile: React.FC = () => {
           setAvatarCandidate(undefined);
         }}
       />
-      <div className={styles.hero}>
-        <Card className={`page-card ${styles.profileCard}`}>
+      <Card className="page-card">
+        <div className={styles.hero}>
           <div className={styles.avatarRow}>
             {profile?.avatarDataBase64 ? (
               <Avatar
-                size={170}
+                size={80}
                 className={styles.avatar}
                 src={
                   <Image
@@ -354,7 +377,7 @@ const Profile: React.FC = () => {
                 }
               />
             ) : (
-              <Avatar size={170} icon={<UserOutlined />} className={styles.avatar} />
+              <Avatar size={80} icon={<UserOutlined />} className={styles.avatar} />
             )}
 
             {currentUser?.id === profile?.id && (
@@ -388,7 +411,7 @@ const Profile: React.FC = () => {
           </div>
 
           <div className={styles.nameRow}>
-            <Title level={2} style={{ marginBottom: 8 }}>
+            <Title level={2} className={styles.name}>
               {[profile?.firstName, profile?.lastName].filter(Boolean).join(' ') ||
                 profile?.userName}
             </Title>
@@ -399,32 +422,7 @@ const Profile: React.FC = () => {
             )}
           </div>
 
-          {profile?.description && (
-            <Paragraph style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
-              {profile.description}
-            </Paragraph>
-          )}
-
-          {profile && <FavoriteCategories categories={profile.favoriteCategories ?? []} />}
-
-          <div className={styles.stats}>
-            <button className={styles.statChip} onClick={() => setFollowList('followers')}>
-              {formatFollowCount(profile?.subscribersCount ?? 0, 'followers')}
-            </button>
-            <button className={styles.statChip} onClick={() => setFollowList('following')}>
-              {formatFollowCount(profile?.subscriptionsCount ?? 0, 'following')}
-            </button>
-          </div>
-
-          {profile && (
-            <ProfileAchievements
-              key={`${profile.id}:${profile.id === currentUser?.id}:${statisticsAttempt}`}
-              userId={profile.id}
-              isOwner={profile.id === currentUser?.id}
-            />
-          )}
-
-          <div style={{ marginTop: 20 }}>
+          <div className={styles.actions}>
             {profile && currentUser?.id === profile.id && (
               <Button disabled={avatarLoading} onClick={() => setEditing(true)}>
                 {translate('Edit profile')}
@@ -439,97 +437,149 @@ const Profile: React.FC = () => {
               />
             )}
           </div>
-        </Card>
 
-        {!statisticsFailed && !activeBooksStatistic && (
-          <div aria-busy="true" style={{ minHeight: 420 }} />
-        )}
-        {statisticsFailed && (
-          <Card className="page-card">
-            <p role="alert" style={{ marginTop: 0 }}>
-              {translate('Could not load statistics.')}
-            </p>
-            <Button onClick={() => setStatisticsAttempt((n) => n + 1)}>
-              {translate('Try again')}
-            </Button>
-          </Card>
-        )}
-        {activeBooksStatistic && profile && (
-          <Card className="page-card">
-            <Space direction="vertical" size={16} style={{ width: '100%' }}>
-              <div>
-                <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
-                  {translate('Reading momentum')}
-                </Title>
-                <Paragraph style={{ marginBottom: 0 }}>
-                  {translate('A quick snapshot of recent consistency and reading intensity.')}
-                </Paragraph>
-              </div>
+          <div className={styles.connections}>
+            <div className={styles.stats}>
+              <button className={styles.statChip} onClick={() => setFollowList('followers')}>
+                {formatFollowCount(profile?.subscribersCount ?? 0, 'followers')}
+              </button>
+              <button className={styles.statChip} onClick={() => setFollowList('following')}>
+                {formatFollowCount(profile?.subscriptionsCount ?? 0, 'following')}
+              </button>
+            </div>
 
-              <ReadingCalendarStatistic
-                statistic={activeBooksStatistic}
+            {profile && (
+              <ProfileAchievements
+                key={`${profile.id}:${profile.id === currentUser?.id}:${statisticsAttempt}`}
                 userId={profile.id}
-                isOwner={currentUser?.id === profile.id}
+                isOwner={profile.id === currentUser?.id}
               />
-              <DetailedStatistics userId={profile.id} isOwner={currentUser?.id === profile.id} />
-            </Space>
-          </Card>
+            )}
+          </div>
+        </div>
+        {(profile?.description || !!profile?.favoriteCategories?.length) && (
+          <div className={styles.bio}>
+            {profile?.description && (
+              <Paragraph style={{ margin: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+                {profile.description}
+              </Paragraph>
+            )}
+
+            {!!profile?.favoriteCategories?.length && (
+              <FavoriteCategories categories={profile.favoriteCategories ?? []} />
+            )}
+          </div>
         )}
-      </div>
+      </Card>
+      <nav className={styles.tabs} aria-label="Разделы профиля">
+        {Object.entries(tabs).map(([key, label]) => (
+          <Link key={key} to={sectionUrl(key)} aria-current={tab === key ? 'page' : undefined}>
+            {label}
+          </Link>
+        ))}
+      </nav>
 
-      {profile && currentUser?.id === profile.id && userId === profile.id && !isSettings && (
-        <ProfileSection
-          id="profile-dna"
-          label={'ДНК читателя'}
-          height={340}
-          reveal={location.hash === '#reader-dna'}
-        >
-          <ReaderDna key={`${profile.id}:${dnaVersion}`} />
-        </ProfileSection>
+      {profile && tab === 'overview' && (
+        <ProfileOverview
+          userId={profile.id}
+          reviews={sectionUrl('publications', 'reviews')}
+          quotes={sectionUrl('publications', 'quotes')}
+          books={sectionUrl('books')}
+        />
       )}
-      {profile && currentUser?.id === profile.id && (
-        <ProfileSection id="profile-goals" label={translate('My goals')} height={300}>
-          <Card className="page-card">
-            <DiaryPanel
-              key={profile.id}
-              profile
-              onGoalsSaved={() => setStatisticsAttempt((n) => n + 1)}
-            />
-          </Card>
-        </ProfileSection>
+      {profile && tab === 'books' && (
+        <ProfileBooks userId={profile.id} isOwner={currentUser?.id === profile.id} />
       )}
-      {profile && (
-        <ProfileSection id="profile-shelves" label={translate('Reading status')} height={350}>
-          <ProfileBooks
-            key={`${profile.id}:${currentUser?.id}`}
-            userId={profile.id}
-            isOwner={currentUser?.id === profile.id}
-          />
-        </ProfileSection>
+      {profile && tab === 'publications' && (
+        <>
+          <nav className={styles.filters} aria-label="Вид публикации">
+            {Object.entries(filters).map(([key, label]) => (
+              <Link
+                key={key}
+                to={sectionUrl('publications', key)}
+                aria-current={filter === key ? 'page' : undefined}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          {filter === 'posts' && (
+            <div id="profile-posts">
+              <ProfilePosts userId={profile.id} />
+            </div>
+          )}
+          {filter === 'reviews' && (
+            <Card className="page-card">
+              <ProfileReviews userId={profile.id} />
+            </Card>
+          )}
+          {filter === 'quotes' && (
+            <Card className="page-card">
+              <Quotes userId={profile.id} loadMore />
+            </Card>
+          )}
+        </>
       )}
-      {profile && (
-        <ProfileSection
-          id="profile-posts"
-          label={'Посты'}
-          height={240}
-          reveal={history.state?.profilePosts?.userId === profile.id}
-        >
-          <ProfilePosts key={profile.id} userId={profile.id} />
-        </ProfileSection>
-      )}
+      {showStatistics && (
+        <>
+          {!statisticsFailed && !activeBooksStatistic && (
+            <div aria-busy="true" style={{ minHeight: 420 }} />
+          )}
+          {statisticsFailed && (
+            <Card className="page-card">
+              <p role="alert" style={{ marginTop: 0 }}>
+                {translate('Could not load statistics.')}
+              </p>
+              <Button onClick={() => setStatisticsAttempt((n) => n + 1)}>
+                {translate('Try again')}
+              </Button>
+            </Card>
+          )}
+          {activeBooksStatistic && profile && (
+            <Card className="page-card">
+              <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                <div>
+                  <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
+                    {translate('Reading momentum')}
+                  </Title>
+                  <Paragraph style={{ marginBottom: 0 }}>
+                    {translate('A quick snapshot of recent consistency and reading intensity.')}
+                  </Paragraph>
+                </div>
 
-      {profile && (
-        <ProfileSection id="profile-reviews" label={'Отзывы на книги'} height={240}>
-          <Card className="page-card">
-            <ProfileReviews
-              key={profile.id}
-              userId={profile.id}
-              onChanged={() => setDnaVersion((n) => n + 1)}
-            />
-          </Card>
-        </ProfileSection>
-      )}
+                <ReadingCalendarStatistic
+                  statistic={activeBooksStatistic}
+                  userId={profile.id}
+                  isOwner={currentUser?.id === profile.id}
+                />
+                <DetailedStatistics userId={profile.id} isOwner={currentUser?.id === profile.id} />
+              </Space>
+            </Card>
+          )}
 
+          {profile && currentUser?.id === profile.id && userId === profile.id && !isSettings && (
+            <ProfileSection
+              id="profile-dna"
+              label={'ДНК читателя'}
+              height={340}
+              reveal={location.hash === '#reader-dna'}
+            >
+              <ReaderDna />
+            </ProfileSection>
+          )}
+          {profile && currentUser?.id === profile.id && (
+            <ProfileSection id="profile-goals" label={translate('My goals')} height={300}>
+              <Card className="page-card">
+                <DiaryPanel
+                  key={profile.id}
+                  profile
+                  onGoalsSaved={() => setStatisticsAttempt((n) => n + 1)}
+                />
+              </Card>
+            </ProfileSection>
+          )}
+        </>
+      )}
       {followList && profile && (
         <FollowUsers
           userId={profile.id}
@@ -539,12 +589,6 @@ const Profile: React.FC = () => {
           onClose={() => setFollowList(undefined)}
         />
       )}
-
-      <ProfileSection id="profile-quotes" label={translate('Quotes')} height={180}>
-        <Card className="page-card">
-          {profile && <Quotes key={profile.id} userId={profile.id} loadMore />}
-        </Card>
-      </ProfileSection>
     </div>
   );
 };

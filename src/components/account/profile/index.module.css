@@ -1,74 +1,229 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 18px;
+  min-width: 0;
 }
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
-  gap: 24px;
-}
-
-.profileCard {
-  align-self: start;
-  min-height: 0;
-  text-align: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 20px;
 }
 
 .avatarRow {
   position: relative;
-  width: fit-content;
-  margin: 0 auto 18px;
+  grid-row: 1 / 3;
 }
 
 .editAvatar {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  right: -4px;
+  bottom: -4px;
   border-radius: 50%;
   background: var(--surface);
 }
 
 .avatar {
-  border: 4px solid rgba(31, 111, 235, 0.12);
-  box-shadow: 0 18px 36px rgba(16, 37, 66, 0.12);
+  border: 2px solid var(--border);
 }
 
-.stats {
+.nameRow,
+.bio {
+  overflow-wrap: anywhere;
+}
+
+.nameRow .name {
+  margin: 0;
+  font-size: 24px;
+}
+
+.actions {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+
+.connections,
+.stats,
+.readingHeader,
+.tabs,
+.filters {
   display: flex;
-  justify-content: center;
-  gap: 6px;
+  align-items: center;
   flex-wrap: wrap;
-  margin-top: 16px;
+  gap: 4px 16px;
+}
+
+.bio {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.bio :global(.ant-tag) {
+  white-space: normal;
+  max-width: 100%;
 }
 
 .statChip {
-  padding: 10px;
+  padding: 6px 0;
+  background: transparent;
   border: 0;
   cursor: pointer;
   font: inherit;
-  border-radius: 999px;
-  background: var(--tint);
   color: var(--accent);
   font-weight: 600;
 }
 
-@media (max-width: 991px) {
-  .hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.tabs {
+  gap: 0 28px;
+  border-bottom: 1px solid var(--border);
 }
 
-.nameRow {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
+.tabs a,
+.filters a {
+  padding: 10px 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tabs a[aria-current],
+.tabs a:hover,
+.filters a:hover {
+  color: var(--accent-strong);
+}
+
+.tabs a[aria-current] {
+  box-shadow: inset 0 -2px currentColor;
+}
+
+.filters {
+  gap: 6px;
+}
+
+.filters a {
+  padding: 8px 14px;
+  border-radius: 20px;
+}
+
+.filters a[aria-current] {
+  background: var(--tint);
+  color: var(--accent-strong);
+}
+
+.readingHeader {
+  justify-content: space-between;
+}
+
+.readingHeader h3,
+.reading p {
+  margin: 0;
+}
+
+.reading,
+.currentBooks {
+  display: grid;
+  gap: 12px;
+}
+
+.currentBooks {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+}
+
+.currentBooks :global(.ant-avatar) {
+  flex: none;
+  max-width: 54px;
+  max-height: 76px;
+}
+
+.latestPost:empty {
+  display: none;
+}
+
+.excerpt,
+.latestPost > a {
+  display: grid;
   gap: 8px;
+  background: var(--surface);
+  padding: var(--page-card-padding);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
+.excerpt:hover,
+.latestPost > a:hover {
+  border-color: var(--accent);
+}
+
+.excerpt span,
+.latestPost > a span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.latestPost > a strong,
+.currentBooks strong,
+.excerpt p,
+.excerpt blockquote {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.excerpt blockquote {
+  font:
+    1rem/1.6 Georgia,
+    serif;
+  padding-left: 14px;
+  border-left: 3px solid var(--quote-rule);
+}
+
+@media (max-width: 700px) {
+  .hero {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+  .avatarRow,
+  .actions {
+    grid-row: auto;
+  }
+  .actions,
+  .connections {
+    grid-column: 1 / -1;
+  }
+  .actions {
+    order: 1;
+  }
+  .actions button {
+    width: 100%;
+  }
+  .nameRow .name {
+    font-size: 20px;
+  }
+  .connections {
+    gap: 4px 12px;
+  }
+  .tabs {
+    justify-content: space-between;
+    gap: 0 4px;
+    font-size: 14px;
+  }
+  .filters a {
+    padding: 8px 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .tabs,
+  .filters {
+    font-size: 13px;
+  }
+}
 .shelves {
   position: relative;
 }
