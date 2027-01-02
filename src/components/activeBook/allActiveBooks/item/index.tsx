@@ -7,6 +7,7 @@ import { translate } from 'app/language';
 import { Button, Dropdown, Modal, Progress, message } from 'antd';
 import { isAxiosError } from 'axios';
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLinkClickHandler } from 'react-router-dom';
 import {
   CalendarOutlined,
   CheckCircleOutlined,
@@ -83,6 +84,8 @@ const ActiveBookForList: React.FC<{
   const progressPercent = fraction >= 1 ? 100 : Math.min(99, Math.round(fraction * 100));
 
   const { id, book, hasFile, paperPageCount: total, timeOfUpdate } = activeBookState;
+  const readerPath = `/reader/${id}`;
+  const openReader = useLinkClickHandler(readerPath);
   const page = total == null ? 0 : Math.round(fraction * total);
 
   async function completeReading(expectedUpdate: string) {
@@ -228,7 +231,8 @@ const ActiveBookForList: React.FC<{
               type="primary"
               className={styles.main}
               icon={<ReadOutlined aria-hidden />}
-              href={`/reader/${id}`}
+              href={readerPath}
+              onClick={openReader}
             >
               {translate('Read', 'Read (action)')}
             </Button>

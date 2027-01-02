@@ -4,10 +4,14 @@
   color: var(--text);
 }
 .reader-overlay {
+  --reader-top: calc(
+    var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)
+  );
   position: fixed;
   inset: 0 0 auto;
   z-index: 10;
-  max-height: 100dvh;
+  margin-top: var(--reader-top);
+  max-height: calc(100dvh - var(--reader-top));
   overflow-y: auto;
   pointer-events: none;
 }

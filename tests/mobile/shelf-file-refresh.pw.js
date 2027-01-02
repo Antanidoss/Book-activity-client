@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { pdf } from './reader/helpers.js';
 
-async function openShelf(page, count = 1) {
+async function openShelf(page, count = 1, path = '/activeBooks') {
   const shelf = { hasFile: false, positions: 0, pages: 0, calls: await mockPanels(page) };
   await page.route('**/user/getCurrentUser', (route) =>
     route.fulfill({ json: { success: true, result: { id: 'me', userName: 'Reader', roles: [] } } }),
@@ -42,7 +43,7 @@ async function openShelf(page, count = 1) {
 
     return route.fulfill({ json: { data } });
   });
-  await page.goto('/activeBooks');
+  await page.goto(path);
   await expect(page.getByRole('button', { name: 'Добавить файл книги' }).first()).toBeVisible();
   await expect(page.getByText('40%', { exact: true }).first()).toBeVisible();
   expect(shelf.positions).toBe(0);
@@ -147,6 +148,58 @@ test('the shelf refreshes on focus and only the reader requests the position', a
   await expect(page).toHaveURL('/reader/active-1');
   await expect.poll(() => shelf.positions).toBeGreaterThan(0);
   await page.goBack();
+  await expect(read).toBeVisible();
+});
+
+test('Telegram keeps reader controls below its buttons and Back returns to the shelf', async ({
+  page,
+  isMobile,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('reader-tour:me', 'seen');
+    if (!location.hash.includes('tgWebAppData')) return;
+    window.Telegram = {
+      WebApp: {
+        initData: 'start_param=reading&hash=test',
+        ready() {},
+        expand() {},
+        BackButton: {
+          show() {},
+          hide() {},
+          onClick: (back) => window.addEventListener('telegramBack', back),
+          offClick: (back) => window.removeEventListener('telegramBack', back),
+        },
+      },
+    };
+  });
+  await page.route('**/user/telegram/login', (route) => route.fulfill({ json: { linked: true } }));
+  const shelf = await openShelf(page, 1, '/#tgWebAppData=launch');
+  await upload(page, shelf);
+  await page.route('**/api/reader/active-1/notes', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/reader/active-1/file?*', (route) =>
+    route.fulfill({ body: pdf(false, 400, undefined, 8) }),
+  );
+  const read = page.getByRole('link', { name: 'Читать', exact: true });
+  await read.click();
+  await expect(page.locator('[data-reader-page="7"] canvas')).toBeVisible();
+  if (isMobile) await page.touchscreen.tap(160, 350);
+  await page.addStyleTag({
+    content: `:root {
+      --tg-safe-area-inset-top: ${isMobile ? 24 : 0}px;
+      --tg-content-safe-area-inset-top: 56px;
+    }`,
+  });
+  for (const control of [
+    page.getByRole('link', { name: '← Мои книги' }),
+    page.getByRole('button', { name: 'Посмотреть личные заметки' }),
+    page.getByRole('button', { name: 'Настройки чтения' }),
+  ]) {
+    await expect(control).toBeVisible();
+    expect.soft((await control.boundingBox()).y).toBeGreaterThanOrEqual(isMobile ? 80 : 56);
+  }
+
+  await page.evaluate(() => window.dispatchEvent(new Event('telegramBack')));
+  await expect(page).toHaveURL('/activeBooks');
   await expect(read).toBeVisible();
 });
 
