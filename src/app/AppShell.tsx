@@ -391,9 +391,7 @@ export const AppShell: React.FC = () => {
                 onClick={() => setMenuOpen(true)}
               />
             ) : null}
-            <div className={styles.brandMark}>
-              <ReadOutlined />
-            </div>
+            <img className={styles.brandMark} src="/favicon.svg" alt="" />
             <div>
               <h1 className={styles.brandTitle}>Book Activity</h1>
             </div>
